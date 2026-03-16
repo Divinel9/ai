@@ -1,0 +1,20 @@
+.gradle/
+.gradle-user-home/
+.gradle-home/
+build/
+run/
+out/
+.idea/
+*.iml
+*.ipr
+*.iws
+*.class
+hs_err_pid*.log
+
+# Codex runtime / local machine files
+.codex/workareas/*/runtime/
+scripts/*-loop.ini
+*.local.ini
+
+# shared folder scratch
+shared/

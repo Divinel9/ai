@@ -1,0 +1,620 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "intent",
+    "intent_family",
+    "subaction",
+    "target",
+    "slots",
+    "speech",
+    "goal",
+    "parameters",
+    "clarification_required",
+    "unsupported_reason",
+    "canonical_actions",
+    "confidence",
+    "brief_reason",
+    "memory_citations",
+    "plan",
+    "goal_summary",
+    "selected_actions",
+    "action_cluster_bindings",
+    "action_args",
+    "stop_conditions",
+    "replan_conditions",
+    "need_confirmation"
+  ],
+  "properties": {
+    "intent": {
+      "type": "string",
+      "enum": [
+        "follow",
+        "wait",
+        "observe",
+        "combat",
+        "gather",
+        "build",
+        "dig",
+        "talk",
+        "status",
+        "inventory",
+        "conversation"
+      ]
+    },
+    "intent_family": {
+      "type": "string"
+    },
+    "subaction": {
+      "type": "string"
+    },
+    "target": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "slots": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "speech": {
+      "type": "string"
+    },
+    "goal": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "clarification_required": {
+      "type": "boolean"
+    },
+    "unsupported_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "canonical_actions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "confidence": {
+      "type": "number"
+    },
+    "brief_reason": {
+      "type": "string"
+    },
+    "goal_summary": {
+      "type": "string"
+    },
+    "selected_actions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "action_cluster_bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step",
+          "action",
+          "cluster_citation",
+          "cluster_evidence_citation",
+          "cluster_evidence_motif_citation",
+          "cluster_role_history_citation",
+          "cluster_role_history_family_citation",
+          "cluster_role_history_family_group_citation",
+          "cluster_role_history_family_group_competition_citation",
+          "cluster_role_history_family_group_trend_citation",
+          "cluster_role_reasoning_summary_citation",
+          "cluster_role_reasoning_summary_family_citation",
+          "cluster_role_reasoning_summary_family_group_citation",
+          "cluster_role_reasoning_summary_family_trend_citation",
+          "target_cluster_citation",
+          "target_cluster_evidence_citation",
+          "target_cluster_evidence_motif_citation",
+          "target_cluster_role_history_citation",
+          "target_cluster_role_history_family_citation",
+          "target_cluster_role_history_family_group_citation",
+          "target_cluster_role_history_family_group_competition_citation",
+          "target_cluster_role_history_family_group_trend_citation",
+          "target_cluster_role_reasoning_summary_citation",
+          "target_cluster_role_reasoning_summary_family_citation",
+          "target_cluster_role_reasoning_summary_family_group_citation",
+          "target_cluster_role_reasoning_summary_family_trend_citation",
+          "method_cluster_citation",
+          "method_cluster_evidence_citation",
+          "method_cluster_evidence_motif_citation",
+          "method_cluster_role_history_citation",
+          "method_cluster_role_history_family_citation",
+          "method_cluster_role_history_family_group_citation",
+          "method_cluster_role_history_family_group_competition_citation",
+          "method_cluster_role_history_family_group_trend_citation",
+          "method_cluster_role_reasoning_summary_citation",
+          "method_cluster_role_reasoning_summary_family_citation",
+          "method_cluster_role_reasoning_summary_family_group_citation",
+          "method_cluster_role_reasoning_summary_family_trend_citation",
+          "stop_cluster_citation",
+          "stop_cluster_evidence_citation",
+          "stop_cluster_evidence_motif_citation",
+          "stop_cluster_role_history_citation",
+          "stop_cluster_role_history_family_citation",
+          "stop_cluster_role_history_family_group_citation",
+          "stop_cluster_role_history_family_group_competition_citation",
+          "stop_cluster_role_history_family_group_trend_citation",
+          "stop_cluster_role_reasoning_summary_citation",
+          "stop_cluster_role_reasoning_summary_family_citation",
+          "stop_cluster_role_reasoning_summary_family_group_citation",
+          "stop_cluster_role_reasoning_summary_family_trend_citation"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer"
+          },
+          "action": {
+            "type": "string"
+          },
+          "cluster_citation": {
+            "type": "string"
+          },
+          "cluster_evidence_citation": {
+            "type": "string"
+          },
+          "cluster_evidence_motif_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_family_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_family_group_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_family_group_competition_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_family_group_trend_citation": {
+            "type": "string"
+          },
+          "cluster_role_reasoning_summary_citation": {
+            "type": "string"
+          },
+          "cluster_role_reasoning_summary_family_citation": {
+            "type": "string"
+          },
+          "cluster_role_reasoning_summary_family_group_citation": {
+            "type": "string"
+          },
+          "cluster_role_reasoning_summary_family_trend_citation": {
+            "type": "string"
+          },
+          "target_cluster_citation": {
+            "type": "string"
+          },
+          "target_cluster_evidence_citation": {
+            "type": "string"
+          },
+          "target_cluster_evidence_motif_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_family_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_family_group_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_family_group_competition_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_family_group_trend_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_reasoning_summary_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_reasoning_summary_family_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_reasoning_summary_family_group_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_reasoning_summary_family_trend_citation": {
+            "type": "string"
+          },
+          "method_cluster_citation": {
+            "type": "string"
+          },
+          "method_cluster_evidence_citation": {
+            "type": "string"
+          },
+          "method_cluster_evidence_motif_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_family_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_family_group_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_family_group_competition_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_family_group_trend_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_reasoning_summary_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_reasoning_summary_family_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_reasoning_summary_family_group_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_reasoning_summary_family_trend_citation": {
+            "type": "string"
+          },
+          "stop_cluster_citation": {
+            "type": "string"
+          },
+          "stop_cluster_evidence_citation": {
+            "type": "string"
+          },
+          "stop_cluster_evidence_motif_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_history_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_history_family_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_history_family_group_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_history_family_group_competition_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_history_family_group_trend_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_reasoning_summary_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_reasoning_summary_family_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_reasoning_summary_family_group_citation": {
+            "type": "string"
+          },
+          "stop_cluster_role_reasoning_summary_family_trend_citation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "action_args": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "stop_conditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "replan_conditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "need_confirmation": {
+      "type": "boolean"
+    },
+    "plan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step",
+          "action",
+          "params",
+          "success_condition"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "FOLLOW_PLAYER",
+              "GUARD_AREA",
+              "PATROL_AREA",
+              "LEAD_WAY",
+              "WAIT",
+              "OBSERVE_WORLD",
+              "EXPLORE_AREA",
+              "COMBAT_SUPPORT",
+              "GATHER_RESOURCE",
+              "DELIVER_ITEMS_TO_PLAYER",
+              "TAKE_ITEMS_FROM_PLAYER",
+              "STORE_ITEMS_IN_CONTAINER",
+              "RETRIEVE_ITEMS_FROM_CONTAINER",
+              "EQUIP_ITEM",
+              "DROP_ITEMS",
+              "SORT_INVENTORY",
+              "PREPARE_FARMLAND",
+              "PLANT_CROPS",
+              "HARVEST_RIPE_CROPS",
+              "FEED_ANIMALS",
+              "BREED_ANIMALS",
+              "SHEAR_SHEEP",
+              "MILK_COW",
+              "OPEN_VILLAGER_TRADE",
+              "TOGGLE_BLOCK",
+              "RING_BELL",
+              "PLAY_JUKEBOX",
+              "CRAFT_RECIPE",
+              "SMELT_ITEMS",
+              "BUILD_STRUCTURE",
+              "DIG_TERRAIN",
+              "ADJUST_TALKATIVENESS",
+              "ADJUST_AUTONOMY",
+              "ADJUST_AGGRESSION",
+              "SET_ASK_BEFORE_BUILDING",
+              "SET_TEACH_MODE",
+              "SET_LEARNING_MODE",
+              "REPORT_STATUS",
+              "REPORT_INVENTORY",
+              "REPORT_TASK_QUEUE",
+              "REPORT_DIAGNOSTICS",
+              "CANCEL_TASK",
+              "PAUSE_TASK",
+              "RESUME_TASK",
+              "ENTER_STANDBY_MODE",
+              "SET_VOICE_POLICY",
+              "SET_SUBTITLE_POLICY",
+              "CHAT"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "success_condition": {
+            "type": "string"
+          },
+          "memory_citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cluster_citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selected_cluster_citation": {
+            "type": "string"
+          },
+          "cluster_evidence_citation": {
+            "type": "string"
+          },
+          "cluster_evidence_motif_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_family_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_family_group_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_family_group_competition_citation": {
+            "type": "string"
+          },
+          "cluster_role_history_family_group_trend_citation": {
+            "type": "string"
+          },
+          "cluster_role_reasoning_summary_citation": {
+            "type": "string"
+          },
+          "cluster_role_reasoning_summary_family_citation": {
+            "type": "string"
+          },
+          "cluster_role_reasoning_summary_family_group_citation": {
+            "type": "string"
+          },
+          "cluster_role_reasoning_summary_family_trend_citation": {
+            "type": "string"
+          },
+          "target_memory_citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target_cluster_citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selected_target_cluster_citation": {
+            "type": "string"
+          },
+          "target_cluster_evidence_citation": {
+            "type": "string"
+          },
+          "target_cluster_evidence_motif_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_family_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_family_group_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_family_group_competition_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_history_family_group_trend_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_reasoning_summary_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_reasoning_summary_family_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_reasoning_summary_family_group_citation": {
+            "type": "string"
+          },
+          "target_cluster_role_reasoning_summary_family_trend_citation": {
+            "type": "string"
+          },
+          "method_memory_citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "method_cluster_citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selected_method_cluster_citation": {
+            "type": "string"
+          },
+          "method_cluster_evidence_citation": {
+            "type": "string"
+          },
+          "method_cluster_evidence_motif_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_family_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_family_group_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_family_group_competition_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_history_family_group_trend_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_reasoning_summary_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_reasoning_summary_family_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_reasoning_summary_family_group_citation": {
+            "type": "string"
+          },
+          "method_cluster_role_reasoning_summary_family_trend_citation": {
+            "type": "string"
+          },
+          "stop_condition_memory_citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stop_condition_cluster_citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selected_stop_condition_cluster_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_evidence_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_evidence_motif_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_history_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_history_family_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_history_family_group_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_history_family_group_competition_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_history_family_group_trend_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_reasoning_summary_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_reasoning_summary_family_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_reasoning_summary_family_group_citation": {
+            "type": "string"
+          },
+          "stop_condition_cluster_role_reasoning_summary_family_trend_citation": {
+            "type": "string"
+          },
+          "target_selection_rationale": {
+            "type": "string"
+          },
+          "method_selection_rationale": {
+            "type": "string"
+          },
+          "stop_condition_rationale": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "memory_citations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

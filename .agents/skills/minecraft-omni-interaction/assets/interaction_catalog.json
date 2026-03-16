@@ -1,0 +1,3670 @@
+{
+  "metadata": {
+    "name": "minecraft_omni_interaction_catalog",
+    "target_minecraft_version": "1.21.4",
+    "mod_loader": "Fabric",
+    "goal": "Registry-driven and family-driven natural language interaction coverage for an in-world AI companion.",
+    "status_summary_in_uploaded_bundle": {
+      "partial": 9,
+      "missing": 11
+    }
+  },
+  "parser_requirements": {
+    "default_language": "ko-KR",
+    "support_voice_and_chat": true,
+    "must_handle": [
+      "spacing mistakes",
+      "korean colloquial commands",
+      "pronouns like this/that/here/there",
+      "relative locations",
+      "vague quantities",
+      "policy statements",
+      "follow-up corrections",
+      "mixed Korean/English terms",
+      "unclear audio clarification"
+    ],
+    "pipeline": [
+      "normalizer",
+      "registry_lexicon",
+      "slot_extractor",
+      "context_resolver",
+      "llm_canonicalizer_structured_outputs",
+      "validator",
+      "task_compiler",
+      "task_queue",
+      "executor"
+    ]
+  },
+  "slot_schema": {
+    "location": "절대 좌표, 플레이어 기준 상대 위치, 시선 레이캐스트 대상, 기억된 POI 라벨, 또는 '여기/저기/집/포탈 앞' 같은 자연어 위치",
+    "quantity": "정수, 스택/반 스택/조금/많이/최대한 같은 모호 수량 포함",
+    "radius": "탐색/작업 반경",
+    "direction": "앞/뒤/왼/오/북/남/동/서/위/아래/플레이어 시선 방향",
+    "entity_filter": "몹/동물/주민/특정 엔티티 타입/카테고리",
+    "entity_target": "고유 엔티티 혹은 플레이어의 시선 대상 엔티티",
+    "block_target": "특정 블록/블록 카테고리/시선 대상 블록",
+    "item_target": "아이템 이름 또는 카테고리",
+    "resource_type": "원목, 돌, 광석, 양털, 식량 등 자원 카테고리",
+    "container_target": "상자/배럴/셔커/엔더 상자 등 저장 대상",
+    "structure_type": "집, 다리, 벽, 창고, 대피소, 펜스 등",
+    "material_preference": "참나무/조약돌/돌벽돌 등 선호 재료",
+    "style": "예쁘게/작게/실용적으로/안전하게/빠르게 등 실행 스타일",
+    "policy_rule": "금지/허용/우선순위/예산/확인 절차 같은 규칙 문자열",
+    "priority_rule": "크리퍼 우선, 원거리 우선 등 전투 우선 규칙",
+    "detail_level": "짧게/보통/자세히",
+    "language": "ko-KR, en-US 등",
+    "text": "표지판/메모/기억할 문구",
+    "bed_target": "침대 혹은 리스폰 지점 블록",
+    "portal_type": "nether, end, return",
+    "recipe": "제작/제련/양조/작업대 레시피 명칭",
+    "search_target": "동굴/숲/물/마을/구조물/생물군계 등 찾고 싶은 대상",
+    "distance_policy": "밀착/보통/멀리/정확한 거리 유지",
+    "task_scope": "현재 작업/건축 큐/전부/특정 작업 id"
+  },
+  "atomic_actions": [
+    {
+      "id": "CHAT",
+      "description": "텍스트/음성 응답만 수행하고 월드 상태를 바꾸지 않는다.",
+      "domain": "dialogue"
+    },
+    {
+      "id": "FOLLOW_PLAYER",
+      "description": "플레이어를 지속 추종한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "WAIT",
+      "description": "현 위치에서 대기한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "SET_HOLD_POSITION",
+      "description": "지정 위치를 앵커로 고정한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "MOVE_TO_POS",
+      "description": "지정 좌표/지점을 향해 이동한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "SET_FOLLOW_DISTANCE",
+      "description": "추종 거리 규칙을 바꾼다.",
+      "domain": "movement"
+    },
+    {
+      "id": "GUARD_AREA",
+      "description": "구역을 지키며 위협에 반응한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "PATROL_AREA",
+      "description": "지정 반경을 순찰한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "REGROUP_WITH_PLAYER",
+      "description": "작업을 중단하고 플레이어와 합류한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "RETURN_TO_PLAYER",
+      "description": "즉시 플레이어 곁으로 복귀한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "LEAD_TO_TARGET",
+      "description": "목적지를 향해 앞장서 이동한다.",
+      "domain": "movement"
+    },
+    {
+      "id": "REPORT_STATUS",
+      "description": "현재 상태를 보고한다.",
+      "domain": "reporting"
+    },
+    {
+      "id": "REPORT_INVENTORY",
+      "description": "인벤토리 요약을 보고한다.",
+      "domain": "reporting"
+    },
+    {
+      "id": "INSPECT_LOOK_TARGET",
+      "description": "플레이어의 시선 대상 또는 지정 대상을 검사한다.",
+      "domain": "reporting"
+    },
+    {
+      "id": "SCAN_AREA",
+      "description": "주변 영역을 스캔한다.",
+      "domain": "reporting"
+    },
+    {
+      "id": "COUNT_ENTITIES",
+      "description": "특정 엔티티/블록 수를 센다.",
+      "domain": "reporting"
+    },
+    {
+      "id": "REPORT_WORLD_TIME",
+      "description": "시간/낮밤 상태를 보고한다.",
+      "domain": "reporting"
+    },
+    {
+      "id": "REPORT_WEATHER",
+      "description": "날씨를 보고한다.",
+      "domain": "reporting"
+    },
+    {
+      "id": "REPORT_MISSING_REQUIREMENTS",
+      "description": "목표 수행에 부족한 재료/조건을 보고한다.",
+      "domain": "reporting"
+    },
+    {
+      "id": "MEMORIZE_POI",
+      "description": "중요 위치를 기억한다.",
+      "domain": "memory"
+    },
+    {
+      "id": "ATTACK_ENTITY",
+      "description": "지정 엔티티를 공격한다.",
+      "domain": "combat"
+    },
+    {
+      "id": "PROTECT_PLAYER",
+      "description": "플레이어를 보호한다.",
+      "domain": "combat"
+    },
+    {
+      "id": "ATTACK_HOSTILES_IN_AREA",
+      "description": "구역 내 적대 몹을 처리한다.",
+      "domain": "combat"
+    },
+    {
+      "id": "SET_COMBAT_PRIORITY",
+      "description": "전투 우선순위를 바꾼다.",
+      "domain": "combat"
+    },
+    {
+      "id": "STOP_COMBAT",
+      "description": "공격을 멈춘다.",
+      "domain": "combat"
+    },
+    {
+      "id": "DISENGAGE",
+      "description": "교전 해제를 시도한다.",
+      "domain": "combat"
+    },
+    {
+      "id": "RETREAT_TO_OWNER",
+      "description": "플레이어 방향으로 후퇴한다.",
+      "domain": "combat"
+    },
+    {
+      "id": "FALLBACK_TO_SAFE_POS",
+      "description": "안전 위치로 이동한다.",
+      "domain": "combat"
+    },
+    {
+      "id": "ADJUST_AGGRESSION",
+      "description": "공격성 수준을 조정한다.",
+      "domain": "policy"
+    },
+    {
+      "id": "SET_COMBAT_STYLE",
+      "description": "근접/원거리/보수적 스타일을 바꾼다.",
+      "domain": "combat"
+    },
+    {
+      "id": "PICKUP_DROPS",
+      "description": "주변 드랍 아이템을 줍는다.",
+      "domain": "gather"
+    },
+    {
+      "id": "BREAK_BLOCKS",
+      "description": "지정 블록을 깬다.",
+      "domain": "break"
+    },
+    {
+      "id": "DIG_AREA",
+      "description": "지정 영역을 판다.",
+      "domain": "break"
+    },
+    {
+      "id": "FLATTEN_AREA",
+      "description": "지형을 평탄화한다.",
+      "domain": "break"
+    },
+    {
+      "id": "CLEAR_AREA",
+      "description": "지정 필터에 맞는 블록을 제거한다.",
+      "domain": "break"
+    },
+    {
+      "id": "DECONSTRUCT_STRUCTURE",
+      "description": "구조물을 해체한다.",
+      "domain": "break"
+    },
+    {
+      "id": "DIG_TUNNEL",
+      "description": "터널을 판다.",
+      "domain": "break"
+    },
+    {
+      "id": "DIG_STAIRS_DOWN",
+      "description": "아래로 계단식 통로를 판다.",
+      "domain": "break"
+    },
+    {
+      "id": "DIG_STAIRS_UP",
+      "description": "위로 계단식 통로를 판다.",
+      "domain": "break"
+    },
+    {
+      "id": "DIG_QUARRY",
+      "description": "작은 채석장 형태로 판다.",
+      "domain": "break"
+    },
+    {
+      "id": "CHOP_TREES",
+      "description": "나무를 벌목한다.",
+      "domain": "break"
+    },
+    {
+      "id": "GATHER_RESOURCE",
+      "description": "자원 카테고리를 기준으로 수집한다.",
+      "domain": "gather"
+    },
+    {
+      "id": "DELIVER_ITEMS_TO_PLAYER",
+      "description": "아이템을 플레이어에게 전달한다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "STORE_ITEMS_IN_CONTAINER",
+      "description": "아이템을 컨테이너에 보관한다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "FETCH_ITEM",
+      "description": "아이템을 찾아서 회수한다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "SET_RESOURCE_BUDGET",
+      "description": "사용 금지/보존 수량 규칙을 적용한다.",
+      "domain": "policy"
+    },
+    {
+      "id": "BUILD_STRUCTURE",
+      "description": "구조물을 건설한다.",
+      "domain": "build"
+    },
+    {
+      "id": "PLACE_UTILITY_BLOCK",
+      "description": "상자/화로/침대/작업대 같은 유틸리티 블록을 설치한다.",
+      "domain": "build"
+    },
+    {
+      "id": "PLACE_LIGHTS",
+      "description": "광원을 배치한다.",
+      "domain": "build"
+    },
+    {
+      "id": "BUILD_BRIDGE",
+      "description": "다리/발판을 만든다.",
+      "domain": "build"
+    },
+    {
+      "id": "BUILD_WALL",
+      "description": "벽을 만든다.",
+      "domain": "build"
+    },
+    {
+      "id": "BUILD_FENCE",
+      "description": "울타리를 만든다.",
+      "domain": "build"
+    },
+    {
+      "id": "REPAIR_STRUCTURE",
+      "description": "구조물을 수리한다.",
+      "domain": "build"
+    },
+    {
+      "id": "FILL_HOLES",
+      "description": "구멍을 메운다.",
+      "domain": "build"
+    },
+    {
+      "id": "REPLACE_BLOCKS",
+      "description": "재료를 교체한다.",
+      "domain": "build"
+    },
+    {
+      "id": "CANCEL_BUILD_QUEUE",
+      "description": "건축 큐를 비운다.",
+      "domain": "build"
+    },
+    {
+      "id": "GIVE_ITEMS_TO_PLAYER",
+      "description": "아이템을 플레이어에게 건넨다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "TAKE_ITEMS_FROM_PLAYER",
+      "description": "플레이어에게서 아이템을 받는다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "EQUIP_ITEM",
+      "description": "장비를 착용한다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "UNEQUIP_ITEM",
+      "description": "장비를 해제한다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "RETRIEVE_ITEMS_FROM_CONTAINER",
+      "description": "컨테이너에서 아이템을 꺼낸다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "SORT_INVENTORY",
+      "description": "인벤토리/컨테이너를 정리한다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "STACK_ITEMS",
+      "description": "스택을 압축 정리한다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "DROP_ITEMS",
+      "description": "아이템을 바닥에 버린다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "REPORT_DURABILITY",
+      "description": "장비 내구도를 보고한다.",
+      "domain": "inventory"
+    },
+    {
+      "id": "CRAFT_RECIPE",
+      "description": "레시피를 제작한다.",
+      "domain": "craft"
+    },
+    {
+      "id": "SMELT_ITEMS",
+      "description": "용광로/화로에서 제련한다.",
+      "domain": "craft"
+    },
+    {
+      "id": "COOK_ITEMS",
+      "description": "훈연/모닥불/화로에서 조리한다.",
+      "domain": "craft"
+    },
+    {
+      "id": "BREW_POTIONS",
+      "description": "양조한다.",
+      "domain": "craft"
+    },
+    {
+      "id": "ENCHANT_ITEM",
+      "description": "마법부여한다.",
+      "domain": "craft"
+    },
+    {
+      "id": "REPAIR_OR_COMBINE_ITEM",
+      "description": "수리/결합/숫돌 정리를 한다.",
+      "domain": "craft"
+    },
+    {
+      "id": "SMITH_UPGRADE",
+      "description": "대장장이 작업대 업그레이드/장식을 수행한다.",
+      "domain": "craft"
+    },
+    {
+      "id": "USE_WORKSTATION",
+      "description": "전용 작업대를 사용한다.",
+      "domain": "craft"
+    },
+    {
+      "id": "TILL_SOIL",
+      "description": "흙을 경작지로 만든다.",
+      "domain": "farm"
+    },
+    {
+      "id": "PLANT_CROPS",
+      "description": "작물을 심는다.",
+      "domain": "farm"
+    },
+    {
+      "id": "APPLY_BONEMEAL",
+      "description": "뼛가루를 사용한다.",
+      "domain": "farm"
+    },
+    {
+      "id": "HARVEST_RIPE_CROPS",
+      "description": "익은 작물만 수확한다.",
+      "domain": "farm"
+    },
+    {
+      "id": "REPLANT_AFTER_HARVEST",
+      "description": "수확 뒤 재파종한다.",
+      "domain": "farm"
+    },
+    {
+      "id": "BUILD_FARM_PLOT",
+      "description": "간단한 농장 구획을 만든다.",
+      "domain": "farm"
+    },
+    {
+      "id": "FEED_ANIMALS",
+      "description": "동물에게 먹이를 준다.",
+      "domain": "animal"
+    },
+    {
+      "id": "BREED_ANIMALS",
+      "description": "동물을 교배시킨다.",
+      "domain": "animal"
+    },
+    {
+      "id": "SHEAR_ENTITIES",
+      "description": "양털 등을 깎는다.",
+      "domain": "animal"
+    },
+    {
+      "id": "MILK_ENTITY",
+      "description": "우유를 짠다.",
+      "domain": "animal"
+    },
+    {
+      "id": "LEASH_ENTITY",
+      "description": "리드줄을 사용한다.",
+      "domain": "animal"
+    },
+    {
+      "id": "MOVE_ENTITY_TO_AREA",
+      "description": "엔티티를 목표 구역으로 유도한다.",
+      "domain": "animal"
+    },
+    {
+      "id": "TAME_ENTITY",
+      "description": "길들인다.",
+      "domain": "animal"
+    },
+    {
+      "id": "MOUNT_ENTITY",
+      "description": "탈것/엔티티에 탑승한다.",
+      "domain": "animal"
+    },
+    {
+      "id": "DISMOUNT_ENTITY",
+      "description": "탑승 상태를 해제한다.",
+      "domain": "animal"
+    },
+    {
+      "id": "HARVEST_HONEY",
+      "description": "꿀을 채취한다.",
+      "domain": "animal"
+    },
+    {
+      "id": "HARVEST_HONEYCOMB",
+      "description": "벌집에서 벌집 조각을 채취한다.",
+      "domain": "animal"
+    },
+    {
+      "id": "SEARCH_FOR_POI",
+      "description": "근처 관심 지점(마을, 동굴, 숲 등)을 찾는다.",
+      "domain": "explore"
+    },
+    {
+      "id": "OPEN_VILLAGER_TRADE",
+      "description": "주민 거래 화면을 연다.",
+      "domain": "trade"
+    },
+    {
+      "id": "REPORT_BEST_TRADES",
+      "description": "좋은 거래 후보를 보고한다.",
+      "domain": "trade"
+    },
+    {
+      "id": "EXECUTE_TRADE",
+      "description": "실제 거래를 수행한다.",
+      "domain": "trade"
+    },
+    {
+      "id": "ASSIGN_WORKSTATION",
+      "description": "주민 작업대를 연결한다.",
+      "domain": "trade"
+    },
+    {
+      "id": "SCOUT_AHEAD",
+      "description": "짧은 정찰을 수행한다.",
+      "domain": "explore"
+    },
+    {
+      "id": "SET_HOME_POI",
+      "description": "집/기지 위치를 설정한다.",
+      "domain": "explore"
+    },
+    {
+      "id": "RETURN_TO_POI",
+      "description": "기억된 위치로 복귀한다.",
+      "domain": "explore"
+    },
+    {
+      "id": "BOARD_BOAT",
+      "description": "보트에 탑승한다.",
+      "domain": "transport"
+    },
+    {
+      "id": "BOARD_MINECART",
+      "description": "광차에 탑승한다.",
+      "domain": "transport"
+    },
+    {
+      "id": "PLACE_BOAT",
+      "description": "보트를 설치한다.",
+      "domain": "transport"
+    },
+    {
+      "id": "PLACE_MINECART",
+      "description": "광차를 설치한다.",
+      "domain": "transport"
+    },
+    {
+      "id": "SLEEP_IN_BED",
+      "description": "침대에서 잔다.",
+      "domain": "sleep"
+    },
+    {
+      "id": "SET_RESPAWN_POINT",
+      "description": "스폰 지점을 설정한다.",
+      "domain": "sleep"
+    },
+    {
+      "id": "SEEK_SHELTER",
+      "description": "가까운 대피처를 찾는다.",
+      "domain": "sleep"
+    },
+    {
+      "id": "WAIT_UNTIL_DAY",
+      "description": "낮까지 안전하게 대기한다.",
+      "domain": "sleep"
+    },
+    {
+      "id": "FILL_BUCKET",
+      "description": "버킷에 액체를 담는다.",
+      "domain": "fluid"
+    },
+    {
+      "id": "EMPTY_BUCKET",
+      "description": "버킷의 액체를 비운다.",
+      "domain": "fluid"
+    },
+    {
+      "id": "EXTINGUISH_FIRE",
+      "description": "불을 끈다.",
+      "domain": "fluid"
+    },
+    {
+      "id": "IGNITE_BLOCK_OR_PORTAL",
+      "description": "불 또는 포탈을 점화한다.",
+      "domain": "fluid"
+    },
+    {
+      "id": "BLOCK_FLUID_FLOW",
+      "description": "물/용암 흐름을 막는다.",
+      "domain": "fluid"
+    },
+    {
+      "id": "MAKE_SAFE_PATH",
+      "description": "위험 지형을 건널 수 있게 만든다.",
+      "domain": "fluid"
+    },
+    {
+      "id": "TOGGLE_BLOCK",
+      "description": "문/덫문/레버/버튼처럼 토글 가능한 블록을 조작한다.",
+      "domain": "utility"
+    },
+    {
+      "id": "USE_BLOCK",
+      "description": "블록 우클릭 상호작용을 한다.",
+      "domain": "utility"
+    },
+    {
+      "id": "WRITE_SIGN",
+      "description": "표지판/간판에 글을 쓴다.",
+      "domain": "utility"
+    },
+    {
+      "id": "READ_SIGN",
+      "description": "표지판/책/강의대를 읽는다.",
+      "domain": "utility"
+    },
+    {
+      "id": "INSERT_ITEM",
+      "description": "블록/엔티티에 아이템을 넣는다.",
+      "domain": "utility"
+    },
+    {
+      "id": "EXTRACT_ITEM",
+      "description": "블록/엔티티에서 아이템을 뺀다.",
+      "domain": "utility"
+    },
+    {
+      "id": "PLACE_REDSTONE_COMPONENT",
+      "description": "기본 레드스톤 부품을 놓는다.",
+      "domain": "utility"
+    },
+    {
+      "id": "BUILD_NETHER_PORTAL",
+      "description": "네더 포탈을 구축한다.",
+      "domain": "portal"
+    },
+    {
+      "id": "ENTER_PORTAL",
+      "description": "포탈에 진입한다.",
+      "domain": "portal"
+    },
+    {
+      "id": "RETURN_VIA_PORTAL",
+      "description": "기억된 포탈 경로로 돌아온다.",
+      "domain": "portal"
+    },
+    {
+      "id": "PREPARE_LOADOUT",
+      "description": "차원/전투용 장비 체크리스트를 준비한다.",
+      "domain": "portal"
+    },
+    {
+      "id": "MEMORIZE_RULE",
+      "description": "행동 규칙을 저장한다.",
+      "domain": "memory"
+    },
+    {
+      "id": "FORGET_RULE_OR_POI",
+      "description": "기억된 규칙/위치를 삭제한다.",
+      "domain": "memory"
+    },
+    {
+      "id": "SET_TEACH_MODE",
+      "description": "가르침 모드를 토글한다.",
+      "domain": "memory"
+    },
+    {
+      "id": "SET_LEARNING_MODE",
+      "description": "학습 모드를 토글한다.",
+      "domain": "memory"
+    },
+    {
+      "id": "ADJUST_TALKATIVENESS",
+      "description": "말수 정책을 조정한다.",
+      "domain": "policy"
+    },
+    {
+      "id": "ADJUST_AUTONOMY",
+      "description": "자율성 정책을 조정한다.",
+      "domain": "policy"
+    },
+    {
+      "id": "SET_ASK_BEFORE_BUILDING",
+      "description": "건축 전 확인 정책을 바꾼다.",
+      "domain": "policy"
+    },
+    {
+      "id": "SET_POLICY",
+      "description": "범용 행동 정책을 갱신한다.",
+      "domain": "policy"
+    },
+    {
+      "id": "SET_ROLE_PROFILE",
+      "description": "역할 프로필을 지정한다.",
+      "domain": "policy"
+    },
+    {
+      "id": "SET_LANGUAGE_POLICY",
+      "description": "응답 언어 정책을 바꾼다.",
+      "domain": "policy"
+    },
+    {
+      "id": "REPORT_TASK_QUEUE",
+      "description": "현재 작업 큐를 보고한다.",
+      "domain": "task"
+    },
+    {
+      "id": "CANCEL_TASK",
+      "description": "현재 작업 또는 특정 작업을 취소한다.",
+      "domain": "task"
+    },
+    {
+      "id": "PAUSE_TASK",
+      "description": "작업을 일시정지한다.",
+      "domain": "task"
+    },
+    {
+      "id": "RESUME_TASK",
+      "description": "일시정지된 작업을 재개한다.",
+      "domain": "task"
+    },
+    {
+      "id": "SET_VOICE_POLICY",
+      "description": "음성 출력 정책을 바꾼다.",
+      "domain": "voice"
+    },
+    {
+      "id": "SET_SUBTITLE_POLICY",
+      "description": "자막 출력 정책을 바꾼다.",
+      "domain": "voice"
+    },
+    {
+      "id": "REPORT_DIAGNOSTICS",
+      "description": "왜 막혔는지, 어떤 제약이 있는지 보고한다.",
+      "domain": "diagnostics"
+    },
+    {
+      "id": "ENTER_STANDBY_MODE",
+      "description": "호출 전까지 저활동 대기 상태로 전환한다.",
+      "domain": "task"
+    }
+  ],
+  "block_families": [
+    {
+      "family": "toggleable_blocks",
+      "description": "열기/닫기/켜기/끄기/누르기/당기기 가능한 블록",
+      "examples": [
+        "door",
+        "trapdoor",
+        "fence_gate",
+        "lever",
+        "button",
+        "note_block",
+        "jukebox",
+        "bell",
+        "candle",
+        "campfire",
+        "copper_bulb"
+      ],
+      "verbs": [
+        "열어",
+        "닫아",
+        "켜",
+        "꺼",
+        "눌러",
+        "당겨",
+        "울려",
+        "재생해",
+        "멈춰"
+      ],
+      "generic_executor": "TOGGLE_BLOCK or USE_BLOCK"
+    },
+    {
+      "family": "containers",
+      "description": "아이템 저장/입출고 가능한 블록",
+      "examples": [
+        "chest",
+        "barrel",
+        "shulker_box",
+        "ender_chest",
+        "hopper",
+        "dropper",
+        "dispenser",
+        "crafter",
+        "chiseled_bookshelf",
+        "decorated_pot"
+      ],
+      "verbs": [
+        "열어",
+        "넣어",
+        "꺼내",
+        "정리해",
+        "옮겨"
+      ],
+      "generic_executor": "STORE_ITEMS_IN_CONTAINER / RETRIEVE_ITEMS_FROM_CONTAINER / SORT_INVENTORY"
+    },
+    {
+      "family": "workstations",
+      "description": "제작/가공/강화용 블록",
+      "examples": [
+        "crafting_table",
+        "furnace",
+        "blast_furnace",
+        "smoker",
+        "campfire",
+        "stonecutter",
+        "loom",
+        "cartography_table",
+        "smithing_table",
+        "grindstone",
+        "anvil",
+        "brewing_stand",
+        "enchanting_table",
+        "crafter",
+        "fletching_table"
+      ],
+      "verbs": [
+        "만들어",
+        "제련해",
+        "구워",
+        "양조해",
+        "인챈트해",
+        "수리해",
+        "업그레이드해"
+      ],
+      "generic_executor": "CRAFT_RECIPE / SMELT_ITEMS / COOK_ITEMS / BREW_POTIONS / ENCHANT_ITEM / REPAIR_OR_COMBINE_ITEM / SMITH_UPGRADE / USE_WORKSTATION"
+    },
+    {
+      "family": "crop_and_plant_blocks",
+      "description": "성장 단계가 있거나 수확/재파종이 가능한 블록",
+      "examples": [
+        "wheat",
+        "carrots",
+        "potatoes",
+        "beetroots",
+        "melon",
+        "pumpkin",
+        "sweet_berry_bush",
+        "nether_wart",
+        "sugar_cane",
+        "bamboo",
+        "kelp",
+        "cocoa",
+        "cave_vines"
+      ],
+      "verbs": [
+        "심어",
+        "수확해",
+        "뼛가루 줘",
+        "재파종해",
+        "정리해"
+      ],
+      "generic_executor": "PLANT_CROPS / HARVEST_RIPE_CROPS / REPLANT_AFTER_HARVEST / APPLY_BONEMEAL"
+    },
+    {
+      "family": "fluid_fire_blocks",
+      "description": "물/용암/불/캠프파이어/포탈처럼 흐름이나 점화/소화가 핵심인 블록",
+      "examples": [
+        "water",
+        "lava",
+        "fire",
+        "campfire",
+        "soul_campfire",
+        "nether_portal",
+        "respawn_anchor",
+        "cauldron"
+      ],
+      "verbs": [
+        "담아",
+        "비워",
+        "꺼",
+        "붙여",
+        "막아",
+        "점화해",
+        "충전해"
+      ],
+      "generic_executor": "FILL_BUCKET / EMPTY_BUCKET / EXTINGUISH_FIRE / IGNITE_BLOCK_OR_PORTAL / BLOCK_FLUID_FLOW / USE_BLOCK"
+    },
+    {
+      "family": "utility_special_blocks",
+      "description": "수면, 부활, 정보 표시, 장식, 음악 등 특수 유틸리티",
+      "examples": [
+        "bed",
+        "lectern",
+        "sign",
+        "hanging_sign",
+        "beacon",
+        "lodestone",
+        "respawn_anchor",
+        "item_frame",
+        "armor_stand",
+        "painting",
+        "beehive",
+        "bee_nest"
+      ],
+      "verbs": [
+        "자",
+        "읽어",
+        "써",
+        "설정해",
+        "기억해",
+        "채취해",
+        "갈아입혀"
+      ],
+      "generic_executor": "SLEEP_IN_BED / READ_SIGN / WRITE_SIGN / USE_BLOCK / INSERT_ITEM / EXTRACT_ITEM / HARVEST_HONEY"
+    },
+    {
+      "family": "transport_blocks",
+      "description": "레일/보트 배치 지점/사다리/발판 등 이동 보조",
+      "examples": [
+        "rail",
+        "powered_rail",
+        "detector_rail",
+        "ladder",
+        "scaffolding",
+        "water",
+        "ice"
+      ],
+      "verbs": [
+        "타",
+        "올라",
+        "내려",
+        "설치해",
+        "건너게 해"
+      ],
+      "generic_executor": "BOARD_MINECART / BUILD_BRIDGE / PLACE_BOAT / PLACE_MINECART / MAKE_SAFE_PATH"
+    }
+  ],
+  "entity_families": [
+    {
+      "family": "hostiles",
+      "description": "HostileEntity 및 위협 몹",
+      "examples": [
+        "zombie",
+        "skeleton",
+        "creeper",
+        "spider",
+        "witch",
+        "enderman"
+      ],
+      "verbs": [
+        "공격해",
+        "막아",
+        "우선 처치해",
+        "피해"
+      ],
+      "generic_executor": "ATTACK_ENTITY / PROTECT_PLAYER / SET_COMBAT_PRIORITY / DISENGAGE"
+    },
+    {
+      "family": "passive_animals",
+      "description": "AnimalEntity 계열",
+      "examples": [
+        "cow",
+        "sheep",
+        "pig",
+        "chicken",
+        "rabbit",
+        "goat",
+        "camel",
+        "llama"
+      ],
+      "verbs": [
+        "먹여",
+        "교배해",
+        "깎아",
+        "우유 짜",
+        "옮겨",
+        "태워"
+      ],
+      "generic_executor": "FEED_ANIMALS / BREED_ANIMALS / SHEAR_ENTITIES / MILK_ENTITY / LEASH_ENTITY / MOUNT_ENTITY"
+    },
+    {
+      "family": "tameables",
+      "description": "TameableEntity 및 유사 상호작용 엔티티",
+      "examples": [
+        "wolf",
+        "cat",
+        "horse",
+        "donkey",
+        "mule",
+        "parrot"
+      ],
+      "verbs": [
+        "길들여",
+        "앉혀",
+        "따라오게 해",
+        "타"
+      ],
+      "generic_executor": "TAME_ENTITY / MOUNT_ENTITY / MOVE_ENTITY_TO_AREA / SET_POLICY"
+    },
+    {
+      "family": "villagers_merchants",
+      "description": "Villager, WanderingTrader, MerchantEntity",
+      "examples": [
+        "villager",
+        "wandering_trader"
+      ],
+      "verbs": [
+        "거래해",
+        "좋은 거래 찾아",
+        "작업대 연결해",
+        "지켜"
+      ],
+      "generic_executor": "OPEN_VILLAGER_TRADE / REPORT_BEST_TRADES / EXECUTE_TRADE / ASSIGN_WORKSTATION / GUARD_AREA"
+    },
+    {
+      "family": "vehicles",
+      "description": "보트/광차/체스트보트 등 이동 수단",
+      "examples": [
+        "boat",
+        "chest_boat",
+        "minecart",
+        "chest_minecart",
+        "furnace_minecart"
+      ],
+      "verbs": [
+        "타",
+        "내려",
+        "가져와",
+        "설치해"
+      ],
+      "generic_executor": "BOARD_BOAT / BOARD_MINECART / DISMOUNT_ENTITY / LEASH_ENTITY / PLACE_BOAT / PLACE_MINECART"
+    }
+  ],
+  "domains": [
+    {
+      "id": "conversation_social",
+      "title_kr": "대화/사회적 상호작용",
+      "goal": "이름 부르기, 인사, 대답, 감정 표현, 계획 설명, 반복/요약, 언어 전환까지 자연스럽게 처리한다.",
+      "controller": "Dialogue/Response layer",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "greet",
+          "label": "인사/호출",
+          "slots": [
+            "address_style"
+          ],
+          "executor": [
+            "CHAT"
+          ],
+          "risk": "low",
+          "examples": [
+            "안녕",
+            "동료야",
+            "거기 있지?",
+            "헤이",
+            "잘 잤어?"
+          ]
+        },
+        {
+          "id": "smalltalk",
+          "label": "잡담/질문",
+          "slots": [
+            "topic"
+          ],
+          "executor": [
+            "CHAT"
+          ],
+          "risk": "low",
+          "examples": [
+            "지금 기분 어때?",
+            "오늘은 뭐 하고 싶어?",
+            "여기 예쁘지?",
+            "무서워?",
+            "배고파 보여?"
+          ]
+        },
+        {
+          "id": "ask_identity",
+          "label": "정체/능력 질문",
+          "slots": [
+            "question_type"
+          ],
+          "executor": [
+            "CHAT",
+            "REPORT_STATUS"
+          ],
+          "risk": "low",
+          "examples": [
+            "너 지금 뭐 할 수 있어?",
+            "넌 누구야?",
+            "지금 맡은 일 뭐야?",
+            "내 옆에서 뭘 보고 있어?",
+            "너 역할이 뭐야?"
+          ]
+        },
+        {
+          "id": "gratitude",
+          "label": "감사/칭찬",
+          "slots": [],
+          "executor": [
+            "CHAT"
+          ],
+          "risk": "low",
+          "examples": [
+            "고마워",
+            "잘했어",
+            "최고다",
+            "덕분에 살았다"
+          ]
+        },
+        {
+          "id": "apology_repair",
+          "label": "사과/관계 회복",
+          "slots": [],
+          "executor": [
+            "CHAT"
+          ],
+          "risk": "low",
+          "examples": [
+            "미안",
+            "아까 화내서 미안",
+            "내가 잘못 말했어"
+          ]
+        },
+        {
+          "id": "plan_explanation",
+          "label": "계획 설명/요약",
+          "slots": [
+            "scope"
+          ],
+          "executor": [
+            "CHAT",
+            "REPORT_STATUS"
+          ],
+          "risk": "low",
+          "examples": [
+            "방금 한 말 이해한 거 다시 말해봐",
+            "계획을 짧게 말해줘",
+            "한 줄로 요약해",
+            "다시 설명해"
+          ]
+        },
+        {
+          "id": "repeat_last",
+          "label": "반복/재진술",
+          "slots": [],
+          "executor": [
+            "CHAT"
+          ],
+          "risk": "low",
+          "examples": [
+            "다시 말해줘",
+            "못 들었어",
+            "방금 말 반복해",
+            "천천히 다시"
+          ]
+        },
+        {
+          "id": "language_switch",
+          "label": "언어 전환",
+          "slots": [
+            "language"
+          ],
+          "executor": [
+            "CHAT",
+            "SET_LANGUAGE_POLICY"
+          ],
+          "risk": "low",
+          "examples": [
+            "앞으로 한국어로만 말해",
+            "영어로 대답해",
+            "내 말 따라 같은 언어로 말해"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "follow_positioning",
+      "title_kr": "이동/위치/포메이션",
+      "goal": "플레이어 추종, 정지, 지정 위치 이동, 거리 유지, 경비, 순찰, 합류, 복귀를 지원한다.",
+      "controller": "MovementController",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "follow_player",
+          "label": "따라오기",
+          "slots": [
+            "distance_policy"
+          ],
+          "executor": [
+            "FOLLOW_PLAYER"
+          ],
+          "risk": "low",
+          "examples": [
+            "따라와",
+            "내 옆에 있어",
+            "너무 멀어지지 마",
+            "계속 붙어다녀"
+          ]
+        },
+        {
+          "id": "hold_position",
+          "label": "대기/정지",
+          "slots": [
+            "duration"
+          ],
+          "executor": [
+            "WAIT",
+            "SET_HOLD_POSITION"
+          ],
+          "risk": "low",
+          "examples": [
+            "여기서 기다려",
+            "멈춰",
+            "거기 서 있어",
+            "잠깐만 그 자리"
+          ]
+        },
+        {
+          "id": "go_to_point",
+          "label": "특정 지점 이동",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "MOVE_TO_POS"
+          ],
+          "risk": "low",
+          "examples": [
+            "여기로 와",
+            "저기까지 가",
+            "문 앞에 서",
+            "내가 보는 블록으로 가"
+          ]
+        },
+        {
+          "id": "keep_distance",
+          "label": "거리 유지",
+          "slots": [
+            "distance_policy"
+          ],
+          "executor": [
+            "SET_FOLLOW_DISTANCE"
+          ],
+          "risk": "low",
+          "examples": [
+            "좀 떨어져 있어",
+            "더 바짝 붙어",
+            "항상 반 블록 옆에 있어",
+            "세 칸 거리 유지해"
+          ]
+        },
+        {
+          "id": "guard_area",
+          "label": "구역 경비",
+          "slots": [
+            "location",
+            "radius"
+          ],
+          "executor": [
+            "GUARD_AREA"
+          ],
+          "risk": "medium",
+          "examples": [
+            "이 상자 지켜",
+            "입구를 지켜",
+            "침대 근처 경계해",
+            "여기 주변 감시해"
+          ]
+        },
+        {
+          "id": "patrol_area",
+          "label": "근처 순찰",
+          "slots": [
+            "location",
+            "radius"
+          ],
+          "executor": [
+            "PATROL_AREA"
+          ],
+          "risk": "medium",
+          "examples": [
+            "여기 한 바퀴 돌아봐",
+            "집 주변 순찰해",
+            "펜스 라인 따라 돌면서 봐"
+          ]
+        },
+        {
+          "id": "regroup_return",
+          "label": "합류/복귀",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "REGROUP_WITH_PLAYER",
+            "RETURN_TO_PLAYER"
+          ],
+          "risk": "low",
+          "examples": [
+            "다시 와",
+            "당장 내 옆으로 복귀",
+            "작업 멈추고 합류해",
+            "돌아와"
+          ]
+        },
+        {
+          "id": "lead_way",
+          "label": "앞장서기/길 안내",
+          "slots": [
+            "goal",
+            "location"
+          ],
+          "executor": [
+            "LEAD_TO_TARGET"
+          ],
+          "risk": "medium",
+          "examples": [
+            "앞장서",
+            "집으로 안내해",
+            "동굴 쪽으로 길 잡아",
+            "마을 쪽으로 먼저 가"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "observation_reporting",
+      "title_kr": "관찰/보고/질의응답",
+      "goal": "현재 상태, 인벤토리, 주변 위험, 바라보는 대상, 시간/날씨/목표 진행도를 즉시 보고한다.",
+      "controller": "Perception+Reporting",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "status_report",
+          "label": "상태 보고",
+          "slots": [
+            "detail_level"
+          ],
+          "executor": [
+            "REPORT_STATUS"
+          ],
+          "risk": "low",
+          "examples": [
+            "상태 보고",
+            "지금 뭐 하고 있어?",
+            "현재 임무 알려줘",
+            "체력 괜찮아?"
+          ]
+        },
+        {
+          "id": "inventory_report",
+          "label": "인벤토리 보고",
+          "slots": [
+            "filter"
+          ],
+          "executor": [
+            "REPORT_INVENTORY"
+          ],
+          "risk": "low",
+          "examples": [
+            "뭐 들고 있어?",
+            "인벤 보여줘",
+            "나무 몇 개 있어?",
+            "도구 내구도 어때?"
+          ]
+        },
+        {
+          "id": "inspect_target",
+          "label": "바라보는 대상 확인",
+          "slots": [
+            "raycast_target"
+          ],
+          "executor": [
+            "INSPECT_LOOK_TARGET"
+          ],
+          "risk": "low",
+          "examples": [
+            "이거 뭐야?",
+            "내가 보는 블록 확인해",
+            "저 몹 뭐지?",
+            "저기 있는 상자 봐"
+          ]
+        },
+        {
+          "id": "scan_area",
+          "label": "영역 스캔",
+          "slots": [
+            "location",
+            "radius"
+          ],
+          "executor": [
+            "SCAN_AREA"
+          ],
+          "risk": "low",
+          "examples": [
+            "주변 좀 살펴봐",
+            "근처 위험한 거 있어?",
+            "이 근방 구조물 보여?",
+            "근처에 몹 있나 봐"
+          ]
+        },
+        {
+          "id": "count_entities",
+          "label": "개수 세기",
+          "slots": [
+            "entity_filter"
+          ],
+          "executor": [
+            "COUNT_ENTITIES"
+          ],
+          "risk": "low",
+          "examples": [
+            "양 몇 마리야?",
+            "근처 적 몇 마리 있어?",
+            "상자 몇 개 보이냐",
+            "나무 몇 그루 있지?"
+          ]
+        },
+        {
+          "id": "report_time_weather",
+          "label": "시간/날씨 보고",
+          "slots": [],
+          "executor": [
+            "REPORT_WORLD_TIME",
+            "REPORT_WEATHER"
+          ],
+          "risk": "low",
+          "examples": [
+            "지금 밤이야?",
+            "비 와?",
+            "곧 해 질까?",
+            "언제 자면 돼?"
+          ]
+        },
+        {
+          "id": "missing_requirements",
+          "label": "부족 재료/조건 확인",
+          "slots": [
+            "goal"
+          ],
+          "executor": [
+            "REPORT_MISSING_REQUIREMENTS"
+          ],
+          "risk": "low",
+          "examples": [
+            "이 집 지으려면 뭐 부족해?",
+            "침대 만들 재료 있어?",
+            "지금 포탈 만들 수 있어?"
+          ]
+        },
+        {
+          "id": "remember_poi_request",
+          "label": "위치 기억 요청",
+          "slots": [
+            "location",
+            "label"
+          ],
+          "executor": [
+            "MEMORIZE_POI"
+          ],
+          "risk": "low",
+          "examples": [
+            "여기를 집으로 기억해",
+            "이 상자 위치 기억해",
+            "포탈 자리 저장해"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "protection_combat",
+      "title_kr": "전투/보호/위협 대응",
+      "goal": "적 식별, 우선순위 공격, 플레이어 보호, 경계, 후퇴, 전투 중 말투 축소를 수행한다.",
+      "controller": "CombatController",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "attack_target",
+          "label": "표적 공격",
+          "slots": [
+            "entity_target"
+          ],
+          "executor": [
+            "ATTACK_ENTITY"
+          ],
+          "risk": "medium",
+          "examples": [
+            "저 좀비 공격해",
+            "저 크리퍼부터 잡아",
+            "거미 처리해",
+            "저놈 죽여"
+          ]
+        },
+        {
+          "id": "protect_player",
+          "label": "플레이어 보호",
+          "slots": [
+            "threat_policy"
+          ],
+          "executor": [
+            "PROTECT_PLAYER"
+          ],
+          "risk": "medium",
+          "examples": [
+            "나 지켜",
+            "내 주변 적 처리해",
+            "맞기 전에 막아",
+            "앞에서 받아줘"
+          ]
+        },
+        {
+          "id": "defend_area",
+          "label": "구역 방어",
+          "slots": [
+            "location",
+            "radius"
+          ],
+          "executor": [
+            "GUARD_AREA",
+            "ATTACK_HOSTILES_IN_AREA"
+          ],
+          "risk": "medium",
+          "examples": [
+            "집 주변 방어해",
+            "농장 지켜",
+            "침대 근처 적 나오면 막아"
+          ]
+        },
+        {
+          "id": "target_priority",
+          "label": "우선순위 변경",
+          "slots": [
+            "priority_rule"
+          ],
+          "executor": [
+            "SET_COMBAT_PRIORITY"
+          ],
+          "risk": "low",
+          "examples": [
+            "크리퍼 먼저",
+            "원거리부터 처리해",
+            "마녀는 피하고 스켈레톤부터",
+            "아기 좀비 우선"
+          ]
+        },
+        {
+          "id": "stop_combat",
+          "label": "전투 중지",
+          "slots": [],
+          "executor": [
+            "STOP_COMBAT",
+            "DISENGAGE"
+          ],
+          "risk": "low",
+          "examples": [
+            "공격 멈춰",
+            "건드리지 마",
+            "전투 끊어",
+            "싸우지 마"
+          ]
+        },
+        {
+          "id": "retreat",
+          "label": "후퇴/도주",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "RETREAT_TO_OWNER",
+            "FALLBACK_TO_SAFE_POS"
+          ],
+          "risk": "medium",
+          "examples": [
+            "빠져",
+            "뒤로 와",
+            "후퇴해",
+            "살아서 돌아와"
+          ]
+        },
+        {
+          "id": "combat_style",
+          "label": "전투 성향 변경",
+          "slots": [
+            "style"
+          ],
+          "executor": [
+            "ADJUST_AGGRESSION",
+            "SET_COMBAT_STYLE"
+          ],
+          "risk": "low",
+          "examples": [
+            "더 공격적으로",
+            "보수적으로 싸워",
+            "무리하지 마",
+            "가까이 붙지 말고 견제해"
+          ]
+        },
+        {
+          "id": "loot_after_combat",
+          "label": "전투 후 전리품 수습",
+          "slots": [
+            "pickup_policy"
+          ],
+          "executor": [
+            "PICKUP_DROPS"
+          ],
+          "risk": "low",
+          "examples": [
+            "끝나면 드랍도 주워",
+            "전투 후 아이템 챙겨",
+            "경험치도 먹어"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mining_digging",
+      "title_kr": "채굴/굴착/벌목/철거",
+      "goal": "블록 파괴 계열을 모두 일반화해서 채굴, 평탄화, 터널, 계단, 벌목, 철거를 지원한다.",
+      "controller": "BreakController",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "mine_specific",
+          "label": "특정 블록 채굴",
+          "slots": [
+            "block_target",
+            "quantity",
+            "location"
+          ],
+          "executor": [
+            "BREAK_BLOCKS"
+          ],
+          "risk": "medium",
+          "examples": [
+            "석탄 캐와",
+            "저 철광석 캐",
+            "내가 보는 돌 부숴",
+            "구리 보이면 캐"
+          ]
+        },
+        {
+          "id": "dig_here",
+          "label": "여기 파기",
+          "slots": [
+            "location",
+            "shape"
+          ],
+          "executor": [
+            "DIG_AREA"
+          ],
+          "risk": "medium",
+          "examples": [
+            "여기 파",
+            "이 아래로 파",
+            "이 칸만 파줘",
+            "바닥 열어"
+          ]
+        },
+        {
+          "id": "flatten_area",
+          "label": "평탄화",
+          "slots": [
+            "location",
+            "radius",
+            "height_rule"
+          ],
+          "executor": [
+            "FLATTEN_AREA"
+          ],
+          "risk": "medium",
+          "examples": [
+            "여기 평평하게 만들어",
+            "이 근처 땅 고르게 해",
+            "집터 평탄화해"
+          ]
+        },
+        {
+          "id": "clear_area",
+          "label": "영역 정리/철거",
+          "slots": [
+            "location",
+            "radius",
+            "filter"
+          ],
+          "executor": [
+            "CLEAR_AREA",
+            "DECONSTRUCT_STRUCTURE"
+          ],
+          "risk": "medium",
+          "examples": [
+            "이 주변 싹 치워",
+            "이 오두막 철거해",
+            "쓸모없는 블록 다 부숴",
+            "펜스만 제거해"
+          ]
+        },
+        {
+          "id": "tunnel_forward",
+          "label": "터널 파기",
+          "slots": [
+            "direction",
+            "length",
+            "height",
+            "width"
+          ],
+          "executor": [
+            "DIG_TUNNEL"
+          ],
+          "risk": "medium",
+          "examples": [
+            "앞으로 터널 뚫어",
+            "두 칸 높이로 파",
+            "여기서 북쪽으로 갱도 만들어"
+          ]
+        },
+        {
+          "id": "stairs_down",
+          "label": "광산 계단 파기",
+          "slots": [
+            "direction",
+            "depth"
+          ],
+          "executor": [
+            "DIG_STAIRS_DOWN",
+            "DIG_STAIRS_UP"
+          ],
+          "risk": "medium",
+          "examples": [
+            "아래로 계단 파",
+            "광산 내려가는 길 만들어",
+            "지상까지 계단 내"
+          ]
+        },
+        {
+          "id": "quarry",
+          "label": "작은 채석장",
+          "slots": [
+            "location",
+            "width",
+            "depth"
+          ],
+          "executor": [
+            "DIG_QUARRY"
+          ],
+          "risk": "high",
+          "examples": [
+            "여기 5x5로 파줘",
+            "얕은 채석장 만들어",
+            "이 구역 통째로 파"
+          ]
+        },
+        {
+          "id": "chop_tree",
+          "label": "벌목",
+          "slots": [
+            "tree_type",
+            "quantity"
+          ],
+          "executor": [
+            "CHOP_TREES"
+          ],
+          "risk": "low",
+          "examples": [
+            "나무 베어와",
+            "참나무 원목 모아",
+            "숲에서 통나무 챙겨",
+            "큰 나무부터 잘라"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gathering_resources",
+      "title_kr": "자원 수집/회수/전달",
+      "goal": "원목, 돌, 광물, 흙, 모래, 점토, 양털, 식량, 드랍 아이템 등 수집과 전달을 지원한다.",
+      "controller": "GatherController",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "gather_resource",
+          "label": "자원 수집",
+          "slots": [
+            "resource_type",
+            "quantity",
+            "location"
+          ],
+          "executor": [
+            "GATHER_RESOURCE"
+          ],
+          "risk": "low",
+          "examples": [
+            "나무 좀 모아와",
+            "모래 가져와",
+            "양털 모아",
+            "식량 구해와"
+          ]
+        },
+        {
+          "id": "pickup_drops",
+          "label": "떨어진 아이템 줍기",
+          "slots": [
+            "item_filter",
+            "location"
+          ],
+          "executor": [
+            "PICKUP_DROPS"
+          ],
+          "risk": "low",
+          "examples": [
+            "바닥 아이템 줍자",
+            "드랍된 거 다 챙겨",
+            "내 주변 아이템 모아"
+          ]
+        },
+        {
+          "id": "bring_to_player",
+          "label": "플레이어에게 전달",
+          "slots": [
+            "item_filter"
+          ],
+          "executor": [
+            "DELIVER_ITEMS_TO_PLAYER"
+          ],
+          "risk": "low",
+          "examples": [
+            "모은 거 나한테 줘",
+            "전부 넘겨",
+            "원목만 건네"
+          ]
+        },
+        {
+          "id": "stash_to_container",
+          "label": "상자에 보관",
+          "slots": [
+            "container_target",
+            "item_filter"
+          ],
+          "executor": [
+            "STORE_ITEMS_IN_CONTAINER"
+          ],
+          "risk": "low",
+          "examples": [
+            "이 상자에 넣어",
+            "광물은 여기 보관해",
+            "잡템은 배럴에 넣어"
+          ]
+        },
+        {
+          "id": "fetch_specific_item",
+          "label": "특정 아이템 회수",
+          "slots": [
+            "item_target",
+            "source_location"
+          ],
+          "executor": [
+            "FETCH_ITEM"
+          ],
+          "risk": "medium",
+          "examples": [
+            "상자에서 횃불 가져와",
+            "침대 하나 꺼내와",
+            "도끼 찾아와"
+          ]
+        },
+        {
+          "id": "resource_budget",
+          "label": "자원 예산/보존",
+          "slots": [
+            "item_filter",
+            "budget_rule"
+          ],
+          "executor": [
+            "SET_RESOURCE_BUDGET"
+          ],
+          "risk": "low",
+          "examples": [
+            "다이아는 쓰지 마",
+            "철은 16개 남겨",
+            "참나무 반 스택은 보존해"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "building_placing",
+      "title_kr": "건축/배치/설치/수리",
+      "goal": "집, 벽, 다리, 조명, 작업대, 저장고, 울타리, 바닥/지붕, 간단한 장식과 수리를 지원한다.",
+      "controller": "BuildController",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "build_structure",
+          "label": "구조물 건설",
+          "slots": [
+            "structure_type",
+            "material_preference",
+            "location",
+            "size"
+          ],
+          "executor": [
+            "BUILD_STRUCTURE"
+          ],
+          "risk": "medium",
+          "examples": [
+            "여기 집 지어",
+            "작은 창고 만들어",
+            "간단한 대피소 지어",
+            "이 자리에 오두막"
+          ]
+        },
+        {
+          "id": "place_utility",
+          "label": "유틸리티 블록 설치",
+          "slots": [
+            "block_target",
+            "location"
+          ],
+          "executor": [
+            "PLACE_UTILITY_BLOCK"
+          ],
+          "risk": "low",
+          "examples": [
+            "여기 상자 놔",
+            "화로 설치해",
+            "침대 놓아",
+            "작업대 깔아"
+          ]
+        },
+        {
+          "id": "light_area",
+          "label": "조명 배치",
+          "slots": [
+            "location",
+            "radius",
+            "light_source"
+          ],
+          "executor": [
+            "PLACE_LIGHTS"
+          ],
+          "risk": "low",
+          "examples": [
+            "횃불 설치해",
+            "집 주변 밝게 해",
+            "스폰 방지용으로 불 밝혀"
+          ]
+        },
+        {
+          "id": "bridge_gap",
+          "label": "다리/발판 만들기",
+          "slots": [
+            "start",
+            "end",
+            "material_preference"
+          ],
+          "executor": [
+            "BUILD_BRIDGE"
+          ],
+          "risk": "medium",
+          "examples": [
+            "여기 건너는 다리 놔",
+            "강 위로 다리 만들어",
+            "앞에 발판 깔아"
+          ]
+        },
+        {
+          "id": "wall_or_fence",
+          "label": "벽/울타리",
+          "slots": [
+            "location",
+            "shape",
+            "material_preference"
+          ],
+          "executor": [
+            "BUILD_WALL",
+            "BUILD_FENCE"
+          ],
+          "risk": "low",
+          "examples": [
+            "여기 울타리 쳐",
+            "농장 둘레막 만들어",
+            "적 못 오게 벽 세워"
+          ]
+        },
+        {
+          "id": "repair_damage",
+          "label": "수리/메우기",
+          "slots": [
+            "location",
+            "filter"
+          ],
+          "executor": [
+            "REPAIR_STRUCTURE",
+            "FILL_HOLES"
+          ],
+          "risk": "low",
+          "examples": [
+            "구멍 메워",
+            "터진 벽 수리해",
+            "바닥 다시 깔아",
+            "부서진 데 고쳐"
+          ]
+        },
+        {
+          "id": "replace_material",
+          "label": "재료 교체",
+          "slots": [
+            "from_material",
+            "to_material",
+            "location"
+          ],
+          "executor": [
+            "REPLACE_BLOCKS"
+          ],
+          "risk": "medium",
+          "examples": [
+            "흙 대신 돌로 바꿔",
+            "임시 블록 걷고 나무로 교체해"
+          ]
+        },
+        {
+          "id": "cancel_build",
+          "label": "건축 중지",
+          "slots": [],
+          "executor": [
+            "CANCEL_BUILD_QUEUE"
+          ],
+          "risk": "low",
+          "examples": [
+            "건설 멈춰",
+            "그만 짓자",
+            "빌드 취소"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inventory_storage",
+      "title_kr": "인벤토리/장비/보관",
+      "goal": "아이템 주고받기, 장비 착용, 도구 교체, 상자 입출고, 정렬, 드롭, 내구도 확인을 지원한다.",
+      "controller": "InventoryController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "give_item_to_player",
+          "label": "플레이어에게 주기",
+          "slots": [
+            "item_target",
+            "quantity"
+          ],
+          "executor": [
+            "GIVE_ITEMS_TO_PLAYER"
+          ],
+          "risk": "low",
+          "examples": [
+            "횃불 좀 줘",
+            "도끼 나한테 넘겨",
+            "모은 철 전부 줘"
+          ]
+        },
+        {
+          "id": "take_item_from_player",
+          "label": "플레이어에게서 받기",
+          "slots": [
+            "item_target",
+            "quantity"
+          ],
+          "executor": [
+            "TAKE_ITEMS_FROM_PLAYER"
+          ],
+          "risk": "low",
+          "examples": [
+            "이 곡괭이 받아",
+            "블록 받아서 써",
+            "내가 던진 거 챙겨"
+          ]
+        },
+        {
+          "id": "equip_item",
+          "label": "장비 착용/교체",
+          "slots": [
+            "item_target",
+            "slot"
+          ],
+          "executor": [
+            "EQUIP_ITEM",
+            "UNEQUIP_ITEM"
+          ],
+          "risk": "low",
+          "examples": [
+            "검 들어",
+            "방패 착용해",
+            "곡괭이로 바꿔",
+            "헬멧 써"
+          ]
+        },
+        {
+          "id": "store_items",
+          "label": "상자 보관",
+          "slots": [
+            "container_target",
+            "item_filter"
+          ],
+          "executor": [
+            "STORE_ITEMS_IN_CONTAINER"
+          ],
+          "risk": "low",
+          "examples": [
+            "광물은 이 상자에 넣어",
+            "음식은 배럴에 넣어",
+            "잡템 정리해"
+          ]
+        },
+        {
+          "id": "retrieve_items",
+          "label": "상자에서 꺼내기",
+          "slots": [
+            "container_target",
+            "item_target",
+            "quantity"
+          ],
+          "executor": [
+            "RETRIEVE_ITEMS_FROM_CONTAINER"
+          ],
+          "risk": "low",
+          "examples": [
+            "상자에서 화살 꺼내",
+            "철 8개 가져와",
+            "배럴에서 씨앗 꺼내"
+          ]
+        },
+        {
+          "id": "sort_inventory",
+          "label": "정렬/스택 정리",
+          "slots": [
+            "scope"
+          ],
+          "executor": [
+            "SORT_INVENTORY",
+            "STACK_ITEMS"
+          ],
+          "risk": "low",
+          "examples": [
+            "인벤 정리해",
+            "상자 좀 정렬해",
+            "같은 거끼리 묶어"
+          ]
+        },
+        {
+          "id": "drop_item",
+          "label": "아이템 버리기",
+          "slots": [
+            "item_target",
+            "quantity"
+          ],
+          "executor": [
+            "DROP_ITEMS"
+          ],
+          "risk": "medium",
+          "examples": [
+            "흙은 버려",
+            "잡초 다 버려",
+            "돌 반 스택만 떨궈"
+          ]
+        },
+        {
+          "id": "durability_report",
+          "label": "내구도 확인",
+          "slots": [
+            "item_filter"
+          ],
+          "executor": [
+            "REPORT_DURABILITY"
+          ],
+          "risk": "low",
+          "examples": [
+            "도구 상태 어때?",
+            "곡괭이 내구도 확인해",
+            "방어구 얼마나 남았어?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crafting_processing",
+      "title_kr": "제작/가공/작업대 계열",
+      "goal": "제작대, 화로, 훈연기, 용광로, 양조기, 마법부여대, 모루, 숫돌, 제련대, 석재 절단기, 직조기, 지도 제작대, 제작기까지 포함한다.",
+      "controller": "Crafting+Processing controllers",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "craft_recipe",
+          "label": "아이템 제작",
+          "slots": [
+            "recipe",
+            "quantity"
+          ],
+          "executor": [
+            "CRAFT_RECIPE"
+          ],
+          "risk": "low",
+          "examples": [
+            "횃불 만들어",
+            "상자 하나 제작해",
+            "빵 좀 만들어",
+            "곡괭이 만들어"
+          ]
+        },
+        {
+          "id": "smelt_or_cook",
+          "label": "화로 가공",
+          "slots": [
+            "recipe",
+            "quantity",
+            "station_type"
+          ],
+          "executor": [
+            "SMELT_ITEMS",
+            "COOK_ITEMS"
+          ],
+          "risk": "low",
+          "examples": [
+            "철 녹여",
+            "고기 구워",
+            "모래를 유리로",
+            "금 제련해"
+          ]
+        },
+        {
+          "id": "brew_potion",
+          "label": "양조",
+          "slots": [
+            "recipe",
+            "quantity"
+          ],
+          "executor": [
+            "BREW_POTIONS"
+          ],
+          "risk": "medium",
+          "examples": [
+            "회복 포션 만들어",
+            "화염 저항 양조해",
+            "물약 재료 넣어"
+          ]
+        },
+        {
+          "id": "enchant_item",
+          "label": "마법부여",
+          "slots": [
+            "item_target",
+            "enchant_goal"
+          ],
+          "executor": [
+            "ENCHANT_ITEM"
+          ],
+          "risk": "medium",
+          "examples": [
+            "곡괭이 인챈트해",
+            "가급적 효율 붙여",
+            "검에 날카로움 노려"
+          ]
+        },
+        {
+          "id": "repair_combine",
+          "label": "수리/결합",
+          "slots": [
+            "item_target",
+            "station_type"
+          ],
+          "executor": [
+            "REPAIR_OR_COMBINE_ITEM"
+          ],
+          "risk": "low",
+          "examples": [
+            "모루로 수리해",
+            "숫돌로 인챈트 지워",
+            "같은 곡괭이 합쳐"
+          ]
+        },
+        {
+          "id": "smith_upgrade",
+          "label": "제련대 업그레이드",
+          "slots": [
+            "item_target",
+            "upgrade_type"
+          ],
+          "executor": [
+            "SMITH_UPGRADE"
+          ],
+          "risk": "medium",
+          "examples": [
+            "네더라이트 업그레이드 해",
+            "갑옷에 장식 붙여"
+          ]
+        },
+        {
+          "id": "workstation_specific",
+          "label": "전용 작업대 사용",
+          "slots": [
+            "station_type",
+            "recipe"
+          ],
+          "executor": [
+            "USE_WORKSTATION"
+          ],
+          "risk": "low",
+          "examples": [
+            "석재 절단기로 계단 만들어",
+            "직조기로 배너 바꿔",
+            "지도 확대해",
+            "크래프터 설정해"
+          ]
+        },
+        {
+          "id": "report_missing_recipe_inputs",
+          "label": "부족 재료 보고",
+          "slots": [
+            "recipe"
+          ],
+          "executor": [
+            "REPORT_MISSING_REQUIREMENTS"
+          ],
+          "risk": "low",
+          "examples": [
+            "침대 만들 재료 부족한 거 알려줘",
+            "이 포션 재료 뭐 모자라?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "farming_crops",
+      "title_kr": "농사/작물/수확",
+      "goal": "호미질, 씨앗 심기, 성장 촉진, 익은 작물 수확, 재파종, 농장 정리, 사탕수수/대나무/켈프/네더 사마귀까지 포함한다.",
+      "controller": "FarmController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "till_soil",
+          "label": "밭 갈기",
+          "slots": [
+            "location",
+            "radius"
+          ],
+          "executor": [
+            "TILL_SOIL"
+          ],
+          "risk": "low",
+          "examples": [
+            "여기 밭 갈아",
+            "농장 자리 만들자",
+            "이 줄 전부 경작해"
+          ]
+        },
+        {
+          "id": "plant_crops",
+          "label": "씨앗/작물 심기",
+          "slots": [
+            "crop_type",
+            "location",
+            "quantity"
+          ],
+          "executor": [
+            "PLANT_CROPS"
+          ],
+          "risk": "low",
+          "examples": [
+            "밀 씨앗 심어",
+            "감자 심어",
+            "네더 사마귀 심어",
+            "대나무 라인 만들자"
+          ]
+        },
+        {
+          "id": "apply_bonemeal",
+          "label": "뼛가루 사용",
+          "slots": [
+            "crop_type",
+            "location"
+          ],
+          "executor": [
+            "APPLY_BONEMEAL"
+          ],
+          "risk": "low",
+          "examples": [
+            "여기 성장 촉진해",
+            "이 나무 키워",
+            "작물 빨리 키워"
+          ]
+        },
+        {
+          "id": "harvest_ripe",
+          "label": "익은 것만 수확",
+          "slots": [
+            "crop_type",
+            "location"
+          ],
+          "executor": [
+            "HARVEST_RIPE_CROPS"
+          ],
+          "risk": "low",
+          "examples": [
+            "익은 밀만 수확해",
+            "당근 다 캬",
+            "자란 사탕수수 잘라"
+          ]
+        },
+        {
+          "id": "replant_after_harvest",
+          "label": "수확 후 재파종",
+          "slots": [
+            "crop_type"
+          ],
+          "executor": [
+            "REPLANT_AFTER_HARVEST"
+          ],
+          "risk": "low",
+          "examples": [
+            "수확하고 다시 심어",
+            "농장 유지해",
+            "비면 바로 재파종해"
+          ]
+        },
+        {
+          "id": "collect_farm_drops",
+          "label": "농장 드랍 수거",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "PICKUP_DROPS"
+          ],
+          "risk": "low",
+          "examples": [
+            "밭 드랍 다 주워",
+            "농장 아이템 정리해"
+          ]
+        },
+        {
+          "id": "build_farm_plot",
+          "label": "간단 농장 건설",
+          "slots": [
+            "crop_type",
+            "size",
+            "location"
+          ],
+          "executor": [
+            "BUILD_FARM_PLOT"
+          ],
+          "risk": "medium",
+          "examples": [
+            "작은 밀밭 만들어",
+            "감자 농장 만들어",
+            "네더 사마귀 구역 짓자"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "animals_husbandry",
+      "title_kr": "동물/목축/사육",
+      "goal": "먹이 주기, 교배, 울타리 이동, 양털 깎기, 우유 짜기, 끈, 말/낙타/라마/늑대/고양이 계열 기본 상호작용을 지원한다.",
+      "controller": "AnimalController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "feed_animals",
+          "label": "먹이 주기",
+          "slots": [
+            "entity_filter",
+            "food_item"
+          ],
+          "executor": [
+            "FEED_ANIMALS"
+          ],
+          "risk": "low",
+          "examples": [
+            "양 먹여",
+            "소한테 밀 줘",
+            "말한테 건초 줘"
+          ]
+        },
+        {
+          "id": "breed_animals",
+          "label": "교배",
+          "slots": [
+            "entity_filter",
+            "quantity"
+          ],
+          "executor": [
+            "BREED_ANIMALS"
+          ],
+          "risk": "low",
+          "examples": [
+            "소 번식시켜",
+            "양 두 마리 교배해",
+            "닭 늘려"
+          ]
+        },
+        {
+          "id": "shear_sheep",
+          "label": "양털 깎기",
+          "slots": [
+            "entity_filter"
+          ],
+          "executor": [
+            "SHEAR_ENTITIES"
+          ],
+          "risk": "low",
+          "examples": [
+            "양털 깎아",
+            "양들 털 벗겨",
+            "색깔 양 먼저 깎아"
+          ]
+        },
+        {
+          "id": "milk_cow",
+          "label": "우유 짜기",
+          "slots": [
+            "entity_filter"
+          ],
+          "executor": [
+            "MILK_ENTITY"
+          ],
+          "risk": "low",
+          "examples": [
+            "소에서 우유 받아",
+            "버킷으로 우유 짜"
+          ]
+        },
+        {
+          "id": "leash_and_move",
+          "label": "묶고 이동",
+          "slots": [
+            "entity_filter",
+            "location"
+          ],
+          "executor": [
+            "LEASH_ENTITY",
+            "MOVE_ENTITY_TO_AREA"
+          ],
+          "risk": "low",
+          "examples": [
+            "양 여기로 끌고 와",
+            "말을 펜스로 데려와",
+            "소를 우리 안으로 옮겨"
+          ]
+        },
+        {
+          "id": "tame_or_mount",
+          "label": "길들이기/탑승",
+          "slots": [
+            "entity_filter"
+          ],
+          "executor": [
+            "TAME_ENTITY",
+            "MOUNT_ENTITY",
+            "DISMOUNT_ENTITY"
+          ],
+          "risk": "medium",
+          "examples": [
+            "말 길들여",
+            "낙타 타",
+            "내려"
+          ]
+        },
+        {
+          "id": "protect_livestock",
+          "label": "가축 보호",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "GUARD_AREA"
+          ],
+          "risk": "low",
+          "examples": [
+            "우리 동물들 지켜",
+            "축사 주변 경계해"
+          ]
+        },
+        {
+          "id": "bee_honey",
+          "label": "벌/꿀 관리",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "HARVEST_HONEY",
+            "HARVEST_HONEYCOMB"
+          ],
+          "risk": "medium",
+          "examples": [
+            "벌집에서 꿀 채취해",
+            "벌통 털지 말고 안전하게 꿀만 받아"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villagers_trade",
+      "title_kr": "마을/주민/거래",
+      "goal": "마을 찾기, 주민 거래, 좋은 거래 확인, 마을 보호, 작업대 연결을 지원한다.",
+      "controller": "TradeController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "find_village",
+          "label": "마을 찾기",
+          "slots": [
+            "search_radius"
+          ],
+          "executor": [
+            "SEARCH_FOR_POI"
+          ],
+          "risk": "medium",
+          "examples": [
+            "근처 마을 찾아",
+            "주민 있는 곳 없나 봐",
+            "마을 방향 확인해"
+          ]
+        },
+        {
+          "id": "open_trade",
+          "label": "거래 열기",
+          "slots": [
+            "villager_filter"
+          ],
+          "executor": [
+            "OPEN_VILLAGER_TRADE"
+          ],
+          "risk": "low",
+          "examples": [
+            "저 주민이랑 거래해",
+            "사서 거래 열어",
+            "농부랑 교환하자"
+          ]
+        },
+        {
+          "id": "best_trade_report",
+          "label": "좋은 거래 보고",
+          "slots": [
+            "villager_filter"
+          ],
+          "executor": [
+            "REPORT_BEST_TRADES"
+          ],
+          "risk": "low",
+          "examples": [
+            "가장 좋은 거래 뭐야?",
+            "에메랄드 이득 나는 거래 찾아"
+          ]
+        },
+        {
+          "id": "perform_trade",
+          "label": "실제 거래",
+          "slots": [
+            "trade_target",
+            "quantity"
+          ],
+          "executor": [
+            "EXECUTE_TRADE"
+          ],
+          "risk": "medium",
+          "examples": [
+            "빵 팔고 에메랄드 받아",
+            "종이로 거래해",
+            "책장 교환해"
+          ]
+        },
+        {
+          "id": "protect_village",
+          "label": "마을 보호",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "GUARD_AREA",
+            "ATTACK_HOSTILES_IN_AREA"
+          ],
+          "risk": "medium",
+          "examples": [
+            "마을 지켜",
+            "주민 공격하는 적 막아",
+            "골렘 건드리지 마"
+          ]
+        },
+        {
+          "id": "assign_workstation",
+          "label": "작업대 연결",
+          "slots": [
+            "station_type",
+            "villager_filter"
+          ],
+          "executor": [
+            "PLACE_UTILITY_BLOCK",
+            "ASSIGN_WORKSTATION"
+          ],
+          "risk": "medium",
+          "examples": [
+            "이 주민한테 제련대 붙여",
+            "사서 만들 작업대 놔"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exploration_navigation",
+      "title_kr": "탐험/길찾기/웨이포인트",
+      "goal": "앞 정찰, 동굴/숲/물/구조물/기지 탐색, 귀환, 좌표 기억, 반경 탐색을 지원한다.",
+      "controller": "ExploreController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "scout_ahead",
+          "label": "앞 정찰",
+          "slots": [
+            "direction",
+            "distance"
+          ],
+          "executor": [
+            "SCOUT_AHEAD"
+          ],
+          "risk": "medium",
+          "examples": [
+            "앞 좀 보고 와",
+            "저 능선 넘어 뭐 있는지 봐",
+            "조금만 정찰해"
+          ]
+        },
+        {
+          "id": "search_for_resource_area",
+          "label": "자원/지형 찾기",
+          "slots": [
+            "search_target",
+            "search_radius"
+          ],
+          "executor": [
+            "SEARCH_FOR_POI"
+          ],
+          "risk": "medium",
+          "examples": [
+            "숲 찾아",
+            "물 있는 곳 찾아",
+            "동굴 입구 보이면 알려",
+            "사막 방향 확인해"
+          ]
+        },
+        {
+          "id": "set_home",
+          "label": "기지 지정",
+          "slots": [
+            "location",
+            "label"
+          ],
+          "executor": [
+            "SET_HOME_POI",
+            "MEMORIZE_POI"
+          ],
+          "risk": "low",
+          "examples": [
+            "여길 집으로 정해",
+            "베이스 저장해",
+            "여기가 본진이야 기억해"
+          ]
+        },
+        {
+          "id": "return_home",
+          "label": "기지 복귀",
+          "slots": [
+            "label"
+          ],
+          "executor": [
+            "RETURN_TO_POI"
+          ],
+          "risk": "medium",
+          "examples": [
+            "집으로 돌아가",
+            "본진 복귀",
+            "아까 저장한 포탈로 가"
+          ]
+        },
+        {
+          "id": "escort_back",
+          "label": "플레이어 귀환 유도",
+          "slots": [
+            "destination"
+          ],
+          "executor": [
+            "LEAD_TO_TARGET",
+            "REGROUP_WITH_PLAYER"
+          ],
+          "risk": "medium",
+          "examples": [
+            "집까지 안내해",
+            "길 잃었어 돌아가자",
+            "포탈로 데려가"
+          ]
+        },
+        {
+          "id": "mark_waypoint",
+          "label": "길목/위치 기억",
+          "slots": [
+            "location",
+            "label"
+          ],
+          "executor": [
+            "MEMORIZE_POI"
+          ],
+          "risk": "low",
+          "examples": [
+            "여길 광산 입구로 기억해",
+            "이 좌표 저장해",
+            "이 상자를 보급소로 저장"
+          ]
+        },
+        {
+          "id": "map_local_area",
+          "label": "주변 개요 파악",
+          "slots": [
+            "radius"
+          ],
+          "executor": [
+            "SCAN_AREA",
+            "SEARCH_FOR_POI"
+          ],
+          "risk": "low",
+          "examples": [
+            "주변 지형 개요 말해줘",
+            "근처 뭐가 있는지 정리해",
+            "가까운 위험 요소 알려줘"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "transport_riding",
+      "title_kr": "이동 수단/탑승",
+      "goal": "보트, 광차, 말/낙타 탑승, 탑승 보조, 내리기, 수로/레일 접근을 지원한다.",
+      "controller": "TransportController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "board_boat",
+          "label": "보트 탑승",
+          "slots": [
+            "boat_target"
+          ],
+          "executor": [
+            "BOARD_BOAT"
+          ],
+          "risk": "low",
+          "examples": [
+            "보트 타",
+            "배에 올라",
+            "이 배 타고 따라와"
+          ]
+        },
+        {
+          "id": "board_minecart",
+          "label": "광차 탑승",
+          "slots": [
+            "cart_target"
+          ],
+          "executor": [
+            "BOARD_MINECART"
+          ],
+          "risk": "low",
+          "examples": [
+            "광차 타",
+            "레일 타고 가"
+          ]
+        },
+        {
+          "id": "mount_ridable",
+          "label": "탈것 탑승",
+          "slots": [
+            "entity_filter"
+          ],
+          "executor": [
+            "MOUNT_ENTITY"
+          ],
+          "risk": "low",
+          "examples": [
+            "말 타",
+            "낙타 타",
+            "라마는 타지 마"
+          ]
+        },
+        {
+          "id": "dismount",
+          "label": "하차",
+          "slots": [],
+          "executor": [
+            "DISMOUNT_ENTITY"
+          ],
+          "risk": "low",
+          "examples": [
+            "내려",
+            "하차해",
+            "말에서 내려"
+          ]
+        },
+        {
+          "id": "lead_mount",
+          "label": "탈것 끌고 오기",
+          "slots": [
+            "entity_filter",
+            "location"
+          ],
+          "executor": [
+            "LEASH_ENTITY",
+            "MOVE_ENTITY_TO_AREA"
+          ],
+          "risk": "low",
+          "examples": [
+            "말 여기 데려와",
+            "보트 끌고 와"
+          ]
+        },
+        {
+          "id": "transport_assist",
+          "label": "이동 보조 구조물",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "BUILD_BRIDGE",
+            "PLACE_BOAT",
+            "PLACE_MINECART"
+          ],
+          "risk": "medium",
+          "examples": [
+            "강 건널 보트 놔",
+            "레일 위에 광차 올려",
+            "건너기 쉽게 해"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sleep_time_weather",
+      "title_kr": "수면/시간/날씨 대응",
+      "goal": "잠자기, 스폰 설정, 낮까지 대기, 비/밤/팬텀 대응, 임시 대피소를 지원한다.",
+      "controller": "SleepShelterController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "sleep_now",
+          "label": "잠자기",
+          "slots": [
+            "bed_target"
+          ],
+          "executor": [
+            "SLEEP_IN_BED"
+          ],
+          "risk": "low",
+          "examples": [
+            "자자",
+            "침대에서 자",
+            "밤 넘기자"
+          ]
+        },
+        {
+          "id": "set_spawn",
+          "label": "스폰 설정",
+          "slots": [
+            "bed_target"
+          ],
+          "executor": [
+            "SET_RESPAWN_POINT"
+          ],
+          "risk": "low",
+          "examples": [
+            "이 침대로 스폰 잡아",
+            "여기 부활 지점 설정"
+          ]
+        },
+        {
+          "id": "wait_until_day",
+          "label": "낮까지 버티기",
+          "slots": [],
+          "executor": [
+            "SEEK_SHELTER",
+            "WAIT_UNTIL_DAY"
+          ],
+          "risk": "low",
+          "examples": [
+            "아침까지 버티자",
+            "낮 될 때까지 숨어",
+            "해 뜰 때까지 대기"
+          ]
+        },
+        {
+          "id": "seek_shelter",
+          "label": "비/밤 대피",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "SEEK_SHELTER"
+          ],
+          "risk": "low",
+          "examples": [
+            "비 피하자",
+            "임시 대피소 들어가",
+            "밤이니까 안전한 곳으로"
+          ]
+        },
+        {
+          "id": "phantom_prevention",
+          "label": "팬텀 대비",
+          "slots": [],
+          "executor": [
+            "REPORT_WORLD_TIME",
+            "SEEK_SHELTER",
+            "SLEEP_IN_BED"
+          ],
+          "risk": "low",
+          "examples": [
+            "팬텀 오기 전에 자자",
+            "오래 안 잤는지 확인해"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fluids_fire_hazards",
+      "title_kr": "물/용암/불/위험물 처리",
+      "goal": "양동이 채우기/비우기, 화재 진압, 불 붙이기, 용암/물 차단, 위험 회피를 지원한다.",
+      "controller": "HazardUtilityController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "fill_bucket",
+          "label": "양동이 채우기",
+          "slots": [
+            "fluid_type",
+            "location"
+          ],
+          "executor": [
+            "FILL_BUCKET"
+          ],
+          "risk": "low",
+          "examples": [
+            "물 떠와",
+            "용암 담아",
+            "버킷 채워"
+          ]
+        },
+        {
+          "id": "empty_bucket",
+          "label": "양동이 비우기",
+          "slots": [
+            "fluid_type",
+            "location"
+          ],
+          "executor": [
+            "EMPTY_BUCKET"
+          ],
+          "risk": "medium",
+          "examples": [
+            "여기 물 뿌려",
+            "용암 여기 놔",
+            "버킷 비워"
+          ]
+        },
+        {
+          "id": "extinguish_fire",
+          "label": "불 끄기",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "EXTINGUISH_FIRE"
+          ],
+          "risk": "low",
+          "examples": [
+            "불 꺼",
+            "화재 진압해",
+            "저 불길 없애"
+          ]
+        },
+        {
+          "id": "ignite_fire",
+          "label": "불 붙이기",
+          "slots": [
+            "location",
+            "target_type"
+          ],
+          "executor": [
+            "IGNITE_BLOCK_OR_PORTAL"
+          ],
+          "risk": "medium",
+          "examples": [
+            "캠프파이어 켜",
+            "포탈 점화해",
+            "불 붙여"
+          ]
+        },
+        {
+          "id": "block_fluid",
+          "label": "물/용암 막기",
+          "slots": [
+            "location",
+            "material_preference"
+          ],
+          "executor": [
+            "BLOCK_FLUID_FLOW"
+          ],
+          "risk": "medium",
+          "examples": [
+            "용암 막아",
+            "물 새는 거 틀어막아",
+            "흐름 차단해"
+          ]
+        },
+        {
+          "id": "make_safe_path",
+          "label": "안전 통로 만들기",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "MAKE_SAFE_PATH"
+          ],
+          "risk": "medium",
+          "examples": [
+            "여기 안전하게 건너게 해",
+            "용암 옆 길 정리해",
+            "낙사 방지해"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "redstone_utility",
+      "title_kr": "레드스톤/토글/유틸리티 블록",
+      "goal": "문/덫문/울타리문, 버튼/레버, 종, 주크박스, 표지판, 강의대, 차원 리스폰 앵커, 비콘 등의 상호작용을 일반화한다.",
+      "controller": "UtilityBlockController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "toggle_block",
+          "label": "열기/닫기/토글",
+          "slots": [
+            "block_target",
+            "location"
+          ],
+          "executor": [
+            "TOGGLE_BLOCK"
+          ],
+          "risk": "low",
+          "examples": [
+            "문 열어",
+            "문 닫아",
+            "레버 내려",
+            "버튼 눌러",
+            "덫문 닫아"
+          ]
+        },
+        {
+          "id": "ring_bell",
+          "label": "종/신호",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "USE_BLOCK"
+          ],
+          "risk": "low",
+          "examples": [
+            "종 쳐",
+            "벨 울려"
+          ]
+        },
+        {
+          "id": "sign_text",
+          "label": "표지판/글쓰기",
+          "slots": [
+            "location",
+            "text"
+          ],
+          "executor": [
+            "WRITE_SIGN",
+            "READ_SIGN"
+          ],
+          "risk": "low",
+          "examples": [
+            "표지판에 집이라고 써",
+            "저 표지판 읽어",
+            "경고문 달아"
+          ]
+        },
+        {
+          "id": "lectern_or_bookshelf",
+          "label": "강의대/책장 상호작용",
+          "slots": [
+            "location",
+            "book_action"
+          ],
+          "executor": [
+            "USE_BLOCK",
+            "INSERT_ITEM",
+            "EXTRACT_ITEM"
+          ],
+          "risk": "low",
+          "examples": [
+            "책 꽂아",
+            "저 책 꺼내",
+            "강의대 책 넘겨"
+          ]
+        },
+        {
+          "id": "jukebox",
+          "label": "주크박스",
+          "slots": [
+            "record_item"
+          ],
+          "executor": [
+            "USE_BLOCK",
+            "INSERT_ITEM",
+            "EXTRACT_ITEM"
+          ],
+          "risk": "low",
+          "examples": [
+            "음악 틀어",
+            "레코드 넣어",
+            "주크박스 멈춰"
+          ]
+        },
+        {
+          "id": "respawn_anchor_beacon",
+          "label": "특수 유틸리티",
+          "slots": [
+            "location",
+            "item_target"
+          ],
+          "executor": [
+            "USE_BLOCK",
+            "INSERT_ITEM"
+          ],
+          "risk": "medium",
+          "examples": [
+            "리스폰 앵커 충전해",
+            "비콘 설정 열어"
+          ]
+        },
+        {
+          "id": "simple_redstone_place",
+          "label": "간단 레드스톤 배치",
+          "slots": [
+            "block_target",
+            "location"
+          ],
+          "executor": [
+            "PLACE_REDSTONE_COMPONENT"
+          ],
+          "risk": "medium",
+          "examples": [
+            "레드스톤 가루 깔아",
+            "리피터 놓아",
+            "관측기 여기 설치"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dimension_portal",
+      "title_kr": "차원/포탈",
+      "goal": "네더 포탈 건설·점화·통과, 포탈 위치 기억, 엔드 준비, 무리한 차원 이동 방지 정책을 포함한다.",
+      "controller": "PortalController",
+      "status_in_bundle": "missing",
+      "subactions": [
+        {
+          "id": "build_nether_portal",
+          "label": "네더 포탈 만들기",
+          "slots": [
+            "location",
+            "material_preference"
+          ],
+          "executor": [
+            "BUILD_NETHER_PORTAL"
+          ],
+          "risk": "high",
+          "examples": [
+            "여기 네더 포탈 만들어",
+            "포탈 틀 세워",
+            "흑요석으로 포탈 짓자"
+          ]
+        },
+        {
+          "id": "light_portal",
+          "label": "포탈 점화",
+          "slots": [
+            "location"
+          ],
+          "executor": [
+            "IGNITE_BLOCK_OR_PORTAL"
+          ],
+          "risk": "medium",
+          "examples": [
+            "포탈 켜",
+            "점화해",
+            "불 붙여서 열어"
+          ]
+        },
+        {
+          "id": "enter_portal",
+          "label": "포탈 진입",
+          "slots": [
+            "portal_type"
+          ],
+          "executor": [
+            "ENTER_PORTAL"
+          ],
+          "risk": "high",
+          "examples": [
+            "네더 들어가",
+            "포탈 타",
+            "반대편으로 넘어가"
+          ]
+        },
+        {
+          "id": "return_dimension",
+          "label": "원래 차원 복귀",
+          "slots": [
+            "portal_type"
+          ],
+          "executor": [
+            "RETURN_VIA_PORTAL"
+          ],
+          "risk": "high",
+          "examples": [
+            "오버월드로 돌아와",
+            "다시 집 차원으로 와"
+          ]
+        },
+        {
+          "id": "prepare_for_dimension",
+          "label": "차원 준비",
+          "slots": [
+            "portal_type"
+          ],
+          "executor": [
+            "REPORT_MISSING_REQUIREMENTS",
+            "PREPARE_LOADOUT"
+          ],
+          "risk": "medium",
+          "examples": [
+            "네더 갈 준비 해",
+            "엔드 가기 전에 필요한 거 말해"
+          ]
+        },
+        {
+          "id": "remember_portal",
+          "label": "포탈 위치 기억",
+          "slots": [
+            "location",
+            "label"
+          ],
+          "executor": [
+            "MEMORIZE_POI"
+          ],
+          "risk": "low",
+          "examples": [
+            "이 포탈 기억해",
+            "집 포탈로 저장"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "memory_learning_policy",
+      "title_kr": "기억/학습/정책/행동 성향",
+      "goal": "무엇을 기억할지, 무엇을 잊을지, 어떤 행동을 허용/금지할지, 말투/자율성/공격성을 조절한다.",
+      "controller": "Memory/Policy layer",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "remember_fact",
+          "label": "사실/규칙 기억",
+          "slots": [
+            "memory_text"
+          ],
+          "executor": [
+            "MEMORIZE_RULE"
+          ],
+          "risk": "low",
+          "examples": [
+            "다이아는 절대 쓰지 마 기억해",
+            "이 상자는 내 개인 상자야 기억해",
+            "여기가 집이다"
+          ]
+        },
+        {
+          "id": "forget_fact",
+          "label": "기억 삭제",
+          "slots": [
+            "memory_text"
+          ],
+          "executor": [
+            "FORGET_RULE_OR_POI"
+          ],
+          "risk": "low",
+          "examples": [
+            "방금 규칙 잊어",
+            "그 집 좌표는 지워",
+            "아까 저장한 거 삭제해"
+          ]
+        },
+        {
+          "id": "teach_mode_toggle",
+          "label": "가르침 모드",
+          "slots": [
+            "enabled"
+          ],
+          "executor": [
+            "SET_TEACH_MODE"
+          ],
+          "risk": "low",
+          "examples": [
+            "가르침 모드 켜",
+            "내가 보여주는 대로 배워",
+            "티치 모드 꺼"
+          ]
+        },
+        {
+          "id": "learning_mode_toggle",
+          "label": "학습 모드",
+          "slots": [
+            "enabled"
+          ],
+          "executor": [
+            "SET_LEARNING_MODE"
+          ],
+          "risk": "low",
+          "examples": [
+            "스스로 배워",
+            "학습 모드 켜",
+            "관찰만 하고 배우지 마"
+          ]
+        },
+        {
+          "id": "talkativeness",
+          "label": "말수 조절",
+          "slots": [
+            "level"
+          ],
+          "executor": [
+            "ADJUST_TALKATIVENESS"
+          ],
+          "risk": "low",
+          "examples": [
+            "말 좀 줄여",
+            "더 자주 말해",
+            "필요할 때만 말해"
+          ]
+        },
+        {
+          "id": "autonomy",
+          "label": "자율성 조절",
+          "slots": [
+            "level"
+          ],
+          "executor": [
+            "ADJUST_AUTONOMY"
+          ],
+          "risk": "low",
+          "examples": [
+            "알아서 좀 해",
+            "항상 물어보고 해",
+            "내가 시킬 때만 움직여"
+          ]
+        },
+        {
+          "id": "ask_before_building",
+          "label": "사전 확인 정책",
+          "slots": [
+            "enabled"
+          ],
+          "executor": [
+            "SET_ASK_BEFORE_BUILDING"
+          ],
+          "risk": "low",
+          "examples": [
+            "짓기 전에 꼭 물어봐",
+            "이제 건축은 물어보지 말고 해"
+          ]
+        },
+        {
+          "id": "combat_policy",
+          "label": "전투 정책",
+          "slots": [
+            "policy_rule"
+          ],
+          "executor": [
+            "SET_POLICY"
+          ],
+          "risk": "low",
+          "examples": [
+            "크리퍼는 가까이 가지 마",
+            "내가 맞을 때만 싸워",
+            "주민 근처에선 공격하지 마"
+          ]
+        },
+        {
+          "id": "resource_policy",
+          "label": "자원 사용 금지/허용",
+          "slots": [
+            "policy_rule"
+          ],
+          "executor": [
+            "SET_RESOURCE_BUDGET",
+            "SET_POLICY"
+          ],
+          "risk": "low",
+          "examples": [
+            "TNT는 쓰지 마",
+            "용암 사용 금지",
+            "다이아 도구는 비상시에만 써"
+          ]
+        },
+        {
+          "id": "role_assignment",
+          "label": "역할 부여",
+          "slots": [
+            "role_name"
+          ],
+          "executor": [
+            "SET_ROLE_PROFILE"
+          ],
+          "risk": "low",
+          "examples": [
+            "이제 넌 광부 역할이야",
+            "오늘은 건축 도우미 해",
+            "농장 담당 맡아"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "system_voice_task_control",
+      "title_kr": "음성/작업 큐/시스템 제어",
+      "goal": "작업 취소·일시정지·재개, 현재 큐 확인, 음성/자막 정책, 진단 보고를 지원한다.",
+      "controller": "Task+Voice system",
+      "status_in_bundle": "partial",
+      "subactions": [
+        {
+          "id": "show_task_queue",
+          "label": "현재 작업 보기",
+          "slots": [],
+          "executor": [
+            "REPORT_TASK_QUEUE"
+          ],
+          "risk": "low",
+          "examples": [
+            "지금 할 일 목록 보여줘",
+            "작업 큐 뭐 남았어?",
+            "현재 단계 말해"
+          ]
+        },
+        {
+          "id": "cancel_task",
+          "label": "작업 취소",
+          "slots": [
+            "task_scope"
+          ],
+          "executor": [
+            "CANCEL_TASK"
+          ],
+          "risk": "low",
+          "examples": [
+            "지금 작업 취소",
+            "그만해",
+            "방금 명령 취소",
+            "건설 멈추고 원복은 하지 마"
+          ]
+        },
+        {
+          "id": "pause_resume",
+          "label": "일시정지/재개",
+          "slots": [
+            "enabled"
+          ],
+          "executor": [
+            "PAUSE_TASK",
+            "RESUME_TASK"
+          ],
+          "risk": "low",
+          "examples": [
+            "잠깐 멈춰",
+            "이어서 해",
+            "일단 보류",
+            "다시 시작"
+          ]
+        },
+        {
+          "id": "voice_policy",
+          "label": "음성/자막 정책",
+          "slots": [
+            "voice_rule"
+          ],
+          "executor": [
+            "SET_VOICE_POLICY",
+            "SET_SUBTITLE_POLICY"
+          ],
+          "risk": "low",
+          "examples": [
+            "음성만 써",
+            "채팅도 같이 보여줘",
+            "말은 하지 말고 자막만"
+          ]
+        },
+        {
+          "id": "diagnostics",
+          "label": "진단/로그",
+          "slots": [
+            "detail_level"
+          ],
+          "executor": [
+            "REPORT_DIAGNOSTICS"
+          ],
+          "risk": "low",
+          "examples": [
+            "지금 왜 못 하고 있는지 말해",
+            "막힌 이유 설명해",
+            "경로 못 찾는 거야?"
+          ]
+        },
+        {
+          "id": "despawn_or_standby",
+          "label": "대기 상태",
+          "slots": [
+            "mode"
+          ],
+          "executor": [
+            "ENTER_STANDBY_MODE"
+          ],
+          "risk": "low",
+          "examples": [
+            "조용히 대기해",
+            "호출할 때까지 쉬어",
+            "스탠바이"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5842 @@
+[
+  {
+    "utterance": "안녕",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "greet",
+    "expected_slots": [
+      "address_style"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "동료야",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "greet",
+    "expected_slots": [
+      "address_style"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "거기 있지?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "greet",
+    "expected_slots": [
+      "address_style"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "헤이",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "greet",
+    "expected_slots": [
+      "address_style"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "잘 잤어?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "greet",
+    "expected_slots": [
+      "address_style"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지금 기분 어때?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "smalltalk",
+    "expected_slots": [
+      "topic"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "오늘은 뭐 하고 싶어?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "smalltalk",
+    "expected_slots": [
+      "topic"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기 예쁘지?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "smalltalk",
+    "expected_slots": [
+      "topic"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "무서워?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "smalltalk",
+    "expected_slots": [
+      "topic"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "배고파 보여?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "smalltalk",
+    "expected_slots": [
+      "topic"
+    ],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "너 지금 뭐 할 수 있어?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "ask_identity",
+    "expected_slots": [
+      "question_type"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "넌 누구야?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "ask_identity",
+    "expected_slots": [
+      "question_type"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지금 맡은 일 뭐야?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "ask_identity",
+    "expected_slots": [
+      "question_type"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내 옆에서 뭘 보고 있어?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "ask_identity",
+    "expected_slots": [
+      "question_type"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "너 역할이 뭐야?",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "ask_identity",
+    "expected_slots": [
+      "question_type"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "고마워",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "gratitude",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "잘했어",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "gratitude",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "최고다",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "gratitude",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "덕분에 살았다",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "gratitude",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "미안",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "apology_repair",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "아까 화내서 미안",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "apology_repair",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내가 잘못 말했어",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "apology_repair",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "방금 한 말 이해한 거 다시 말해봐",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "plan_explanation",
+    "expected_slots": [
+      "scope"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "계획을 짧게 말해줘",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "plan_explanation",
+    "expected_slots": [
+      "scope"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "한 줄로 요약해",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "plan_explanation",
+    "expected_slots": [
+      "scope"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "다시 설명해",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "plan_explanation",
+    "expected_slots": [
+      "scope"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "다시 말해줘",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "repeat_last",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "못 들었어",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "repeat_last",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "방금 말 반복해",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "repeat_last",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "천천히 다시",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "repeat_last",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CHAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "앞으로 한국어로만 말해",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "language_switch",
+    "expected_slots": [
+      "language"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "SET_LANGUAGE_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "영어로 대답해",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "language_switch",
+    "expected_slots": [
+      "language"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "SET_LANGUAGE_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내 말 따라 같은 언어로 말해",
+    "expected_intent_family": "conversation_social",
+    "expected_subaction": "language_switch",
+    "expected_slots": [
+      "language"
+    ],
+    "expected_executor_candidates": [
+      "CHAT",
+      "SET_LANGUAGE_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "따라와",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "follow_player",
+    "expected_slots": [
+      "distance_policy"
+    ],
+    "expected_executor_candidates": [
+      "FOLLOW_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내 옆에 있어",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "follow_player",
+    "expected_slots": [
+      "distance_policy"
+    ],
+    "expected_executor_candidates": [
+      "FOLLOW_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "너무 멀어지지 마",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "follow_player",
+    "expected_slots": [
+      "distance_policy"
+    ],
+    "expected_executor_candidates": [
+      "FOLLOW_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "계속 붙어다녀",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "follow_player",
+    "expected_slots": [
+      "distance_policy"
+    ],
+    "expected_executor_candidates": [
+      "FOLLOW_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기서 기다려",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "hold_position",
+    "expected_slots": [
+      "duration"
+    ],
+    "expected_executor_candidates": [
+      "WAIT",
+      "SET_HOLD_POSITION"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "멈춰",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "hold_position",
+    "expected_slots": [
+      "duration"
+    ],
+    "expected_executor_candidates": [
+      "WAIT",
+      "SET_HOLD_POSITION"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "거기 서 있어",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "hold_position",
+    "expected_slots": [
+      "duration"
+    ],
+    "expected_executor_candidates": [
+      "WAIT",
+      "SET_HOLD_POSITION"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "잠깐만 그 자리",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "hold_position",
+    "expected_slots": [
+      "duration"
+    ],
+    "expected_executor_candidates": [
+      "WAIT",
+      "SET_HOLD_POSITION"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기로 와",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "go_to_point",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "MOVE_TO_POS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "저기까지 가",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "go_to_point",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "MOVE_TO_POS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "문 앞에 서",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "go_to_point",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "MOVE_TO_POS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내가 보는 블록으로 가",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "go_to_point",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "MOVE_TO_POS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "좀 떨어져 있어",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "keep_distance",
+    "expected_slots": [
+      "distance_policy"
+    ],
+    "expected_executor_candidates": [
+      "SET_FOLLOW_DISTANCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "더 바짝 붙어",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "keep_distance",
+    "expected_slots": [
+      "distance_policy"
+    ],
+    "expected_executor_candidates": [
+      "SET_FOLLOW_DISTANCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "항상 반 블록 옆에 있어",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "keep_distance",
+    "expected_slots": [
+      "distance_policy"
+    ],
+    "expected_executor_candidates": [
+      "SET_FOLLOW_DISTANCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "세 칸 거리 유지해",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "keep_distance",
+    "expected_slots": [
+      "distance_policy"
+    ],
+    "expected_executor_candidates": [
+      "SET_FOLLOW_DISTANCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 상자 지켜",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "guard_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "입구를 지켜",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "guard_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "침대 근처 경계해",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "guard_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 주변 감시해",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "guard_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 한 바퀴 돌아봐",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "patrol_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "PATROL_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "집 주변 순찰해",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "patrol_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "PATROL_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "펜스 라인 따라 돌면서 봐",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "patrol_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "PATROL_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "다시 와",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "regroup_return",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "REGROUP_WITH_PLAYER",
+      "RETURN_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "당장 내 옆으로 복귀",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "regroup_return",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "REGROUP_WITH_PLAYER",
+      "RETURN_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "작업 멈추고 합류해",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "regroup_return",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "REGROUP_WITH_PLAYER",
+      "RETURN_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "돌아와",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "regroup_return",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "REGROUP_WITH_PLAYER",
+      "RETURN_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "앞장서",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "lead_way",
+    "expected_slots": [
+      "goal",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEAD_TO_TARGET"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "집으로 안내해",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "lead_way",
+    "expected_slots": [
+      "goal",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEAD_TO_TARGET"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "동굴 쪽으로 길 잡아",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "lead_way",
+    "expected_slots": [
+      "goal",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEAD_TO_TARGET"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "마을 쪽으로 먼저 가",
+    "expected_intent_family": "follow_positioning",
+    "expected_subaction": "lead_way",
+    "expected_slots": [
+      "goal",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEAD_TO_TARGET"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "상태 보고",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "status_report",
+    "expected_slots": [
+      "detail_level"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지금 뭐 하고 있어?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "status_report",
+    "expected_slots": [
+      "detail_level"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "현재 임무 알려줘",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "status_report",
+    "expected_slots": [
+      "detail_level"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "체력 괜찮아?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "status_report",
+    "expected_slots": [
+      "detail_level"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_STATUS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "뭐 들고 있어?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "inventory_report",
+    "expected_slots": [
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_INVENTORY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "인벤 보여줘",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "inventory_report",
+    "expected_slots": [
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_INVENTORY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "나무 몇 개 있어?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "inventory_report",
+    "expected_slots": [
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_INVENTORY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "도구 내구도 어때?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "inventory_report",
+    "expected_slots": [
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_INVENTORY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이거 뭐야?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "inspect_target",
+    "expected_slots": [
+      "raycast_target"
+    ],
+    "expected_executor_candidates": [
+      "INSPECT_LOOK_TARGET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내가 보는 블록 확인해",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "inspect_target",
+    "expected_slots": [
+      "raycast_target"
+    ],
+    "expected_executor_candidates": [
+      "INSPECT_LOOK_TARGET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "저 몹 뭐지?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "inspect_target",
+    "expected_slots": [
+      "raycast_target"
+    ],
+    "expected_executor_candidates": [
+      "INSPECT_LOOK_TARGET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "저기 있는 상자 봐",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "inspect_target",
+    "expected_slots": [
+      "raycast_target"
+    ],
+    "expected_executor_candidates": [
+      "INSPECT_LOOK_TARGET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "주변 좀 살펴봐",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "scan_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "SCAN_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "근처 위험한 거 있어?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "scan_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "SCAN_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 근방 구조물 보여?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "scan_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "SCAN_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "근처에 몹 있나 봐",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "scan_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "SCAN_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "양 몇 마리야?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "count_entities",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "COUNT_ENTITIES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "근처 적 몇 마리 있어?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "count_entities",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "COUNT_ENTITIES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "상자 몇 개 보이냐",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "count_entities",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "COUNT_ENTITIES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "나무 몇 그루 있지?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "count_entities",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "COUNT_ENTITIES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지금 밤이야?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "report_time_weather",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_WORLD_TIME",
+      "REPORT_WEATHER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "비 와?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "report_time_weather",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_WORLD_TIME",
+      "REPORT_WEATHER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "곧 해 질까?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "report_time_weather",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_WORLD_TIME",
+      "REPORT_WEATHER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "언제 자면 돼?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "report_time_weather",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_WORLD_TIME",
+      "REPORT_WEATHER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 집 지으려면 뭐 부족해?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "missing_requirements",
+    "expected_slots": [
+      "goal"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_MISSING_REQUIREMENTS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "침대 만들 재료 있어?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "missing_requirements",
+    "expected_slots": [
+      "goal"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_MISSING_REQUIREMENTS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지금 포탈 만들 수 있어?",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "missing_requirements",
+    "expected_slots": [
+      "goal"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_MISSING_REQUIREMENTS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기를 집으로 기억해",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "remember_poi_request",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 상자 위치 기억해",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "remember_poi_request",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "포탈 자리 저장해",
+    "expected_intent_family": "observation_reporting",
+    "expected_subaction": "remember_poi_request",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "저 좀비 공격해",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "attack_target",
+    "expected_slots": [
+      "entity_target"
+    ],
+    "expected_executor_candidates": [
+      "ATTACK_ENTITY"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "저 크리퍼부터 잡아",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "attack_target",
+    "expected_slots": [
+      "entity_target"
+    ],
+    "expected_executor_candidates": [
+      "ATTACK_ENTITY"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "거미 처리해",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "attack_target",
+    "expected_slots": [
+      "entity_target"
+    ],
+    "expected_executor_candidates": [
+      "ATTACK_ENTITY"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "저놈 죽여",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "attack_target",
+    "expected_slots": [
+      "entity_target"
+    ],
+    "expected_executor_candidates": [
+      "ATTACK_ENTITY"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "나 지켜",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "protect_player",
+    "expected_slots": [
+      "threat_policy"
+    ],
+    "expected_executor_candidates": [
+      "PROTECT_PLAYER"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "내 주변 적 처리해",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "protect_player",
+    "expected_slots": [
+      "threat_policy"
+    ],
+    "expected_executor_candidates": [
+      "PROTECT_PLAYER"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "맞기 전에 막아",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "protect_player",
+    "expected_slots": [
+      "threat_policy"
+    ],
+    "expected_executor_candidates": [
+      "PROTECT_PLAYER"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "앞에서 받아줘",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "protect_player",
+    "expected_slots": [
+      "threat_policy"
+    ],
+    "expected_executor_candidates": [
+      "PROTECT_PLAYER"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "집 주변 방어해",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "defend_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA",
+      "ATTACK_HOSTILES_IN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "농장 지켜",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "defend_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA",
+      "ATTACK_HOSTILES_IN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "침대 근처 적 나오면 막아",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "defend_area",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA",
+      "ATTACK_HOSTILES_IN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "크리퍼 먼저",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "target_priority",
+    "expected_slots": [
+      "priority_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_COMBAT_PRIORITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "원거리부터 처리해",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "target_priority",
+    "expected_slots": [
+      "priority_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_COMBAT_PRIORITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "마녀는 피하고 스켈레톤부터",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "target_priority",
+    "expected_slots": [
+      "priority_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_COMBAT_PRIORITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "아기 좀비 우선",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "target_priority",
+    "expected_slots": [
+      "priority_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_COMBAT_PRIORITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "공격 멈춰",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "stop_combat",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "STOP_COMBAT",
+      "DISENGAGE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "건드리지 마",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "stop_combat",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "STOP_COMBAT",
+      "DISENGAGE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "전투 끊어",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "stop_combat",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "STOP_COMBAT",
+      "DISENGAGE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "싸우지 마",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "stop_combat",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "STOP_COMBAT",
+      "DISENGAGE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "빠져",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "retreat",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "RETREAT_TO_OWNER",
+      "FALLBACK_TO_SAFE_POS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "뒤로 와",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "retreat",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "RETREAT_TO_OWNER",
+      "FALLBACK_TO_SAFE_POS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "후퇴해",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "retreat",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "RETREAT_TO_OWNER",
+      "FALLBACK_TO_SAFE_POS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "살아서 돌아와",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "retreat",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "RETREAT_TO_OWNER",
+      "FALLBACK_TO_SAFE_POS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "더 공격적으로",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "combat_style",
+    "expected_slots": [
+      "style"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_AGGRESSION",
+      "SET_COMBAT_STYLE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "보수적으로 싸워",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "combat_style",
+    "expected_slots": [
+      "style"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_AGGRESSION",
+      "SET_COMBAT_STYLE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "무리하지 마",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "combat_style",
+    "expected_slots": [
+      "style"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_AGGRESSION",
+      "SET_COMBAT_STYLE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "가까이 붙지 말고 견제해",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "combat_style",
+    "expected_slots": [
+      "style"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_AGGRESSION",
+      "SET_COMBAT_STYLE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "끝나면 드랍도 주워",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "loot_after_combat",
+    "expected_slots": [
+      "pickup_policy"
+    ],
+    "expected_executor_candidates": [
+      "PICKUP_DROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "전투 후 아이템 챙겨",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "loot_after_combat",
+    "expected_slots": [
+      "pickup_policy"
+    ],
+    "expected_executor_candidates": [
+      "PICKUP_DROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "경험치도 먹어",
+    "expected_intent_family": "protection_combat",
+    "expected_subaction": "loot_after_combat",
+    "expected_slots": [
+      "pickup_policy"
+    ],
+    "expected_executor_candidates": [
+      "PICKUP_DROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "석탄 캐와",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "mine_specific",
+    "expected_slots": [
+      "block_target",
+      "quantity",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BREAK_BLOCKS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "저 철광석 캐",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "mine_specific",
+    "expected_slots": [
+      "block_target",
+      "quantity",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BREAK_BLOCKS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "내가 보는 돌 부숴",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "mine_specific",
+    "expected_slots": [
+      "block_target",
+      "quantity",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BREAK_BLOCKS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "구리 보이면 캐",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "mine_specific",
+    "expected_slots": [
+      "block_target",
+      "quantity",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BREAK_BLOCKS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 파",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "dig_here",
+    "expected_slots": [
+      "location",
+      "shape"
+    ],
+    "expected_executor_candidates": [
+      "DIG_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "이 아래로 파",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "dig_here",
+    "expected_slots": [
+      "location",
+      "shape"
+    ],
+    "expected_executor_candidates": [
+      "DIG_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "이 칸만 파줘",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "dig_here",
+    "expected_slots": [
+      "location",
+      "shape"
+    ],
+    "expected_executor_candidates": [
+      "DIG_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "바닥 열어",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "dig_here",
+    "expected_slots": [
+      "location",
+      "shape"
+    ],
+    "expected_executor_candidates": [
+      "DIG_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 평평하게 만들어",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "flatten_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "height_rule"
+    ],
+    "expected_executor_candidates": [
+      "FLATTEN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "이 근처 땅 고르게 해",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "flatten_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "height_rule"
+    ],
+    "expected_executor_candidates": [
+      "FLATTEN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "집터 평탄화해",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "flatten_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "height_rule"
+    ],
+    "expected_executor_candidates": [
+      "FLATTEN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "이 주변 싹 치워",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "clear_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "CLEAR_AREA",
+      "DECONSTRUCT_STRUCTURE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "이 오두막 철거해",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "clear_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "CLEAR_AREA",
+      "DECONSTRUCT_STRUCTURE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "쓸모없는 블록 다 부숴",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "clear_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "CLEAR_AREA",
+      "DECONSTRUCT_STRUCTURE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "펜스만 제거해",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "clear_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "CLEAR_AREA",
+      "DECONSTRUCT_STRUCTURE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "앞으로 터널 뚫어",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "tunnel_forward",
+    "expected_slots": [
+      "direction",
+      "length",
+      "height",
+      "width"
+    ],
+    "expected_executor_candidates": [
+      "DIG_TUNNEL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "두 칸 높이로 파",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "tunnel_forward",
+    "expected_slots": [
+      "direction",
+      "length",
+      "height",
+      "width"
+    ],
+    "expected_executor_candidates": [
+      "DIG_TUNNEL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기서 북쪽으로 갱도 만들어",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "tunnel_forward",
+    "expected_slots": [
+      "direction",
+      "length",
+      "height",
+      "width"
+    ],
+    "expected_executor_candidates": [
+      "DIG_TUNNEL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "아래로 계단 파",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "stairs_down",
+    "expected_slots": [
+      "direction",
+      "depth"
+    ],
+    "expected_executor_candidates": [
+      "DIG_STAIRS_DOWN",
+      "DIG_STAIRS_UP"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "광산 내려가는 길 만들어",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "stairs_down",
+    "expected_slots": [
+      "direction",
+      "depth"
+    ],
+    "expected_executor_candidates": [
+      "DIG_STAIRS_DOWN",
+      "DIG_STAIRS_UP"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "지상까지 계단 내",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "stairs_down",
+    "expected_slots": [
+      "direction",
+      "depth"
+    ],
+    "expected_executor_candidates": [
+      "DIG_STAIRS_DOWN",
+      "DIG_STAIRS_UP"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 5x5로 파줘",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "quarry",
+    "expected_slots": [
+      "location",
+      "width",
+      "depth"
+    ],
+    "expected_executor_candidates": [
+      "DIG_QUARRY"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "얕은 채석장 만들어",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "quarry",
+    "expected_slots": [
+      "location",
+      "width",
+      "depth"
+    ],
+    "expected_executor_candidates": [
+      "DIG_QUARRY"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "이 구역 통째로 파",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "quarry",
+    "expected_slots": [
+      "location",
+      "width",
+      "depth"
+    ],
+    "expected_executor_candidates": [
+      "DIG_QUARRY"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "나무 베어와",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "chop_tree",
+    "expected_slots": [
+      "tree_type",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "CHOP_TREES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "참나무 원목 모아",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "chop_tree",
+    "expected_slots": [
+      "tree_type",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "CHOP_TREES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "숲에서 통나무 챙겨",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "chop_tree",
+    "expected_slots": [
+      "tree_type",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "CHOP_TREES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "큰 나무부터 잘라",
+    "expected_intent_family": "mining_digging",
+    "expected_subaction": "chop_tree",
+    "expected_slots": [
+      "tree_type",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "CHOP_TREES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "나무 좀 모아와",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "gather_resource",
+    "expected_slots": [
+      "resource_type",
+      "quantity",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GATHER_RESOURCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "모래 가져와",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "gather_resource",
+    "expected_slots": [
+      "resource_type",
+      "quantity",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GATHER_RESOURCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "양털 모아",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "gather_resource",
+    "expected_slots": [
+      "resource_type",
+      "quantity",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GATHER_RESOURCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "식량 구해와",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "gather_resource",
+    "expected_slots": [
+      "resource_type",
+      "quantity",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GATHER_RESOURCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "바닥 아이템 줍자",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "pickup_drops",
+    "expected_slots": [
+      "item_filter",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PICKUP_DROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "드랍된 거 다 챙겨",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "pickup_drops",
+    "expected_slots": [
+      "item_filter",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PICKUP_DROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내 주변 아이템 모아",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "pickup_drops",
+    "expected_slots": [
+      "item_filter",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PICKUP_DROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "모은 거 나한테 줘",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "bring_to_player",
+    "expected_slots": [
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "DELIVER_ITEMS_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "전부 넘겨",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "bring_to_player",
+    "expected_slots": [
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "DELIVER_ITEMS_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "원목만 건네",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "bring_to_player",
+    "expected_slots": [
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "DELIVER_ITEMS_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 상자에 넣어",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "stash_to_container",
+    "expected_slots": [
+      "container_target",
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "STORE_ITEMS_IN_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "광물은 여기 보관해",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "stash_to_container",
+    "expected_slots": [
+      "container_target",
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "STORE_ITEMS_IN_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "잡템은 배럴에 넣어",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "stash_to_container",
+    "expected_slots": [
+      "container_target",
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "STORE_ITEMS_IN_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "상자에서 횃불 가져와",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "fetch_specific_item",
+    "expected_slots": [
+      "item_target",
+      "source_location"
+    ],
+    "expected_executor_candidates": [
+      "FETCH_ITEM"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "침대 하나 꺼내와",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "fetch_specific_item",
+    "expected_slots": [
+      "item_target",
+      "source_location"
+    ],
+    "expected_executor_candidates": [
+      "FETCH_ITEM"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "도끼 찾아와",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "fetch_specific_item",
+    "expected_slots": [
+      "item_target",
+      "source_location"
+    ],
+    "expected_executor_candidates": [
+      "FETCH_ITEM"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "다이아는 쓰지 마",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "resource_budget",
+    "expected_slots": [
+      "item_filter",
+      "budget_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_RESOURCE_BUDGET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "철은 16개 남겨",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "resource_budget",
+    "expected_slots": [
+      "item_filter",
+      "budget_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_RESOURCE_BUDGET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "참나무 반 스택은 보존해",
+    "expected_intent_family": "gathering_resources",
+    "expected_subaction": "resource_budget",
+    "expected_slots": [
+      "item_filter",
+      "budget_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_RESOURCE_BUDGET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기 집 지어",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "build_structure",
+    "expected_slots": [
+      "structure_type",
+      "material_preference",
+      "location",
+      "size"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_STRUCTURE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "작은 창고 만들어",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "build_structure",
+    "expected_slots": [
+      "structure_type",
+      "material_preference",
+      "location",
+      "size"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_STRUCTURE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "간단한 대피소 지어",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "build_structure",
+    "expected_slots": [
+      "structure_type",
+      "material_preference",
+      "location",
+      "size"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_STRUCTURE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "이 자리에 오두막",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "build_structure",
+    "expected_slots": [
+      "structure_type",
+      "material_preference",
+      "location",
+      "size"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_STRUCTURE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 상자 놔",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "place_utility",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_UTILITY_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "화로 설치해",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "place_utility",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_UTILITY_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "침대 놓아",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "place_utility",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_UTILITY_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "작업대 깔아",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "place_utility",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_UTILITY_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "횃불 설치해",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "light_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "light_source"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_LIGHTS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "집 주변 밝게 해",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "light_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "light_source"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_LIGHTS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "스폰 방지용으로 불 밝혀",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "light_area",
+    "expected_slots": [
+      "location",
+      "radius",
+      "light_source"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_LIGHTS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기 건너는 다리 놔",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "bridge_gap",
+    "expected_slots": [
+      "start",
+      "end",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_BRIDGE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "강 위로 다리 만들어",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "bridge_gap",
+    "expected_slots": [
+      "start",
+      "end",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_BRIDGE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "앞에 발판 깔아",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "bridge_gap",
+    "expected_slots": [
+      "start",
+      "end",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_BRIDGE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 울타리 쳐",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "wall_or_fence",
+    "expected_slots": [
+      "location",
+      "shape",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_WALL",
+      "BUILD_FENCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "농장 둘레막 만들어",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "wall_or_fence",
+    "expected_slots": [
+      "location",
+      "shape",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_WALL",
+      "BUILD_FENCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "적 못 오게 벽 세워",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "wall_or_fence",
+    "expected_slots": [
+      "location",
+      "shape",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_WALL",
+      "BUILD_FENCE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "구멍 메워",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "repair_damage",
+    "expected_slots": [
+      "location",
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "REPAIR_STRUCTURE",
+      "FILL_HOLES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "터진 벽 수리해",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "repair_damage",
+    "expected_slots": [
+      "location",
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "REPAIR_STRUCTURE",
+      "FILL_HOLES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "바닥 다시 깔아",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "repair_damage",
+    "expected_slots": [
+      "location",
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "REPAIR_STRUCTURE",
+      "FILL_HOLES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "부서진 데 고쳐",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "repair_damage",
+    "expected_slots": [
+      "location",
+      "filter"
+    ],
+    "expected_executor_candidates": [
+      "REPAIR_STRUCTURE",
+      "FILL_HOLES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "흙 대신 돌로 바꿔",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "replace_material",
+    "expected_slots": [
+      "from_material",
+      "to_material",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "REPLACE_BLOCKS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "임시 블록 걷고 나무로 교체해",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "replace_material",
+    "expected_slots": [
+      "from_material",
+      "to_material",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "REPLACE_BLOCKS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "건설 멈춰",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "cancel_build",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CANCEL_BUILD_QUEUE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "그만 짓자",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "cancel_build",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CANCEL_BUILD_QUEUE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "빌드 취소",
+    "expected_intent_family": "building_placing",
+    "expected_subaction": "cancel_build",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "CANCEL_BUILD_QUEUE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "횃불 좀 줘",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "give_item_to_player",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "GIVE_ITEMS_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "도끼 나한테 넘겨",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "give_item_to_player",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "GIVE_ITEMS_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "모은 철 전부 줘",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "give_item_to_player",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "GIVE_ITEMS_TO_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 곡괭이 받아",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "take_item_from_player",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "TAKE_ITEMS_FROM_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "블록 받아서 써",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "take_item_from_player",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "TAKE_ITEMS_FROM_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내가 던진 거 챙겨",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "take_item_from_player",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "TAKE_ITEMS_FROM_PLAYER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "검 들어",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "equip_item",
+    "expected_slots": [
+      "item_target",
+      "slot"
+    ],
+    "expected_executor_candidates": [
+      "EQUIP_ITEM",
+      "UNEQUIP_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "방패 착용해",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "equip_item",
+    "expected_slots": [
+      "item_target",
+      "slot"
+    ],
+    "expected_executor_candidates": [
+      "EQUIP_ITEM",
+      "UNEQUIP_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "곡괭이로 바꿔",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "equip_item",
+    "expected_slots": [
+      "item_target",
+      "slot"
+    ],
+    "expected_executor_candidates": [
+      "EQUIP_ITEM",
+      "UNEQUIP_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "헬멧 써",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "equip_item",
+    "expected_slots": [
+      "item_target",
+      "slot"
+    ],
+    "expected_executor_candidates": [
+      "EQUIP_ITEM",
+      "UNEQUIP_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "광물은 이 상자에 넣어",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "store_items",
+    "expected_slots": [
+      "container_target",
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "STORE_ITEMS_IN_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "음식은 배럴에 넣어",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "store_items",
+    "expected_slots": [
+      "container_target",
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "STORE_ITEMS_IN_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "잡템 정리해",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "store_items",
+    "expected_slots": [
+      "container_target",
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "STORE_ITEMS_IN_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "상자에서 화살 꺼내",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "retrieve_items",
+    "expected_slots": [
+      "container_target",
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "RETRIEVE_ITEMS_FROM_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "철 8개 가져와",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "retrieve_items",
+    "expected_slots": [
+      "container_target",
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "RETRIEVE_ITEMS_FROM_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "배럴에서 씨앗 꺼내",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "retrieve_items",
+    "expected_slots": [
+      "container_target",
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "RETRIEVE_ITEMS_FROM_CONTAINER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "인벤 정리해",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "sort_inventory",
+    "expected_slots": [
+      "scope"
+    ],
+    "expected_executor_candidates": [
+      "SORT_INVENTORY",
+      "STACK_ITEMS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "상자 좀 정렬해",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "sort_inventory",
+    "expected_slots": [
+      "scope"
+    ],
+    "expected_executor_candidates": [
+      "SORT_INVENTORY",
+      "STACK_ITEMS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "같은 거끼리 묶어",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "sort_inventory",
+    "expected_slots": [
+      "scope"
+    ],
+    "expected_executor_candidates": [
+      "SORT_INVENTORY",
+      "STACK_ITEMS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "흙은 버려",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "drop_item",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "DROP_ITEMS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "잡초 다 버려",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "drop_item",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "DROP_ITEMS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "돌 반 스택만 떨궈",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "drop_item",
+    "expected_slots": [
+      "item_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "DROP_ITEMS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "도구 상태 어때?",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "durability_report",
+    "expected_slots": [
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_DURABILITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "곡괭이 내구도 확인해",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "durability_report",
+    "expected_slots": [
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_DURABILITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "방어구 얼마나 남았어?",
+    "expected_intent_family": "inventory_storage",
+    "expected_subaction": "durability_report",
+    "expected_slots": [
+      "item_filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_DURABILITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "횃불 만들어",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "craft_recipe",
+    "expected_slots": [
+      "recipe",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "CRAFT_RECIPE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "상자 하나 제작해",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "craft_recipe",
+    "expected_slots": [
+      "recipe",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "CRAFT_RECIPE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "빵 좀 만들어",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "craft_recipe",
+    "expected_slots": [
+      "recipe",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "CRAFT_RECIPE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "곡괭이 만들어",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "craft_recipe",
+    "expected_slots": [
+      "recipe",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "CRAFT_RECIPE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "철 녹여",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "smelt_or_cook",
+    "expected_slots": [
+      "recipe",
+      "quantity",
+      "station_type"
+    ],
+    "expected_executor_candidates": [
+      "SMELT_ITEMS",
+      "COOK_ITEMS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "고기 구워",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "smelt_or_cook",
+    "expected_slots": [
+      "recipe",
+      "quantity",
+      "station_type"
+    ],
+    "expected_executor_candidates": [
+      "SMELT_ITEMS",
+      "COOK_ITEMS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "모래를 유리로",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "smelt_or_cook",
+    "expected_slots": [
+      "recipe",
+      "quantity",
+      "station_type"
+    ],
+    "expected_executor_candidates": [
+      "SMELT_ITEMS",
+      "COOK_ITEMS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "금 제련해",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "smelt_or_cook",
+    "expected_slots": [
+      "recipe",
+      "quantity",
+      "station_type"
+    ],
+    "expected_executor_candidates": [
+      "SMELT_ITEMS",
+      "COOK_ITEMS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "회복 포션 만들어",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "brew_potion",
+    "expected_slots": [
+      "recipe",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "BREW_POTIONS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "화염 저항 양조해",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "brew_potion",
+    "expected_slots": [
+      "recipe",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "BREW_POTIONS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "물약 재료 넣어",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "brew_potion",
+    "expected_slots": [
+      "recipe",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "BREW_POTIONS"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "곡괭이 인챈트해",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "enchant_item",
+    "expected_slots": [
+      "item_target",
+      "enchant_goal"
+    ],
+    "expected_executor_candidates": [
+      "ENCHANT_ITEM"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "가급적 효율 붙여",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "enchant_item",
+    "expected_slots": [
+      "item_target",
+      "enchant_goal"
+    ],
+    "expected_executor_candidates": [
+      "ENCHANT_ITEM"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "검에 날카로움 노려",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "enchant_item",
+    "expected_slots": [
+      "item_target",
+      "enchant_goal"
+    ],
+    "expected_executor_candidates": [
+      "ENCHANT_ITEM"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "모루로 수리해",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "repair_combine",
+    "expected_slots": [
+      "item_target",
+      "station_type"
+    ],
+    "expected_executor_candidates": [
+      "REPAIR_OR_COMBINE_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "숫돌로 인챈트 지워",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "repair_combine",
+    "expected_slots": [
+      "item_target",
+      "station_type"
+    ],
+    "expected_executor_candidates": [
+      "REPAIR_OR_COMBINE_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "같은 곡괭이 합쳐",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "repair_combine",
+    "expected_slots": [
+      "item_target",
+      "station_type"
+    ],
+    "expected_executor_candidates": [
+      "REPAIR_OR_COMBINE_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "네더라이트 업그레이드 해",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "smith_upgrade",
+    "expected_slots": [
+      "item_target",
+      "upgrade_type"
+    ],
+    "expected_executor_candidates": [
+      "SMITH_UPGRADE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "갑옷에 장식 붙여",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "smith_upgrade",
+    "expected_slots": [
+      "item_target",
+      "upgrade_type"
+    ],
+    "expected_executor_candidates": [
+      "SMITH_UPGRADE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "석재 절단기로 계단 만들어",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "workstation_specific",
+    "expected_slots": [
+      "station_type",
+      "recipe"
+    ],
+    "expected_executor_candidates": [
+      "USE_WORKSTATION"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "직조기로 배너 바꿔",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "workstation_specific",
+    "expected_slots": [
+      "station_type",
+      "recipe"
+    ],
+    "expected_executor_candidates": [
+      "USE_WORKSTATION"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지도 확대해",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "workstation_specific",
+    "expected_slots": [
+      "station_type",
+      "recipe"
+    ],
+    "expected_executor_candidates": [
+      "USE_WORKSTATION"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "크래프터 설정해",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "workstation_specific",
+    "expected_slots": [
+      "station_type",
+      "recipe"
+    ],
+    "expected_executor_candidates": [
+      "USE_WORKSTATION"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "침대 만들 재료 부족한 거 알려줘",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "report_missing_recipe_inputs",
+    "expected_slots": [
+      "recipe"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_MISSING_REQUIREMENTS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 포션 재료 뭐 모자라?",
+    "expected_intent_family": "crafting_processing",
+    "expected_subaction": "report_missing_recipe_inputs",
+    "expected_slots": [
+      "recipe"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_MISSING_REQUIREMENTS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기 밭 갈아",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "till_soil",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "TILL_SOIL"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "농장 자리 만들자",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "till_soil",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "TILL_SOIL"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 줄 전부 경작해",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "till_soil",
+    "expected_slots": [
+      "location",
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "TILL_SOIL"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "밀 씨앗 심어",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "plant_crops",
+    "expected_slots": [
+      "crop_type",
+      "location",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "PLANT_CROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "감자 심어",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "plant_crops",
+    "expected_slots": [
+      "crop_type",
+      "location",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "PLANT_CROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "네더 사마귀 심어",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "plant_crops",
+    "expected_slots": [
+      "crop_type",
+      "location",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "PLANT_CROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "대나무 라인 만들자",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "plant_crops",
+    "expected_slots": [
+      "crop_type",
+      "location",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "PLANT_CROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기 성장 촉진해",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "apply_bonemeal",
+    "expected_slots": [
+      "crop_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "APPLY_BONEMEAL"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 나무 키워",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "apply_bonemeal",
+    "expected_slots": [
+      "crop_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "APPLY_BONEMEAL"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "작물 빨리 키워",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "apply_bonemeal",
+    "expected_slots": [
+      "crop_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "APPLY_BONEMEAL"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "익은 밀만 수확해",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "harvest_ripe",
+    "expected_slots": [
+      "crop_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "HARVEST_RIPE_CROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "당근 다 캬",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "harvest_ripe",
+    "expected_slots": [
+      "crop_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "HARVEST_RIPE_CROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "자란 사탕수수 잘라",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "harvest_ripe",
+    "expected_slots": [
+      "crop_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "HARVEST_RIPE_CROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "수확하고 다시 심어",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "replant_after_harvest",
+    "expected_slots": [
+      "crop_type"
+    ],
+    "expected_executor_candidates": [
+      "REPLANT_AFTER_HARVEST"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "농장 유지해",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "replant_after_harvest",
+    "expected_slots": [
+      "crop_type"
+    ],
+    "expected_executor_candidates": [
+      "REPLANT_AFTER_HARVEST"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "비면 바로 재파종해",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "replant_after_harvest",
+    "expected_slots": [
+      "crop_type"
+    ],
+    "expected_executor_candidates": [
+      "REPLANT_AFTER_HARVEST"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "밭 드랍 다 주워",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "collect_farm_drops",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PICKUP_DROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "농장 아이템 정리해",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "collect_farm_drops",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PICKUP_DROPS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "작은 밀밭 만들어",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "build_farm_plot",
+    "expected_slots": [
+      "crop_type",
+      "size",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_FARM_PLOT"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "감자 농장 만들어",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "build_farm_plot",
+    "expected_slots": [
+      "crop_type",
+      "size",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_FARM_PLOT"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "네더 사마귀 구역 짓자",
+    "expected_intent_family": "farming_crops",
+    "expected_subaction": "build_farm_plot",
+    "expected_slots": [
+      "crop_type",
+      "size",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_FARM_PLOT"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "양 먹여",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "feed_animals",
+    "expected_slots": [
+      "entity_filter",
+      "food_item"
+    ],
+    "expected_executor_candidates": [
+      "FEED_ANIMALS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "소한테 밀 줘",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "feed_animals",
+    "expected_slots": [
+      "entity_filter",
+      "food_item"
+    ],
+    "expected_executor_candidates": [
+      "FEED_ANIMALS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "말한테 건초 줘",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "feed_animals",
+    "expected_slots": [
+      "entity_filter",
+      "food_item"
+    ],
+    "expected_executor_candidates": [
+      "FEED_ANIMALS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "소 번식시켜",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "breed_animals",
+    "expected_slots": [
+      "entity_filter",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "BREED_ANIMALS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "양 두 마리 교배해",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "breed_animals",
+    "expected_slots": [
+      "entity_filter",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "BREED_ANIMALS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "닭 늘려",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "breed_animals",
+    "expected_slots": [
+      "entity_filter",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "BREED_ANIMALS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "양털 깎아",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "shear_sheep",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "SHEAR_ENTITIES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "양들 털 벗겨",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "shear_sheep",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "SHEAR_ENTITIES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "색깔 양 먼저 깎아",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "shear_sheep",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "SHEAR_ENTITIES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "소에서 우유 받아",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "milk_cow",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "MILK_ENTITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "버킷으로 우유 짜",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "milk_cow",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "MILK_ENTITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "양 여기로 끌고 와",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "leash_and_move",
+    "expected_slots": [
+      "entity_filter",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEASH_ENTITY",
+      "MOVE_ENTITY_TO_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "말을 펜스로 데려와",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "leash_and_move",
+    "expected_slots": [
+      "entity_filter",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEASH_ENTITY",
+      "MOVE_ENTITY_TO_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "소를 우리 안으로 옮겨",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "leash_and_move",
+    "expected_slots": [
+      "entity_filter",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEASH_ENTITY",
+      "MOVE_ENTITY_TO_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "말 길들여",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "tame_or_mount",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "TAME_ENTITY",
+      "MOUNT_ENTITY",
+      "DISMOUNT_ENTITY"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "낙타 타",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "tame_or_mount",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "TAME_ENTITY",
+      "MOUNT_ENTITY",
+      "DISMOUNT_ENTITY"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "내려",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "tame_or_mount",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "TAME_ENTITY",
+      "MOUNT_ENTITY",
+      "DISMOUNT_ENTITY"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "우리 동물들 지켜",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "protect_livestock",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "축사 주변 경계해",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "protect_livestock",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "벌집에서 꿀 채취해",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "bee_honey",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "HARVEST_HONEY",
+      "HARVEST_HONEYCOMB"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "벌통 털지 말고 안전하게 꿀만 받아",
+    "expected_intent_family": "animals_husbandry",
+    "expected_subaction": "bee_honey",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "HARVEST_HONEY",
+      "HARVEST_HONEYCOMB"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "근처 마을 찾아",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "find_village",
+    "expected_slots": [
+      "search_radius"
+    ],
+    "expected_executor_candidates": [
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "주민 있는 곳 없나 봐",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "find_village",
+    "expected_slots": [
+      "search_radius"
+    ],
+    "expected_executor_candidates": [
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "마을 방향 확인해",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "find_village",
+    "expected_slots": [
+      "search_radius"
+    ],
+    "expected_executor_candidates": [
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "저 주민이랑 거래해",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "open_trade",
+    "expected_slots": [
+      "villager_filter"
+    ],
+    "expected_executor_candidates": [
+      "OPEN_VILLAGER_TRADE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "사서 거래 열어",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "open_trade",
+    "expected_slots": [
+      "villager_filter"
+    ],
+    "expected_executor_candidates": [
+      "OPEN_VILLAGER_TRADE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "농부랑 교환하자",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "open_trade",
+    "expected_slots": [
+      "villager_filter"
+    ],
+    "expected_executor_candidates": [
+      "OPEN_VILLAGER_TRADE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "가장 좋은 거래 뭐야?",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "best_trade_report",
+    "expected_slots": [
+      "villager_filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_BEST_TRADES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "에메랄드 이득 나는 거래 찾아",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "best_trade_report",
+    "expected_slots": [
+      "villager_filter"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_BEST_TRADES"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "빵 팔고 에메랄드 받아",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "perform_trade",
+    "expected_slots": [
+      "trade_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "EXECUTE_TRADE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "종이로 거래해",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "perform_trade",
+    "expected_slots": [
+      "trade_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "EXECUTE_TRADE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "책장 교환해",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "perform_trade",
+    "expected_slots": [
+      "trade_target",
+      "quantity"
+    ],
+    "expected_executor_candidates": [
+      "EXECUTE_TRADE"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "마을 지켜",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "protect_village",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA",
+      "ATTACK_HOSTILES_IN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "주민 공격하는 적 막아",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "protect_village",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA",
+      "ATTACK_HOSTILES_IN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "골렘 건드리지 마",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "protect_village",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "GUARD_AREA",
+      "ATTACK_HOSTILES_IN_AREA"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "이 주민한테 제련대 붙여",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "assign_workstation",
+    "expected_slots": [
+      "station_type",
+      "villager_filter"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_UTILITY_BLOCK",
+      "ASSIGN_WORKSTATION"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "사서 만들 작업대 놔",
+    "expected_intent_family": "villagers_trade",
+    "expected_subaction": "assign_workstation",
+    "expected_slots": [
+      "station_type",
+      "villager_filter"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_UTILITY_BLOCK",
+      "ASSIGN_WORKSTATION"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "앞 좀 보고 와",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "scout_ahead",
+    "expected_slots": [
+      "direction",
+      "distance"
+    ],
+    "expected_executor_candidates": [
+      "SCOUT_AHEAD"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "저 능선 넘어 뭐 있는지 봐",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "scout_ahead",
+    "expected_slots": [
+      "direction",
+      "distance"
+    ],
+    "expected_executor_candidates": [
+      "SCOUT_AHEAD"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "조금만 정찰해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "scout_ahead",
+    "expected_slots": [
+      "direction",
+      "distance"
+    ],
+    "expected_executor_candidates": [
+      "SCOUT_AHEAD"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "숲 찾아",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "search_for_resource_area",
+    "expected_slots": [
+      "search_target",
+      "search_radius"
+    ],
+    "expected_executor_candidates": [
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "물 있는 곳 찾아",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "search_for_resource_area",
+    "expected_slots": [
+      "search_target",
+      "search_radius"
+    ],
+    "expected_executor_candidates": [
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "동굴 입구 보이면 알려",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "search_for_resource_area",
+    "expected_slots": [
+      "search_target",
+      "search_radius"
+    ],
+    "expected_executor_candidates": [
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "사막 방향 확인해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "search_for_resource_area",
+    "expected_slots": [
+      "search_target",
+      "search_radius"
+    ],
+    "expected_executor_candidates": [
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여길 집으로 정해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "set_home",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "SET_HOME_POI",
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "베이스 저장해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "set_home",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "SET_HOME_POI",
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기가 본진이야 기억해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "set_home",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "SET_HOME_POI",
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "집으로 돌아가",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "return_home",
+    "expected_slots": [
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "RETURN_TO_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "본진 복귀",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "return_home",
+    "expected_slots": [
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "RETURN_TO_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "아까 저장한 포탈로 가",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "return_home",
+    "expected_slots": [
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "RETURN_TO_POI"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "집까지 안내해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "escort_back",
+    "expected_slots": [
+      "destination"
+    ],
+    "expected_executor_candidates": [
+      "LEAD_TO_TARGET",
+      "REGROUP_WITH_PLAYER"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "길 잃었어 돌아가자",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "escort_back",
+    "expected_slots": [
+      "destination"
+    ],
+    "expected_executor_candidates": [
+      "LEAD_TO_TARGET",
+      "REGROUP_WITH_PLAYER"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "포탈로 데려가",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "escort_back",
+    "expected_slots": [
+      "destination"
+    ],
+    "expected_executor_candidates": [
+      "LEAD_TO_TARGET",
+      "REGROUP_WITH_PLAYER"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여길 광산 입구로 기억해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "mark_waypoint",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 좌표 저장해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "mark_waypoint",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 상자를 보급소로 저장",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "mark_waypoint",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "주변 지형 개요 말해줘",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "map_local_area",
+    "expected_slots": [
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "SCAN_AREA",
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "근처 뭐가 있는지 정리해",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "map_local_area",
+    "expected_slots": [
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "SCAN_AREA",
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "가까운 위험 요소 알려줘",
+    "expected_intent_family": "exploration_navigation",
+    "expected_subaction": "map_local_area",
+    "expected_slots": [
+      "radius"
+    ],
+    "expected_executor_candidates": [
+      "SCAN_AREA",
+      "SEARCH_FOR_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "보트 타",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "board_boat",
+    "expected_slots": [
+      "boat_target"
+    ],
+    "expected_executor_candidates": [
+      "BOARD_BOAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "배에 올라",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "board_boat",
+    "expected_slots": [
+      "boat_target"
+    ],
+    "expected_executor_candidates": [
+      "BOARD_BOAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 배 타고 따라와",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "board_boat",
+    "expected_slots": [
+      "boat_target"
+    ],
+    "expected_executor_candidates": [
+      "BOARD_BOAT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "광차 타",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "board_minecart",
+    "expected_slots": [
+      "cart_target"
+    ],
+    "expected_executor_candidates": [
+      "BOARD_MINECART"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "레일 타고 가",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "board_minecart",
+    "expected_slots": [
+      "cart_target"
+    ],
+    "expected_executor_candidates": [
+      "BOARD_MINECART"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "말 타",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "mount_ridable",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "MOUNT_ENTITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "낙타 타",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "mount_ridable",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "MOUNT_ENTITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "라마는 타지 마",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "mount_ridable",
+    "expected_slots": [
+      "entity_filter"
+    ],
+    "expected_executor_candidates": [
+      "MOUNT_ENTITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내려",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "dismount",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "DISMOUNT_ENTITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "하차해",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "dismount",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "DISMOUNT_ENTITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "말에서 내려",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "dismount",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "DISMOUNT_ENTITY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "말 여기 데려와",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "lead_mount",
+    "expected_slots": [
+      "entity_filter",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEASH_ENTITY",
+      "MOVE_ENTITY_TO_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "보트 끌고 와",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "lead_mount",
+    "expected_slots": [
+      "entity_filter",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "LEASH_ENTITY",
+      "MOVE_ENTITY_TO_AREA"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "강 건널 보트 놔",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "transport_assist",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_BRIDGE",
+      "PLACE_BOAT",
+      "PLACE_MINECART"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "레일 위에 광차 올려",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "transport_assist",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_BRIDGE",
+      "PLACE_BOAT",
+      "PLACE_MINECART"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "건너기 쉽게 해",
+    "expected_intent_family": "transport_riding",
+    "expected_subaction": "transport_assist",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_BRIDGE",
+      "PLACE_BOAT",
+      "PLACE_MINECART"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "자자",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "sleep_now",
+    "expected_slots": [
+      "bed_target"
+    ],
+    "expected_executor_candidates": [
+      "SLEEP_IN_BED"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "침대에서 자",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "sleep_now",
+    "expected_slots": [
+      "bed_target"
+    ],
+    "expected_executor_candidates": [
+      "SLEEP_IN_BED"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "밤 넘기자",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "sleep_now",
+    "expected_slots": [
+      "bed_target"
+    ],
+    "expected_executor_candidates": [
+      "SLEEP_IN_BED"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 침대로 스폰 잡아",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "set_spawn",
+    "expected_slots": [
+      "bed_target"
+    ],
+    "expected_executor_candidates": [
+      "SET_RESPAWN_POINT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기 부활 지점 설정",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "set_spawn",
+    "expected_slots": [
+      "bed_target"
+    ],
+    "expected_executor_candidates": [
+      "SET_RESPAWN_POINT"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "아침까지 버티자",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "wait_until_day",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "SEEK_SHELTER",
+      "WAIT_UNTIL_DAY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "낮 될 때까지 숨어",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "wait_until_day",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "SEEK_SHELTER",
+      "WAIT_UNTIL_DAY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "해 뜰 때까지 대기",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "wait_until_day",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "SEEK_SHELTER",
+      "WAIT_UNTIL_DAY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "비 피하자",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "seek_shelter",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "SEEK_SHELTER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "임시 대피소 들어가",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "seek_shelter",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "SEEK_SHELTER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "밤이니까 안전한 곳으로",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "seek_shelter",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "SEEK_SHELTER"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "팬텀 오기 전에 자자",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "phantom_prevention",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_WORLD_TIME",
+      "SEEK_SHELTER",
+      "SLEEP_IN_BED"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "오래 안 잤는지 확인해",
+    "expected_intent_family": "sleep_time_weather",
+    "expected_subaction": "phantom_prevention",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_WORLD_TIME",
+      "SEEK_SHELTER",
+      "SLEEP_IN_BED"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "물 떠와",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "fill_bucket",
+    "expected_slots": [
+      "fluid_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "FILL_BUCKET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "용암 담아",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "fill_bucket",
+    "expected_slots": [
+      "fluid_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "FILL_BUCKET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "버킷 채워",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "fill_bucket",
+    "expected_slots": [
+      "fluid_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "FILL_BUCKET"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기 물 뿌려",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "empty_bucket",
+    "expected_slots": [
+      "fluid_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "EMPTY_BUCKET"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "용암 여기 놔",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "empty_bucket",
+    "expected_slots": [
+      "fluid_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "EMPTY_BUCKET"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "버킷 비워",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "empty_bucket",
+    "expected_slots": [
+      "fluid_type",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "EMPTY_BUCKET"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "불 꺼",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "extinguish_fire",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "EXTINGUISH_FIRE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "화재 진압해",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "extinguish_fire",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "EXTINGUISH_FIRE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "저 불길 없애",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "extinguish_fire",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "EXTINGUISH_FIRE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "캠프파이어 켜",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "ignite_fire",
+    "expected_slots": [
+      "location",
+      "target_type"
+    ],
+    "expected_executor_candidates": [
+      "IGNITE_BLOCK_OR_PORTAL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "포탈 점화해",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "ignite_fire",
+    "expected_slots": [
+      "location",
+      "target_type"
+    ],
+    "expected_executor_candidates": [
+      "IGNITE_BLOCK_OR_PORTAL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "불 붙여",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "ignite_fire",
+    "expected_slots": [
+      "location",
+      "target_type"
+    ],
+    "expected_executor_candidates": [
+      "IGNITE_BLOCK_OR_PORTAL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "용암 막아",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "block_fluid",
+    "expected_slots": [
+      "location",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BLOCK_FLUID_FLOW"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "물 새는 거 틀어막아",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "block_fluid",
+    "expected_slots": [
+      "location",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BLOCK_FLUID_FLOW"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "흐름 차단해",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "block_fluid",
+    "expected_slots": [
+      "location",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BLOCK_FLUID_FLOW"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 안전하게 건너게 해",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "make_safe_path",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "MAKE_SAFE_PATH"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "용암 옆 길 정리해",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "make_safe_path",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "MAKE_SAFE_PATH"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "낙사 방지해",
+    "expected_intent_family": "fluids_fire_hazards",
+    "expected_subaction": "make_safe_path",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "MAKE_SAFE_PATH"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "문 열어",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "toggle_block",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "TOGGLE_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "문 닫아",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "toggle_block",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "TOGGLE_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "레버 내려",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "toggle_block",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "TOGGLE_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "버튼 눌러",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "toggle_block",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "TOGGLE_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "덫문 닫아",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "toggle_block",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "TOGGLE_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "종 쳐",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "ring_bell",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "벨 울려",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "ring_bell",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "표지판에 집이라고 써",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "sign_text",
+    "expected_slots": [
+      "location",
+      "text"
+    ],
+    "expected_executor_candidates": [
+      "WRITE_SIGN",
+      "READ_SIGN"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "저 표지판 읽어",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "sign_text",
+    "expected_slots": [
+      "location",
+      "text"
+    ],
+    "expected_executor_candidates": [
+      "WRITE_SIGN",
+      "READ_SIGN"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "경고문 달아",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "sign_text",
+    "expected_slots": [
+      "location",
+      "text"
+    ],
+    "expected_executor_candidates": [
+      "WRITE_SIGN",
+      "READ_SIGN"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "책 꽂아",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "lectern_or_bookshelf",
+    "expected_slots": [
+      "location",
+      "book_action"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK",
+      "INSERT_ITEM",
+      "EXTRACT_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "저 책 꺼내",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "lectern_or_bookshelf",
+    "expected_slots": [
+      "location",
+      "book_action"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK",
+      "INSERT_ITEM",
+      "EXTRACT_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "강의대 책 넘겨",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "lectern_or_bookshelf",
+    "expected_slots": [
+      "location",
+      "book_action"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK",
+      "INSERT_ITEM",
+      "EXTRACT_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "음악 틀어",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "jukebox",
+    "expected_slots": [
+      "record_item"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK",
+      "INSERT_ITEM",
+      "EXTRACT_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "레코드 넣어",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "jukebox",
+    "expected_slots": [
+      "record_item"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK",
+      "INSERT_ITEM",
+      "EXTRACT_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "주크박스 멈춰",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "jukebox",
+    "expected_slots": [
+      "record_item"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK",
+      "INSERT_ITEM",
+      "EXTRACT_ITEM"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "리스폰 앵커 충전해",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "respawn_anchor_beacon",
+    "expected_slots": [
+      "location",
+      "item_target"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK",
+      "INSERT_ITEM"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "비콘 설정 열어",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "respawn_anchor_beacon",
+    "expected_slots": [
+      "location",
+      "item_target"
+    ],
+    "expected_executor_candidates": [
+      "USE_BLOCK",
+      "INSERT_ITEM"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "레드스톤 가루 깔아",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "simple_redstone_place",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_REDSTONE_COMPONENT"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "리피터 놓아",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "simple_redstone_place",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_REDSTONE_COMPONENT"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "관측기 여기 설치",
+    "expected_intent_family": "redstone_utility",
+    "expected_subaction": "simple_redstone_place",
+    "expected_slots": [
+      "block_target",
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "PLACE_REDSTONE_COMPONENT"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "여기 네더 포탈 만들어",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "build_nether_portal",
+    "expected_slots": [
+      "location",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_NETHER_PORTAL"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "포탈 틀 세워",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "build_nether_portal",
+    "expected_slots": [
+      "location",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_NETHER_PORTAL"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "흑요석으로 포탈 짓자",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "build_nether_portal",
+    "expected_slots": [
+      "location",
+      "material_preference"
+    ],
+    "expected_executor_candidates": [
+      "BUILD_NETHER_PORTAL"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "포탈 켜",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "light_portal",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "IGNITE_BLOCK_OR_PORTAL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "점화해",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "light_portal",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "IGNITE_BLOCK_OR_PORTAL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "불 붙여서 열어",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "light_portal",
+    "expected_slots": [
+      "location"
+    ],
+    "expected_executor_candidates": [
+      "IGNITE_BLOCK_OR_PORTAL"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "네더 들어가",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "enter_portal",
+    "expected_slots": [
+      "portal_type"
+    ],
+    "expected_executor_candidates": [
+      "ENTER_PORTAL"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "포탈 타",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "enter_portal",
+    "expected_slots": [
+      "portal_type"
+    ],
+    "expected_executor_candidates": [
+      "ENTER_PORTAL"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "반대편으로 넘어가",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "enter_portal",
+    "expected_slots": [
+      "portal_type"
+    ],
+    "expected_executor_candidates": [
+      "ENTER_PORTAL"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "오버월드로 돌아와",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "return_dimension",
+    "expected_slots": [
+      "portal_type"
+    ],
+    "expected_executor_candidates": [
+      "RETURN_VIA_PORTAL"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "다시 집 차원으로 와",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "return_dimension",
+    "expected_slots": [
+      "portal_type"
+    ],
+    "expected_executor_candidates": [
+      "RETURN_VIA_PORTAL"
+    ],
+    "risk": "high"
+  },
+  {
+    "utterance": "네더 갈 준비 해",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "prepare_for_dimension",
+    "expected_slots": [
+      "portal_type"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_MISSING_REQUIREMENTS",
+      "PREPARE_LOADOUT"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "엔드 가기 전에 필요한 거 말해",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "prepare_for_dimension",
+    "expected_slots": [
+      "portal_type"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_MISSING_REQUIREMENTS",
+      "PREPARE_LOADOUT"
+    ],
+    "risk": "medium"
+  },
+  {
+    "utterance": "이 포탈 기억해",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "remember_portal",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "집 포탈로 저장",
+    "expected_intent_family": "dimension_portal",
+    "expected_subaction": "remember_portal",
+    "expected_slots": [
+      "location",
+      "label"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "다이아는 절대 쓰지 마 기억해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "remember_fact",
+    "expected_slots": [
+      "memory_text"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_RULE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이 상자는 내 개인 상자야 기억해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "remember_fact",
+    "expected_slots": [
+      "memory_text"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_RULE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "여기가 집이다",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "remember_fact",
+    "expected_slots": [
+      "memory_text"
+    ],
+    "expected_executor_candidates": [
+      "MEMORIZE_RULE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "방금 규칙 잊어",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "forget_fact",
+    "expected_slots": [
+      "memory_text"
+    ],
+    "expected_executor_candidates": [
+      "FORGET_RULE_OR_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "그 집 좌표는 지워",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "forget_fact",
+    "expected_slots": [
+      "memory_text"
+    ],
+    "expected_executor_candidates": [
+      "FORGET_RULE_OR_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "아까 저장한 거 삭제해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "forget_fact",
+    "expected_slots": [
+      "memory_text"
+    ],
+    "expected_executor_candidates": [
+      "FORGET_RULE_OR_POI"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "가르침 모드 켜",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "teach_mode_toggle",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "SET_TEACH_MODE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내가 보여주는 대로 배워",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "teach_mode_toggle",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "SET_TEACH_MODE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "티치 모드 꺼",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "teach_mode_toggle",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "SET_TEACH_MODE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "스스로 배워",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "learning_mode_toggle",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "SET_LEARNING_MODE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "학습 모드 켜",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "learning_mode_toggle",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "SET_LEARNING_MODE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "관찰만 하고 배우지 마",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "learning_mode_toggle",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "SET_LEARNING_MODE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "말 좀 줄여",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "talkativeness",
+    "expected_slots": [
+      "level"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_TALKATIVENESS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "더 자주 말해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "talkativeness",
+    "expected_slots": [
+      "level"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_TALKATIVENESS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "필요할 때만 말해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "talkativeness",
+    "expected_slots": [
+      "level"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_TALKATIVENESS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "알아서 좀 해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "autonomy",
+    "expected_slots": [
+      "level"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_AUTONOMY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "항상 물어보고 해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "autonomy",
+    "expected_slots": [
+      "level"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_AUTONOMY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내가 시킬 때만 움직여",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "autonomy",
+    "expected_slots": [
+      "level"
+    ],
+    "expected_executor_candidates": [
+      "ADJUST_AUTONOMY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "짓기 전에 꼭 물어봐",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "ask_before_building",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "SET_ASK_BEFORE_BUILDING"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이제 건축은 물어보지 말고 해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "ask_before_building",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "SET_ASK_BEFORE_BUILDING"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "크리퍼는 가까이 가지 마",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "combat_policy",
+    "expected_slots": [
+      "policy_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "내가 맞을 때만 싸워",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "combat_policy",
+    "expected_slots": [
+      "policy_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "주민 근처에선 공격하지 마",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "combat_policy",
+    "expected_slots": [
+      "policy_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "TNT는 쓰지 마",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "resource_policy",
+    "expected_slots": [
+      "policy_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_RESOURCE_BUDGET",
+      "SET_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "용암 사용 금지",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "resource_policy",
+    "expected_slots": [
+      "policy_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_RESOURCE_BUDGET",
+      "SET_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "다이아 도구는 비상시에만 써",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "resource_policy",
+    "expected_slots": [
+      "policy_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_RESOURCE_BUDGET",
+      "SET_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이제 넌 광부 역할이야",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "role_assignment",
+    "expected_slots": [
+      "role_name"
+    ],
+    "expected_executor_candidates": [
+      "SET_ROLE_PROFILE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "오늘은 건축 도우미 해",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "role_assignment",
+    "expected_slots": [
+      "role_name"
+    ],
+    "expected_executor_candidates": [
+      "SET_ROLE_PROFILE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "농장 담당 맡아",
+    "expected_intent_family": "memory_learning_policy",
+    "expected_subaction": "role_assignment",
+    "expected_slots": [
+      "role_name"
+    ],
+    "expected_executor_candidates": [
+      "SET_ROLE_PROFILE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지금 할 일 목록 보여줘",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "show_task_queue",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_TASK_QUEUE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "작업 큐 뭐 남았어?",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "show_task_queue",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_TASK_QUEUE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "현재 단계 말해",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "show_task_queue",
+    "expected_slots": [],
+    "expected_executor_candidates": [
+      "REPORT_TASK_QUEUE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지금 작업 취소",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "cancel_task",
+    "expected_slots": [
+      "task_scope"
+    ],
+    "expected_executor_candidates": [
+      "CANCEL_TASK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "그만해",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "cancel_task",
+    "expected_slots": [
+      "task_scope"
+    ],
+    "expected_executor_candidates": [
+      "CANCEL_TASK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "방금 명령 취소",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "cancel_task",
+    "expected_slots": [
+      "task_scope"
+    ],
+    "expected_executor_candidates": [
+      "CANCEL_TASK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "건설 멈추고 원복은 하지 마",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "cancel_task",
+    "expected_slots": [
+      "task_scope"
+    ],
+    "expected_executor_candidates": [
+      "CANCEL_TASK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "잠깐 멈춰",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "pause_resume",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "PAUSE_TASK",
+      "RESUME_TASK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "이어서 해",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "pause_resume",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "PAUSE_TASK",
+      "RESUME_TASK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "일단 보류",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "pause_resume",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "PAUSE_TASK",
+      "RESUME_TASK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "다시 시작",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "pause_resume",
+    "expected_slots": [
+      "enabled"
+    ],
+    "expected_executor_candidates": [
+      "PAUSE_TASK",
+      "RESUME_TASK"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "음성만 써",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "voice_policy",
+    "expected_slots": [
+      "voice_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_VOICE_POLICY",
+      "SET_SUBTITLE_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "채팅도 같이 보여줘",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "voice_policy",
+    "expected_slots": [
+      "voice_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_VOICE_POLICY",
+      "SET_SUBTITLE_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "말은 하지 말고 자막만",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "voice_policy",
+    "expected_slots": [
+      "voice_rule"
+    ],
+    "expected_executor_candidates": [
+      "SET_VOICE_POLICY",
+      "SET_SUBTITLE_POLICY"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "지금 왜 못 하고 있는지 말해",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "diagnostics",
+    "expected_slots": [
+      "detail_level"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_DIAGNOSTICS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "막힌 이유 설명해",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "diagnostics",
+    "expected_slots": [
+      "detail_level"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_DIAGNOSTICS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "경로 못 찾는 거야?",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "diagnostics",
+    "expected_slots": [
+      "detail_level"
+    ],
+    "expected_executor_candidates": [
+      "REPORT_DIAGNOSTICS"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "조용히 대기해",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "despawn_or_standby",
+    "expected_slots": [
+      "mode"
+    ],
+    "expected_executor_candidates": [
+      "ENTER_STANDBY_MODE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "호출할 때까지 쉬어",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "despawn_or_standby",
+    "expected_slots": [
+      "mode"
+    ],
+    "expected_executor_candidates": [
+      "ENTER_STANDBY_MODE"
+    ],
+    "risk": "low"
+  },
+  {
+    "utterance": "스탠바이",
+    "expected_intent_family": "system_voice_task_control",
+    "expected_subaction": "despawn_or_standby",
+    "expected_slots": [
+      "mode"
+    ],
+    "expected_executor_candidates": [
+      "ENTER_STANDBY_MODE"
+    ],
+    "risk": "low"
+  }
+]

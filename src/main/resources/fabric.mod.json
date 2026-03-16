@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "ai-companion",
+  "version": "${version}",
+  "name": "AI 동료",
+  "description": "마인크래프트 안에서 배우고 대화하는 AI 동료를 추가하는 Fabric 모드입니다.",
+  "authors": [
+    "OpenAI Codex"
+  ],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.aicompanion.mod.AiCompanionMod"
+    ],
+    "client": [
+      "dev.aicompanion.mod.AiCompanionModClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.10",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

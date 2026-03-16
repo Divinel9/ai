@@ -1,0 +1,100 @@
+{
+  "domains": [
+    {
+      "name": "mining",
+      "objective": "deictic mining 과 terrain cleanup 계열 발화들을 location trace 유지 + DIG_TERRAIN 안정화로 함께 끌어올립니다.",
+      "utterances": [
+        "여기 치워",
+        "이 앞 평평하게",
+        "발밑 정리해",
+        "이쪽 땅 다듬어",
+        "저 돌 좀 캐"
+      ],
+      "hotspots": [
+        "planner 의 deictic location slot 유지",
+        "runtime 의 location carryover / target anchoring",
+        "DIG_TERRAIN action routing",
+        "실행 단계 dig / flatten 신뢰성",
+        "truthful handling 은 유지하되 미세 분기만 늘리지 말 것"
+      ],
+      "docs": [
+        "coordination/DESKTOP_RESULT.md",
+        "PROJECT_STATE.md",
+        "PLANS.md",
+        "STATUS.md"
+      ]
+    },
+    {
+      "name": "combat",
+      "objective": "hostile noun / target retention 을 유지한 채 COMBAT_SUPPORT / attack routing 을 여러 발화에서 함께 안정화합니다.",
+      "utterances": [
+        "슬라임 처리해",
+        "좀비 막아",
+        "저 크리퍼 조심해서 상대해",
+        "내 주변 몹부터 막아",
+        "가까운 적부터 막아"
+      ],
+      "hotspots": [
+        "planner 의 hostile noun preservation",
+        "runtime 의 combat target carryover",
+        "COMBAT_SUPPORT / attack action routing",
+        "위험 타깃 우선순위",
+        "combat completion truthfulness"
+      ],
+      "docs": [
+        "coordination/DESKTOP_RESULT.md",
+        "PROJECT_STATE.md",
+        "PLANS.md",
+        "STATUS.md"
+      ]
+    },
+    {
+      "name": "survival-risk",
+      "objective": "위험 회피, 체력/거리 기준, 크리퍼 대응 같은 생존성 발화를 함께 올립니다.",
+      "utterances": [
+        "위험하면 물러나",
+        "체력 낮으면 싸우지 마",
+        "크리퍼는 거리 두고 상대해",
+        "밤이면 가까이 있어",
+        "너무 위험하면 후퇴해"
+      ],
+      "hotspots": [
+        "danger evaluation",
+        "retreat routing",
+        "combat disengage behavior",
+        "survival-first policy",
+        "risk-aware movement"
+      ],
+      "docs": [
+        "coordination/DESKTOP_RESULT.md",
+        "PROJECT_STATE.md",
+        "PLANS.md",
+        "STATUS.md"
+      ]
+    },
+    {
+      "name": "combat-navigation",
+      "objective": "전투 중 혹은 위험 상황에서의 follow / proximity / pursuit 제어를 개선합니다.",
+      "utterances": [
+        "나 따라와",
+        "내 옆으로 와",
+        "너무 멀리 가지 마",
+        "앞장서지 말고 따라와",
+        "적만 막고 돌아와"
+      ],
+      "hotspots": [
+        "follow distance control",
+        "combat-aware pathing",
+        "return-to-player behavior",
+        "engage/disengage transition",
+        "movement target retention"
+      ],
+      "docs": [
+        "coordination/DESKTOP_RESULT.md",
+        "PROJECT_STATE.md",
+        "PLANS.md",
+        "STATUS.md"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,184 @@
+package dev.aicompanion.mod.dialogue;
+
+import dev.aicompanion.mod.action.ActionRegistry;
+import dev.aicompanion.mod.behavior.CompanionBehaviorSettings;
+import dev.aicompanion.mod.behavior.CompanionDirective;
+import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.memory.CompanionMemoryStore;
+import dev.aicompanion.mod.memory.PlayerFeedbackSignal;
+import dev.aicompanion.mod.task.CompanionTask;
+import java.util.Optional;
+
+public final class DialogueStateUpdater {
+    private static final long PLAYER_COMMAND_HOLD_TICKS = 240L;
+    private final SupportedCanonicalTaskCompiler canonicalTaskCompiler = new SupportedCanonicalTaskCompiler();
+    private final ActionRegistry actionRegistry = new ActionRegistry();
+    private final CompanionMemoryStore memoryStore = new CompanionMemoryStore();
+
+    public boolean apply(CompanionEntity companion, DialogueIntent intent) {
+        CompanionBehaviorSettings settings = companion.getBehaviorSettings();
+        boolean changed = false;
+
+        if (intent.directive().isPresent() && intent.plan().isEmpty() && intent.canonicalActions().isEmpty()) {
+            settings.setCurrentDirective(intent.directive().get());
+            settings.setStandbyMode(false);
+            settings.setPreferredIdleDirective(intent.directive().get());
+            settings.markRecentPlayerCommand(companion.getWorld().getTime(), PLAYER_COMMAND_HOLD_TICKS);
+            if (intent.directive().get() == CompanionDirective.WAIT) {
+                companion.getNavigation().stop();
+                companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+            }
+            changed = true;
+        }
+        if (intent.talkativeness().isPresent()) {
+            settings.setTalkativeness(intent.talkativeness().get());
+            changed = true;
+        }
+        if (intent.autonomy().isPresent()) {
+            settings.setAutonomy(intent.autonomy().get());
+            changed = true;
+        }
+        if (intent.aggression().isPresent()) {
+            settings.setAggression(intent.aggression().get());
+            changed = true;
+        }
+        if (intent.askBeforeBuilding().isPresent()) {
+            settings.setAskBeforeBuilding(intent.askBeforeBuilding().get());
+            changed = true;
+        }
+        if (intent.teachMode().isPresent()) {
+            settings.setTeachMode(intent.teachMode().get());
+            changed = true;
+        }
+        if (intent.learningMode()) {
+            settings.setLearningMode(true);
+            changed = true;
+        }
+        if (intent.gatherTarget().isPresent()) {
+            settings.setRequestedResource(intent.gatherTarget().get());
+            changed = true;
+        }
+        if (intent.buildTarget().isPresent()) {
+            settings.setRequestedBuild(intent.buildTarget().get());
+            changed = true;
+        }
+        if (intent.directive().filter(CompanionDirective.DIG_TERRAIN::equals).isPresent() || intent.terrainTarget().isPresent()) {
+            settings.setRequestedTerrainTask(ActionRegistry.resolveDigTask(
+                intent.terrainTarget().orElse(""),
+                intent.slots().has("item_count") ? intent.slots().get("item_count").getAsInt() : 0,
+                intent.originalMessage()
+            ));
+            changed = true;
+        }
+
+        boolean voicePolicyHandled = applyVoicePolicy(companion, intent);
+        if (voicePolicyHandled) {
+            changed = true;
+        }
+
+        boolean immediateHandled = !voicePolicyHandled && applyImmediateCanonicalTask(companion, intent);
+        if (immediateHandled) {
+            changed = true;
+        }
+
+        boolean queued = !voicePolicyHandled && !immediateHandled && this.actionRegistry.replaceQueueFromIntent(companion, intent, "dialogue-llm");
+        if (queued) {
+            settings.setStandbyMode(false);
+            settings.markRecentPlayerCommand(companion.getWorld().getTime(), PLAYER_COMMAND_HOLD_TICKS);
+            changed = true;
+        } else if (!immediateHandled && intent.directive().isEmpty()) {
+            changed |= applyCanonicalMovementOrReportingTask(companion, intent);
+        }
+
+        return changed;
+    }
+
+    private boolean applyVoicePolicy(CompanionEntity companion, DialogueIntent intent) {
+        if (intent.intentFamily().filter("system_voice_task_control"::equals).isEmpty()
+            || intent.subaction().filter("voice_policy"::equals).isEmpty()) {
+            return false;
+        }
+
+        boolean changed = false;
+        if (intent.slots().has("voice_enabled")) {
+            companion.getBehaviorSettings().setVoiceRepliesEnabled(intent.slots().get("voice_enabled").getAsBoolean());
+            changed = true;
+        }
+        if (intent.slots().has("subtitle_enabled")) {
+            companion.getBehaviorSettings().setSubtitleRepliesEnabled(intent.slots().get("subtitle_enabled").getAsBoolean());
+            changed = true;
+        }
+        return changed;
+    }
+
+    private boolean applyImmediateCanonicalTask(CompanionEntity companion, DialogueIntent intent) {
+        Optional<SupportedCanonicalTaskCompiler.SupportedCanonicalTask> task = this.canonicalTaskCompiler.compile(intent);
+        if (task.isEmpty()) {
+            return false;
+        }
+
+        long gameTime = companion.getWorld().getTime();
+        Optional<CompanionTask> currentTask = companion.getTaskQueue().peek();
+        return switch (task.get().kind()) {
+            case REPORT_TASK_QUEUE, REPORT_DIAGNOSTICS -> true;
+            case CANCEL_TASK -> {
+                currentTask.ifPresent(active -> {
+                    this.memoryStore.recordPlayerFeedback(companion, active, PlayerFeedbackSignal.CANCELLED, gameTime, companion.getBlockPos());
+                    companion.getPlayerPreferenceModel().recordTaskOutcome(active, false);
+                    companion.getRelationshipState().onTaskInterrupted();
+                });
+                companion.getTaskQueue().cancelAll(gameTime, "player-cancelled");
+                companion.getTaskQueue().setPaused(false);
+                companion.getBehaviorSettings().setStandbyMode(false);
+                companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.WAIT);
+                companion.getNavigation().stop();
+                companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+                yield true;
+            }
+            case PAUSE_TASK -> {
+                currentTask.ifPresent(active -> {
+                    this.memoryStore.recordPlayerFeedback(companion, active, PlayerFeedbackSignal.PAUSED, gameTime, companion.getBlockPos());
+                    companion.getRelationshipState().onTaskInterrupted();
+                });
+                companion.getTaskQueue().setPaused(true);
+                companion.getNavigation().stop();
+                companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+                yield true;
+            }
+            case RESUME_TASK -> {
+                currentTask.ifPresent(active -> {
+                    this.memoryStore.recordPlayerFeedback(companion, active, PlayerFeedbackSignal.RESUMED, gameTime, companion.getBlockPos());
+                    companion.getRelationshipState().onTaskResumed();
+                });
+                companion.getBehaviorSettings().setStandbyMode(false);
+                companion.getTaskQueue().setPaused(false);
+                yield true;
+            }
+            case ENTER_STANDBY_MODE -> {
+                companion.getBehaviorSettings().setStandbyMode(true);
+                companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.WAIT);
+                companion.getTaskQueue().setPaused(true);
+                companion.getNavigation().stop();
+                companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    private boolean applyCanonicalMovementOrReportingTask(CompanionEntity companion, DialogueIntent intent) {
+        return this.canonicalTaskCompiler.compile(intent)
+            .flatMap(task -> task.directive().map(directive -> {
+                companion.getBehaviorSettings().setStandbyMode(false);
+                companion.getBehaviorSettings().setCurrentDirective(directive);
+                companion.getBehaviorSettings().setPreferredIdleDirective(directive);
+                companion.getBehaviorSettings().markRecentPlayerCommand(companion.getWorld().getTime(), PLAYER_COMMAND_HOLD_TICKS);
+                if (directive == CompanionDirective.WAIT) {
+                    companion.getNavigation().stop();
+                    companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+                }
+                return true;
+            }))
+            .orElse(false);
+    }
+}

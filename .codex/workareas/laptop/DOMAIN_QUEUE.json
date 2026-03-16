@@ -1,0 +1,100 @@
+{
+  "domains": [
+    {
+      "name": "building",
+      "objective": "build intent, structure planning, placement continuity 를 같이 끌어올려 건축 발화 여러 개를 한 번에 살립니다.",
+      "utterances": [
+        "여기 벽 세워",
+        "앞에 간단한 집 지어",
+        "이 부분 막아",
+        "출입구 만들어",
+        "바닥부터 정리해서 집 형태 잡아"
+      ],
+      "hotspots": [
+        "build intent routing",
+        "structure plan continuity",
+        "placement target anchoring",
+        "resource/use readiness for building",
+        "multi-step building completion"
+      ],
+      "docs": [
+        "coordination/LAPTOP_RESULT.md",
+        "PROJECT_STATE.md",
+        "PLANS.md",
+        "STATUS.md"
+      ]
+    },
+    {
+      "name": "gathering",
+      "objective": "resource acquisition 과 target selection 을 개선해 채집 발화를 묶음으로 끌어올립니다.",
+      "utterances": [
+        "근처 나무 좀 캐와",
+        "돌 좀 모아와",
+        "사탕수수 보이면 챙겨",
+        "필요한 자원부터 구해와",
+        "근처에서 쓸만한 것 좀 모아"
+      ],
+      "hotspots": [
+        "resource type selection",
+        "gather target acquisition",
+        "collect/return loop continuity",
+        "inventory capacity awareness",
+        "multi-resource prioritization"
+      ],
+      "docs": [
+        "coordination/LAPTOP_RESULT.md",
+        "PROJECT_STATE.md",
+        "PLANS.md",
+        "STATUS.md"
+      ]
+    },
+    {
+      "name": "hunting",
+      "objective": "hunt target retention 과 loot completion 을 개선해 사냥 발화를 묶음으로 끌어올립니다.",
+      "utterances": [
+        "양 좀 잡아와",
+        "닭 보이면 처리해",
+        "소 몇 마리만 잡아",
+        "돼지부터 잡아",
+        "고기 구할 수 있게 사냥해"
+      ],
+      "hotspots": [
+        "passive mob targeting",
+        "hunt target persistence",
+        "kill -> collect transition",
+        "count-limited hunting",
+        "return with useful loot"
+      ],
+      "docs": [
+        "coordination/LAPTOP_RESULT.md",
+        "PROJECT_STATE.md",
+        "PLANS.md",
+        "STATUS.md"
+      ]
+    },
+    {
+      "name": "inventory-logistics",
+      "objective": "inventory classification, sorting, keep/drop 판단, utility readiness 를 개선합니다.",
+      "utterances": [
+        "인벤토리 정리해",
+        "돌이랑 흙부터 나눠",
+        "필요 없는 거 빼",
+        "횃불 있는지 확인해",
+        "자원 정리해"
+      ],
+      "hotspots": [
+        "inventory classification",
+        "stack grouping / sorting",
+        "keep vs drop policy",
+        "utility-item readiness",
+        "post-task cleanup continuity"
+      ],
+      "docs": [
+        "coordination/LAPTOP_RESULT.md",
+        "PROJECT_STATE.md",
+        "PLANS.md",
+        "STATUS.md"
+      ]
+    }
+  ]
+}

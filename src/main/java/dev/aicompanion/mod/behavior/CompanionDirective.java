@@ -1,0 +1,22 @@
+package dev.aicompanion.mod.behavior;
+
+public enum CompanionDirective {
+    FOLLOW_PLAYER,
+    GUARD_AREA,
+    PATROL_AREA,
+    LEAD_WAY,
+    WAIT,
+    OBSERVE_WORLD,
+    EXPLORE_AREA,
+    SURVIVAL_RECOVER,
+    COMBAT_SUPPORT,
+    GATHER_RESOURCE,
+    INVENTORY_ASSIST,
+    CRAFTING_ASSIST,
+    FARMING_ASSIST,
+    ANIMALS_ASSIST,
+    TRADE_ASSIST,
+    UTILITY_ASSIST,
+    BUILD_STRUCTURE,
+    DIG_TERRAIN
+}

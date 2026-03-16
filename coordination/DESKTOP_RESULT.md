@@ -1,0 +1,2956 @@
+## 2026-03-16 cycle 102
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now adds local cluster-strength weighting to pending-drop recovery selection instead of scoring each visible/resumable cluster only as one representative candidate.
+  - Visible recovery now factors both matching entity count and connected same-drop cohort units, and resume recovery now factors connected cohort size as well as cluster bounds distance.
+  - Added regression coverage in `DigControllerToolSelectionTest` for stronger-nearby-cluster priority over a slightly closer weak singleton in both visible and resumable recovery.
+- player-visible changes:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+  now keep pickup recovery attached to the stronger nearby merged drop cluster when several pending clusters compete at once, instead of drifting to a slightly closer but weaker singleton recovery.
+- common bottleneck:
+  - cluster-bounds recovery selection already stopped following one stale representative origin, but the actual visible/resume priority still scored each candidate like one isolated cluster. That let a slightly closer weak singleton beat a stronger nearby merged cluster because cluster strength was never part of selection.
+- tests:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+- full build:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for cluster-strength pending-drop recovery selection. This session does not execute or close that step, and this subtopic is currently on pass 2.
+
+## 2026-03-16 cycle 101
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now selects pending-drop recovery work from full cluster bounds instead of blindly following queue-head representative-origin order.
+  - Pending-drop sensing now expands around merged cluster bounds, and resume movement clamps toward the nearest cluster edge instead of always walking back to one remembered origin.
+  - Added regression coverage in `DigControllerToolSelectionTest` for cluster-bounds search geometry, cluster-membership checks, visible-recovery priority, resume priority, and nearest-edge resume approach.
+- player-visible changes:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+  now keep pickup recovery attached to the strongest nearby local drop cluster instead of letting an older head entry or representative-origin drift pull recovery away from better local work.
+- common bottleneck:
+  - queue trimming and cluster merging were already bounds-aware, but actual pending-drop pickup/retry still followed queue head and one remembered origin point. That let merged burst-mining recovery survive in the queue yet still be searched, resumed, and retried as if it were only one stale origin.
+- tests:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+- full build:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for cluster-bounds pending-drop recovery selection. This session does not execute or close that step, and this subtopic is currently on pass 1.
+
+## 2026-03-16 cycle 93
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now counts mining progress/truthful-stop inventory against exact mined-drop ids instead of the generic substring-based inventory target.
+  - `InventoryController` now exposes exact item-id counting for runtime paths that need truthful mined-drop progress.
+  - Added regression coverage in `DigControllerToolSelectionTest` for exact mined-drop target selection and in `InventoryControllerTargetMatchingTest` for excluding compressed/processed variants from exact counts.
+- player-visible changes:
+  - `mine redstone ore near player`
+  - `mine lapis ore near player`
+  - `mine coal ore near player`
+  now no longer let redstone blocks, lapis blocks, or coal blocks satisfy ore/dust mining requests too early through broad substring inventory matching.
+- common bottleneck:
+  - mining progress reused the same broad inventory-target substring matching as generic gather tasks. That let compacted or processed variants count toward ore/dust mining requests even though they were not the mined drop the task was asking for.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for exact mined-drop inventory counting. This session does not execute or close that step, and this subtopic is currently on pass 1.
+
+## 2026-03-16 cycle 92
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now weights pending-drop resume by remaining multi-drop units as well as queue presence.
+  - Glowstone and sea-lantern mining therefore no longer give a four-unit pending recovery the same short resume-pickup window as a one-item drop.
+  - Added regression coverage in `DigControllerToolSelectionTest` for longer resume-pickup range on a single glowstone/sea-lantern style multi-drop recovery entry.
+- player-visible changes:
+  - `dig glowstone near player`
+  - `dig sea lantern near player`
+  - `break that glowing block`
+  now keep returning to the same dropped dust/crystal recovery more consistently after one source block is broken, instead of abandoning the pickup return as early as a one-item drop.
+- common bottleneck:
+  - multi-drop pending recovery had already been fixed to use four-unit accounting, but resume-pickup still only looked at “queue exists” and ignored that one queue entry could still represent several missing units. That made a four-unit recovery behave like a one-unit return window.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for multi-drop pending-recovery resume weighting. This session does not execute or close that step, and this subtopic has now reached its three automatic passes.
+
+## 2026-03-16 cycle 91
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now keeps glowstone and sea lantern on raw requested-inventory counting while upgrading their pending-drop recovery accounting to the same four-unit model used by their multi-drop retry behavior.
+  - Glowstone and sea-lantern mining therefore no longer enqueue or retry pickup recovery as if one broken source block only represented one dust/crystal unit.
+  - Added regression coverage in `DigControllerToolSelectionTest` for glowstone and sea-lantern pending-drop recovery tracking, and in `DigControllerProgressTest` for sea-lantern stale pending-recovery retry.
+- player-visible changes:
+  - `dig glowstone near player`
+  - `dig sea lantern near player`
+  - `break that glowing block`
+  now keep pickup recovery and retry accounting tied to a full multi-drop break instead of undercounting the dropped dust/crystals after one source block is removed.
+- common bottleneck:
+  - the previous pass normalized requested-count progress only for redstone/lapis ores, but glowstone and sea lantern still used one-unit pending-drop accounting even though the rest of their retry flow already treated one broken block as a four-unit multi-drop event.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for multi-drop pending-recovery unit alignment. This session does not execute or close that step, and this subtopic is currently on pass 2.
+
+## 2026-03-16 cycle 90
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now converts requested-inventory progress for multi-drop ores into ore-equivalent count instead of raw item count.
+  - Redstone and lapis requested-count mining therefore no longer treat one multi-drop break as inventory-satisfied for a two-block request just because dust/item count overshoots the requested count.
+  - Added regression coverage in `DigControllerToolSelectionTest` for ore-equivalent requested-inventory progress, pending-recovery gating, and inventory-satisfied checks on redstone ore and lapis ore.
+- player-visible changes:
+  - `??ㅻ뱶?ㅽ넠 2媛?罹?
+  - `泥?툑?깆꽍 2媛?罹?
+  - `? 鍮④컮 寃?2媛?罹?
+  now keep requested-count mining tied to ore-block count through pending recovery and truthful stop instead of letting raw dust/item count satisfy the request too early after one multi-drop break.
+- common bottleneck:
+  - requested-count completion for multi-drop ores was already normalized by verified removal, but requested-inventory progress still used raw item count. That let pending recovery and inventory-satisfied checks get ahead of the same request's block-count truthfulness after one redstone/lapis break.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for multi-drop requested-count inventory normalization. This session does not execute or close that step, and this subtopic is currently on pass 1.
+
+## 2026-03-16 cycle 89
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now evaluates stale pending-drop recovery retry from the requested inventory amount directly, so the bounded outstanding-retry handoff uses the same criterion as search, danger pause, and completion.
+  - Coal ore, iron ore, and glowstone count-mining therefore keep the last missing-item retry on the same bounded outstanding-inventory path after stale pickup recovery instead of letting that handoff drift from the rest of the request.
+  - Added regression coverage in `DigControllerProgressTest` for stale pending recovery retry that stays keyed to requested inventory amount on coal ore, iron ore, and glowstone.
+- player-visible changes:
+  - `??釉뚰돦 3??嶺?
+  - `嶺뚳퐣伊???2??嶺?
+  - `?リ섣??β돦裕????덇퐨 2??嶺?
+  now keep the last missing-item retry on the same bounded inventory target after stale pickup recovery, instead of letting the retry handoff judge completion from a mismatched counter.
+- common bottleneck:
+  - bounded outstanding-retry search and danger timing were already aligned, but stale pickup recovery still reopened retry from a different amount source. That left one last bounded retry handoff out of sync with the rest of the same request.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded inventory outstanding-retry timing. This session does not execute or close that step, and this subtopic has now reached its three automatic passes.
+
+## 2026-03-16 cycle 88
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now gives bounded inventory outstanding-retry the same longer 80-tick danger-pause patience that bounded replacement-target search already had after requested block-count progress is already satisfied but the requested inventory amount is still missing.
+  - Coal ore, iron ore, and glowstone count-mining therefore no longer drop back to the shorter single-target danger abort while they are still retrying to recover the final missing requested item after the last counted block was already consumed.
+  - Added regression coverage in `DigControllerProgressTest` for bounded outstanding-inventory retry danger patience on coal ore, iron ore, and glowstone.
+- player-visible changes:
+  - `??브퉪 3揶?筌?
+  - `筌ｌ쥒???2揶?筌?
+  - `疫꼲嚥≪뮇???쎈꽑 2揶?筌?
+  now keep bounded replacement-target retry alive longer under nearby danger after the last counted block was already broken but the final requested item is still missing, instead of dropping to the old shorter single-target danger abort.
+- common bottleneck:
+  - bounded inventory outstanding-retry search already had the longer patience, but danger pause for the same state still used the shorter timer. That mismatch made the last lost-drop segment of multi-count mining less patient under danger than in quiet search gaps.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded inventory outstanding-retry timing. This session does not execute or close that step, and this subtopic is currently on pass 2.
+
+## 2026-03-16 cycle 87
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies the longer bounded-count search-exhaustion patience to inventory-target mining even after requested block-count progress is already satisfied, as long as the requested inventory amount is still missing.
+  - Coal ore, iron ore, and glowstone count-mining therefore no longer fall back to the shorter single-target outstanding-retry timeout when the last counted block was already consumed but the final requested item was not recovered yet.
+  - Added regression coverage in `DigControllerProgressTest` for bounded outstanding-inventory retry search patience on coal ore, iron ore, and glowstone.
+- player-visible changes:
+  - `?앺깂 3媛?罹?
+  - `泥좉킅??2媛?罹?
+  - `湲濡쒖슦?ㅽ넠 2媛?罹?
+  now keep replacement-target acquisition alive longer after the last counted block was already broken but the requested final item is still missing, instead of dropping to the old shorter outstanding-retry timeout.
+- common bottleneck:
+  - bounded inventory-count mining already had longer patience while progress was still below the requested count, but once verified block-count progress hit the requested amount with inventory still short, search timing silently dropped back to the shorter single-target outstanding-retry path. That made the last lost-drop segment of multi-count mining less patient than the rest of the same request.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded inventory outstanding-retry search timing. This session does not execute or close that step, and this new subtopic is currently on pass 1.
+
+## 2026-03-16 cycle 86
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies the same longer search-exhaustion patience to bounded inventory-target mining after partial counted progress that nearby-danger pauses already use.
+  - Count-mining for coal ore, iron ore, and glowstone therefore no longer times out earlier in quiet no-target gaps than under nearby danger between already-counted progress and the next valid target.
+  - Added regression coverage in `DigControllerProgressTest` for aligned bounded-count search patience on coal ore, iron ore, and glowstone.
+- player-visible changes:
+  - `석탄 3개 캐`
+  - `철광석 2개 캐`
+  - `글로우스톤 2개 캐`
+  now keep next-target acquisition alive longer both in calm no-target gaps and in nearby-danger pauses after partial counted progress, instead of expiring sooner on the calm path.
+- common bottleneck:
+  - the previous pass extended danger-pause patience after partial progress, but quiet next-target search still expired sooner than danger pause. That left bounded count-mining with an inverted timing profile where calm gaps could terminate the task earlier than nearby danger.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded inventory-count search patience. This session does not execute or close that step, and this subtopic has now reached its three automatic passes.
+
+## 2026-03-16 cycle 85
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies longer danger-pause patience to bounded inventory-target mining after partial verified progress but before requested count completion.
+  - Count-mining for coal ore, iron ore, and glowstone therefore no longer falls back to the shorter danger abort between already-counted progress and the next valid target.
+  - Added regression coverage in `DigControllerProgressTest` for bounded-count danger patience on coal ore, iron ore, and glowstone.
+- player-visible changes:
+  - `석탄 3개 캐`
+  - `철광석 2개 캐`
+  - `글로우스톤 2개 캐`
+  now stay paused longer under nearby danger after partial counted progress instead of aborting too early between counted blocks and the next target.
+- common bottleneck:
+  - the previous pass extended quiet no-target search patience after partial progress, but bounded item-count mining still reused the shorter danger-pause abort while danger blocked next-target acquisition. That made multi-count mining more patient in calm gaps than under nearby danger.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded inventory-count search patience. This session does not execute or close that step, and this subtopic is currently on pass 2.
+
+## 2026-03-16 cycle 84
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies longer search-exhaustion patience to bounded inventory-target mining after partial verified progress but before requested count completion.
+  - Count-mining for coal ore, iron ore, and glowstone therefore no longer falls back to the normal 30-tick no-target timeout between already-counted progress and the next valid target.
+  - Added regression coverage in `DigControllerProgressTest` for bounded-count search patience on coal ore, iron ore, and glowstone.
+- player-visible changes:
+  - `석탄 3개 캐`
+  - `철광석 2개 캐`
+  - `글로우스톤 2개 캐`
+  now keep searching longer for the next counted block after partial progress instead of stopping on the old normal timeout between targets.
+- common bottleneck:
+  - first-target acquisition had already been hardened, but bounded item-count mining still reused the normal single-target search timeout after partial progress existed. That made multi-count mining give up too early while it was still trying to satisfy the remaining requested count.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded inventory-count search patience. This session does not execute or close that step, and this new subtopic is currently on pass 1.
+
+## 2026-03-16 cycle 83
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies longer search-exhaustion patience to initial inventory-target acquisition before the first source block is locked.
+  - First-target search therefore no longer falls back to the normal 30-tick no-target abort while danger or unsafe search still prevents the first target lock.
+  - Added regression coverage in `DigControllerProgressTest` for coal ore, iron ore, and glowstone initial-acquisition search patience.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now keep the first target-search alive longer even when no safe first target is found yet, instead of abandoning the task before the first block is locked on the normal search timeout.
+- common bottleneck:
+  - the previous passes activated danger pause and longer danger-pause patience for initial inventory-target search, but plain no-target search exhaustion still treated the same state like a normal one-block search. That made first-target item mining survive pauses yet still collapse too early if safe target acquisition itself stayed blocked.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for initial danger-safe inventory acquisition. This session does not execute or close that step, and this subtopic has now reached its three automatic passes.
+
+## 2026-03-16 cycle 82
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies longer danger-pause patience to initial inventory-target acquisition before the first source block is locked.
+  - First-target search therefore stays alive longer under nearby danger instead of falling back to the old 40-tick single-target abort.
+  - Added regression coverage in `DigControllerProgressTest` for coal ore, iron ore, and glowstone initial-acquisition danger patience.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now keep the first target-search alive longer under nearby danger instead of abandoning the task before the first block is locked.
+- common bottleneck:
+  - the previous pass activated danger pause for initial inventory-target search, but the abort threshold still treated zero-progress item search like an old single-target idle case. That made the task pause truthfully but still abort too quickly during sustained danger before first target lock.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for initial danger-safe inventory acquisition. This session does not execute or close that step, and this subtopic is currently on pass 2.
+
+## 2026-03-16 cycle 81
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now treats inventory-target mining as active danger work during initial acquisition, before the first source block is locked.
+  - Initial target search therefore pauses under nearby danger instead of acting like idle no-target search while the requested item is still outstanding.
+  - Added regression coverage in `DigControllerProgressTest` for coal ore, iron ore, and glowstone entering danger pause before first target lock.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now pause under nearby danger during initial target acquisition instead of waiting for the first `currentTarget`.
+- common bottleneck:
+  - mining danger handling covered either a live block target or an outstanding post-break retry. The initial acquisition phase of inventory-target mining still looked idle even though the task was already an active item collection request.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for initial danger-safe inventory acquisition. This session does not execute or close that step, and this new subtopic is currently on pass 1.
+
+## 2026-03-16 cycle 80
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now treats outstanding inventory retry as active work for danger pause while replacement-target search is still trying to recover a missing requested item.
+  - Retry therefore stays inside the retry-aware danger path even when `currentTarget` is temporarily null during replacement search.
+  - Added regression coverage in `DigControllerProgressTest` for coal, iron ore, and glowstone retry entering danger pause from that search gap.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now remain in retrying mining mode under nearby danger instead of slipping out of danger pause during the short “searching for another block” gap after the first drop was lost.
+- common bottleneck:
+  - outstanding inventory retry already had longer timing, but danger pause still only recognized pending recovery or an active current target. That missed the replacement-search gap where retry was still active but no target had been reacquired yet.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for outstanding-inventory danger retry handling. This session does not execute or close that step, and this subtopic has reached its three automatic passes.
+
+## 2026-03-16 cycle 79
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now extends danger-pause abort patience for inventory-target replacement retry after verified removal already happened and the requested item is still missing.
+  - Outstanding-item retry now keeps both no-target search patience and danger-pause patience aligned, instead of using the longer search window but the old short danger abort.
+  - Added regression coverage in `DigControllerProgressTest` for coal, iron ore, and glowstone retry under danger pause.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now stay in replacement-target retry longer when nearby danger briefly interrupts the post-loss search, instead of aborting on the old one-block danger timer.
+- common bottleneck:
+  - outstanding inventory retry had already received longer no-target patience, but danger handling still used the original single-target timing. Retry logic therefore stayed open in quiet ticks but could still collapse too early under short danger interruptions.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for outstanding-inventory danger retry patience. This session does not execute or close that step.
+
+## 2026-03-16 cycle 78
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now extends no-target search patience for inventory-target mining after verified removal when the requested recovered item is still missing.
+  - Replacement-target retry can therefore continue longer instead of hitting the default single-target search timeout too early.
+  - Added regression coverage in `DigControllerProgressTest` for outstanding inventory retry search on coal, iron ore, and glowstone.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now keep trying another valid target longer after a lost first drop, instead of failing at the normal no-target timeout while the requested item is still outstanding.
+- common bottleneck:
+  - the old search exhaustion threshold did not distinguish between “single-target mining has not started” and “single-target inventory mining is already in replacement-target retry because the first source block was consumed but the requested item is still missing.”
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for outstanding-inventory retry patience. This session does not execute or close that step.
+
+## 2026-03-16 cycle 77
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now prevents inventory-target mining from completing just because stale pending recovery was cleared and one source block had already been broken.
+  - Lost-drop retry remains open across ticks until the requested recovered item is actually obtained or the task truthfully fails.
+  - Added regression coverage in `DigControllerToolSelectionTest` for empty-pending-queue non-completion on coal, iron, and glowstone item targets.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now keep searching for another valid target after a lost first drop instead of flipping to success on the next tick just because one block was already removed.
+- common bottleneck:
+  - stale pending recovery was already dropped and truthful failure was already protected, but the main completion gate still let empty recovery state masquerade as successful item completion for one-block inventory targets.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for lost-drop retry completion gating. This session does not execute or close that step, and this subtopic has reached its three automatic passes.
+
+## 2026-03-16 cycle 76
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now prevents single-target inventory mining from auto-completing on verified removal alone after stale drop recovery and failed replacement-target search.
+  - Lost-drop retry still reopens another target when one exists, but if no replacement target remains the task stays on the truthful failure path instead of flipping to success.
+  - Added regression coverage in `DigControllerToolSelectionTest` for truthful non-completion on lost coal, iron, and glowstone drops.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now stop reporting success from “one block was broken” when the requested item itself was never recovered and no replacement target exists.
+- common bottleneck:
+  - stale-drop retry reacquisition reopened search, but the old single-target completion shortcut still allowed false success once one source block had been removed. Inventory-target truthfulness and retry logic were not using the same completion rule.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for lost-drop retry truthfulness. This session does not execute or close that step.
+
+## 2026-03-16 cycle 75
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now converts stale pending drop recovery into renewed mining search for inventory-target tasks instead of failing as soon as the pickup stall window expires.
+  - Lost first drops no longer force an immediate terminal abort if another equivalent block can still satisfy the same requested item count.
+  - Added regression coverage in `DigControllerToolSelectionTest` for stale pending drop recovery retry on coal, iron ore, and glowstone tasks.
+- player-visible changes:
+  - `석탄 하나 캐`
+  - `철광석 하나 캐`
+  - `글로우스톤 하나 캐`
+  now try another valid target when the first dropped item cannot be recovered, instead of staying stuck on stale pickup recovery and then failing the one-block item request.
+- common bottleneck:
+  - inventory-target mining treated stale pending drop recovery as a terminal failure path. That prevented the normal target-selection loop from trying another equivalent block after a lost or unreachable first drop.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for lost-drop retry reacquisition. This session does not execute or close that step.
+
+## 2026-03-16 cycle 74
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now carries exact pointed-anchor bias into preferred resume, retained frontier, and local continuation after interrupted generic deictic mining.
+  - Resume/frontier/adjacent/cluster continuation can now recover the original exact pointed block when it becomes valid again, instead of only preferring nearby same-material alternatives.
+  - Added regression coverage in `DigControllerToolSelectionTest` for exact-anchor priority inside retained frontier and preferred resume scoring.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 블록 하나 깨`
+  - `break that block`
+  now return to the exact originally pointed block more consistently after interrupted retarget when that exact block becomes valid again, instead of stopping at a merely nearby deictic continuation.
+- common bottleneck:
+  - non-danger deictic continuity had already preserved pointed locality and pointed material, but queued resume/frontier and short local continuation still lacked an exact-anchor winner. The task could therefore stay near the right spot while missing the original exact target.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for non-danger deictic continuity exact-anchor recovery. This session does not execute or close that step, and this subtopic has reached its three automatic passes.
+
+## 2026-03-16 cycle 73
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now carries deictic anchor locality and remembered pointed material into adjacent-vein and nearby-cluster continuation after interrupted generic deictic mining.
+  - Local continuation now uses the same deictic reference position and remembered anchor material as the broader non-danger retarget path.
+  - Added regression coverage in `DigControllerToolSelectionTest` for adjacent/cluster continuation bias toward remembered deictic identity without a danger-resume flag.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 블록 하나 깨`
+  - `break that block`
+  now keep choosing nearby continuation that stays closer to the originally pointed spot and pointed block type after a non-danger interruption, instead of drifting to whichever adjacent or short-cluster block is easiest from the last verified break.
+- common bottleneck:
+  - non-danger deictic continuity had already been widened for anchored/resume/frontier and generic fallback, but local continuation from `lastVerifiedDigPos` still ignored deictic reference and pointed material, so the shortest continuation path could still drift away from the original pointed identity.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for non-danger deictic continuity local continuation. This session does not execute or close that step.
+
+## 2026-03-16 cycle 72
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now preserves deictic anchor identity for generic retarget whenever remembered anchor material or real resume context already exists, instead of limiting that identity path to danger-only interruption.
+  - Terrain-anchor search origin and pointed-material bias now stay available on non-danger interrupted retarget as well.
+  - Added regression coverage in `DigControllerToolSelectionTest` for non-danger deictic anchor-identity preservation.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 블록 하나 깨`
+  - `break that block`
+  now keep following the originally pointed block type and pointed area after the exact target disappears or the task retargets mid-run, even when there was no danger-resume flag.
+- common bottleneck:
+  - deictic continuity had become strong under danger interruption, but non-danger retarget still dropped anchor locality and pointed material because the shared identity path was gated too narrowly on `dangerInterruptedAnchorResume`.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for non-danger deictic retarget continuity. This session does not execute or close that step.
+
+## 2026-03-16 cycle 71
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now uses remembered deictic anchor material as the stable winner once it has been captured, instead of letting later live anchor changes override it during retarget resolution.
+  - Late snapshot fill still works when the first anchor read is blank, but later live-anchor drift no longer rewrites the originally pointed block type.
+  - Updated `DigControllerToolSelectionTest` to lock remembered-anchor priority over later live anchor changes.
+- player-visible changes:
+  - `癲꾧퀗???㏓뎨???怨?繞???嚥▲굥猷?癲?`
+  - `??嚥▲꺆諭?????덉툗 ??怨?繞???嚥▲굥猷?嚥?`
+  - `break that block`
+  now keep the first remembered pointed block type even if the live anchor later changes to a different block before danger-interrupted retargeting finishes.
+- common bottleneck:
+  - late snapshot fill was already restoring blank first reads, but retarget resolution still trusted newer live anchor material over the remembered original. This final pass makes remembered pointed material the stable identity for the rest of the task.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for remembered-anchor priority behavior. This session does not execute or close that step, and this subtopic has reached its three automatic passes.
+
+## 2026-03-16 cycle 70
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now refreshes remembered deictic anchor material after task start if the first live snapshot was blank.
+  - Once a real pointed material has been captured, later live anchor changes no longer overwrite that remembered identity.
+  - Added regression coverage in `DigControllerToolSelectionTest` for late snapshot fill without remembered-material overwrite.
+- player-visible changes:
+  - `濾곌쑨?쀧뵳???곕?餓???濡る룎 嶺?`
+  - `??濡ロ뱺 ???덈츎 ??곕?餓???濡る룎 濚?`
+  - `break that block`
+  now keep preferring safer alternatives of the originally pointed block type even when the live anchor block was unreadable on the first tick and only becomes readable later in the same interrupted deictic task.
+- common bottleneck:
+  - remembered anchor material still depended on task-start timing, so a blank first snapshot could leave danger-interrupted retargeting without pointed-material identity even though the live anchor became readable later.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for remembered-anchor late-snapshot behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 69
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now remembers the originally pointed anchor block key for the whole task instead of depending only on the current live block state at the anchor position.
+  - Danger-interrupted deictic retargeting can therefore keep the same pointed-material bias even after the exact pointed block has already disappeared.
+  - Added regression coverage in `DigControllerToolSelectionTest` for remembered anchor-material resolution.
+- player-visible changes:
+  - `椰꾧퀗由??됰뗀以???롪돌 筌?`
+  - `??롫퓠 ??덈뮉 ?됰뗀以???롪돌 繹?`
+  - `break that block`
+  now keep preferring safer alternatives of the originally pointed block type even when the exact pointed block is already gone before danger-interrupted retargeting resumes.
+- common bottleneck:
+  - the previous deictic material-retention work still relied on live anchor block lookup, so retargeting lost pointed-material identity as soon as the anchor block itself turned into air or changed.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for deictic anchor-material memory behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 68
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now carries pointed-material bias into danger-interrupted anchored retarget selection, so the earliest retarget step after skipping an unsafe exact anchor still prefers the same pointed block type.
+  - Deictic material retention now spans anchored retarget, saved resume/frontier, and generic fallback on the same interruption path.
+  - Added regression coverage in `DigControllerToolSelectionTest` for anchored retarget material-retention bias.
+- player-visible changes:
+  - `嫄곌린 釉붾줉 ?섎굹 罹?`
+  - `?욎뿉 ?덈뒗 釉붾줉 ?섎굹 源?`
+  - `break that block`
+  now keep preferring safer alternatives of the same pointed block type through the whole post-danger retarget chain instead of drifting at the first anchored retarget step.
+- common bottleneck:
+  - generic fallback and resume/frontier already remembered the pointed material, but anchored retarget still forgot it and could drift before those later stages ran.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for deictic material-retention behavior. This session does not execute or close that step, and this subtopic has reached its three automatic passes.
+
+## 2026-03-16 cycle 67
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now resolves the pointed anchor block's material and uses it as a fallback preference during danger-interrupted generic deictic mining.
+  - Once the exact anchored target is unsafe, safer same-material alternatives now beat arbitrary nearby diggable blocks.
+  - Added regression coverage in `DigControllerToolSelectionTest` for deictic anchor material-retention bias.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 블록 하나 깨`
+  - `break that block`
+  now preserve the pointed block's material identity on fallback after danger interruption instead of only preserving the location.
+- common bottleneck:
+  - deictic locality had been preserved, but generic deictic fallback still forgot the pointed block's actual material once the exact anchor was skipped. This new subtopic restores that material identity.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for deictic material-retention behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 66
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now uses the terrain anchor as the scoring reference for danger-interrupted deictic resume/frontier selection.
+  - Deictic locality is therefore preserved through saved resume/frontier choice as well as generic fallback.
+  - Added regression coverage in `DigControllerToolSelectionTest` for terrain-anchor resume reference selection.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 철광석 하나 캐`
+  - `저 레드스톤 두 개 캐`
+  now stay centered on the pointed location through the whole post-danger retarget chain instead of only regaining locality at the final generic fallback stage.
+- common bottleneck:
+  - terrain-anchor locality bias had become strong enough on generic fallback, but earlier resume/frontier scoring still used the companion position. This final pass aligned the whole chain on the same deictic locality rule.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe deictic locality behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 65
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now strengthens terrain-anchor locality scoring during danger-interrupted deictic fallback.
+  - Safer candidates near the original pointed spot can now beat unrelated companion-local generic targets on the fallback path.
+  - Added regression coverage in `DigControllerToolSelectionTest` for strong deictic-locality fallback bias.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 철광석 하나 캐`
+  - `저 레드스톤 두 개 캐`
+  now stay near the pointed location more reliably after danger interruption instead of merely considering that location while still drifting to easier nearby terrain.
+- common bottleneck:
+  - terrain-anchor fallback locality had been restored, but not strongly enough to consistently win selection. This correction turns it into an actual priority rather than a weak suggestion.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe deictic locality behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 64
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now keeps the active terrain anchor as a generic search origin during danger-interrupted deictic fallback.
+  - Once the unsafe exact anchored target is skipped, fallback search still works around the pointed location instead of searching only around the companion/owner.
+  - Added regression coverage in `DigControllerToolSelectionTest` for danger-interrupted terrain-anchor fallback locality.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 철광석 하나 캐`
+  - `저 레드스톤 두 개 캐`
+  now stay focused around the pointed deictic spot after danger interruption instead of drifting to arbitrary safe nearby terrain.
+- common bottleneck:
+  - danger-safe exact-anchor rejection was already working, but the next fallback stage forgot the deictic location entirely. This new subtopic restores locality on that fallback path.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe deictic locality behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 63
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now remembers deictic danger interruption so anchor and generic fallback guards keep applying even after latched target/evidence have been cleared.
+  - Interrupted deictic mining therefore no longer loses its nearby-danger safety rule during the short post-interruption gap before the next retarget.
+  - Added regression coverage in `DigControllerToolSelectionTest` for remembered interruption-context danger guards.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 철광석 하나 캐`
+  - `저 레드스톤 두 개 캐`
+  now avoid reacquiring a danger-facing anchored branch even when the interrupted task briefly lost target/evidence state before the next selection pass.
+- common bottleneck:
+  - deictic danger guarding still had a short state gap where cleared target/evidence made the next anchor selection look fresh again. This final pass carried interruption intent across that gap.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe deictic anchor behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 62
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now widens danger-safe resume context for anchored and generic fallback target rejection beyond `lastVerifiedDigPos`.
+  - Interrupted deictic mining therefore keeps the anchor guard even when danger arrived after target lock or blocked-target evidence but before the first verified break.
+  - Added regression coverage in `DigControllerToolSelectionTest` for pre-verification resume-context danger guards.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 철광석 하나 캐`
+  - `저 레드스톤 두 개 캐`
+  now avoid snapping back to a danger-facing anchored target even if interruption happened before the first verified block removal.
+- common bottleneck:
+  - anchored danger guarding still depended too narrowly on verified dig progress, so target-lock interruption could bypass it. This pass aligned anchor safety with the broader notion of resume context that players actually experience.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe deictic anchor behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 61
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies the same danger-safe hard guard to anchored target reuse during interrupted deictic mining.
+  - Fresh anchor bias remains intact, but anchored resume no longer ignores nearby danger context once the mining task already has resume state.
+  - Added regression coverage in `DigControllerToolSelectionTest` for anchored danger-guard behavior under resume context.
+- player-visible changes:
+  - `거기 블록 하나 캐`
+  - `앞에 있는 철광석 하나 캐`
+  - `저 레드스톤 두 개 캐`
+  now avoid snapping straight back to a danger-facing anchored target after a danger pause.
+- common bottleneck:
+  - deictic anchor selection ran before the newly guarded resume/fallback paths, so interrupted anchor-driven mining could still bypass danger-safe target selection by reacquiring the anchor target too early.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe deictic anchor behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 60
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies the same danger-safe hard guard to generic exposed-target fallback after saved resume, frontier, adjacent-vein, and nearby-cluster continuation have already been skipped.
+  - The entire immediate post-danger resume chain now stays off candidates that would move the companion back toward the nearby threat.
+  - Added regression coverage in `DigControllerToolSelectionTest` for danger-biased generic fallback rejection under resume context.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 2개 캐`
+  - `레드스톤 2개 캐`
+  now avoid slipping back into the same danger-facing branch even through the broad generic fallback search right after a danger pause.
+- common bottleneck:
+  - the previous two passes had already guarded saved and local continuation, but generic fallback could still reopen the same risky branch. This final pass aligned the whole post-danger resume chain on the same guard.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe bounded-mining resume behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 59
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now applies the same danger-safe hard guard to adjacent-vein and nearby-cluster continuation fallback after saved resume/frontier candidates are skipped.
+  - Immediate local continuation can no longer reopen the same danger-facing branch that the previous cycle blocked on the saved resume path.
+  - Added regression coverage in `DigControllerToolSelectionTest` for danger-biased adjacent and cluster continuation rejection.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 2개 캐`
+  - `레드스톤 2개 캐`
+  now avoid slipping back into the same nearby danger-facing continuation through the first local fallback step after a danger pause.
+- common bottleneck:
+  - saved resume/frontier reuse was already guarded, but adjacent/cluster fallback could still pick the same risky branch. The subtopic needed one more pass so danger-safe resume held through the full immediate continuation chain.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe bounded-mining resume behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 58
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now rejects saved resume targets and queued vein-frontier candidates when they would send danger-interrupted single-target mining back toward the nearby danger axis while also moving closer to that danger source.
+  - Danger-aware resume selection is now enforced as a hard guard on the saved resume/frontier path instead of only a score penalty.
+  - Added regression coverage in `DigControllerToolSelectionTest` for the closer-toward-danger resume guard.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 2개 캐`
+  - `레드스톤 2개 캐`
+  now avoid immediately resuming into the same danger-facing vein continuation after a danger pause when that continuation would move the companion back toward the nearby threat.
+- common bottleneck:
+  - saved resume/frontier candidates were only penalized for danger direction, so a danger-facing continuation could still be reused if nothing else scored lower. That kept bounded mining too willing to re-enter the same risky branch right after danger interruption.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for danger-safe bounded-mining resume behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 57
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now clears stale pending recovery queue state once explicit inventory-target mining has already satisfied the requested carried count.
+  - Bounded mining completion, danger handling, and queue cleanup now all agree that extra recovery is dead state after count completion.
+  - Added regression coverage in `DigControllerToolSelectionTest` for discarding inventory-satisfied pending recovery.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 2개 캐`
+  - `레드스톤 2개 캐`
+  now finish without leftover pending recovery work after the requested carried count is already met.
+- common bottleneck:
+  - bounded mining had already stopped using inventory-satisfied recovery for completion and danger handling, but the queue itself still survived until teardown. That left dead completion-state residue hanging around longer than necessary.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded mining completion behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 56
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now stops treating inventory-satisfied pending recovery as active danger-sensitive work.
+  - Once requested carried count is already met, stale pending recovery no longer feeds danger pause/abort on bounded mining.
+  - Added regression coverage in `DigControllerToolSelectionTest` for pending recovery no longer being required after requested carried count is satisfied.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 2개 캐`
+  - `레드스톤 2개 캐`
+  now finish without one more danger pause/abort branch caused only by stale pending recovery after the requested carried count is already met.
+- common bottleneck:
+  - bounded mining completion was already bypassing extra recovery, but the danger path still saw stale pending recovery as active work. That left one more interruption path even after the truthful result was already satisfied.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded mining completion behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 55
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now stops treating pending drop recovery as mandatory once explicit inventory-target mining has already reached the requested carried count.
+  - The same bounded mining request also stops queueing new pending recovery when the carried count is already satisfied at break time.
+  - Added regression coverage in `DigControllerToolSelectionTest` for inventory-satisfied pending-recovery bypass.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 2개 캐`
+  - `레드스톤 2개 캐`
+  now finish from the requested carried count instead of getting dragged into extra recovery work after that count is already met.
+- common bottleneck:
+  - bounded mining was still binding completion to pending recovery even when extra recovery no longer changed the truthful result because the requested carried count had already been reached.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for bounded mining completion behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 54
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now tracks pending drop recovery only for explicit inventory-target mining and no longer queues that work for area dig or flatten.
+  - Verified-footprint area tasks therefore finish without leftover optional recovery queue state that could still trigger one more pickup or danger path.
+  - Added regression coverage in `DigControllerToolSelectionTest` for pending drop recovery tracking only on inventory-target mining.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now finish cleanly as area-clearing tasks without leaving optional dropped-item recovery work behind after the requested footprint is already done.
+- common bottleneck:
+  - area-dig completion timing was already fixed, but optional drop-recovery work was still being enqueued even though it was no longer required. That leftover queue state could still leak into one more movement, pause, or danger decision after completion.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for area-dig completion behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 53
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now finishes area dig and flatten before optional pending drop recovery is attempted once verified completion is already true.
+  - The final block-removal path also skips the extra pickup detour when the requested footprint is already done.
+  - Added regression coverage in `DigControllerToolSelectionTest` for skipping pending drop recovery after area-dig completion.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now end immediately from verified footprint completion instead of stepping into one more optional dropped-item recovery move after the area is already cleared.
+- common bottleneck:
+  - area-dig completion no longer depended on drop recovery, but the control flow still attempted optional pickup before completion was emitted. That left one more visible stall/detour after the work was already done.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for area-dig completion timing. This session does not execute or close that step.
+
+## 2026-03-16 cycle 52
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now requires pending drop recovery only for mining tasks that actually count carried item recovery as part of completion.
+  - `flatten` and broad area-dig tasks therefore no longer stay unfinished just because optional nearby drops were not recovered after verified footprint removal.
+  - Added regression coverage in `DigControllerToolSelectionTest` for area-dig completion without inventory-target drop blocking.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now finish from verified footprint completion instead of waiting on optional dropped items after the requested area is already cleared.
+- common bottleneck:
+  - the same pending-drop gate was being applied to both explicit item-target mining and verified-footprint area digging. That made area-dig completion incorrectly depend on drop recovery even when the task itself was already satisfied by verified terrain removal.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for area-dig completion behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 51
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now stops blocked-retry demotion from reviving an already completed area column.
+  - The stale blocked cut is still removed from pending/worklist retry state, but if it is already exhausted it no longer comes back as ordinary later continuity.
+  - Added regression coverage in `DigControllerToolSelectionTest` for completed blocked-retry cleanup after priority miss.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now stop revisiting an already exhausted blocked current cut after stale retry priority clears, so generic queued area work does not get one more fake pass on a finished old column.
+- common bottleneck:
+  - blocked-retry demotion was reusing the ordinary worklist requeue helper, and that helper clears completed-column state. That meant a stale blocked cut could lose all its priority and still get revived if it had already become exhausted.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - deferred manual client verification is still pending for blocked-retry cleanup behavior. This session does not execute or close that step.
+
+## 2026-03-16 cycle 50
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now removes a stale blocked-current retry miss from worklist-head precedence after exact retry priority and pending-frontier precedence have already been cleared.
+  - The same blocked cut still survives on the worklist as ordinary queued continuity, but it no longer keeps the next ordinary retry just because blocked-active requeue had front-loaded it earlier.
+  - Added regression coverage in `DigControllerToolSelectionTest` for blocked-retry worklist demotion.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now let generic progressed queue work continue before the old blocked current cut once that cut has already lost exact retry priority and pending-frontier precedence, while still preserving it for later queue continuity.
+- common bottleneck:
+  - blocked-retry miss retention and pending demotion had already removed exact and pending-frontier precedence, but the stale blocked cut could still sit at the front of worklist because it had been front-loaded while active. That meant ordinary retry selection was still too biased toward the old blocked cut.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on blocked-retry worklist demotion in the real client.
+
+## 2026-03-16 cycle 49
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now removes a stale blocked-current retry miss from `pendingAreaColumns` when exact retry priority releases.
+  - The same blocked cut still survives on the worklist as ordinary queued continuity, so this patch demotes pending precedence without dropping the underlying column.
+  - Added regression coverage in `DigControllerToolSelectionTest` for blocked-retry pending demotion.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now let generic progressed queue work resume without the old blocked current cut immediately reclaiming pending-frontier precedence after exact retry priority clears.
+- common bottleneck:
+  - blocked-retry miss retention had already kept the old cut alive, but leaving it in the pending frontier still let stale blocked continuity outrank ordinary worklist continuity on the next generic pass. That kept the controller too biased toward the old blocked cut even after exact retry priority was gone.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on blocked-retry pending demotion in the real client.
+
+## 2026-03-15 cycle 48
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now splits unresolved prioritized miss behavior three ways: exact yielded sources stay retained and front-loaded, blocked-current retry misses stay retained as ordinary queued work, and non-prioritized dead columns still clear normally.
+  - A blocked-current exact retry miss therefore no longer drops or completes that column when stale priority is cleared.
+  - Added regression coverage in `DigControllerToolSelectionTest` for unresolved-priority frontload split.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep the old blocked current cut available for later queue continuity after its exact retry miss clears, instead of silently losing that cut while generic progressed work resumes.
+- common bottleneck:
+  - stale blocked-active retry release had already reopened generic queue fallback, but the underlying blocked column could still fall out of pending/worklist state because unresolved prioritized miss handling was still too binary. That weakened later continuity even while immediate starvation was fixed.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on blocked-retry miss queue retention in the real client.
+
+## 2026-03-15 cycle 47
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now keeps unresolved exact yielded sources retained, but it no longer gives the same indefinite retention to blocked-active retry keys.
+  - When a blocked-active exact retry key cannot produce any real pending/worklist takeover target, the controller clears that stale priority and retries generic queue selection in the same pass.
+  - Added regression coverage in `DigControllerToolSelectionTest` for blocked-priority miss fallback and the new unresolved-priority split.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now stop getting stuck behind stale blocked current-cut retry state after that cut is gone, so generic progressed queue work resumes immediately instead of waiting behind a dead exact retry key.
+- common bottleneck:
+  - blocked active continuity had already become exact-priority retry work, but the controller was still treating that priority like a deferred exact yielded source. Once stale, it could keep queue selection trapped in prioritize-only mode even though the blocked cut no longer had a real target.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on stale blocked-active retry releasing into generic queue fallback in the real client.
+
+## 2026-03-15 cycle 46
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now stores a blocked active area column as an exact retry key and threads that priority through pending/worklist selection.
+  - Exact yielded queued sources still win when they exist, but blocked active continuity now beats generic progressed-column heuristics when no more specific takeover source is present.
+  - Added regression coverage in `DigControllerToolSelectionTest` for blocked-active exact retry priority fallback.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now return to a temporarily blocked current cut with exact retry priority instead of only relying on front-loaded queue order while other progressed columns can still outrank it.
+- common bottleneck:
+  - blocked active continuity had already become front-loaded, but retry selection still depended on generic queue scans. That meant the visibly current cut could still lose to stale progressed columns before its retry chance was actually consumed.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on blocked-active exact retry priority in the real client.
+
+## 2026-03-15 cycle 45
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now front-loads a blocked active cut into `pendingAreaColumns` as well as `areaColumnWorklist`.
+  - Blocked current-cut continuity therefore stays ahead of stale pending frontier work, not only stale worklist work.
+  - Added regression coverage in `DigControllerToolSelectionTest` for blocked-active pending-frontier frontload.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now bring a blocked current cut back ahead of both stale frontier work and stale worklist work.
+- common bottleneck:
+  - blocked active retry frontload improved one queue, but pending frontier selection still had no idea that the current cut should stay first-class retry work. That kept continuity weaker than the visible current-cut context warranted.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on blocked-active pending-frontier frontload in the real client.
+
+## 2026-03-15 cycle 44
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now requeues a blocked active cut to the front of the worklist instead of the tail.
+  - Ordinary yield/displacement behavior remains unchanged; the new priority lift is specific to temporarily blocked active continuity.
+  - Added regression coverage in `DigControllerToolSelectionTest` for blocked-active retry frontload.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now return to a temporarily blocked current cut sooner instead of preserving it only behind older queued work.
+- common bottleneck:
+  - active continuity was preserved already, but blocked active cuts were still requeued with ordinary tail priority. That made the most recent real cut wait behind stale queued work even after the temporary block cleared.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on blocked-active retry frontload in the real client.
+
+## 2026-03-15 cycle 43
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now ignores stale completed worklist columns when deciding whether deeper queued progress should preempt an active cut.
+  - Active-yield source scanning now matches real worklist consumption eligibility instead of trusting stale deeper entries.
+  - Added regression coverage in `DigControllerToolSelectionTest` for stale-worklist source skipping.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep the current valid cut instead of yielding toward a deeper worklist column that is already stale/completed.
+- common bottleneck:
+  - the controller already knew how to route exact yielded sources, but stale completed worklist entries could still look eligible during the preemption scan and trigger pointless handoff churn.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on stale-worklist preemption guard behavior in the real client.
+
+## 2026-03-15 cycle 42
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now front-loads retained exact yielded sources on both pending and worklist paths when takeover is deferred.
+  - The deferred exact source therefore stays both alive and high-priority for later retry.
+  - Added regression coverage in `DigControllerToolSelectionTest` for front-loaded retained exact sources.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now retry the same deferred deeper takeover cut sooner instead of letting stale queued work run first.
+- common bottleneck:
+  - unresolved exact-source retention had already stopped the controller from losing the right cut, but queue order could still bury that cut behind older work. That made later retry continuity weaker than the selection evidence said it should be.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on front-loaded retry for deferred exact yielded sources in the real client.
+
+## 2026-03-15 cycle 41
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now keeps an unresolved exact yielded source in pending/worklist state instead of dropping it or marking it completed on the same handoff pass.
+  - The retention rule only applies to the exact prioritized yielded source, so ordinary exhausted queue cleanup remains intact.
+  - Added regression coverage in `DigControllerToolSelectionTest` for unresolved exact-source retention.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep the same deeper queued takeover cut alive for later retry when it cannot be taken immediately.
+- common bottleneck:
+  - same-pass no-drift behavior prevented switching to the wrong queued cut, but the exact yielded source itself could still fall out of queue state. That meant later retry continuity was still losing the most important cut.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on unresolved exact-source retention in the real client.
+
+## 2026-03-15 cycle 40
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now restricts yielded queued-source takeover to the exact pending/worklist column that caused active yield for the current selection pass.
+  - If that exact source disappears, the controller does not switch to some other generic queued column on the same pass.
+  - Added regression coverage in `DigControllerToolSelectionTest` for exact-source-only yielded selection.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now either hand off to the exact deeper queued cut that triggered active yield or keep the old active continuity, instead of drifting sideways to another queued cut.
+- common bottleneck:
+  - exact queued-progress routing had improved yield targeting, but same-pass queue fallback could still override it after the exact source vanished. That meant the controller could still give up a valid active cut for the wrong queued takeover.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on no-drift exact yielded-source handoff in the real client.
+
+## 2026-03-15 cycle 39
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now carries the exact deeper queued-progress winner through active-column yield, including whether it came from pending frontier or the worklist.
+  - After yield, the controller tries that exact queued source first instead of degrading into generic queue selection.
+  - Added regression coverage in `DigControllerToolSelectionTest` for exact queued-progress source selection.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now switch from a valid active cut to the actual deeper queued cut that triggered the yield, instead of possibly drifting to another queued column.
+- common bottleneck:
+  - yield decisions were already based on exact queued progress evidence, but replacement routing still used generic queue selection afterward. That broke continuity because the real takeover cut could differ from the cut that justified the yield.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on exact queued-progress takeover after active yield in the real client.
+
+## 2026-03-15 cycle 38
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now restores a yielded active area column if queued pending/worklist progress fails to produce a replacement target on the same selection pass.
+  - The yielded column is removed back out of `areaColumnWorklist` when restored, so the controller does not keep both an active copy and a queued duplicate of the same cut.
+  - Added regression coverage in `DigControllerToolSelectionTest` for yielded-active fallback restore.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep the current valid cut alive when speculative queued-progress preemption does not actually hand back a new target.
+- common bottleneck:
+  - active-column yield used to happen before the replacement path was proven. If the queued replacement vanished between depth comparison and actual selection, the runtime had already cleared a usable active cut.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on yielded-active fallback restore when queued replacement disappears in the real client.
+
+## 2026-03-15 cycle 8
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now counts bounded dig progress by verified block removal rather than by collected item count for dig tasks.
+  - This removes the last runtime mismatch where `DIG_TERRAIN` could interpret a block-count request as an item-count request, especially on ores or drops that did not map 1:1 to requested blocks.
+  - Requested-count completion, partial stop, and completion summaries now all sit on the same verified block-count basis.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 두 개 캐`
+  - `레드스톤 두 개 캐`
+  now behave like block-count requests end-to-end instead of mixing block count with collected item count during runtime progress.
+- common bottleneck:
+  - bounded mining was still mixing two different units for progress: requested target blocks vs collected item count. That could make count-bounded digs finish early, finish late, or describe progress in the wrong unit.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on block-count utterances stopping on broken-block count rather than collected-item count.
+
+## 2026-03-15 cycle 7
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now normalizes inventory-based mining progress by expected drop units for multi-drop ores such as redstone and lapis, so requested-count progress is measured in broken-ore equivalents instead of raw dust/item count.
+  - Requested-count completion and truthful stop now stay aligned for multi-drop ore mining because the runtime no longer treats one redstone ore as four separate requested units.
+  - Existing verified-removal fallback still remains in place, so ore count progress now uses the safer combination of normalized inventory delta plus verified block removal.
+- player-visible changes:
+  - `레드스톤 두 개 캐`
+  - `레드스톤 세 개 캐`
+  - `청금석 두 개 캐`
+  now stop at ore-block count instead of item-stack count, which prevents early completion after a single multi-drop ore break.
+- common bottleneck:
+  - some mining tasks were counting raw drop items instead of requested target blocks. Multi-drop ores therefore looked "complete" too early and broke requested-count truthfulness for redstone/lapis mining.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on multi-drop ore utterances and make sure redstone/lapis requests stop by ore count, not dust count.
+
+## 2026-03-15 cycle 6
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now treats requested-count completion as satisfied when either inventory delta or already-verified block removal reaches the requested amount.
+  - Once bounded mining has effectively reached its requested count but still has pending drop recovery, the dig runtime now holds position for pickup instead of selecting another block and over-digging past the player's requested amount.
+  - Completion summaries now report verified progress from the same combined progress basis, so count-bounded mining reports stay aligned with the runtime stop condition.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 두 개 캐`
+  - `저 블록 세 개 깨`
+  now stop at the requested count more truthfully instead of digging extra blocks just because item pickup lagged behind verified removals.
+- common bottleneck:
+  - bounded mining used inventory pickup as the dominant completion signal, so a request could already be satisfied in-world but still continue mining while drops were catching up. That made count-bounded digs overshoot or stop late.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on bounded mining stopping at the requested count without over-digging while pickups are still pending.
+
+## 2026-03-15 cycle 5
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now keeps a separate failure-side progress view that preserves verified block removals even when inventory pickup has not caught up yet.
+  - Danger pauses for bounded mining no longer wait forever: single-target requests still abort at the old threshold, while multi-count mining now aborts truthfully after a longer threshold and aborts earlier once verified progress or pending drop recovery already exists.
+  - Failure cleanup/storage follow-up now keys off verified failure progress instead of raw inventory delta only, so interrupted mining can still report partial outcome and queue cleanup after real verified removal.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 두 개 캐`
+  - `저 블록 세 개 깨`
+  now stop truthfully instead of hanging in danger-pause limbo after partial mining progress, especially when a block was already broken but the drop had not been picked up yet.
+- common bottleneck:
+  - bounded mining interruption paths were using inventory delta as the only progress signal. That lost already-verified block removals during danger/pickup gaps, which in turn prevented truthful partial stop and cleanup for multi-count mining.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on bounded mining utterances under interruption, especially danger pauses after partial verified removal.
+
+## 2026-03-15 cycle 4
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `KoreanIntentHeuristics` now recognizes explicit mining utterances and emits `DIG_TERRAIN` intents instead of dropping them to chat fallback when the model path is absent.
+  - The same heuristic path now recovers bounded mining counts from digits, Korean count words, and English count words, then reuses `ActionRegistry.inferDigTaskFromGatherTarget(...)` so mining target normalization stays aligned with the runtime dig route.
+  - `ActionRegistry.inferDigTaskFromGatherTarget(...)` is now a public shared entry point, which removes duplicate terrain-task mapping between dialogue fallback and action-time mining routing.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 두 개 캐`
+  - `저 블록 세 개 깨`
+  - `break four blocks there`
+  now enter the mining dig path even on heuristic fallback, instead of degrading to generic chat or losing the bounded mining request before runtime.
+- common bottleneck:
+  - mining runtime selection, deictic anchoring, and bounded count recovery were already stronger, but explicit mining utterances still depended too heavily on the model path. When the fallback interpreter handled the request, several real mining commands never reached `DIG_TERRAIN`.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on heuristic-fallback mining utterances such as `돌 3개 캐`, `철광석 두 개 캐`, and `저 블록 세 개 깨`.
+
+## 2026-03-15 cycle 3
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `ActionRegistry` now recovers missing dig `item_count` from the original utterance before arming `DIG_TERRAIN`, instead of collapsing planner-missed count requests to the runtime default of `1`.
+  - The recovery path now covers Arabic digit counts, Korean count words, English count words, and square-area utterances.
+  - The same bounded-count recovery is used for both direct `DIG_TERRAIN` actions and `GATHER_RESOURCE -> DIG_TERRAIN` reroutes, so requested-count progress and truthful stop are grounded more often in the player's real utterance.
+- player-visible changes:
+  - `돌 3개 캐`
+  - `철광석 두 개 캐`
+  - `저 블록 세 개 깨`
+  - `break four blocks there`
+  now keep a multi-count mining request instead of silently degrading to a single-block dig when planner slots omitted `item_count`.
+- common bottleneck:
+  - the dig runtime already had progress and truthful-stop helpers, but bounded mining utterances still defaulted to `1` whenever the count fell out of planner slots. That made several count-bounded mining requests behave like single-target commands.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on bounded utterances such as `돌 3개 캐`, `철광석 두 개 캐`, and `저 블록 세 개 깨`.
+
+# DESKTOP_RESULT
+
+## 이번 cycle
+- 기능군: `mining.single_target.break_collect_verify.v1`
+- 구현 결과:
+  - `ActionRegistry`가 deictic mining 발화에서 owner 시선 raycast를 사용해 `requestedTerrainAnchor`를 기록하도록 바꿨습니다.
+  - `DigController`가 그 terrain anchor를 active task 상태에 보존하고, generic 주변 탐색보다 먼저 anchored target selection을 시도하도록 연결했습니다.
+  - `CompanionEntity` NBT 저장/복원 경로에도 terrain anchor를 추가해 task carryover 중 위치 고정이 사라지지 않게 했습니다.
+  - `ActionRegistryDeicticDigAnchorTest`와 `DigControllerToolSelectionTest`에 deictic anchor 회귀를 추가했습니다.
+- 플레이어 체감 변화:
+  - "거기 블록 하나만 캐", "이 앞에 있는 블록 깨", "break that block" 같은 deictic mining 요청이 이제 플레이어가 가리키는 블록 근처를 먼저 캡니다.
+  - 같은 단일 채굴 family 안에서 "저 블록 하나 캐", "이 앞 블록 깨", "거기 캐"가 모두 같은 anchor -> path -> break -> verify 루프를 탑니다.
+  - 기존 explicit block target 개선 위에 deictic 위치 고정이 붙어서 "돌 하나 캐"처럼 대상 종류를 말한 요청과 "저기 거 캐"처럼 위치를 가리킨 요청이 둘 다 single-target mining 경로로 수렴합니다.
+- 같이 좋아진 발화 3개 이상:
+  - "거기 블록 하나만 캐"
+  - "이 앞에 있는 블록 깨"
+  - "저 블록 하나 캐"
+  - "break that block"
+- 공통 병목:
+  - mining command는 action까지 내려와도 `어느 블록을 말하는지`가 runtime에 전달되지 않아, deictic 발화가 generic 주변 탐색으로 흩어지고 target anchoring이 사라지는 것이 공통 병목이었습니다.
+- 실행한 테스트:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --no-parallel --offline`
+- 전체 build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - 결과: passed
+- 문서 갱신:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+- blocker:
+  - `runClient` 기반 수동 visible verification은 여전히 필요합니다. 현재 sandbox에서는 Minecraft GUI를 직접 열 수 없습니다.
+- 다른 기기 전달 메모:
+  - mining single-target slice는 explicit block match와 deictic terrain anchor까지 연결됐습니다. 다음 desktop mining cycle은 requested count/progress truthful stop 쪽으로 이어가는 게 가장 자연스럽습니다.
+## 2026-03-15 cycle 9
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now enforces tier-aware pickaxe requirements for high-tier mining targets instead of treating every pickaxe as equally valid.
+  - Obsidian-family and diamond-tier targets now compute a minimum pickaxe tier from the requested terrain task, auto-equip the weakest qualifying pickaxe from inventory, and abort truthfully if none is available.
+  - `InventoryController` now supports extracting the lowest sufficient pickaxe tier, which keeps high-tier mining on the real runtime path instead of relying on generic equipment matching.
+- player-visible changes:
+  - `흑요석 하나 캐`
+  - `울고 있는 흑요석 하나 캐`
+  - `다이아 블록 하나 캐`
+  - `에메랄드 블록 하나 캐`
+  now stop lying about tool readiness: a weak held pickaxe no longer starts these digs, while a qualifying iron/diamond pickaxe in inventory is auto-equipped before the dig begins.
+- common bottleneck:
+  - the mining runtime only checked generic tool class such as `pickaxe` vs `shovel`, so impossible high-tier targets could start with a weak pickaxe and truthful failure only happened later or for the wrong reason.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on high-tier mining utterances proving that weak pickaxes abort truthfully and stronger inventory pickaxes auto-equip before obsidian/diamond-tier digs.
+## 2026-03-15 cycle 10
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now assigns real intermediate harvest tiers instead of falling back to tier 1 for most ore/block mining targets.
+  - Iron/copper targets now require `stone pickaxe or better`, while gold/lapis targets now require `iron pickaxe or better`, using the same runtime auto-equip and truthful-abort path introduced in the prior cycle.
+  - This closes the remaining default-tier gap inside mining tool truthfulness, so mineral blocks are no longer split between a few special cases and a generic `any pickaxe works` fallback.
+- player-visible changes:
+  - `철광석 하나 캐`
+  - `구리광석 하나 캐`
+  - `금광석 하나 캐`
+  - `금 블록 하나 캐`
+  now reject weak wooden/golden pickaxes truthfully and auto-equip a sufficient stone/iron pickaxe from inventory before mining when available.
+- common bottleneck:
+  - the previous tier-aware runtime still covered only obsidian and a narrow diamond-tier subset, leaving most intermediate mineral targets on the old default tier-1 path.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on intermediate mineral utterances proving that stone-tier and iron-tier requirements are enforced truthfully in the real client.
+## 2026-03-15 cycle 11
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` no longer aborts a dig task before target selection just because the preferred tool class is missing.
+  - The runtime now distinguishes between a preferred tool for speed and an actually required tool for the selected target block, so hand-breakable terrain no longer fails early on the old shovel-missing path.
+  - Tool-tier abort now happens only after a real target block is known, which keeps truthful mining failures tied to actual target state instead of task-text assumptions alone.
+- player-visible changes:
+  - `흙 하나 캐`
+  - `모래 하나 캐`
+  - `잔디 블록 하나 깨`
+  - `여기 평탄화해`
+  now proceed even without a shovel in hand or inventory, instead of aborting before target selection just because the task preferred a shovel.
+- common bottleneck:
+  - the mining runtime was treating preferred tool hints such as `shovel` as hard requirements before it had even selected a real target block.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on hand-breakable terrain utterances proving that shovel-preferred tasks no longer abort when no shovel is available.
+## 2026-03-15 cycle 12
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now delays auto-equipping required tools until after an actual target block has been selected.
+  - Tool equip and missing-tool abort now both resolve from the selected target block's required-tool signal instead of from task text alone, which keeps hand-breakable terrain from causing premature shovel swaps.
+  - Added block-based required-tool helpers so target-state truthfulness is exercised directly in tests without depending on broader runtime state.
+- player-visible changes:
+  - `흙 하나 캐`
+  - `모래 하나 캐`
+  - `잔디 블록 하나 깨`
+  - `여기 평탄화해`
+  no longer trigger an early shovel swap before the companion even knows which block it will dig. Shovel-preferred terrain now keeps the current hand item unless the selected target really requires a tool.
+- common bottleneck:
+  - auto-equip still happened from task-text preferences before target resolution, even after early abort had been fixed, so shovel-preferred terrain could still cause unnecessary equipment swaps.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on hand-breakable terrain utterances proving that shovel-preferred tasks no longer force an equipment swap before target selection.
+## 2026-03-15 cycle 13
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now filters dig targets by currently usable tool capability instead of selecting any matching block and failing only afterward.
+  - Candidate selection across anchored targets, resume targets, frontier targets, and nearby vein continuation now excludes blocks that would immediately fail the existing tier-aware tool gate.
+  - Added a tool-availability helper used by target selection so the runtime can prefer blocks it can actually mine with the held tool or an inventory upgrade.
+- player-visible changes:
+  - `철광석 하나 캐`
+  - `구리광석 하나 캐`
+  - `금광석 하나 캐`
+  - `다이아 블록 하나 캐`
+  now avoid latching onto impossible nearby targets when the current held tool is too weak and no qualifying upgrade is available, which reduces immediate false-start failures inside mixed mining areas.
+- common bottleneck:
+  - target selection still ignored tool capability, so the runtime could choose a matching block that it was guaranteed to reject on the very next step.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on mixed mineral areas proving that impossible targets are skipped instead of being selected and then immediately rejected.
+## 2026-03-15 cycle 14
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now extends tool-aware target choice into area dig and flatten, so the footprint scan prefers blocks the current held tool or an available inventory upgrade can actually clear.
+  - Active area columns, pending frontier columns, and worklist columns now only short-circuit on attemptable targets, which stops area dig from latching onto an impossible block while clearable blocks still exist elsewhere in the same footprint.
+  - When no attemptable target remains, the area scan still falls back to the existing truthful tool-failure path instead of treating the footprint as complete.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now keep clearing reachable blocks inside mixed terrain footprints before an impossible block can stop the task.
+- common bottleneck:
+  - area dig target selection was still tool-blind even after single-target mining became tool-aware, so flatten/footprint requests could false-start on an impossible block although another block in the same area was immediately clearable.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on mixed area footprints proving that reachable blocks are cleared before impossible ones trigger a truthful stop.
+## 2026-03-15 cycle 15
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now records a pending `tool-blocked remainder` state when an area dig footprint still has matching blocks but none of them are currently attemptable.
+  - The runtime now stops immediately from that pending remainder state instead of dispatching one last impossible target and failing like a fresh dig start.
+  - Added summary coverage in `DigControllerProgressTest` so partial area-dig stops stay aligned with verified progress and the actual remaining tool requirement.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now stop as partial area-clearing results once only stronger-tool remainder blocks are left inside the requested footprint.
+- common bottleneck:
+  - area dig could already prefer reachable blocks first, but after that it still needed to lock onto one impossible remainder block before it could stop, which made mixed-footprint exits feel like a false restart rather than a truthful partial finish.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on mixed area footprints proving that partial progress stops immediately once only impossible remainder blocks are left.
+## 2026-03-15 cycle 16
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now uses an area-specific search exhaustion threshold instead of the old fixed 30-tick no-target abort.
+  - Area-dig tasks with active blocked-target evidence now wait through the blocked cooldown window before abandoning the footprint, while single-target mining keeps the shorter timeout.
+  - Added threshold coverage in `DigControllerProgressTest` so area-dig blocked patience stays locked to the intended runtime behavior.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now keep the area task alive long enough for temporarily blocked cells to reopen instead of failing the whole footprint too early.
+- common bottleneck:
+  - area dig was still using the same short search timeout as single-target mining, so temporarily blocked footprint cells could make the entire area request fail before blocked-target cooldown had a chance to clear.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on blocked area cells proving that the footprint waits for reopen instead of abandoning early.
+## 2026-03-15 cycle 17
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now scales area-dig blocked patience from the footprint radius instead of using one fixed reopen wait for every area request.
+  - Wider footprints such as `7x7` now wait longer than default flatten/3x3 requests before the runtime concludes that blocked cells will not reopen in time.
+  - Added scaled-threshold coverage in `DigControllerProgressTest` so the wide-footprint patience boundary stays locked in.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now give wider footprints more time to survive blocked-cell cooldown before abandoning the task.
+- common bottleneck:
+  - area-dig blocked patience was no longer too short in general, but it was still fixed-width, so wide footprints could give up on blocked reopen opportunities too early relative to the amount of remaining area work.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on wide area footprints proving that blocked patience scales with footprint size before the task gives up.
+## 2026-03-15 cycle 18
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now pushes reopened area columns back through `rememberAreaColumnWorkKey(...)` instead of only keeping reopen bias state.
+  - This clears any completed-column marker and guarantees that reopened blocked columns return to the actual area worklist.
+  - Added a direct regression in `DigControllerToolSelectionTest` to prove reopened area columns are requeued after reopen.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now revisit reopened blocked columns more reliably instead of only hoping score bias will rediscover them.
+- common bottleneck:
+  - reopened area columns previously received retry bias but were not guaranteed to re-enter the real work queue, so temporarily blocked cells could still be under-retried inside the footprint.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened blocked cells proving that the footprint actually revisits them after reopen.
+## 2026-03-15 cycle 19
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.consumePendingAreaColumn(...)` now retains blocked pending area columns instead of dropping them from the frontier queue.
+  - Temporarily blocked frontier cells therefore remain on the faster retry path while cooldown and reopen logic continue to run.
+  - Added a direct regression in `DigControllerToolSelectionTest` to lock the blocked-pending retention rule in place.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now keep temporarily blocked frontier columns alive for retry instead of silently losing them from the pending area queue.
+- common bottleneck:
+  - reopened area columns already re-entered the worklist, but blocked pending frontier columns could still fall out of the faster retry queue, weakening visible retry continuity inside mixed area footprints.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on blocked frontier columns proving that they stay queued and are retried after reopen.
+## 2026-03-15 cycle 20
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now pushes reopened area-frontier columns to the front of the pending area queue instead of leaving them behind older frontier entries.
+  - Shared pending-area queue writes now go through a helper so frontier discovery keeps normal tail ordering while reopened cells get explicit front-of-queue priority.
+  - Added a direct regression in `DigControllerToolSelectionTest` to prove reopened columns jump to the front of `pendingAreaColumns`.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now retry a just-reopened blocked frontier column sooner instead of keeping it alive but buried behind older pending frontier work.
+- common bottleneck:
+  - pending frontier retention kept blocked columns alive, but reopened cells could still sit at the back of the pending queue and retry too late, which weakened visible immediacy after a blocked cell reopened.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened frontier columns proving that they jump back to the front of retry, not just remain queued.
+## 2026-03-15 cycle 21
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.rememberPendingAreaColumnKey(...)` now trims the pending area queue differently for normal frontier discovery vs reopened-frontier priority.
+  - Ordinary frontier additions now evict the oldest pending column instead of accidentally dropping the newly discovered column when the queue is full.
+  - Added a direct regression in `DigControllerToolSelectionTest` to prove the newest frontier column survives when `pendingAreaColumns` is already saturated.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now keep newly discovered frontier cells alive even when the pending area queue is full, instead of stalling on older stale pending columns.
+- common bottleneck:
+  - reopened-frontier priority had improved retry immediacy, but it also changed normal queue trimming so wide area tasks could silently throw away fresh frontier work whenever the pending queue hit its cap.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on saturated area-frontier queues proving that fresh frontier cells are not dropped when new retry work appears.
+## 2026-03-15 cycle 22
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.findAreaDigTarget(...)` now lets a reopened pending frontier column preempt a different active area column instead of always continuing the old active column first.
+  - Reopened pending-frontier detection is now explicit, so front-of-queue reopened work can affect actual selection order rather than only queue order.
+  - Added a direct regression in `DigControllerToolSelectionTest` to lock the reopened-pending-vs-active preemption rule in place.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now swing back to a just-reopened blocked frontier cell even if another area column was still active, instead of postponing that retry until the older active column finishes.
+- common bottleneck:
+  - reopened frontier columns already survived queue pressure and moved to the front, but active-column commitment could still override them and delay the actual retry in mixed area footprints.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened pending frontier cells proving that they preempt stale active columns in the real client.
+## 2026-03-15 cycle 23
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now pushes reopened area columns to the front of `areaColumnWorklist` instead of merely re-adding them somewhere later in the queue.
+  - Normal worklist inserts and reopened-column inserts now use separate ordering/trim behavior so reopened retry stays immediate without breaking ordinary worklist flow.
+  - Added a direct regression in `DigControllerToolSelectionTest` to prove a reopened area column becomes `areaColumnWorklist.peekFirst()`.
+- player-visible changes:
+  - `여기 3x3 파`
+  - `여기 평탄화해`
+  - `dig 7x7 area here`
+  now revisit reopened area columns sooner even when the retry goes through the worklist path rather than the pending frontier path.
+- common bottleneck:
+  - reopened area columns could already re-enter the worklist, but they still landed behind older queued work, which weakened visible retry immediacy whenever the runtime fell back to worklist selection.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened area columns proving that worklist retry is also front-loaded in the real client.
+## 2026-03-15 cycle 24
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.findAreaDigTargetForColumn(...)` now uses a progress-aware Y search order for area columns instead of always scanning top-down from the surface.
+  - Area dig resumes below `areaColumnDeepestVerifiedY` first, then only falls back to shallower Y levels if that deeper continuation path has no remaining diggable block.
+  - Added a regression in `DigControllerProgressTest` to lock the resumed area-column search order to a deeper-first continuation pattern.
+- player-visible changes:
+  - `?ш린 3x3 ??`
+  - `?ш린 ?됲깂?뷀빐`
+  - `dig 7x7 area here`
+  now continue downward in a column they already opened instead of bouncing back to shallower exposed blocks whenever area retry reselects that column.
+- common bottleneck:
+  - area dig already remembered per-column verified depth, but resumed column selection still used the old top-down scan order, so reopened or retained columns could visibly hop back upward and weaken progress continuity.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on resumed area columns proving that deeper verified progress is resumed before the runtime falls back to shallower exposed blocks.
+## 2026-03-15 cycle 25
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.consumeAreaColumnWorklist(...)` now prefers worklist columns that already have verified digging progress instead of blindly taking the first unblocked column in queue order.
+  - When multiple progressed columns are available, the worklist now chooses the column with the deeper verified cut first.
+  - Added a regression in `DigControllerProgressTest` to lock the progressed-worklist preference rule in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now stay on already-started columns more consistently when area selection falls through the worklist path, instead of hopping sideways to a fresh column just because it was queued earlier.
+- common bottleneck:
+  - area dig already remembered per-column verified depth and resumed Y order within a column, but `areaColumnWorklist` still ignored that progress and preferred stale queue order over already-started columns.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on worklist-driven area retries proving that already-progressed columns win over fresh queued columns in the real client.
+## 2026-03-15 cycle 26
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.consumePendingAreaColumn(...)` now prefers pending columns that already have verified digging progress instead of blindly taking the first unblocked pending column.
+  - Pending frontier selection now shares the same deeper-progress preference rule as worklist selection, so reopened or retained pending columns can beat fresher sideways columns when they already have a deeper verified cut.
+  - Added a regression in `DigControllerProgressTest` to keep the shared progressed-queue preference rule locked in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep retrying the most-progressed pending area column more consistently instead of sliding sideways to a fresher pending column just because it sat earlier in the queue.
+- common bottleneck:
+  - worklist selection already respected column progress, but `pendingAreaColumns` still ignored it and could undo visible area-dig continuity whenever selection came back through the pending frontier path.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on pending-frontier area retries proving that already-progressed columns win over fresher pending columns in the real client.
+## 2026-03-15 cycle 27
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.findAreaDigTarget(...)` now lets a stale `activeAreaColumnKey` yield when a queued pending/worklist column has deeper verified progress.
+  - Active-column commitment now checks queued progress depth before returning, instead of always overriding the rest of area selection whenever the active column is still technically diggable.
+  - Added regressions in `DigControllerProgressTest` and `DigControllerToolSelectionTest` to lock the queued-progress preemption rule in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now return to the deeper queued cut sooner instead of staying glued to a fresher active column just because it was marked active first.
+- common bottleneck:
+  - pending/worklist selection had become progress-aware, but stale active-column commitment still overrode that progress and could visibly pull area dig sideways away from a deeper queued column.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on active-column preemption proving that deeper queued columns beat fresher active columns in the real client.
+## 2026-03-15 cycle 28
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.findAreaDigTarget(...)` now lets broad footprint fallback prefer a candidate whose column already has deeper verified progress, instead of relying only on proximity plus a weak depth bias.
+  - Full-scan area selection now has an explicit cross-column progress preemption rule, so a deeper progressed column can beat a fresher nearby column even when queue-driven paths are exhausted.
+  - Added a regression in `DigControllerProgressTest` to lock the broad-scan progress preference rule in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now swing back to a deeper progressed column more reliably even on the broad full-scan fallback path, instead of favoring a fresher nearby column just because it scores slightly closer.
+- common bottleneck:
+  - pending/worklist/active selection had become progress-aware, but the final broad area scan still underweighted column progress and could visibly reintroduce sideways drift when queue-driven paths were empty.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on broad-scan fallback proving that deeper progressed columns beat fresher nearby columns in the real client.
+## 2026-03-15 cycle 29
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - Tightened `DigController` broad full-scan progress preemption so it only applies when candidate and existing target have the same attemptability state.
+  - A deeper progressed column can still beat a fresher nearby column on the broad fallback path, but it can no longer override a reachable candidate with an unreachable/tool-blocked one.
+  - Expanded `DigControllerProgressTest` to lock the reachability guard onto the broad-scan progress preference helper.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep the deeper-cut continuity from broad fallback without falsely snapping to a deeper but currently impossible column when a reachable nearby column still exists.
+- common bottleneck:
+  - the previous broad-scan continuity fix could over-apply progress preference and let impossible deeper columns beat reachable fresh columns, weakening truthful mixed-footprint clearing.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on broad-scan fallback proving that deeper progressed columns do not override reachable fresh columns in the real client.
+## 2026-03-15 cycle 30
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - Tightened active-column progress preemption so `DigController` only yields a fresher active column when the deeper queued progress is still actually attemptable.
+  - Queued progress depth is now scanned through real attemptable/blocked runtime checks before it is allowed to displace the current active column.
+  - Expanded `DigControllerProgressTest` and `DigControllerToolSelectionTest` to lock the attemptability guard onto active-column preemption.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep the deeper queued-cut continuity from active-column preemption without falsely abandoning a reachable active column for a deeper but currently impossible queued one.
+- common bottleneck:
+  - stale active-column commitment had already learned to yield to deeper queued progress, but that preemption still trusted raw queued depth instead of checking whether the queued column was actually attemptable right now.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on active-column preemption proving that deeper impossible queued columns do not override a reachable active column in the real client.
+## 2026-03-15 cycle 31
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController.prioritizedPendingAreaColumn(...)` now scans the full pending queue for a reopened area column instead of only checking the queue head.
+  - Reopened pending retry can now preempt stale active work even when a non-reopened pending column is sitting at the front of the queue.
+  - Added a regression in `DigControllerToolSelectionTest` to lock the non-head reopened-pending detection rule in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now return to reopened pending frontier work more reliably even when stale non-reopened pending columns are still sitting ahead in queue order.
+- common bottleneck:
+  - pending frontier preemption already worked when the reopened column was at queue head, but stale head entries could still hide a reopened pending column deeper in the queue and delay the visible retry.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened pending retry proving that a non-head reopened column can still preempt stale queue order in the real client.
+## 2026-03-15 cycle 32
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now threads the specifically reopened pending column into `consumePendingAreaColumn(...)` instead of only using reopened detection as a boolean gate.
+  - When a valid reopened pending column exists, pending selection now gives that exact column priority instead of letting queue/progress heuristics silently choose a different pending column.
+  - Added a regression in `DigControllerToolSelectionTest` to lock the explicit reopened-pending selection rule in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now snap back to the actual reopened pending cut more reliably instead of merely noticing that some reopened pending work exists and then selecting a different pending column.
+- common bottleneck:
+  - reopened pending scan breadth had improved detection, but the chosen pending target could still drift back to a different column because the selected reopened key was not carried into the real pending selection step.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened pending selection proving that the exact reopened column is what actually gets retried in the real client.
+## 2026-03-15 cycle 33
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now threads the specifically reopened worklist column into `consumeAreaColumnWorklist(...)` instead of letting worklist retry degrade into generic progressed-column selection.
+  - A reopened worklist column now keeps exact-key priority even when another non-reopened progressed column is also available on the same worklist scan.
+  - Added regressions in `DigControllerToolSelectionTest` to lock both non-head reopened-worklist detection and exact reopened-worklist selection priority in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now return to the actual reopened worklist cut more reliably instead of merely seeing reopened work and then drifting to a different progressed column on the worklist path.
+- common bottleneck:
+  - reopened worklist retry already moved the reopened column to the front of queue, but the actual worklist selection step still rescanned every progressed column and could silently pick a different one. That weakened visible retry specificity after blocked columns reopened.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened worklist selection proving that the exact reopened column is what actually gets retried in the real client.
+## 2026-03-15 cycle 34
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now lets a specifically reopened worklist column preempt a different active area column instead of waiting for the stale active-column path to exhaust first.
+  - Reopened worklist retry therefore keeps both exact-column specificity and active-column interruption on the same selection pass.
+  - Added regression coverage in `DigControllerToolSelectionTest` to lock the reopened-worklist-vs-active preemption rule in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now return to the actual reopened worklist cut more promptly instead of staying stuck on unrelated active-column work after the blocked cut reopens.
+- common bottleneck:
+  - reopened worklist retry already had queue priority and exact-key selection, but stale `activeAreaColumnKey` commitment still ran earlier in the selection order. That meant a reopened worklist cut could be chosen correctly only after unrelated active work drained.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened worklist preemption proving that the reopened column actually interrupts stale active-column work in the real client.
+## 2026-03-15 cycle 35
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now requeues a displaced active area column into the worklist whenever reopened worklist retry or another active-column replacement interrupts it.
+  - Reopened worklist retry therefore no longer wins by sacrificing the interrupted active cut; both sides of the continuity handoff stay available to the runtime.
+  - Added regression coverage in `DigControllerToolSelectionTest` to lock displaced-active retention in place when reopened worklist preemption occurs.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now return to reopened blocked cuts without silently losing the older active cut from later retry, so the area loop keeps both interruption immediacy and follow-up continuity.
+- common bottleneck:
+  - reopened worklist preemption already interrupted stale active-column work, but the displaced active cut could still fall out of later retry if it had not been preserved in the worklist. That weakened continuity after successful interruption.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened-worklist interruption proving that the displaced active column still remains queued for later retry in the real client.
+## 2026-03-15 cycle 36
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now separates exhausted active-column clearing from displaced-active retention, so only true interruption/replacement paths requeue work back into `areaColumnWorklist`.
+  - Completed or otherwise exhausted active columns no longer get recycled into later area retry just because the controller cleared `activeAreaColumnKey`.
+  - Added regression coverage in `DigControllerToolSelectionTest` to lock exhausted-active clear behavior alongside the earlier displaced-active retention rule.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep reopened-worklist continuity without reviving already exhausted active cuts as if they were still pending retry work.
+- common bottleneck:
+  - the previous displaced-active retention patch correctly preserved interrupted work, but it also made exhausted active columns eligible for the same requeue path. That could cause stale revisits after a column was already spent.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on reopened-worklist continuity proving that interrupted active cuts stay queued while exhausted active cuts do not recycle in the real client.
+## 2026-03-15 cycle 37
+- feature family: `mining.single_target.break_collect_verify.v1`
+- implementation result:
+  - `DigController` now treats active-column release in three separate ways: continue active work, retain blocked/yielded active work for later retry, and clear truly exhausted active work without requeue.
+  - This restores the earlier displaced-active retention benefit without dropping blocked active cuts and without recycling exhausted cuts.
+  - Added regressions in `DigControllerToolSelectionTest` to lock both exhausted-active clear and retry-worthy active retention in place.
+- player-visible changes:
+  - `dig 3x3 area here`
+  - `flatten here`
+  - `dig 7x7 area here`
+  now keep blocked or preempted active cuts queued for later retry while avoiding stale revisits to already exhausted cuts.
+- common bottleneck:
+  - the previous clear-guard patch separated exhausted columns from displaced ones, but it also made blocked or yielded active cuts fall through the same clear path. That weakened continuity for retry-worthy active work.
+- tests:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --no-parallel --offline`
+- full build:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+  - result: passed
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `PROJECT_STATE.md`
+  - `PLANS.md`
+  - `STATUS.md`
+  - `REMAINING_FIXES.md`
+  - `FINAL_REPORT.md`
+  - `coordination/BLOCKER.md`
+  - `coordination/MANUAL_TEST_CHECKLIST.md`
+- blocker:
+  - `runClient` manual verification is still required before rotating away from mining. The next visible checks should focus on active-release semantics proving that blocked/yielded cuts stay queued while exhausted cuts clear in the real client.
+
+## 2026-03-16 Additional Report 77
+
+- This desktop cycle stayed inside the mining family and used the same-stage correction pass on the exact mined-drop inventory counting subtopic.
+- `DigController` now returns exact mined-drop ids from ore mining inventory targets, so iron/copper/gold/lapis ore tasks no longer expose broad aliases such as `iron` or `lapis`.
+- The same patch improves at least these utterances together:
+  - `mine redstone ore near player`
+  - `mine lapis ore near player`
+  - `mine iron ore near player`
+- Validation:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for exact mined-drop ore inventory targets. This session does not execute or close that step.
+## 2026-03-16 Additional Report 80
+
+- This desktop cycle stayed inside the mining family and used the same-stage correction pass on the origin-anchored pending-drop sensing subtopic.
+- `DigController` now keeps origin-based pending-drop sensing while bounding remote drop chase to the same short resume window that already governed origin return, so wider sensing does not become unlimited pickup pursuit.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for bounded origin-drop chase. This session does not execute or close that step.
+
+## 2026-03-16 Additional Report 79
+
+- This desktop cycle stayed inside the mining family and started a new broader mining subtopic after exact mined-drop inventory counting reached its three-pass limit.
+- `DigController` now searches pending-drop entities around the recovery origin as well as the companion, so mining no longer loses sight of real drops near the break point just because the companion drifted outside the old local scan box.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for origin-anchored pending-drop sensing. This session does not execute or close that step.
+
+## 2026-03-16 Additional Report 78
+
+- This desktop cycle stayed inside the mining family and used the third/final confirmation pass on the exact mined-drop inventory counting subtopic.
+- `DigController` now matches expected drops by exact item id, so ore-drop verification no longer reuses substring matching after carried-progress counting and ore inventory targets were already made exact.
+- The same patch improves at least these utterances together:
+  - `mine redstone ore near player`
+  - `mine lapis ore near player`
+  - `mine iron ore near player`
+- Validation:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for exact mined-drop drop verification. This session does not execute or close that step, and this subtopic has now reached its three automatic passes.
+## 2026-03-16 Additional Report 87
+
+- This desktop cycle stayed inside the mining family and used the third/final confirmation pass on the value-aware pending-drop queue trimming subtopic.
+- `DigController` now anchors queue-overflow retention on the strongest connected local pending-drop cohort instead of the newest isolated weak pending origin.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for cohort-first pending-queue focus. This session does not execute or close that step, and this subtopic has now reached its three automatic passes.
+
+## 2026-03-16 Additional Report 86
+
+- This desktop cycle stayed inside the mining family and used the same-stage correction pass on the value-aware pending-drop queue trimming subtopic.
+- `DigController` now scores queue retention against the full bounds of a pending recovery cluster instead of only its representative origin.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for cluster-bounds queue retention. This session does not execute or close that step, and this subtopic is currently on pass 2.
+
+## 2026-03-16 Additional Report 85
+
+- This desktop cycle stayed inside the mining family and started the broader value-aware pending-drop queue trimming subtopic.
+- `DigController` now trims queue overflow by retention value instead of blind FIFO, so nearby burst recovery and higher-unit pending drops survive longer.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for value-aware pending-drop queue trimming. This session does not execute or close that step, and this subtopic is currently on pass 1.
+
+## 2026-03-16 Additional Report 84
+
+- This desktop cycle stayed inside the mining family and used the third/final confirmation pass on the burst pending-drop cluster retention subtopic.
+- `DigController` now stores bounds for merged pending-drop clusters, so later same-drop breaks can extend the same local cluster from its edges instead of fragmenting when they are no longer adjacent to the representative origin.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for edge-extending pending-drop cluster bounds. This session does not execute or close that step, and this subtopic has now reached its three automatic passes.
+
+## 2026-03-16 Additional Report 83
+
+- This desktop cycle stayed inside the mining family and used the same-stage correction pass on the burst pending-drop cluster retention subtopic.
+- `DigController` now lets one new bridge drop collapse multiple adjacent same-drop pending recovery clusters into one local cluster instead of leaving them fragmented.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for bridged pending-drop cluster merge. This session does not execute or close that step, and this subtopic is currently on pass 2.
+
+## 2026-03-16 Additional Report 82
+
+- This desktop cycle stayed inside the mining family and started the broader burst pending-drop cluster retention subtopic.
+- `DigController` now merges adjacent same-drop pending pickup work into one local cluster instead of spending one queue slot per nearby break.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `$env:GRADLE_USER_HOME='C:\aipz\ai\.gradle-user-home'; .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for burst pending-drop cluster retention. This session does not execute or close that step, and this subtopic is currently on pass 1.
+
+## 2026-03-16 Additional Report 81
+
+- This desktop cycle stayed inside the mining family and used the third/final confirmation pass on the origin-anchored pending-drop sensing subtopic.
+- `DigController` now resolves competing pending-drop pickup candidates by preferring the matching drop closest to the original break origin, with companion distance only breaking ties.
+- The same patch improves at least these utterances together:
+  - `mine coal ore near player`
+  - `mine iron ore near player`
+  - `dig glowstone near player`
+- Validation:
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat test --tests "dev.aicompanion.mod.build.DigControllerToolSelectionTest" --tests "dev.aicompanion.mod.build.DigControllerProgressTest" --tests "dev.aicompanion.mod.action.ActionRegistryDigFallbackTest" --tests "dev.aicompanion.mod.action.ActionRegistryDeicticDigAnchorTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsTest" --tests "dev.aicompanion.mod.dialogue.KoreanIntentHeuristicsRegressionTest" --tests "dev.aicompanion.mod.gather.InventoryControllerTargetMatchingTest" --no-parallel --offline`
+  - `GRADLE_USER_HOME=C:\aipz\ai\.gradle-user-home .\gradlew.bat build --no-parallel --offline`
+- Remaining blocker:
+  - deferred manual client verification is still pending for origin-anchored pending-drop candidate priority. This session does not execute or close that step, and this subtopic has now reached its three automatic passes.

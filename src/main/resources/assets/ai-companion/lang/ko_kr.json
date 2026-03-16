@@ -1,0 +1,10 @@
+{
+  "entity.ai-companion.companion": "AI \ub3d9\ub8cc",
+  "item.ai-companion.companion_core": "\ub3d9\ub8cc \ucf54\uc5b4",
+  "item.ai-companion.data_chip": "\ub370\uc774\ud130\uce69",
+  "modmenu.nameTranslation.ai-companion": "AI \ub3d9\ub8cc",
+  "key.ai-companion.profile": "\ub3d9\ub8cc \ud504\ub85c\ud544 \uc5f4\uae30",
+  "key.ai-companion.voice_record": "\uc74c\uc131 \ub179\uc74c \ud1a0\uae00",
+  "key.ai-companion.voice_transcript": "\uc74c\uc131 \uc804\uc0ac \uc785\ub825",
+  "category.ai-companion": "AI \ub3d9\ub8cc"
+}

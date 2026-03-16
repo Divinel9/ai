@@ -1,0 +1,116 @@
+0 verbose cli C:\Program Files\nodejs\node.exe C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js
+1 info using npm@10.8.2
+2 info using node@v20.19.6
+3 silly config load:file:C:\Program Files\nodejs\node_modules\npm\npmrc
+4 silly config load:file:C:\Users\hyebi\.npmrc
+5 silly config load:file:C:\Users\hyebi\AppData\Roaming\npm\etc\npmrc
+6 verbose title npm install @openai/codex
+7 verbose argv "install" "--global" "@openai/codex"
+8 verbose logfile logs-max:10 dir:C:\ai-companion-mod\ai_companion_codex_bundle\.npm-cache\_logs\2026-03-10T06_47_39_917Z-
+9 verbose logfile C:\ai-companion-mod\ai_companion_codex_bundle\.npm-cache\_logs\2026-03-10T06_47_39_917Z-debug-0.log
+10 silly packumentCache heap:4345298944 maxSize:1086324736 maxEntrySize:543162368
+11 silly logfile done cleaning log files
+12 silly idealTree buildDeps
+13 silly fetch manifest @openai/codex@*
+14 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex cache-miss
+15 http fetch GET 200 https://registry.npmjs.org/npm 150ms
+16 http fetch GET 200 https://registry.npmjs.org/@openai%2fcodex 139ms (cache miss)
+17 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex set size:undefined disposed:false
+18 silly placeDep ROOT @openai/codex@0.113.0 OK for:  want: *
+19 silly fetch manifest @openai/codex-linux-x64@npm:@openai/codex@0.113.0-linux-x64
+20 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex cache-miss
+21 silly fetch manifest @openai/codex-win32-x64@npm:@openai/codex@0.113.0-win32-x64
+22 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex cache-miss
+23 silly fetch manifest @openai/codex-darwin-x64@npm:@openai/codex@0.113.0-darwin-x64
+24 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex cache-miss
+25 silly fetch manifest @openai/codex-linux-arm64@npm:@openai/codex@0.113.0-linux-arm64
+26 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex cache-miss
+27 silly fetch manifest @openai/codex-win32-arm64@npm:@openai/codex@0.113.0-win32-arm64
+28 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex cache-miss
+29 silly fetch manifest @openai/codex-darwin-arm64@npm:@openai/codex@0.113.0-darwin-arm64
+30 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex cache-miss
+31 http fetch GET 200 https://registry.npmjs.org/@openai%2fcodex 66ms (cache hit)
+32 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex set size:3246854 disposed:false
+33 http fetch GET 200 https://registry.npmjs.org/@openai%2fcodex 78ms (cache hit)
+34 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex set size:3246854 disposed:false
+35 http fetch GET 200 https://registry.npmjs.org/@openai%2fcodex 88ms (cache hit)
+36 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex set size:3246854 disposed:false
+37 http fetch GET 200 https://registry.npmjs.org/@openai%2fcodex 103ms (cache hit)
+38 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex set size:3246854 disposed:false
+39 http fetch GET 200 https://registry.npmjs.org/@openai%2fcodex 113ms (cache hit)
+40 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex set size:3246854 disposed:false
+41 http fetch GET 200 https://registry.npmjs.org/@openai%2fcodex 123ms (cache hit)
+42 silly packumentCache full:https://registry.npmjs.org/@openai%2fcodex set size:3246854 disposed:false
+43 silly placeDep node_modules/@openai/codex @openai/codex-darwin-arm64@0.113.0-darwin-arm64 OK for: @openai/codex@0.113.0 want: npm:@openai/codex@0.113.0-darwin-arm64
+44 silly placeDep node_modules/@openai/codex @openai/codex-darwin-x64@0.113.0-darwin-x64 OK for: @openai/codex@0.113.0 want: npm:@openai/codex@0.113.0-darwin-x64
+45 silly placeDep node_modules/@openai/codex @openai/codex-linux-arm64@0.113.0-linux-arm64 OK for: @openai/codex@0.113.0 want: npm:@openai/codex@0.113.0-linux-arm64
+46 silly placeDep node_modules/@openai/codex @openai/codex-linux-x64@0.113.0-linux-x64 OK for: @openai/codex@0.113.0 want: npm:@openai/codex@0.113.0-linux-x64
+47 silly placeDep node_modules/@openai/codex @openai/codex-win32-arm64@0.113.0-win32-arm64 OK for: @openai/codex@0.113.0 want: npm:@openai/codex@0.113.0-win32-arm64
+48 silly placeDep node_modules/@openai/codex @openai/codex-win32-x64@0.113.0-win32-x64 OK for: @openai/codex@0.113.0 want: npm:@openai/codex@0.113.0-win32-x64
+49 silly reify mark retired [
+49 silly reify   'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex',
+49 silly reify   'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\codex',
+49 silly reify   'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\codex.cmd',
+49 silly reify   'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\codex.ps1'
+49 silly reify ]
+50 silly reify moves {
+50 silly reify   'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex': 'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\node_modules\\@openai\\.codex-pCT86Nd4',
+50 silly reify   'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\codex': 'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\.codex-nQsfCNF7',
+50 silly reify   'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\codex.cmd': 'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\.codex.cmd-SSaK0c6b',
+50 silly reify   'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\codex.ps1': 'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\.codex.ps1-2KLAV7Fd'
+50 silly reify }
+51 verbose stack Error: EPERM: operation not permitted, copyfile 'C:\Users\hyebi\AppData\Roaming\npm\node_modules\@openai\codex\package.json' -> 'C:\Users\hyebi\AppData\Roaming\npm\node_modules\@openai\.codex-pCT86Nd4\package.json'
+51 verbose stack     at async Object.copyFile (node:internal/fs/promises:623:10)
+51 verbose stack     at async moveFile (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\fs\lib\move-file.js:42:9)
+51 verbose stack     at async Promise.all (index 2)
+51 verbose stack     at async moveFile (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\fs\lib\move-file.js:36:9)
+51 verbose stack     at async Promise.allSettled (index 0)
+51 verbose stack     at async [reifyPackages] (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\reify.js:325:11)
+51 verbose stack     at async Arborist.reify (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\reify.js:142:5)
+51 verbose stack     at async Install.exec (C:\Program Files\nodejs\node_modules\npm\lib\commands\install.js:150:5)
+51 verbose stack     at async Npm.exec (C:\Program Files\nodejs\node_modules\npm\lib\npm.js:207:9)
+51 verbose stack     at async module.exports (C:\Program Files\nodejs\node_modules\npm\lib\cli\entry.js:74:5)
+52 error code EPERM
+53 error syscall copyfile
+54 error path C:\Users\hyebi\AppData\Roaming\npm\node_modules\@openai\codex\package.json
+55 error dest C:\Users\hyebi\AppData\Roaming\npm\node_modules\@openai\.codex-pCT86Nd4\package.json
+56 error errno -4048
+57 error Error: EPERM: operation not permitted, copyfile 'C:\Users\hyebi\AppData\Roaming\npm\node_modules\@openai\codex\package.json' -> 'C:\Users\hyebi\AppData\Roaming\npm\node_modules\@openai\.codex-pCT86Nd4\package.json'
+57 error     at async Object.copyFile (node:internal/fs/promises:623:10)
+57 error     at async moveFile (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\fs\lib\move-file.js:42:9)
+57 error     at async Promise.all (index 2)
+57 error     at async moveFile (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\fs\lib\move-file.js:36:9)
+57 error     at async Promise.allSettled (index 0)
+57 error     at async [reifyPackages] (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\reify.js:325:11)
+57 error     at async Arborist.reify (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\reify.js:142:5)
+57 error     at async Install.exec (C:\Program Files\nodejs\node_modules\npm\lib\commands\install.js:150:5)
+57 error     at async Npm.exec (C:\Program Files\nodejs\node_modules\npm\lib\npm.js:207:9)
+57 error     at async module.exports (C:\Program Files\nodejs\node_modules\npm\lib\cli\entry.js:74:5) {
+57 error   errno: -4048,
+57 error   code: 'EPERM',
+57 error   syscall: 'copyfile',
+57 error   path: 'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\package.json',
+57 error   dest: 'C:\\Users\\hyebi\\AppData\\Roaming\\npm\\node_modules\\@openai\\.codex-pCT86Nd4\\package.json'
+57 error }
+58 error
+58 error The operation was rejected by your operating system.
+58 error It's possible that the file was already in use (by a text editor or antivirus),
+58 error or that you lack permissions to access it.
+58 error
+58 error If you believe this might be a permissions issue, please double-check the
+58 error permissions of the file and its containing directories, or try running
+58 error the command again as root/Administrator.
+59 silly unfinished npm timer reify 1773125260181
+60 silly unfinished npm timer reify:retireShallow 1773125260509
+61 verbose cwd C:\ai-companion-mod\ai_companion_codex_bundle
+62 verbose os Windows_NT 10.0.26200
+63 verbose node v20.19.6
+64 verbose npm  v10.8.2
+65 notice
+65 notice New major version of npm available! 10.8.2 -> 11.11.0
+65 notice Changelog: https://github.com/npm/cli/releases/tag/v11.11.0
+65 notice To update run: npm install -g npm@11.11.0
+65 notice  { force: true, [Symbol(proc-log.meta)]: true }
+66 verbose exit -4048
+67 verbose code -4048
+68 error A complete log of this run can be found in: C:\ai-companion-mod\ai_companion_codex_bundle\.npm-cache\_logs\2026-03-10T06_47_39_917Z-debug-0.log

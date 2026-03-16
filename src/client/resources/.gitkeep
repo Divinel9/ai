@@ -1,0 +1,1 @@
+# Keep the client resources source set materialized so Loom does not emit a missing path warning at runtime.

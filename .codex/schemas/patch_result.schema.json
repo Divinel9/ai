@@ -1,0 +1,121 @@
+{
+  "type": "object",
+  "required": [
+    "cycle_id",
+    "role",
+    "domain",
+    "status",
+    "summary",
+    "player_visible_cases_fixed_count",
+    "core_fix_count",
+    "player_visible_changes",
+    "core_changes",
+    "files_touched",
+    "tests_run",
+    "build_command",
+    "build_result",
+    "docs_updated",
+    "blockers",
+    "next_same_domain_targets",
+    "merge_required",
+    "notes_to_other_machine"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "cycle_id": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "desktop",
+        "laptop"
+      ]
+    },
+    "domain": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "blocked",
+        "partial",
+        "failed"
+      ]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "player_visible_cases_fixed_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "core_fix_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "player_visible_changes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "core_changes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "files_touched": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tests_run": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "build_command": {
+      "type": "string"
+    },
+    "build_result": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "failed",
+        "not_run"
+      ]
+    },
+    "docs_updated": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next_same_domain_targets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "merge_required": {
+      "type": "boolean"
+    },
+    "notes_to_other_machine": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

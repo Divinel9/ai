@@ -1,0 +1,10 @@
+{
+  "entity.ai-companion.companion": "AI Companion",
+  "item.ai-companion.companion_core": "Companion Core",
+  "item.ai-companion.data_chip": "Data Chip",
+  "modmenu.nameTranslation.ai-companion": "AI Companion",
+  "key.ai-companion.profile": "Open Companion Profile",
+  "key.ai-companion.voice_record": "Toggle Voice Recording",
+  "key.ai-companion.voice_transcript": "Open Voice Transcript",
+  "category.ai-companion": "AI Companion"
+}

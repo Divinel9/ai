@@ -1,0 +1,44 @@
+노트북 Codex 구현자 역할을 그대로 유지하세요.
+
+다시 아래 파일을 읽으세요.
+1. AGENTS.md
+2. AGENT_RULES.md
+3. PROJECT_STATE.md
+4. PLANS.md
+5. coordination/ROLE_SPLIT_KR.md
+6. coordination/SHARED_FOLDER_PROTOCOL_KR.md
+7. coordination/WORK_AREA_LAPTOP.md
+8. coordination/LAPTOP_WRITE_SCOPE_KR.md
+9. coordination/PATCH_GATE.md
+10. coordination/MERGE_PROTOCOL.md
+11. coordination/PIPELINE_STATE.md
+12. coordination/CURRENT_SLICE.md
+13. coordination/NEXT_SLICE_BUFFER.md
+14. coordination/ACCEPTANCE_CURRENT.md
+15. coordination/ACCEPTANCE_NEXT.md
+16. coordination/UTTERANCE_PACK_CURRENT_KR.md
+17. coordination/UTTERANCE_PACK_NEXT_KR.md
+18. coordination/DESKTOP_RESULT.md
+19. coordination/LAPTOP_RESULT.md
+20. STATUS.md
+21. REMAINING_FIXES.md
+22. FINAL_REPORT.md
+23. prompts/companion_system_prompt.txt
+24. prompts/output_schema.json
+25. .agents/skills/minecraft-omni-interaction/assets/nlu_golden_set_kr.json
+
+## 반복 규칙
+- 이번에도 노트북 소유 기능군 **딱 1개**만 깊게 파세요.
+- 이전 cycle 이 partial/failed 였으면 같은 기능군을 resume 하세요.
+- gate 를 통과했을 때만 다음 기능군으로 회전하세요.
+- 문구 polish, 문서만 수정, test 만 추가하고 끝내는 흐름은 실패입니다.
+- 필요할 때만 prompt/schema/NLU 자산을 같이 수정하세요.
+- 질문하지 말고 구현 -> 검증 -> 문서 갱신까지 한 번에 끝내세요.
+
+응답 형식:
+=== 노트북 코덱스 반복 완료 ===
+구현 결과:
+보이는 변화:
+실행한 테스트/빌드:
+문서 갱신:
+남은 blocker:
