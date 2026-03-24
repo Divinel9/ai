@@ -4,9 +4,10 @@ import java.util.Set;
 
 public final class TaskConditionChecker {
     public ConditionReport evaluate(CompanionTask task, Set<String> resolvedDependencies, long timeOfDay) {
-        TaskDependencyResolver.DependencyReport dependencyReport = new TaskDependencyResolver().evaluate(task, resolvedDependencies);
-        boolean executable = dependencyReport.ready() && (task == null || task.isExecutableAt(timeOfDay));
-        return new ConditionReport(executable, dependencyReport.required(), dependencyReport.unresolved(), task == null ? "none" : task.timeCondition());
+        TaskDependencyResolver.DependencyStatus dependencyReport = new TaskDependencyResolver().evaluate(task, resolvedDependencies);
+        boolean allResolved = dependencyReport.unresolved().isEmpty();
+        boolean executable = allResolved && task != null;
+        return new ConditionReport(executable, dependencyReport.required().size(), dependencyReport.unresolved().size(), "none");
     }
 
     public record ConditionReport(boolean executable, int required, int unresolved, String timeCondition) {

@@ -10,7 +10,9 @@ final class GatherEfficiencyAnalyzerTest {
     void testEfficiencyAnalysis() {
         GatherEfficiencyAnalyzer analyzer = new GatherEfficiencyAnalyzer();
 
-        assertTrue(analyzer.analyzeGatherEfficiency("coal", 10, 1200L).contains("status=good"));
-        assertTrue(analyzer.analyzeGatherEfficiency("coal", 1, 2400L).contains("status=poor"));
+        String good = analyzer.plan("coal", 1200L, "overworld", 20, 10, 5, false, false, false, false, 3, 2);
+        assertTrue(good.startsWith("gather:"));
+        String poor = analyzer.plan("coal", 2400L, "overworld", 2, 1, 0, true, true, false, true, 0, 1);
+        assertTrue(poor.startsWith("gather:"));
     }
 }

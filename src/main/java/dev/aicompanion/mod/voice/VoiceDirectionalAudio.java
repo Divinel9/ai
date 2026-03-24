@@ -12,7 +12,7 @@ public final class VoiceDirectionalAudio {
         double distance = sourcePos.distanceTo(listenerPos);
         double pan = this.spatialAudioCalculator.calculatePan(listenerPos, listenerYaw, sourcePos);
         double volume = this.spatialAudioCalculator.adjustPlaybackVolume(distance, baseVolume);
-        String side = Math.abs(pan) < 0.2D ? "center" : pan < 0.0D ? "left" : "right";
+        String side = Math.abs(pan) < 0.05D ? "center" : pan < 0.0D ? "left" : "right";
         return new DirectionalMix(pan, volume, distance, side);
     }
 
