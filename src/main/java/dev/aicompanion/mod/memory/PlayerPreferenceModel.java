@@ -11,6 +11,9 @@ import java.util.Optional;
 import net.minecraft.nbt.NbtCompound;
 
 public final class PlayerPreferenceModel {
+    public static final int MAX_PREFERENCES = 50;
+    public static final float PREFERENCE_DECAY_RATE = 0.01F;
+    public static final float SUGGESTION_CONFIDENCE_MIN = 0.5F;
     private static final String STORAGE_OWNER_KEY = "StorageOwner";
     private static final String STORAGE_CONTAINER_KEY = "StorageContainer";
     private static final String OBSERVED_COMMANDS_KEY = "ObservedCommands";
@@ -19,6 +22,7 @@ public final class PlayerPreferenceModel {
     private static final String EXPLORE_PREFERENCES_KEY = "ExplorePreferences";
     private static final String STORAGE_OWNER_CLASS_KEY = "StorageOwnerByClass";
     private static final String STORAGE_CONTAINER_CLASS_KEY = "StorageContainerByClass";
+    private static final String WEIGHTED_PREFERENCES_KEY = "WeightedPreferences";
 
     private int storageOwnerScore;
     private int storageContainerScore;
@@ -28,6 +32,7 @@ public final class PlayerPreferenceModel {
     private final Map<String, Integer> explorationPreferences = new LinkedHashMap<>();
     private final Map<String, Integer> storageOwnerByClass = new LinkedHashMap<>();
     private final Map<String, Integer> storageContainerByClass = new LinkedHashMap<>();
+    private final Map<String, Map<String, Float>> weightedPreferences = new LinkedHashMap<>();
 
     public void observeIntent(DialogueIntent intent) {
         if (intent == null) {
@@ -162,6 +167,7 @@ public final class PlayerPreferenceModel {
         nbt.put(EXPLORE_PREFERENCES_KEY, writeMap(this.explorationPreferences));
         nbt.put(STORAGE_OWNER_CLASS_KEY, writeMap(this.storageOwnerByClass));
         nbt.put(STORAGE_CONTAINER_CLASS_KEY, writeMap(this.storageContainerByClass));
+        nbt.put(WEIGHTED_PREFERENCES_KEY, writeWeightedPreferences());
     }
 
     public void readNbt(NbtCompound nbt) {
@@ -173,6 +179,42 @@ public final class PlayerPreferenceModel {
         readMap(nbt.getCompound(EXPLORE_PREFERENCES_KEY), this.explorationPreferences);
         readMap(nbt.getCompound(STORAGE_OWNER_CLASS_KEY), this.storageOwnerByClass);
         readMap(nbt.getCompound(STORAGE_CONTAINER_CLASS_KEY), this.storageContainerByClass);
+        readWeightedPreferences(nbt.getCompound(WEIGHTED_PREFERENCES_KEY));
+    }
+
+    public void updatePreference(String category, String preference, float score) {
+        String normalizedCategory = normalizePreferenceKey(category);
+        String normalizedPreference = normalizePreferenceKey(preference);
+        if (normalizedCategory.isBlank() || normalizedPreference.isBlank() || score == 0.0F) {
+            return;
+        }
+        Map<String, Float> categoryPreferences = this.weightedPreferences.computeIfAbsent(normalizedCategory, ignored -> new LinkedHashMap<>());
+        categoryPreferences.replaceAll((key, value) -> value * (1.0F - PREFERENCE_DECAY_RATE));
+        categoryPreferences.merge(normalizedPreference, score, Float::sum);
+        trimWeightedPreferences(categoryPreferences);
+    }
+
+    public void updatePreference(String category, String item, double score) {
+        if (score == 0.0D) {
+            return;
+        }
+        updatePreference(category, item, (float) Math.max(-1.0D, Math.min(1.0D, score)));
+    }
+
+    public String suggestAction(List<String> availableActions) {
+        if (availableActions == null || availableActions.isEmpty()) {
+            return "";
+        }
+        return availableActions.stream()
+            .map(this::normalizePreferenceKey)
+            .filter(action -> !action.isBlank())
+            .distinct()
+            .max(java.util.Comparator
+                .comparingDouble(this::actionSuggestionScore)
+                .thenComparingInt(String::length)
+                .thenComparing(java.util.Comparator.naturalOrder()))
+            .filter(action -> actionSuggestionScore(action) >= SUGGESTION_CONFIDENCE_MIN)
+            .orElse("");
     }
 
     private void observeAction(String actionId, JsonObject params, int delta) {
@@ -245,6 +287,73 @@ public final class PlayerPreferenceModel {
                 target.put(key, value);
             }
         }
+    }
+
+    private NbtCompound writeWeightedPreferences() {
+        NbtCompound root = new NbtCompound();
+        this.weightedPreferences.forEach((category, preferences) -> {
+            NbtCompound categoryNbt = new NbtCompound();
+            preferences.forEach(categoryNbt::putFloat);
+            root.put(category, categoryNbt);
+        });
+        return root;
+    }
+
+    private void readWeightedPreferences(NbtCompound nbt) {
+        this.weightedPreferences.clear();
+        for (String category : nbt.getKeys()) {
+            NbtCompound categoryNbt = nbt.getCompound(category);
+            Map<String, Float> preferences = new LinkedHashMap<>();
+            for (String preference : categoryNbt.getKeys()) {
+                preferences.put(preference, categoryNbt.getFloat(preference));
+            }
+            trimWeightedPreferences(preferences);
+            if (!preferences.isEmpty()) {
+                this.weightedPreferences.put(category, preferences);
+            }
+        }
+    }
+
+    private void trimWeightedPreferences(Map<String, Float> preferences) {
+        preferences.entrySet().removeIf(entry -> Math.abs(entry.getValue()) < PREFERENCE_DECAY_RATE);
+        while (preferences.size() > MAX_PREFERENCES) {
+            String lowest = preferences.entrySet().stream()
+                .min(java.util.Comparator.comparingDouble(entry -> Math.abs(entry.getValue())))
+                .map(Map.Entry::getKey)
+                .orElse("");
+            if (lowest.isBlank()) {
+                break;
+            }
+            preferences.remove(lowest);
+        }
+    }
+
+    private double actionSuggestionScore(String action) {
+        double weightedScore = this.weightedPreferences.values().stream()
+            .flatMap(preferences -> preferences.entrySet().stream())
+            .filter(entry -> entry.getKey().contains(action) || action.contains(entry.getKey()))
+            .mapToDouble(Map.Entry::getValue)
+            .sum();
+        double semanticScore = switch (action) {
+            case "gather", "gather_resource" -> 0.5D + gatherBias(preferredGatherTarget().orElse(""));
+            case "farm", "harvest_ripe_crops", "plant_crops" -> 0.5D + farmingBias(preferredFarmingTarget().orElse(""));
+            case "explore", "explore_area" -> 0.5D + explorationBias(preferredExplorationTarget().orElse(""));
+            case "deliver", "deliver_items_to_player" -> storageOwnerBias();
+            case "store", "store_items_in_container" -> storageContainerBias();
+            default -> 0.0D;
+        };
+        return weightedScore + semanticScore;
+    }
+
+    private String normalizePreferenceKey(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.trim().toLowerCase(java.util.Locale.ROOT)
+            .replace("minecraft:", "")
+            .replaceAll("[^a-z0-9_]+", "_")
+            .replaceAll("_+", "_")
+            .replaceAll("^_|_$", "");
     }
 
     private String stringParam(JsonObject params, String... keys) {

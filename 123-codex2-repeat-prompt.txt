@@ -1,0 +1,2 @@
+CODEX2 Phase 50 이어서 진행. 지시서: coordination/TASK_CODEX2_PHASE50.md
+빌드 명령: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon

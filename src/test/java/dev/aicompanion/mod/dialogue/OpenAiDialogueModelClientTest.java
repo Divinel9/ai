@@ -5,8 +5,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-
+import dev.aicompanion.mod.ai.CompanionBrain;
+import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
+import dev.aicompanion.mod.ai.PlayerStateSnapshot;
+import dev.aicompanion.mod.ai.emotion.EmotionState;
+import dev.aicompanion.mod.ai.personality.SocialStyle;
+import dev.aicompanion.mod.behavior.CompanionBehaviorSettings;
+import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.memory.MemorySystem;
+import dev.aicompanion.mod.relationship.RelationshipState;
+import dev.aicompanion.mod.task.auto.AutoDailyRoutine;
+import dev.aicompanion.mod.task.longterm.LongTermGoalManager;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 final class OpenAiDialogueModelClientTest {
     @Test
@@ -347,5 +365,127 @@ final class OpenAiDialogueModelClientTest {
         assertEquals("equip_item", intent.subaction().orElseThrow());
         assertEquals("head", intent.slots().get("equipment_slot").getAsString());
         assertTrue(intent.plan().size() == 1);
+    }
+
+    @Test
+    void buildsStructuredRuntimeContextFromDialogueCodes() {
+        JsonObject runtime = OpenAiDialogueModelClient.buildRuntimeContextForTest(List.of(
+            "observation:danger_surface:level=critical:reason=warden:severity=96",
+            "observation:time_weather:phase=night:weather=thunder",
+            "autonomy:state:key=patrol-base:action=patrol_area:score=2.00",
+            "learning:focus=survival",
+            "discovery:followup:explore:target=stronghold:steps=3"
+        ));
+
+        assertEquals("danger_surface", runtime.getAsJsonObject("observation").get("surface").getAsString());
+        assertEquals("thunder", runtime.getAsJsonObject("observation").get("weather").getAsString());
+        assertEquals("patrol_area", runtime.getAsJsonObject("autonomy").get("action").getAsString());
+        assertEquals("survival", runtime.getAsJsonObject("learning").get("focus").getAsString());
+        assertEquals("stronghold", runtime.getAsJsonObject("discovery").get("target").getAsString());
+        assertTrue(runtime.getAsJsonArray("summary").size() >= 5);
+    }
+
+    @Test
+    void buildsPromptWithRoutineAndGoalContext() {
+        OpenAiDialogueModelClient client = new OpenAiDialogueModelClient();
+        World world = Mockito.mock(World.class);
+        Mockito.when(world.getTime()).thenReturn(13020L);
+
+        ServerPlayerEntity player = Mockito.mock(ServerPlayerEntity.class);
+        Mockito.when(player.getName()).thenReturn(Text.literal("owner"));
+        Mockito.when(player.getBlockPos()).thenReturn(new BlockPos(0, 64, 0));
+
+        AutoDailyRoutine routine = new AutoDailyRoutine();
+        NbtCompound routineState = new NbtCompound();
+        routineState.putString("routine_state", "ACTIVE");
+        routineState.putString("routine_phase", "NIGHT");
+        routineState.putString("routine_activity", "SHELTER");
+        routineState.putString("routine_status", "routine:night:shelter");
+        routineState.putString("routine_reason", "night_hazard");
+        routine.readNbt(routineState);
+
+        LongTermGoalManager goals = new LongTermGoalManager();
+        goals.setGoal(new LongTermGoalManager.LongTermGoal(
+            "goal_nether",
+            "nether_prep",
+            "nether_portal",
+            1,
+            0,
+            200L,
+            0.7D,
+            LongTermGoalManager.GoalCategory.EXPLORATION,
+            LongTermGoalManager.GoalDifficulty.MEDIUM,
+            "player_requested",
+            8L,
+            List.of(new LongTermGoalManager.GoalStep("step_obsidian", "GATHER_RESOURCE", "obsidian", 10, List.of(), false)),
+            0.20D,
+            210L,
+            0,
+            "",
+            "obsidian",
+            "goal:progress:nether_portal:0/1:difficulty=medium",
+            "obsidian"
+        ));
+
+        CompanionBrain brain = Mockito.mock(CompanionBrain.class);
+        Mockito.when(brain.getAutoDailyRoutine()).thenReturn(routine);
+
+        CompanionBehaviorSettings settings = new CompanionBehaviorSettings();
+        CompanionPerceptionSnapshot perception = new CompanionPerceptionSnapshot(
+            List.of(),
+            List.of(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            "clear",
+            true,
+            (float) 20.0D,
+            0,
+            4.0D,
+            true,
+            Optional.of(new PlayerStateSnapshot(new BlockPos(0, 64, 0), (float) 20.0D, 18, false, false)),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.empty(),
+            new BlockPos(1, 64, 1)
+        );
+
+        CompanionEntity companion = Mockito.mock(CompanionEntity.class);
+        Mockito.when(companion.getDisplayName()).thenReturn(Text.literal("buddy"));
+        Mockito.when(companion.getWorld()).thenReturn(world);
+        Mockito.when(companion.getBlockPos()).thenReturn(new BlockPos(1, 64, 1));
+        Mockito.when(companion.getCompanionBrain()).thenReturn(brain);
+        Mockito.when(companion.getLongTermGoalManager()).thenReturn(goals);
+        Mockito.when(companion.getBehaviorSettings()).thenReturn(settings);
+        Mockito.when(companion.getRelationshipState()).thenReturn(new RelationshipState());
+        Mockito.when(companion.getPerceptionSnapshot()).thenReturn(perception);
+        Mockito.when(companion.getMemorySystem()).thenReturn(new MemorySystem());
+
+        DialogueContext context = new DialogueContext(companion, player, "오늘 뭐 할래")
+            .withRuntimeContext(List.of(
+                "routine:state:phase=night:mode=active:activity=shelter:status=routine_night_shelter",
+                "goal:active:type=nether_prep:category=exploration:target=nether_portal:difficulty=medium:progress=2/10:next=obsidian"
+            ))
+            .withEmotion(EmotionState.CALM, 0.3D)
+            .withSocialStyle(SocialStyle.ADAPTIVE)
+            .withRelationship(40, "친구");
+
+        JsonObject prompt = client.buildUserPromptJsonForTest(context);
+
+        assertTrue(prompt.getAsJsonArray("daily_routine_context").size() >= 1);
+        assertTrue(prompt.get("daily_routine_summary").getAsString().contains("routine:state"));
+        assertTrue(prompt.getAsJsonArray("long_term_goal_context").size() >= 1);
+        assertTrue(prompt.get("long_term_goal_summary").getAsString().contains("goal:active"));
+        assertEquals("night", prompt.getAsJsonObject("runtime_context").getAsJsonObject("routine").get("phase").getAsString());
+        assertEquals("nether_portal", prompt.getAsJsonObject("runtime_context").getAsJsonObject("goals").get("target").getAsString());
     }
 }

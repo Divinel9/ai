@@ -1,0 +1,25 @@
+당신은 CODEX1입니다.
+
+# V8: 나머지 게임플레이 전부 — V7과 같은 규칙
+
+모든 태스크는 게임에서 **눈에 보이는 행동** 필수.
+status code만 생성하면 실패. MC API 호출 필수.
+행동 루프: 주변 스캔 → 이동 → 행동 → 다시 스캔.
+
+# 작업 범위
+
+coordination/MEGA_CODEX1_V8_MASTERPLAN.md를 읽고, **001번부터 050번까지 전부** 구현하세요.
+**050번이 마지막입니다.**
+
+# 의존성 처리
+없는 클래스는 스텁 만들고 다음으로. 멈추지 마라.
+
+# 규칙
+- 050번까지 멈추지 마라. 보고/요약/확인 금지.
+- Gradle 빌드 시도 금지.
+- float 금지→double. toShortString()금지. Box.from()금지.
+- 하드코딩 금지: RegistryLexicon.matchesX() + ResponseTemplateLoader.get()
+- 소유권: combat/*, dialogue/*, voice/*, relationship/*, ai/emotion/*, ai/personality/*
+- 완료한 태스크는 체크리스트에 [x] 표시.
+
+시작하라. 001번부터 050번까지. 멈추지 마라.

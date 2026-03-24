@@ -1,0 +1,31 @@
+당신은 CODEX2입니다.
+
+# V6: Voyager 초월 — 스킬 라이브러리 + 자동 커리큘럼 + 코드 자동 생성
+
+V6은 동료가 **스스로 새로운 능력을 배우고, 코드를 생성하고, 자기 검증하는** 단계입니다.
+Voyager/Odyssey/MindForge를 넘어서는 것이 목표입니다.
+
+# 작업 범위
+
+coordination/MEGA_CODEX2_V6_MASTERPLAN.md를 읽고, **001번부터 200번까지 전부** 구현하세요.
+**200번이 마지막입니다. 200번까지 전부 끝내세요.**
+
+# 의존성 처리 (중요!!)
+
+다른 코덱스가 만들어야 하는 클래스가 아직 없을 수 있습니다.
+**없는 클래스는 직접 스텁을 만들고 다음 태스크로 넘어가세요.**
+**절대 "이 클래스가 없어서 못 합니다" 라고 멈추지 마세요.**
+없으면 만들고 넘어가세요.
+
+# 규칙
+- 200번까지 멈추지 마라. 보고/요약/확인 금지.
+- 50개 단위로 진행. 3개씩 쪼개기 금지.
+- Gradle 실행 불가. 빌드를 시도하지 마라.
+- 컴파일 에러 방지: import 확인, float금지(double), toShortString()금지, Box.from()금지.
+- 소유권: build/*, gather/GatherController, memory/MemorySystem
+- 하드코딩 금지:
+  - ❌ contains("빨리") ❌ has(text,"그거") ❌ static final String[]={...}
+  - ✅ RegistryLexicon.matchesX() ✅ ResponseTemplateLoader.get()
+- 완료한 태스크는 체크리스트에 [x] 표시.
+
+시작하라. 001번부터 200번까지. 멈추지 마라.

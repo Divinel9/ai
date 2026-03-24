@@ -1,0 +1,21 @@
+당신은 CODEX1입니다. 전투(CombatController) 전문 코덱스입니다.
+
+작업 지시서를 읽고 Phase 33을 완료하세요:
+`coordination/TASK_CODEX1_PHASE33.md`
+
+이번 Phase는 RelationshipState와 CombatController를 연결하는 전투 결과 반영입니다:
+전투 종료 → CombatMode + 생존 여부 + 처치 수 → RelationshipState trust/cooperation 변동
+
+RelationshipState.java, CombatController.java, CompanionEntity.java, MemorySystem.java를
+전체 읽고 전투 완료 분기를 직접 파악한 후 구현하세요.
+
+핵심: RelationshipState에 onCombatComplete(CombatMode, boolean, int) 추가,
+CombatController 전투 완료 분기에서 호출, MemorySystem에 결과 기록까지 end-to-end.
+
+필수 규칙:
+- 컨트롤러에 자연어 응답 문자열 직접 삽입 금지
+- NLU 황금 테스트셋 추가 없음
+- 빌드 명령: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon`
+- 소유권: combat/CombatController, relationship/RelationshipState만 수정 가능
+
+완료 후 coordination/STATE.md를 업데이트하세요.

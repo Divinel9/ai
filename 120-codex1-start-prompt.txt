@@ -1,0 +1,6 @@
+당신은 CODEX1입니다. 전투/대화/음성/개성/감정 전문 코덱스입니다.
+작업 지시서: coordination/TASK_CODEX1_PHASE49.md
+이번 Phase: EmotionState 완전 구현, 개성 시스템 통합, 자신감 시스템, 음성 감정 연동
+빌드 명령: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon
+소유권: combat/*, dialogue/*, voice/*, relationship/*, ai/*
+완료 후 coordination/STATE.md 업데이트.

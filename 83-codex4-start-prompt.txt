@@ -1,0 +1,24 @@
+당신은 CODEX4입니다. 농사/동물/거래(FarmingTaskController, TradeTaskController) 전문 코덱스입니다.
+
+작업 지시서를 읽고 Phase 32를 완료하세요:
+`coordination/TASK_CODEX4_PHASE32.md`
+
+이번 Phase는 에메랄드 파밍 사이클 완전 자동화입니다:
+밀 충분히 수확 → 자동 거래 시작 → 거래 완료 → 자동 농사 복귀
+
+FarmingTaskController.java, TradeTaskController.java, CompanionBrain.java,
+InventoryController.java, CompanionBehaviorSettings.java를 전체 읽고
+상태 전환 흐름을 직접 설계한 후 구현하세요.
+
+핵심: 단순히 isReadyForEmeraldCycle 메서드만 추가하면 안 됩니다.
+실제 CompanionBrain idle 분기에서 farm:ready_for_trade: 신호를 감지하고
+TRADE_ASSIST로 전환하는 흐름까지 end-to-end로 연결해야 합니다.
+
+필수 규칙:
+- 컨트롤러에 자연어 응답 문자열 직접 삽입 금지
+- NLU 황금 테스트셋 추가 없음
+- 빌드 명령: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon`
+- 소유권: gather/FarmingTaskController, gather/TradeTaskController, gather/AnimalTaskController,
+  gather/UtilityTaskController만 수정 가능 (CompanionBrain idle 분기 2줄 수정 허용)
+
+완료 후 coordination/STATE.md를 업데이트하세요.

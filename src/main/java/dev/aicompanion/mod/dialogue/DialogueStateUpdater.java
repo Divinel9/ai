@@ -11,15 +11,21 @@ import java.util.Optional;
 
 public final class DialogueStateUpdater {
     private static final long PLAYER_COMMAND_HOLD_TICKS = 240L;
+    public static final int MAX_EMOTION_SHIFTS = 30;
+    public static final double SATISFACTION_BASE = 0.5D;
+    public static final double SATISFACTION_TASK_BONUS = 0.2D;
+    public static final double SATISFACTION_PRAISE_BONUS = 0.15D;
     private final SupportedCanonicalTaskCompiler canonicalTaskCompiler = new SupportedCanonicalTaskCompiler();
     private final ActionRegistry actionRegistry = new ActionRegistry();
     private final CompanionMemoryStore memoryStore = new CompanionMemoryStore();
+    private final java.util.ArrayDeque<String> emotionShiftHistory = new java.util.ArrayDeque<>();
 
     public boolean apply(CompanionEntity companion, DialogueIntent intent) {
         CompanionBehaviorSettings settings = companion.getBehaviorSettings();
         boolean changed = false;
 
         if (intent.directive().isPresent() && intent.plan().isEmpty() && intent.canonicalActions().isEmpty()) {
+            this.actionRegistry.prepareForPlayerCommandOverride(companion, companion.getWorld().getTime(), "player-command-directive", true);
             settings.setCurrentDirective(intent.directive().get());
             settings.setStandbyMode(false);
             settings.setPreferredIdleDirective(intent.directive().get());
@@ -71,6 +77,15 @@ public final class DialogueStateUpdater {
             changed = true;
         }
 
+        if (intent.type() == DialogueIntentType.RENAME && intent.slots().has("new_name")) {
+            String newName = intent.slots().get("new_name").getAsString().trim();
+            if (!newName.isBlank() && newName.length() <= 32) {
+                companion.setCustomName(net.minecraft.text.Text.literal(newName));
+                companion.setCustomNameVisible(true);
+                changed = true;
+            }
+        }
+
         boolean voicePolicyHandled = applyVoicePolicy(companion, intent);
         if (voicePolicyHandled) {
             changed = true;
@@ -87,6 +102,9 @@ public final class DialogueStateUpdater {
             settings.markRecentPlayerCommand(companion.getWorld().getTime(), PLAYER_COMMAND_HOLD_TICKS);
             changed = true;
         } else if (!immediateHandled && intent.directive().isEmpty()) {
+            if (!intent.canonicalActions().isEmpty() || !intent.plan().isEmpty()) {
+                this.actionRegistry.prepareForPlayerCommandOverride(companion, companion.getWorld().getTime(), "player-command-canonical", true);
+            }
             changed |= applyCanonicalMovementOrReportingTask(companion, intent);
         }
 
@@ -140,9 +158,14 @@ public final class DialogueStateUpdater {
                     this.memoryStore.recordPlayerFeedback(companion, active, PlayerFeedbackSignal.PAUSED, gameTime, companion.getBlockPos());
                     companion.getRelationshipState().onTaskInterrupted();
                 });
-                companion.getTaskQueue().setPaused(true);
-                companion.getNavigation().stop();
-                companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+                this.actionRegistry.replaceQueueWithSingleAction(
+                    companion,
+                    "PAUSE_TASK",
+                    "pause_task",
+                    "player-dialogue",
+                    new com.google.gson.JsonObject(),
+                    "dialogue-pause"
+                );
                 yield true;
             }
             case RESUME_TASK -> {
@@ -150,8 +173,14 @@ public final class DialogueStateUpdater {
                     this.memoryStore.recordPlayerFeedback(companion, active, PlayerFeedbackSignal.RESUMED, gameTime, companion.getBlockPos());
                     companion.getRelationshipState().onTaskResumed();
                 });
-                companion.getBehaviorSettings().setStandbyMode(false);
-                companion.getTaskQueue().setPaused(false);
+                this.actionRegistry.replaceQueueWithSingleAction(
+                    companion,
+                    "RESUME_TASK",
+                    "resume_task",
+                    "player-dialogue",
+                    new com.google.gson.JsonObject(),
+                    "dialogue-resume"
+                );
                 yield true;
             }
             case ENTER_STANDBY_MODE -> {
@@ -169,6 +198,7 @@ public final class DialogueStateUpdater {
     private boolean applyCanonicalMovementOrReportingTask(CompanionEntity companion, DialogueIntent intent) {
         return this.canonicalTaskCompiler.compile(intent)
             .flatMap(task -> task.directive().map(directive -> {
+                this.actionRegistry.prepareForPlayerCommandOverride(companion, companion.getWorld().getTime(), "player-command-movement", true);
                 companion.getBehaviorSettings().setStandbyMode(false);
                 companion.getBehaviorSettings().setCurrentDirective(directive);
                 companion.getBehaviorSettings().setPreferredIdleDirective(directive);
@@ -180,5 +210,25 @@ public final class DialogueStateUpdater {
                 return true;
             }))
             .orElse(false);
+    }
+
+    public void trackEmotionShift(dev.aicompanion.mod.ai.emotion.EmotionState before, dev.aicompanion.mod.ai.emotion.EmotionState after, String triggerMessage) {
+        String summary = (before == null ? "CALM" : before.name()) + "->" + (after == null ? "CALM" : after.name()) + ":" + (triggerMessage == null ? "" : triggerMessage);
+        this.emotionShiftHistory.addLast(summary);
+        while (this.emotionShiftHistory.size() > MAX_EMOTION_SHIFTS) {
+            this.emotionShiftHistory.removeFirst();
+        }
+    }
+
+    public double inferConversationSatisfaction(SentimentParser.Sentiment lastSentiment, boolean taskCompleted, double trustChange) {
+        double score = SATISFACTION_BASE;
+        if (taskCompleted) {
+            score += SATISFACTION_TASK_BONUS;
+        }
+        if (lastSentiment == SentimentParser.Sentiment.PRAISE) {
+            score += SATISFACTION_PRAISE_BONUS;
+        }
+        score += trustChange;
+        return Math.max(0.0D, Math.min(1.0D, score));
     }
 }

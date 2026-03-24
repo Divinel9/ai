@@ -1,0 +1,28 @@
+CODEX1 구현자 역할을 그대로 유지하세요.
+
+다시 아래 파일을 읽으세요.
+1. AGENTS.md
+2. coordination/STATE.md
+3. coordination/TASK_CODEX1.md
+4. coordination/VISIBLE_BACKLOG.md
+5. coordination/PIPELINE_STATE.md
+6. src/main/java/dev/aicompanion/mod/combat/CombatController.java
+7. src/main/java/dev/aicompanion/mod/combat/CombatTargeting.java
+
+## 반복 규칙
+- 이번에도 전투 소유 기능군만 깊게 파세요.
+- coordination/TASK_CODEX1.md 에서 미완료([  ]) 항목부터 이어서 실행하세요.
+- 이전 cycle 이 partial/failed 였으면 같은 항목을 resume 하세요.
+- gate 를 통과했을 때만 다음 항목으로 진행하세요.
+- wording/test/doc only patch 는 실패입니다.
+- Gradle: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew build --no-parallel`
+- 테스트: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --tests "dev.aicompanion.mod.combat.*" --no-parallel`
+- 질문하지 말고 구현 → 검증 → 문서 갱신까지 한 번에 끝내세요.
+
+응답 형식:
+=== CODEX1 반복 완료 ===
+구현 결과:
+보이는 변화:
+실행한 테스트/빌드:
+문서 갱신:
+남은 blocker:

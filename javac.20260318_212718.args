@@ -1,0 +1,12 @@
+-cp
+src/main/java:src/test/java
+-sourcepath
+src/main/java:src/test/java
+-d
+/tmp/codex-javac
+src/main/java/dev/aicompanion/mod/voice/VoiceReplyRequest.java
+src/main/java/dev/aicompanion/mod/voice/RoutedVoiceSystem.java
+src/main/java/dev/aicompanion/mod/voice/OpenAiTextToSpeechProvider.java
+src/main/java/dev/aicompanion/mod/network/VoiceNetworking.java
+src/test/java/dev/aicompanion/mod/voice/VoiceReplyRequestTest.java
+src/test/java/dev/aicompanion/mod/voice/VoiceQueuePolicyTest.java

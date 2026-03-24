@@ -9,6 +9,7 @@ import dev.aicompanion.mod.dialogue.DialogueContext;
 import dev.aicompanion.mod.dialogue.DialogueIntent;
 import dev.aicompanion.mod.dialogue.LlmRuntimeDiagnostics;
 import dev.aicompanion.mod.dialogue.OpenAiDialogueModelClient;
+import dev.aicompanion.mod.dialogue.PreparedDialogueRequest;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.behavior.RuntimeTaskResult;
 import dev.aicompanion.mod.memory.CompanionMemoryStore;
@@ -35,7 +36,7 @@ public final class PlannerLoop {
     private static final long INDEPENDENT_INTERVAL = 100L;
     private static final long SILENT_SATISFACTION_TICKS = 600L;
 
-    private final OpenAiDialogueModelClient modelClient = new OpenAiDialogueModelClient();
+    private final dev.aicompanion.mod.dialogue.DialogueModelClient modelClient = dev.aicompanion.mod.dialogue.LlmClientFactory.create();
     private final ActionRegistry actionRegistry;
     private final AutonomousActivityController fallbackController;
     private final CompanionMemoryStore memoryStore = new CompanionMemoryStore();
@@ -134,11 +135,11 @@ public final class PlannerLoop {
 
     private boolean tryLaunchLlmPlanner(CompanionEntity companion, ServerPlayerEntity owner, long gameTime) {
         PlannerPromptPayload payload = buildPlannerPrompt(companion);
-        Optional<OpenAiDialogueModelClient.PreparedRequest> prepared = this.modelClient.prepare(new DialogueContext(
+        Optional<PreparedDialogueRequest> prepared = this.modelClient.prepare(new DialogueContext(
             companion,
             owner,
             payload.prompt()
-        ));
+        ).withMemories(payload.relevantMemories()));
         if (prepared.isEmpty()) {
             return false;
         }
@@ -703,6 +704,4 @@ public final class PlannerLoop {
     private record PlannerPromptPayload(String prompt, java.util.List<String> relevantMemories, CompanionMemoryStore.RetrievalBundle bundle) {
     }
 }
-
-
 

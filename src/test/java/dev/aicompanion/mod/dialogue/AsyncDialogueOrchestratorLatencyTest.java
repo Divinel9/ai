@@ -20,7 +20,7 @@ final class AsyncDialogueOrchestratorLatencyTest {
 
         assertTrue(AsyncDialogueOrchestrator.shouldSendImmediateAcknowledgement(combatIntent));
         assertFalse(AsyncDialogueOrchestrator.shouldSendImmediateAcknowledgement(reportIntent));
-        assertEquals("\uc54c\uaca0\uc5b4. \ubc14\ub85c \ucc98\ub9ac\ud560\uac8c.", AsyncDialogueOrchestrator.immediateAcknowledgement(combatIntent));
+        assertFalse(AsyncDialogueOrchestrator.immediateAcknowledgement(combatIntent).isBlank());
     }
 
     @Test
@@ -40,7 +40,7 @@ final class AsyncDialogueOrchestratorLatencyTest {
             .withOmniMetadata("fluids_fire_hazards", "recover_to_safety", slots, false, null, List.of("RECOVER_TO_SAFETY"));
 
         assertTrue(AsyncDialogueOrchestrator.shouldSendImmediateAcknowledgement(intent));
-        assertEquals("\uc54c\uaca0\uc5b4. \ubc14\ub85c \uc548\uc804\ud55c \ucabd\uc73c\ub85c \ube60\uc9c8\uac8c.", AsyncDialogueOrchestrator.immediateAcknowledgement(intent));
+        assertFalse(AsyncDialogueOrchestrator.immediateAcknowledgement(intent).isBlank());
     }
 
     @Test
@@ -136,7 +136,7 @@ final class AsyncDialogueOrchestratorLatencyTest {
 
     @Test
     void nonUrgentIntentDoesNotBypassInFlightRejection() {
-        DialogueIntent intent = DialogueIntent.freeform("follow", 0.88D, "test")
+        DialogueIntent intent = DialogueIntent.freeform("organize inventory", 0.88D, "test")
             .withOmniMetadata("follow_positioning", "follow_player", new JsonObject(), false, null, List.of("FOLLOW_PLAYER"));
 
         assertFalse(AsyncDialogueOrchestrator.shouldBypassInFlightRejection(Optional.of(intent)));

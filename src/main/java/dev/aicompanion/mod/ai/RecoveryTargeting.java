@@ -26,7 +26,7 @@ public final class RecoveryTargeting {
         if (containsAny(lower, "숨", "엄폐", "은신", "shelter", "hide", "cover")) {
             return "hide";
         }
-        if (containsAny(lower, "도망", "후퇴", "빠져", "물러", "벗어", "run", "retreat", "escape", "fall back")) {
+        if (containsAny(lower, "도망", "후퇴", "빠져", "물러", "벗어", "뒤로 와", "살아서 돌아와", "전장 이탈", "run", "retreat", "escape", "fall back")) {
             return "retreat";
         }
         if (containsAny(lower, "내 쪽", "붙어", "합류", "regroup", "come back to me")) {
@@ -45,6 +45,9 @@ public final class RecoveryTargeting {
             "엄폐",
             "후퇴",
             "빠져",
+            "뒤로 와",
+            "살아서 돌아와",
+            "전장 이탈",
             "안전한 데",
             "안전한 곳",
             "피해",

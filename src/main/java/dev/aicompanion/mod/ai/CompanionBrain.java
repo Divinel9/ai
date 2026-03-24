@@ -1,9 +1,29 @@
 package dev.aicompanion.mod.ai;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.action.ActionRegistry;
+import dev.aicompanion.mod.util.StatusCodeBuilder;
+import dev.aicompanion.mod.ai.emotion.EmotionState;
+import dev.aicompanion.mod.ai.emotion.EmotionController;
+import dev.aicompanion.mod.ai.emotion.EmotionLearningModifier;
+import dev.aicompanion.mod.ai.emotion.EmotionStabilizer;
+import dev.aicompanion.mod.ai.emotion.HealthEmotionTrigger;
+import dev.aicompanion.mod.ai.emotion.HostileDetectionTrigger;
+import dev.aicompanion.mod.ai.emotion.IdleBoredTrigger;
+import dev.aicompanion.mod.ai.emotion.WorkFatigueTrigger;
+import dev.aicompanion.mod.ai.confidence.MasteryMistakeReduction;
+import dev.aicompanion.mod.ai.personality.PersonalityIdleBehavior;
+import dev.aicompanion.mod.dialogue.curriculum.AutoCurriculum;
+import dev.aicompanion.mod.dialogue.skill.DialogueSkillEvolutionManager;
+import dev.aicompanion.mod.dialogue.skill.SkillLibrary;
 import dev.aicompanion.mod.build.BuildController;
 import dev.aicompanion.mod.build.DigController;
 import dev.aicompanion.mod.combat.CombatController;
+import dev.aicompanion.mod.dialogue.codegen.CodeGenerator;
+import dev.aicompanion.mod.dialogue.DialogueSystemIntegrator;
+import dev.aicompanion.mod.dialogue.PlayerStyleMirror;
+import dev.aicompanion.mod.dialogue.TeachingApplicator;
+import dev.aicompanion.mod.dialogue.verify.SelfVerifier;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.AnimalTaskController;
 import dev.aicompanion.mod.gather.CraftingTaskController;
@@ -14,17 +34,75 @@ import dev.aicompanion.mod.gather.InventoryTaskController;
 import dev.aicompanion.mod.gather.TradeTaskController;
 import dev.aicompanion.mod.gather.UtilityTaskController;
 import dev.aicompanion.mod.memory.MemoryEventType;
+import dev.aicompanion.mod.observation.ObservationReportHandler;
+import dev.aicompanion.mod.observation.AnimalCuriosityBehavior;
+import dev.aicompanion.mod.observation.CliffHesitation;
+import dev.aicompanion.mod.observation.LightObserver;
+import dev.aicompanion.mod.observation.NavigationTracker;
+import dev.aicompanion.mod.observation.ObservationSystem;
+import dev.aicompanion.mod.observation.SecretLocationDiscovery;
+import dev.aicompanion.mod.observation.TimeObserver;
+import dev.aicompanion.mod.observation.WeatherObserver;
+import dev.aicompanion.mod.observation.curiosity.CuriosityDriver;
+import dev.aicompanion.mod.relationship.RelationshipLearningModifier;
+import dev.aicompanion.mod.behavior.CompanionDirective;
 import dev.aicompanion.mod.planner.PlannerLoop;
+import dev.aicompanion.mod.task.auto.AutoDailyRoutine;
+import dev.aicompanion.mod.task.BoredKickBehavior;
+import dev.aicompanion.mod.task.ExcitedCircleBehavior;
+import dev.aicompanion.mod.task.FearHideBehavior;
+import dev.aicompanion.mod.task.SitBehavior;
+import dev.aicompanion.mod.task.TaskController;
+import dev.aicompanion.mod.task.actionloop.CompanionActionLoop;
+import dev.aicompanion.mod.voice.EmotionVoiceModifier;
+import dev.aicompanion.mod.voice.VoiceReplyRequest;
+import dev.aicompanion.mod.voice.VoiceRuntimeConfig;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
 
 public final class CompanionBrain {
     private static final double DANGER_SMOOTHING = 0.35D;
+    private static final int TASK_CONTROLLER_COUNT = 4;
+    static final int STAGGER_GROUP_COUNT = 20;
+    private static final int DAILY_ROUTINE_INTERVAL = 100;
+    private static final int LEARNING_GOAL_INTERVAL = 400;
     private final CompanionPerceptionSystem perceptionSystem = new CompanionPerceptionSystem();
     private final DangerAnalyzer dangerAnalyzer = new DangerAnalyzer();
     private final InventoryController inventoryController = new InventoryController();
     private final ActionRegistry actionRegistry = new ActionRegistry();
-    private final AutonomousActivityController autonomousActivityController = new AutonomousActivityController(this.inventoryController, this.actionRegistry);
+    private final AutoDailyRoutine autoDailyRoutine = new AutoDailyRoutine();
+    private final CuriosityDriver curiosityDriver = new CuriosityDriver();
+    private final ObservationReportHandler observationReportHandler = new ObservationReportHandler();
+    private final ObservationSystem observationSystem = new ObservationSystem();
+    private final WeatherObserver weatherObserver = new WeatherObserver();
+    private final TimeObserver timeObserver = new TimeObserver();
+    private final LightObserver lightObserver = new LightObserver();
+    private final NavigationTracker navigationTracker = new NavigationTracker();
+    private final SecretLocationDiscovery secretLocationDiscovery = new SecretLocationDiscovery();
+    private final DialogueSystemIntegrator dialogueSystemIntegrator = new DialogueSystemIntegrator();
+    private final PlayerStyleMirror playerStyleMirror = new PlayerStyleMirror();
+    private final TeachingApplicator teachingApplicator = new TeachingApplicator();
+    private final EmotionVoiceModifier emotionVoiceModifier = new EmotionVoiceModifier();
+    private final CliffHesitation cliffHesitation = new CliffHesitation();
+    private final FearHideBehavior fearHideBehavior = new FearHideBehavior();
+    private final BoredKickBehavior boredKickBehavior = new BoredKickBehavior();
+    private final ExcitedCircleBehavior excitedCircleBehavior = new ExcitedCircleBehavior();
+    private final SitBehavior sitBehavior = new SitBehavior();
+    private final AnimalCuriosityBehavior animalCuriosityBehavior = new AnimalCuriosityBehavior();
+    private final AutonomousActivityController autonomousActivityController = new AutonomousActivityController(
+        this.inventoryController,
+        this.actionRegistry,
+        this.autoDailyRoutine,
+        this.curiosityDriver
+    );
+    private final SkillLibrary dialogueSkillLibrary = new SkillLibrary();
+    private final AutoCurriculum autoCurriculum = new AutoCurriculum();
+    private final SelfVerifier selfVerifier = new SelfVerifier();
+    private final CodeGenerator codeGenerator = new CodeGenerator();
     private final PlannerLoop plannerLoop = new PlannerLoop(this.actionRegistry, this.autonomousActivityController);
+    private final PathfindingEngine pathfindingEngine = new PathfindingEngine();
+    private final TaskController taskController = new TaskController();
     private final StuckRecoveryController stuckRecoveryController = new StuckRecoveryController();
     private final SurvivalController survivalController = new SurvivalController();
     private final ExplorationController explorationController = new ExplorationController(this.inventoryController);
@@ -40,11 +118,196 @@ public final class CompanionBrain {
     private final UtilityTaskController utilityTaskController = new UtilityTaskController(this.inventoryController);
     private final BuildController buildController = new BuildController(this.inventoryController);
     private final DigController digController = new DigController(this.inventoryController);
+    private final CompanionActionLoop companionActionLoop = new CompanionActionLoop(this.pathfindingEngine, this.digController, this.buildController);
+    private final IdleBehaviorController idleBehaviorController = new IdleBehaviorController();
+    private final FatigueTracker fatigueTracker = new FatigueTracker();
+    private final MistakeSimulator mistakeSimulator = new MistakeSimulator();
+    private final MasteryMistakeReduction masteryMistakeReduction = new MasteryMistakeReduction();
+    private final PersonalityIdleBehavior personalityIdleBehavior = new PersonalityIdleBehavior();
+    private final AutonomousDangerResponse dangerResponse = new AutonomousDangerResponse();
+    private final AutonomousSuggestion autonomousSuggestion = new AutonomousSuggestion();
+    private final EmotionParticleEmitter emotionParticleEmitter = new EmotionParticleEmitter();
+    private final HeadTrackingController headTracker = new HeadTrackingController();
+    private final CompanionJumpController jumpController = new CompanionJumpController();
+    private final CombatCalloutController combatCallout = new CombatCalloutController();
+    private final NightSafetyController nightSafety = new NightSafetyController();
+    private final WeatherReactionController weatherReaction = new WeatherReactionController();
+    private final DayNightReactionController dayNightReaction = new DayNightReactionController();
+    private final PlayerHealthWatchController playerHealthWatch = new PlayerHealthWatchController();
+    private final RareDiscoveryReporter rareDiscovery = new RareDiscoveryReporter();
+    private final InventoryPressureMonitor inventoryMonitor = new InventoryPressureMonitor();
+    private final PlayerProximityReactor proximityReactor = new PlayerProximityReactor();
+    private final XpOrbDetector xpDetector = new XpOrbDetector();
+    private final AnimalCountReporter animalCountReporter = new AnimalCountReporter();
+    private final BiomeChangeDetector biomeChangeDetector = new BiomeChangeDetector();
+    private final BlockBreakWatcher blockBreakWatcher = new BlockBreakWatcher();
+    private final CampfireDetector campfireDetector = new CampfireDetector();
+    private final ContainerFullMonitor containerFullMonitor = new ContainerFullMonitor();
+    private final CreeperProximityAlert creeperAlert = new CreeperProximityAlert();
+    private final DamageTakenReactor damageTakenReactor = new DamageTakenReactor();
+    private final EquipmentDurabilityWatcher equipDurability = new EquipmentDurabilityWatcher();
+    private final FireSpreadDetector fireSpreadDetector = new FireSpreadDetector();
+    private final FoodLevelWatcher foodLevelWatcher = new FoodLevelWatcher();
+    private final HostileGroupDetector hostileGroupDetector = new HostileGroupDetector();
+    private final LavaProximityAlert lavaAlert = new LavaProximityAlert();
+    private final LightLevelChecker lightChecker = new LightLevelChecker();
+    private final MobSpawnPredictor mobSpawnPredictor = new MobSpawnPredictor();
+    private final NearbyStructureDetector structureDetector = new NearbyStructureDetector();
+    private final OwnerActivityTracker ownerActivityTracker = new OwnerActivityTracker();
+    private final ZoneSafetyEvaluator zoneSafetyEval = new ZoneSafetyEvaluator();
+    private final FallingBlockAlert fallingBlockAlert = new FallingBlockAlert();
+    private final ItemDropProximityAlert itemDropAlert = new ItemDropProximityAlert();
+    private final OwnerDeathReactor ownerDeathReactor = new OwnerDeathReactor();
+    private final PotionEffectMonitor potionMonitor = new PotionEffectMonitor();
+    private final RainShelterSeeker rainShelterSeeker = new RainShelterSeeker();
+    // Lazy-initialized low-priority detectors (created on first use)
+    private CaveDetector caveDetector;
+    private FriendlyMobGreeter friendlyMobGreeter;
+    private SunsetAppreciator sunsetAppreciator;
+    private SurfaceReturnAdvisor surfaceReturnAdvisor;
+    private final DropItemReminderController dropItemReminderController = new DropItemReminderController();
+    private MilkBucketReminder milkBucketReminder;
+    private final HealthRecoveryMonitor healthRecoveryMonitor = new HealthRecoveryMonitor();
+    private final TaskCompletionCelebrator taskCompletionCelebrator = new TaskCompletionCelebrator();
+    private NearbyPlayerCounter nearbyPlayerCounter;
+    private final HungerReactionController hungerReactionController = new HungerReactionController();
+    private final OwnerEquipmentWatcher ownerEquipmentWatcher = new OwnerEquipmentWatcher();
+    private BossBarDetector bossBarDetector;
+    private ChestLootReporter chestLootReporter;
+    private EndDetector endDetector;
+    private NetherDetector netherDetector;
+    private SnowDetector snowDetector;
+    private final ExplosionDetector explosionDetector = new ExplosionDetector();
+    private IdleStretchController idleStretchController;
+    private PortalDetector portalDetector;
+    private SleepTimeAdvisor sleepAdvisor;
+    private SpawnPointTracker spawnTracker;
+    private final ToolBreakPredictor toolBreakPredictor = new ToolBreakPredictor();
+    private VillagerTradeScanner villagerScanner;
+    private final WaterDepthChecker waterDepthChecker = new WaterDepthChecker();
+    private final WorkEfficiencyTracker workEfficiency = new WorkEfficiencyTracker();
+    private AmbientSoundReactor ambientReactor;
+    private IdleActivitySelector idleActivitySelector;
+    private final HealthEmotionTrigger healthEmotionTrigger = new HealthEmotionTrigger();
+    private final HostileDetectionTrigger hostileDetectionTrigger = new HostileDetectionTrigger();
+    private final IdleBoredTrigger idleBoredTrigger = new IdleBoredTrigger();
+    private final WorkFatigueTrigger workFatigueTrigger = new WorkFatigueTrigger();
+    private final EmotionStabilizer emotionStabilizer = new EmotionStabilizer();
+    private final EmotionLearningModifier emotionLearningModifier = new EmotionLearningModifier();
+    private final RelationshipLearningModifier relationshipLearningModifier = new RelationshipLearningModifier();
+    private final DialogueSkillEvolutionManager dialogueSkillEvolutionManager = new DialogueSkillEvolutionManager();
+    private final dev.aicompanion.mod.dialogue.ProactiveReportTrigger proactiveReportTrigger = new dev.aicompanion.mod.dialogue.ProactiveReportTrigger();
     private int lastHazardLevel;
     private long lastObservationTick;
+    private long lastObservationReportTick = -1L;
+    private long continuousWorkTicks;
+    private int consecutiveFailureSummaries;
+
+    public CompanionBrain() {
+        wireTaskControllers();
+    }
+
+    // Lazy initializers for low-priority detectors
+    private CaveDetector lazyCaveDetector() { if (this.caveDetector == null) this.caveDetector = new CaveDetector(); return this.caveDetector; }
+    private FriendlyMobGreeter lazyFriendlyMobGreeter() { if (this.friendlyMobGreeter == null) this.friendlyMobGreeter = new FriendlyMobGreeter(); return this.friendlyMobGreeter; }
+    private SunsetAppreciator lazySunsetAppreciator() { if (this.sunsetAppreciator == null) this.sunsetAppreciator = new SunsetAppreciator(); return this.sunsetAppreciator; }
+    private SurfaceReturnAdvisor lazySurfaceReturnAdvisor() { if (this.surfaceReturnAdvisor == null) this.surfaceReturnAdvisor = new SurfaceReturnAdvisor(); return this.surfaceReturnAdvisor; }
+    private MilkBucketReminder lazyMilkBucketReminder() { if (this.milkBucketReminder == null) this.milkBucketReminder = new MilkBucketReminder(); return this.milkBucketReminder; }
+    private NearbyPlayerCounter lazyNearbyPlayerCounter() { if (this.nearbyPlayerCounter == null) this.nearbyPlayerCounter = new NearbyPlayerCounter(); return this.nearbyPlayerCounter; }
+    private BossBarDetector lazyBossBarDetector() { if (this.bossBarDetector == null) this.bossBarDetector = new BossBarDetector(); return this.bossBarDetector; }
+    private ChestLootReporter lazyChestLootReporter() { if (this.chestLootReporter == null) this.chestLootReporter = new ChestLootReporter(); return this.chestLootReporter; }
+    private EndDetector lazyEndDetector() { if (this.endDetector == null) this.endDetector = new EndDetector(); return this.endDetector; }
+    private NetherDetector lazyNetherDetector() { if (this.netherDetector == null) this.netherDetector = new NetherDetector(); return this.netherDetector; }
+    private SnowDetector lazySnowDetector() { if (this.snowDetector == null) this.snowDetector = new SnowDetector(); return this.snowDetector; }
+    private IdleStretchController lazyIdleStretchController() { if (this.idleStretchController == null) this.idleStretchController = new IdleStretchController(); return this.idleStretchController; }
+    private PortalDetector lazyPortalDetector() { if (this.portalDetector == null) this.portalDetector = new PortalDetector(); return this.portalDetector; }
+    private SleepTimeAdvisor lazySleepAdvisor() { if (this.sleepAdvisor == null) this.sleepAdvisor = new SleepTimeAdvisor(); return this.sleepAdvisor; }
+    private SpawnPointTracker lazySpawnTracker() { if (this.spawnTracker == null) this.spawnTracker = new SpawnPointTracker(); return this.spawnTracker; }
+    private VillagerTradeScanner lazyVillagerScanner() { if (this.villagerScanner == null) this.villagerScanner = new VillagerTradeScanner(); return this.villagerScanner; }
+    private AmbientSoundReactor lazyAmbientReactor() { if (this.ambientReactor == null) this.ambientReactor = new AmbientSoundReactor(); return this.ambientReactor; }
+    private IdleActivitySelector lazyIdleActivitySelector() { if (this.idleActivitySelector == null) this.idleActivitySelector = new IdleActivitySelector(); return this.idleActivitySelector; }
+
+    public InventoryController getInventoryController() {
+        return this.inventoryController;
+    }
+
+    public GatherController getGatherController() {
+        return this.gatherController;
+    }
+
+    public CombatController getCombatController() {
+        return this.combatController;
+    }
+
+    public PathfindingEngine getPathfindingEngine() {
+        return this.pathfindingEngine;
+    }
+
+    public EmotionLearningModifier getEmotionLearningModifier() {
+        return this.emotionLearningModifier;
+    }
+
+    public RelationshipLearningModifier getRelationshipLearningModifier() {
+        return this.relationshipLearningModifier;
+    }
+
+    public DialogueSkillEvolutionManager getDialogueSkillEvolutionManager() {
+        return this.dialogueSkillEvolutionManager;
+    }
+
+    public SkillLibrary getDialogueSkillLibrary() {
+        return this.dialogueSkillLibrary;
+    }
+
+    public AutoCurriculum getAutoCurriculum() {
+        return this.autoCurriculum;
+    }
+
+    public SelfVerifier getSelfVerifier() {
+        return this.selfVerifier;
+    }
+
+    public CodeGenerator getCodeGenerator() {
+        return this.codeGenerator;
+    }
+
+    public TaskController getTaskController() {
+        return this.taskController;
+    }
+
+    public FatigueTracker getFatigueTracker() {
+        return this.fatigueTracker;
+    }
+
+    public long getContinuousWorkTicks() {
+        return this.continuousWorkTicks;
+    }
+
+    public boolean isFatigued() {
+        return this.fatigueTracker.isFatigued();
+    }
+
+    private void wireTaskControllers() {
+        this.farmingTaskController.setAnimalTaskController(this.animalTaskController);
+        this.farmingTaskController.setTradeTaskController(this.tradeTaskController);
+        this.farmingTaskController.setUtilityTaskController(this.utilityTaskController);
+        this.animalTaskController.setTradeTaskController(this.tradeTaskController);
+        this.tradeTaskController.setFarmingTaskController(this.farmingTaskController);
+        this.tradeTaskController.setAnimalTaskController(this.animalTaskController);
+        this.tradeTaskController.setUtilityTaskController(this.utilityTaskController);
+        this.utilityTaskController.setFarmingTaskController(this.farmingTaskController);
+        this.utilityTaskController.setAnimalTaskController(this.animalTaskController);
+        this.utilityTaskController.setTradeTaskController(this.tradeTaskController);
+        this.gatherController.setFarmingTaskController(this.farmingTaskController);
+        this.gatherController.setAnimalTaskController(this.animalTaskController);
+        this.gatherController.setTradeTaskController(this.tradeTaskController);
+        this.gatherController.setUtilityTaskController(this.utilityTaskController);
+    }
 
     public void tickServer(CompanionEntity companion) {
+        this.dialogueSkillLibrary.initialize(companion);
         companion.setPerceptionSnapshot(this.perceptionSystem.capture(companion));
+        safeTick(companion, this.companionActionLoop::tick, "actionLoop");
         double rawDanger = this.dangerAnalyzer.assess(companion.getPerceptionSnapshot()).score();
         double previousDanger = companion.getBehaviorSettings().getLastDangerScore();
         double smoothedDanger = previousDanger <= 0.0D ? rawDanger : previousDanger + (rawDanger - previousDanger) * DANGER_SMOOTHING;
@@ -52,35 +315,220 @@ public final class CompanionBrain {
         String inventorySummary = this.inventoryController.summary();
         companion.getBehaviorSettings().setLastInventorySummary(inventorySummary);
         companion.getBehaviorSettings().captureRuntimeInventoryBaseline(inventorySummary);
+        companion.getStatusData().tick(companion);
         rememberWorldAnchors(companion);
         ServerPlayerEntity owner = companion.getOwnerPlayer();
+        if (owner != null
+            && companion.getBehaviorSettings().getCurrentDirective() == CompanionDirective.WAIT
+            && companion.squaredDistanceTo(owner) > 10000.0D) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary("wait:owner_far");
+        }
         if (companion.getBehaviorSettings().isStandbyMode()) {
             companion.getBehaviorSettings().setLastWorkCycleSummary("standby");
             if (owner != null) {
                 companion.getHabitAnalyzer().tick(owner);
             }
+            tickAutonomousDialogue(companion, owner);
             return;
         }
 
-        this.plannerLoop.tick(companion);
-        this.stuckRecoveryController.tick(companion);
-        this.survivalController.tick(companion);
-        this.guardAreaController.tick(companion);
-        this.patrolAreaController.tick(companion);
-        this.explorationController.tick(companion);
-        this.combatController.tick(companion);
-        this.gatherController.tick(companion);
-        this.inventoryTaskController.tick(companion);
-        this.craftingTaskController.tick(companion);
-        this.farmingTaskController.tick(companion);
-        this.animalTaskController.tick(companion);
-        this.tradeTaskController.tick(companion);
-        this.utilityTaskController.tick(companion);
+        long tickCount = companion.getWorld().getTime();
+
+        // === 매 틱: 전투+수집만 (즉시 반응 필요, 2 mandatory calls) ===
+        safeTick(companion, this.combatController::tick, "combat");
+        safeTick(companion, this.gatherController::tick, "gather");
+
+        // === All non-mandatory safeTick calls: max 2 extra per tick ===
+        // Single unified 20-tick dispatch. Each phase fires exactly 0-2 safeTick calls.
+        // No two groups ever fire on the same tick. Guaranteed max 4 total (2 mandatory + 2).
+        int phase = (int) Math.floorMod(tickCount, 20);
+
+        switch (phase) {
+            // Critical controllers (every 20 ticks each = ~1 sec)
+            case 0 -> {
+                safeTick(companion, entity -> this.taskController.tick(entity, this.actionRegistry), "taskController");
+                safeTick(companion, this.pathfindingEngine::tick, "pathfinding");
+            }
+            case 1 -> {
+                safeTick(companion, this.dangerResponse::tick, "dangerResponse");
+                safeTick(companion, this.creeperAlert::tick, "creeperAlert");
+            }
+            case 2 -> {
+                safeTick(companion, this.autonomousActivityController::tick, "autonomousActivity");
+                safeTick(companion, this.plannerLoop::tick, "plannerLoop");
+            }
+            case 3 -> {
+                safeTick(companion, this.survivalController::tick, "survival");
+                safeTick(companion, this.stuckRecoveryController::tick, "stuckRecovery");
+                safeTick(companion, this.damageTakenReactor::tick, "damageTaken");
+            }
+            case 4 -> {
+                safeTick(companion, this.guardAreaController::tick, "guardArea");
+                safeTick(companion, this.patrolAreaController::tick, "patrolArea");
+            }
+            case 5 -> {
+                safeTick(companion, this.explorationController::tick, "exploration");
+                safeTick(companion, this.inventoryTaskController::tick, "inventoryTask");
+            }
+            case 6 -> {
+                safeTick(companion, this.craftingTaskController::tick, "craftingTask");
+                safeTick(companion, this.lavaAlert::tick, "lavaAlert");
+            }
+            case 7 -> {
+                safeTick(companion, this.hostileGroupDetector::tick, "hostileGroupDetector");
+                safeTick(companion, this.combatCallout::tick, "combatCallout");
+            }
+            case 8 -> {
+                safeTick(companion, this.nightSafety::tick, "nightSafety");
+                safeTick(companion, this.headTracker::tick, "headTracker");
+            }
+            case 9 -> {
+                safeTick(companion, this.cliffHesitation::tick, "cliffHesitation");
+                safeTick(companion, this.fearHideBehavior::tick, "fearHide");
+            }
+            case 10 -> {
+                safeTick(companion, this.sitBehavior::tick, "sitBehavior");
+                safeTick(companion, this.excitedCircleBehavior::tick, "excitedCircle");
+            }
+            case 11 -> {
+                safeTick(companion, this.boredKickBehavior::tick, "boredKick");
+                safeTick(companion, this.animalCuriosityBehavior::tick, "animalCuriosity");
+            }
+            // Env detectors: rotate through a sub-cycle using outer 40-tick cycle
+            case 12 -> {
+                int envSub = (int) Math.floorMod(tickCount / 20, 5);
+                switch (envSub) {
+                    case 0 -> { safeTick(companion, this.playerHealthWatch::tick, "playerHealthWatch"); safeTick(companion, this.foodLevelWatcher::tick, "foodLevel"); }
+                    case 1 -> { safeTick(companion, this.equipDurability::tick, "equipDurability"); safeTick(companion, this.ownerDeathReactor::tick, "ownerDeath"); }
+                    case 2 -> { safeTick(companion, this.hungerReactionController::tick, "hungerReaction"); safeTick(companion, this.potionMonitor::tick, "potionMonitor"); }
+                    case 3 -> { safeTick(companion, this.healthRecoveryMonitor::tick, "healthRecovery"); safeTick(companion, this.toolBreakPredictor::tick, "toolBreakPredictor"); }
+                    case 4 -> { safeTick(companion, this.waterDepthChecker::tick, "waterDepthChecker"); safeTick(companion, this.fallingBlockAlert::tick, "fallingBlock"); }
+                    default -> { }
+                }
+            }
+            case 13 -> {
+                int envSub = (int) Math.floorMod(tickCount / 20, 5);
+                switch (envSub) {
+                    case 0 -> { safeTick(companion, this.explosionDetector::tick, "explosion"); safeTick(companion, this.fireSpreadDetector::tick, "fireSpread"); }
+                    case 1 -> { safeTick(companion, this.itemDropAlert::tick, "itemDropAlert"); safeTick(companion, this.lightChecker::tick, "lightChecker"); }
+                    case 2 -> { safeTick(companion, this.mobSpawnPredictor::tick, "mobSpawnPredictor"); safeTick(companion, this.zoneSafetyEval::tick, "zoneSafety"); }
+                    case 3 -> { safeTick(companion, this.weatherReaction::tick, "weatherReaction"); safeTick(companion, this.dayNightReaction::tick, "dayNightReaction"); }
+                    case 4 -> { safeTick(companion, this.inventoryMonitor::tick, "inventoryMonitor"); safeTick(companion, this.proximityReactor::tick, "proximityReactor"); }
+                    default -> { }
+                }
+            }
+            // Mid-priority detectors: rotate through sub-cycle (each fires every 60 ticks)
+            case 14 -> {
+                int midSub = (int) Math.floorMod(tickCount / 20, 3);
+                switch (midSub) {
+                    case 0 -> { safeTick(companion, this.dropItemReminderController::tick, "dropItemReminder"); safeTick(companion, this.blockBreakWatcher::tick, "blockBreakWatcher"); }
+                    case 1 -> { safeTick(companion, this.rainShelterSeeker::tick, "rainShelter"); safeTick(companion, this.workEfficiency::tick, "workEfficiency"); }
+                    case 2 -> { safeTick(companion, e -> lazySpawnTracker().tick(e), "spawnTracker"); safeTick(companion, this.rareDiscovery::tick, "rareDiscovery"); }
+                    default -> { }
+                }
+            }
+            case 15 -> {
+                int midSub = (int) Math.floorMod(tickCount / 20, 3);
+                switch (midSub) {
+                    case 0 -> { safeTick(companion, this.xpDetector::tick, "xpDetector"); safeTick(companion, this.ownerActivityTracker::tick, "ownerActivity"); }
+                    case 1 -> { safeTick(companion, this.ownerEquipmentWatcher::tick, "ownerEquipment"); safeTick(companion, this.curiosityDriver::tick, "curiosity"); }
+                    case 2 -> { safeTick(companion, this.animalCountReporter::tick, "animalCount"); safeTick(companion, this.biomeChangeDetector::tick, "biomeChange"); }
+                    default -> { }
+                }
+            }
+            // Low-priority cosmetic/discovery: rotate sub-cycle (each fires every 60 ticks)
+            case 16 -> {
+                int lowSub = (int) Math.floorMod(tickCount / 20, 3);
+                switch (lowSub) {
+                    case 0 -> { safeTick(companion, this.containerFullMonitor::tick, "containerFull"); safeTick(companion, e -> lazyNearbyPlayerCounter().tick(e), "nearbyPlayer"); }
+                    case 1 -> { safeTick(companion, this.taskCompletionCelebrator::tick, "taskCelebrator"); safeTick(companion, this.secretLocationDiscovery::tick, "secretLocationDiscovery"); }
+                    case 2 -> { safeTick(companion, this.campfireDetector::tick, "campfire"); safeTick(companion, this.structureDetector::tick, "structure"); }
+                    default -> { }
+                }
+            }
+            case 17 -> {
+                int lowSub = (int) Math.floorMod(tickCount / 20, 3);
+                switch (lowSub) {
+                    case 0 -> { safeTick(companion, e -> lazyCaveDetector().tick(e), "cave"); safeTick(companion, e -> lazySurfaceReturnAdvisor().tick(e), "surfaceReturn"); }
+                    case 1 -> { safeTick(companion, e -> lazyPortalDetector().tick(e), "portalDetector"); safeTick(companion, e -> lazyVillagerScanner().tick(e), "villagerScanner"); }
+                    case 2 -> { safeTick(companion, e -> lazyEndDetector().tick(e), "endDetector"); safeTick(companion, e -> lazyNetherDetector().tick(e), "netherDetector"); }
+                    default -> { }
+                }
+            }
+            // Very low-priority flavor: rotate sub-cycle (each fires every 60 ticks)
+            case 18 -> {
+                // Daily routine (100 tick interval) takes priority over flavor detectors
+                if (tickCount % DAILY_ROUTINE_INTERVAL == 18) {
+                    safeTick(companion, this.autoDailyRoutine::tick, "autoDailyRoutine");
+                    safeTick(companion, entity -> this.codeGenerator.tick(entity, this.dialogueSkillLibrary), "codeGenerator");
+                } else {
+                    int flavorSub = (int) Math.floorMod(tickCount / 20, 3);
+                    switch (flavorSub) {
+                        case 0 -> { safeTick(companion, e -> lazyFriendlyMobGreeter().tick(e), "friendlyMob"); safeTick(companion, e -> lazySunsetAppreciator().tick(e), "sunset"); }
+                        case 1 -> { safeTick(companion, e -> lazyMilkBucketReminder().tick(e), "milkReminder"); safeTick(companion, e -> lazyBossBarDetector().tick(e), "bossBar"); }
+                        case 2 -> { safeTick(companion, e -> lazyChestLootReporter().tick(e), "chestLoot"); safeTick(companion, e -> lazySnowDetector().tick(e), "snowDetector"); }
+                        default -> { }
+                    }
+                }
+            }
+            case 19 -> {
+                // Learning (400 tick interval) and observation report take priority over flavor
+                if (tickCount % LEARNING_GOAL_INTERVAL == 19) {
+                    safeTick(companion, entity -> entity.getLearningSystemManager().tick(entity), "learningSystemManager");
+                    safeTick(companion, entity -> this.autoCurriculum.tick(entity, this.dialogueSkillLibrary), "autoCurriculum");
+                } else if (tickCount % LEARNING_GOAL_INTERVAL == 219) {
+                    safeTick(companion, entity -> entity.getLongTermGoalManager().tick(entity), "longTermGoalManager");
+                } else {
+                    int flavorSub = (int) Math.floorMod(tickCount / 20, 3);
+                    switch (flavorSub) {
+                        case 0 -> { safeTick(companion, e -> lazyAmbientReactor().tick(e), "ambientReactor"); safeTick(companion, e -> lazySleepAdvisor().tick(e), "sleepAdvisor"); }
+                        case 1 -> { safeTick(companion, e -> lazyIdleStretchController().tick(e), "idleStretch"); safeTick(companion, e -> lazyIdleActivitySelector().tick(e), "idleActivity"); }
+                        case 2 -> {
+                            safeTick(companion, this::tickObservationReporting, "observationReporting");
+                            safeTick(companion, entity -> this.selfVerifier.tick(entity), "selfVerifier");
+                        }
+                        default -> { }
+                    }
+                }
+            }
+            default -> { }
+        }
+
+        // Daily routine (100 ticks) and learning (400 ticks) are folded into phase 18/19.
+        tickTaskControllers(companion);
         this.buildController.tick(companion);
         this.digController.tick(companion);
         if (owner != null) {
             companion.getHabitAnalyzer().tick(owner);
         }
+
+        CompanionDirective directive = companion.getBehaviorSettings().getCurrentDirective();
+        if (directive == CompanionDirective.FOLLOW_PLAYER || directive == CompanionDirective.OBSERVE_WORLD) {
+            this.idleBehaviorController.tick(companion);
+            this.idleBehaviorController.tryScheduleMonologue(
+                companion.getWorld().getTime(),
+                false,
+                companion.getBehaviorSettings().getLastWorkCycleSummary().startsWith("combat:")
+            ).ifPresent(companion.getBehaviorSettings()::setLastWorkCycleSummary);
+            this.autonomousSuggestion.tick(companion);
+            this.fatigueTracker.tickRest();
+            this.continuousWorkTicks = 0L;
+        } else {
+            this.idleBehaviorController.reset();
+            this.fatigueTracker.tickWork();
+            this.continuousWorkTicks++;
+        }
+        if (this.fatigueTracker.isFatigued()) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary(this.fatigueTracker.statusCode());
+        }
+
+        updateEmotionState(companion, owner, directive);
+        this.emotionLearningModifier.applyCurriculumInfluence(companion, companion.getLearningSystemManager().curriculumEngine());
+        this.relationshipLearningModifier.reevaluate(companion);
+        this.emotionParticleEmitter.tick(companion, companion.getEmotionController().getCurrent());
+        this.jumpController.tick(companion, companion.getEmotionController().getCurrent());
+        this.dialogueSkillEvolutionManager.tick(companion, tickCount);
+
 
         int hazardLevel = companion.getPerceptionSnapshot().nearbyHazardBlocks() + companion.getPerceptionSnapshot().nearbyHostileCount();
         if (hazardLevel > 0 && hazardLevel != this.lastHazardLevel) {
@@ -93,6 +541,7 @@ public final class CompanionBrain {
             );
         }
         this.lastHazardLevel = hazardLevel;
+        tickAutonomousDialogue(companion, owner);
 
         if (companion.getWorld().getTime() - this.lastObservationTick >= 200 && owner != null) {
             this.lastObservationTick = companion.getWorld().getTime();
@@ -132,8 +581,377 @@ public final class CompanionBrain {
         return this.plannerLoop;
     }
 
+    public AutoDailyRoutine getAutoDailyRoutine() {
+        return this.autoDailyRoutine;
+    }
+
+    public CuriosityDriver getCuriosityDriver() {
+        return this.curiosityDriver;
+    }
+
+    public ObservationReportHandler getObservationReportHandler() {
+        return this.observationReportHandler;
+    }
+
+    public AutonomousActivityController getAutonomousActivityController() {
+        return this.autonomousActivityController;
+    }
+
+    public void writeAdaptiveV6Nbt(net.minecraft.nbt.NbtCompound nbt) {
+        if (nbt == null) {
+            return;
+        }
+        nbt.put("DialogueSkillLibraryV6", this.dialogueSkillLibrary.writeNbt());
+        net.minecraft.nbt.NbtCompound verifierNbt = new net.minecraft.nbt.NbtCompound();
+        this.selfVerifier.writeNbt(verifierNbt);
+        nbt.put("DialogueSelfVerifierV6", verifierNbt);
+        net.minecraft.nbt.NbtCompound codegenNbt = new net.minecraft.nbt.NbtCompound();
+        this.codeGenerator.writeNbt(codegenNbt);
+        nbt.put("DialogueCodeGeneratorV6", codegenNbt);
+    }
+
+    public void readAdaptiveV6Nbt(net.minecraft.nbt.NbtCompound nbt) {
+        if (nbt == null) {
+            return;
+        }
+        if (nbt.contains("DialogueSkillLibraryV6")) {
+            this.dialogueSkillLibrary.readNbt(nbt.getCompound("DialogueSkillLibraryV6"));
+        }
+        if (nbt.contains("DialogueSelfVerifierV6")) {
+            this.selfVerifier.readNbt(nbt.getCompound("DialogueSelfVerifierV6"));
+        }
+        if (nbt.contains("DialogueCodeGeneratorV6")) {
+            this.codeGenerator.readNbt(nbt.getCompound("DialogueCodeGeneratorV6"));
+        }
+    }
+
+    private void tickObservationReporting(CompanionEntity companion) {
+        if (companion == null || companion.getWorld() == null) {
+            return;
+        }
+        String spokenObservation = this.observationReportHandler.tickVisibleObservation(companion);
+        if (!spokenObservation.isBlank()) {
+            companion.getBehaviorSettings().setLastDialogueReply(spokenObservation);
+        }
+        long currentTick = companion.getWorld().getTime();
+        if (this.lastObservationReportTick >= 0L && currentTick - this.lastObservationReportTick < 20L) {
+            return;
+        }
+        this.lastObservationReportTick = currentTick;
+        this.navigationTracker.tick(companion, this.pathfindingEngine);
+        speakObserver(companion, this.observationSystem.tick(companion));
+        speakObserver(companion, this.weatherObserver.tick(companion));
+        speakObserver(companion, this.timeObserver.tick(companion));
+        this.lightObserver.tick(companion);
+        String observation = this.observationReportHandler.tickAutonomousObservation(companion);
+        if (observation.isBlank() || !shouldPublishObservation(companion, observation)) {
+            return;
+        }
+        companion.getBehaviorSettings().setLastWorkCycleSummary(this.observationReportHandler.cacheAutonomousSummary(observation, currentTick));
+    }
+
+    private void speakObserver(CompanionEntity companion, String message) {
+        if (message == null || message.isBlank()) {
+            return;
+        }
+        publishAutonomousDialogue(companion, companion.getOwnerPlayer(), message);
+    }
+
+    private boolean shouldPublishObservation(CompanionEntity companion, String observation) {
+        if (companion == null || observation == null || observation.isBlank()) {
+            return false;
+        }
+        CompanionDirective directive = companion.getBehaviorSettings().getCurrentDirective();
+        if (directive == CompanionDirective.FOLLOW_PLAYER || directive == CompanionDirective.OBSERVE_WORLD) {
+            return true;
+        }
+        return observation.startsWith("observation:forecast:")
+            || observation.startsWith("observation:danger_surface:")
+            || observation.startsWith("observation:movement_hazard:")
+            || observation.startsWith("alert:")
+            || observation.startsWith("warning:");
+    }
+
+    private void tickTaskControllers(CompanionEntity companion) {
+        this.animalTaskController.tickPetRuntime(companion);
+        long currentTick = companion.getWorld().getTime();
+        int staggerSlot = (int) Math.floorMod(currentTick, TASK_CONTROLLER_COUNT);
+        int activeSlot = controllerSlot(companion.getBehaviorSettings().getCurrentDirective());
+        boolean[] scheduled = new boolean[TASK_CONTROLLER_COUNT];
+        if (activeSlot >= 0) {
+            scheduled[activeSlot] = true;
+            tickTaskController(companion, activeSlot);
+        }
+        if (!scheduled[staggerSlot]) {
+            scheduled[staggerSlot] = true;
+            tickTaskController(companion, staggerSlot);
+        }
+    }
+
+    private int controllerSlot(CompanionDirective directive) {
+        if (directive == null) {
+            return -1;
+        }
+        return switch (directive) {
+            case FARMING_ASSIST -> 0;
+            case ANIMALS_ASSIST -> 1;
+            case TRADE_ASSIST -> 2;
+            case UTILITY_ASSIST -> 3;
+            default -> -1;
+        };
+    }
+
+    private void tickTaskController(CompanionEntity companion, int slot) {
+        try {
+            switch (slot) {
+                case 0 -> this.farmingTaskController.tick(companion);
+                case 1 -> this.animalTaskController.tick(companion);
+                case 2 -> this.tradeTaskController.tick(companion);
+                case 3 -> this.utilityTaskController.tick(companion);
+                default -> {
+                }
+            }
+        } catch (Exception exception) {
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.warn("Task controller slot {} tick failed", slot, exception);
+        }
+    }
+
+    private static void safeTick(CompanionEntity companion, java.util.function.Consumer<CompanionEntity> ticker, String name) {
+        try {
+            ticker.accept(companion);
+        } catch (Exception e) {
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.warn("CompanionBrain: {} tick failed", name, e);
+        }
+    }
+
     private String blockLabel(CompanionEntity companion, net.minecraft.util.math.BlockPos pos) {
         return companion.getWorld().getBlockState(pos).getBlock().getName().getString();
     }
-}
 
+    public static boolean shouldSuppressAutonomousObserveReportForTest(long elapsedTicks, long thresholdTicks) {
+        return elapsedTicks < thresholdTicks;
+    }
+
+    public static boolean shouldRunIdleAutonomyForTest(dev.aicompanion.mod.behavior.CompanionDirective directive) {
+        return directive == dev.aicompanion.mod.behavior.CompanionDirective.OBSERVE_WORLD
+            || directive == dev.aicompanion.mod.behavior.CompanionDirective.FOLLOW_PLAYER;
+    }
+
+    private void updateEmotionState(CompanionEntity companion, ServerPlayerEntity owner, CompanionDirective directive) {
+        EmotionController controller = companion.getEmotionController();
+        long currentTick = companion.getWorld().getTime();
+        double healthPct = companion.getMaxHealth() <= 0.0D ? 1.0D : (double) companion.getHealth() / (double) companion.getMaxHealth();
+        updateFailureEmotion(companion, controller, currentTick);
+        this.healthEmotionTrigger.evaluate(healthPct).ifPresent(state -> controller.requestTransition(state, "low_health", currentTick));
+        if (healthPct >= 0.3D) {
+            this.hostileDetectionTrigger.evaluate(companion.getPerceptionSnapshot().nearbyHostileCount())
+                .ifPresent(state -> controller.requestTransition(state, "hostile_detected", currentTick));
+        }
+        if (directive == CompanionDirective.FOLLOW_PLAYER || directive == CompanionDirective.OBSERVE_WORLD) {
+            this.idleBoredTrigger.evaluate(this.idleBehaviorController.getTotalIdleTicks())
+                .ifPresent(state -> controller.requestTransition(state, "idle_bored", currentTick));
+        }
+        if (shouldTriggerFatigueForTest(this.continuousWorkTicks, this.personalityIdleBehavior.getFatigueResistanceTicks(companion.getOperationalPersonalityType()))) {
+            this.workFatigueTrigger.evaluate(this.continuousWorkTicks)
+                .ifPresent(state -> controller.requestTransition(state, "work_fatigue", currentTick));
+        }
+        if (owner != null) {
+            this.emotionStabilizer.tick(companion.distanceTo(owner), currentTick)
+                .ifPresent(state -> controller.requestTransition(state, "player_stabilize", currentTick));
+        } else {
+            this.emotionStabilizer.reset();
+        }
+        EmotionState confidenceEmotion = companion.getConfidenceTracker().checkConsecutiveSuccesses();
+        if (confidenceEmotion != EmotionState.CALM) {
+            controller.requestTransition(confidenceEmotion, "confidence_success_streak", currentTick);
+        }
+        controller.tick(currentTick);
+    }
+
+    private void updateFailureEmotion(CompanionEntity companion, EmotionController controller, long currentTick) {
+        String summary = companion.getBehaviorSettings().getLastWorkCycleSummary();
+        if (isFailureSummaryForTest(summary)) {
+            this.consecutiveFailureSummaries++;
+            // Apply mastery-based mistake reduction: reduce effective failure count based on experience
+            int masteryExperience = companion.getMasteryTracker().getExperience(
+                companion.getBehaviorSettings().getCurrentDirective().name()
+            );
+            double mistakeMultiplier = this.masteryMistakeReduction.getMistakeMultiplier(masteryExperience);
+            int adjustedFailures = (int) Math.ceil(this.consecutiveFailureSummaries * mistakeMultiplier);
+            EmotionState mistakeEmotion = this.mistakeSimulator.checkConsecutiveMistakes(adjustedFailures);
+            if (mistakeEmotion == EmotionState.SAD) {
+                controller.requestTransition(mistakeEmotion, "consecutive_failures", currentTick);
+                companion.getMemorySystem().record(
+                    MemoryEventType.EVALUATION,
+                    this.mistakeSimulator.onMistake(),
+                    2,
+                    currentTick,
+                    companion.getBlockPos()
+                );
+            }
+        } else if (!summary.isBlank()) {
+            this.consecutiveFailureSummaries = 0;
+        }
+    }
+
+    static boolean shouldTriggerFatigueForTest(long continuousWorkTicks, long fatigueResistanceTicks) {
+        return continuousWorkTicks >= Math.max(1L, fatigueResistanceTicks);
+    }
+
+    public UtilityTaskController getUtilityTaskController() {
+        return this.utilityTaskController;
+    }
+
+    public AnimalTaskController getAnimalTaskController() {
+        return this.animalTaskController;
+    }
+
+    public void interruptForPlayerCommand(CompanionEntity companion, String reason) {
+        if (companion == null) {
+            return;
+        }
+        this.taskController.interruptCurrentTask(companion, reason);
+        this.companionActionLoop.interruptForPlayerCommand(companion, reason);
+        this.pathfindingEngine.interruptForPlayerCommand(companion, reason);
+        this.gatherController.interruptForPlayerCommand(companion, reason);
+        this.buildController.interruptForPlayerCommand(companion, reason);
+        this.digController.interruptForPlayerCommand(companion, reason);
+        companion.setTarget(null);
+        companion.getNavigation().stop();
+        companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+        companion.getBehaviorSettings().setLastWorkCycleSummary("player_command:interrupt:" + sanitizeReason(reason));
+    }
+
+    public BuildController getBuildController() {
+        return this.buildController;
+    }
+
+    public DigController getDigController() {
+        return this.digController;
+    }
+
+    public CompanionActionLoop getCompanionActionLoop() {
+        return this.companionActionLoop;
+    }
+
+    public HeadTrackingController getHeadTracker() {
+        return this.headTracker;
+    }
+
+    public ActionRegistry getActionRegistry() {
+        return this.actionRegistry;
+    }
+
+    static boolean isFailureSummaryForTest(String summary) {
+        if (summary == null || summary.isBlank()) {
+            return false;
+        }
+        return summary.contains(":failed")
+            || summary.contains("failed-")
+            || summary.endsWith(":failed")
+            || summary.endsWith("failed")
+            || summary.contains(":abort");
+    }
+
+    private static String sanitizeReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return "player_command";
+        }
+        String normalized = reason.toLowerCase(java.util.Locale.ROOT);
+        StringBuilder builder = new StringBuilder();
+        for (int index = 0; index < normalized.length(); index++) {
+            char character = normalized.charAt(index);
+            if ((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_' || character == '-') {
+                builder.append(character);
+            } else {
+                builder.append('_');
+            }
+        }
+        return builder.toString();
+    }
+
+    private void tickAutonomousDialogue(CompanionEntity companion, ServerPlayerEntity owner) {
+        if (companion == null || companion.getWorld() == null) {
+            return;
+        }
+        long currentTick = companion.getWorld().getTime();
+        if (companion.getBehaviorSettings().getSocialStyle() == dev.aicompanion.mod.ai.personality.SocialStyle.ADAPTIVE) {
+            this.playerStyleMirror.tick(companion, currentTick);
+        }
+        String response = this.dialogueSystemIntegrator.tickDialoguePipeline(companion, currentTick);
+        if (response.isBlank()) {
+            String teachingResponse = this.dialogueSystemIntegrator.integrateTeachingApplication(
+                this.teachingApplicator,
+                companion,
+                companion.getBehaviorSettings().getLastWorkCycleSummary()
+            );
+            if (teachingResponse.startsWith("dialogue:teaching:apply:")) {
+                response = teachingResponse;
+            }
+        }
+        // Proactive report trigger: emit reports for notable events when idle
+        if (response.isBlank()) {
+            try {
+                boolean inCombat = companion.getTarget() != null;
+                boolean sleeping = owner != null && owner.isSleeping();
+                if (!this.proactiveReportTrigger.shouldSuppress(inCombat, sleeping)) {
+                    String lastEvent = companion.getBehaviorSettings().getLastWorkCycleSummary();
+                    if (lastEvent != null && !lastEvent.isBlank()) {
+                        String eventType = lastEvent.contains("=") ? lastEvent.substring(0, lastEvent.indexOf('=')).trim() : lastEvent.trim();
+                        if (this.proactiveReportTrigger.shouldReport(eventType, currentTick)) {
+                            String report = this.proactiveReportTrigger.formatReport(eventType, lastEvent);
+                            if (!report.isBlank()) {
+                                response = report;
+                            }
+                        }
+                    }
+                }
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("ProactiveReportTrigger error: {}", e.getMessage());
+            }
+        }
+        if (response.isBlank()) {
+            return;
+        }
+        publishAutonomousDialogue(companion, owner, response);
+    }
+
+    private void publishAutonomousDialogue(CompanionEntity companion, ServerPlayerEntity owner, String response) {
+        if (companion == null || response == null || response.isBlank()) {
+            return;
+        }
+        if (StatusCodeBuilder.isStatusCode(response)) {
+            AiCompanionMod.LOGGER.debug("Suppressed status code from player chat: {}", response);
+            return;
+        }
+        companion.getBehaviorSettings().setLastDialogueReply(response);
+        companion.getBehaviorSettings().setLastDialogueContextSummary(response);
+        if (owner != null && companion.getDialogueThrottle().trySpeak(companion.getWorld().getTime(), companion.getTarget() != null)) {
+            if (companion.getBehaviorSettings().isVoiceRepliesEnabled() && VoiceRuntimeConfig.isVoiceEnabled()) {
+                VoiceReplyRequest request = new VoiceReplyRequest(
+                    companion,
+                    owner,
+                    response,
+                    VoiceRuntimeConfig.load().sttLanguage(),
+                    false
+                );
+                VoiceReplyRequest adjusted = this.dialogueSystemIntegrator.integrateVoiceEmotion(
+                    this.emotionVoiceModifier,
+                    request,
+                    companion.getEmotionController().getCurrent()
+                );
+                AiCompanionMod.VOICE_SYSTEM.queueReply(
+                    companion,
+                    owner,
+                    adjusted.text(),
+                    adjusted.lowLatencyPreferred(),
+                    adjusted.emotionTone(),
+                    adjusted.emotionState()
+                );
+            }
+            if (companion.getBehaviorSettings().isSubtitleRepliesEnabled()) {
+                owner.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + response), false);
+            }
+        }
+    }
+}

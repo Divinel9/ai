@@ -1,14 +1,26 @@
 package dev.aicompanion.mod.memory;
 
 import dev.aicompanion.mod.task.CompanionTask;
+import java.util.ArrayDeque;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
 
 public final class LearningEpisodeTracker {
     private static final String CURRENT_KEY = "CurrentEpisode";
+    private static final String STRATEGY_EPISODES_KEY = "StrategyEpisodes";
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^a-z0-9_]+");
+    public static final int MAX_EPISODES = 200;
+    public static final int MIN_EPISODES_FOR_SELECTION = 5;
+    public static final float EXPLORATION_RATE = 0.1F;
     private static final String STEP_MEMORY_CITATIONS_KEY = "planner_step_memory_citations";
     private static final String STEP_CLUSTER_CITATIONS_KEY = "planner_step_cluster_citations";
     private static final String STEP_TARGET_MEMORY_CITATIONS_KEY = "planner_step_target_memory_citations";
@@ -70,6 +82,8 @@ public final class LearningEpisodeTracker {
     private static final String STEP_STOP_RATIONALE_KEY = "planner_step_stop_rationale";
 
     private EpisodeState currentEpisode;
+    private final Deque<StrategyEpisode> strategyEpisodes = new ArrayDeque<>();
+    private final Map<String, StrategyPreference> strategyPreferences = new LinkedHashMap<>();
 
     public Optional<LearningEpisodeOutcome> recordTaskOutcome(
         CompanionTask task,
@@ -116,10 +130,55 @@ public final class LearningEpisodeTracker {
         if (this.currentEpisode != null) {
             nbt.put(CURRENT_KEY, this.currentEpisode.toNbt());
         }
+        NbtList strategyEpisodesNbt = new NbtList();
+        this.strategyEpisodes.forEach(episode -> strategyEpisodesNbt.add(episode.toNbt()));
+        nbt.put(STRATEGY_EPISODES_KEY, strategyEpisodesNbt);
     }
 
     public void readNbt(NbtCompound nbt) {
         this.currentEpisode = nbt.contains(CURRENT_KEY) ? EpisodeState.fromNbt(nbt.getCompound(CURRENT_KEY)) : null;
+        this.strategyEpisodes.clear();
+        this.strategyPreferences.clear();
+        NbtList list = nbt.getList(STRATEGY_EPISODES_KEY, NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < list.size(); i++) {
+            StrategyEpisode episode = StrategyEpisode.fromNbt(list.getCompound(i));
+            this.strategyEpisodes.addLast(episode);
+            applyEpisode(episode, 1);
+        }
+    }
+
+    public void recordEpisodeResult(String strategy, boolean success, float reward) {
+        String normalized = normalizeKey(strategy);
+        if (normalized.isBlank()) {
+            return;
+        }
+        StrategyEpisode episode = new StrategyEpisode(normalized, success, reward);
+        this.strategyEpisodes.addLast(episode);
+        applyEpisode(episode, 1);
+        while (this.strategyEpisodes.size() > MAX_EPISODES) {
+            StrategyEpisode removed = this.strategyEpisodes.removeFirst();
+            applyEpisode(removed, -1);
+        }
+    }
+
+    public String selectBestStrategy(List<String> availableStrategies) {
+        if (availableStrategies == null || availableStrategies.isEmpty()) {
+            return "";
+        }
+        List<String> normalized = availableStrategies.stream()
+            .map(this::normalizeKey)
+            .filter(value -> !value.isBlank())
+            .distinct()
+            .toList();
+        if (normalized.isEmpty()) {
+            return "";
+        }
+        return normalized.stream()
+            .max(Comparator
+                .comparingDouble(this::strategySelectionScore)
+                .thenComparingInt(this::strategySelectionSamples)
+                .thenComparing(Comparator.naturalOrder()))
+            .orElse(normalized.getFirst());
     }
 
     private boolean shouldAttachToCurrent(CompanionTask task, EpisodeState current) {
@@ -188,6 +247,36 @@ public final class LearningEpisodeTracker {
         String normalized = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
         normalized = NON_ALPHANUMERIC.matcher(normalized).replaceAll("_");
         return normalized.replaceAll("_+", "_").replaceAll("^_|_$", "");
+    }
+
+    private void applyEpisode(StrategyEpisode episode, int direction) {
+        if (episode == null || direction == 0) {
+            return;
+        }
+        StrategyPreference current = this.strategyPreferences.getOrDefault(episode.strategy(), StrategyPreference.empty());
+        StrategyPreference updated = current.applyEpisode(episode, direction);
+        if (updated.sampleCount() <= 0) {
+            this.strategyPreferences.remove(episode.strategy());
+            return;
+        }
+        this.strategyPreferences.put(episode.strategy(), updated);
+    }
+
+    private double strategySelectionScore(String strategy) {
+        StrategyPreference preference = this.strategyPreferences.get(strategy);
+        if (preference == null) {
+            return EXPLORATION_RATE;
+        }
+        if (preference.sampleCount() < MIN_EPISODES_FOR_SELECTION) {
+            return EXPLORATION_RATE + preference.averageReward() * EXPLORATION_RATE;
+        }
+        return preference.successRate() * (1.0D - EXPLORATION_RATE)
+            + (EXPLORATION_RATE / Math.max(1, preference.sampleCount()))
+            + preference.averageReward() * EXPLORATION_RATE;
+    }
+
+    private int strategySelectionSamples(String strategy) {
+        return this.strategyPreferences.getOrDefault(strategy, StrategyPreference.empty()).sampleCount();
     }
 
     private static int readPlannerStepIndex(CompanionTask task) {
@@ -461,6 +550,53 @@ public final class LearningEpisodeTracker {
             }
         });
         return List.copyOf(citations);
+    }
+
+    private record StrategyEpisode(String strategy, boolean success, float reward) {
+        private static final String STRATEGY_KEY = "Strategy";
+        private static final String SUCCESS_KEY = "Success";
+        private static final String REWARD_KEY = "Reward";
+
+        private NbtCompound toNbt() {
+            NbtCompound nbt = new NbtCompound();
+            nbt.putString(STRATEGY_KEY, this.strategy);
+            nbt.putBoolean(SUCCESS_KEY, this.success);
+            nbt.putFloat(REWARD_KEY, this.reward);
+            return nbt;
+        }
+
+        private static StrategyEpisode fromNbt(NbtCompound nbt) {
+            return new StrategyEpisode(
+                nbt.getString(STRATEGY_KEY).toLowerCase(Locale.ROOT),
+                nbt.getBoolean(SUCCESS_KEY),
+                nbt.getFloat(REWARD_KEY)
+            );
+        }
+    }
+
+    private record StrategyPreference(int successCount, int failureCount, float rewardTotal, int sampleCount) {
+        private static StrategyPreference empty() {
+            return new StrategyPreference(0, 0, 0.0F, 0);
+        }
+
+        private StrategyPreference applyEpisode(StrategyEpisode episode, int direction) {
+            int successes = Math.max(0, this.successCount + (episode.success() ? direction : 0));
+            int failures = Math.max(0, this.failureCount + (episode.success() ? 0 : direction));
+            int samples = Math.max(0, this.sampleCount + direction);
+            float rewards = this.rewardTotal + episode.reward() * direction;
+            if (samples == 0) {
+                return empty();
+            }
+            return new StrategyPreference(successes, failures, rewards, samples);
+        }
+
+        private double successRate() {
+            return this.sampleCount <= 0 ? 0.0D : (double) this.successCount / this.sampleCount;
+        }
+
+        private double averageReward() {
+            return this.sampleCount <= 0 ? 0.0D : this.rewardTotal / this.sampleCount;
+        }
     }
 
     private record EpisodeState(

@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 
 public final class ServerVoicePlaybackAdapter implements VoicePlaybackAdapter {
     private final ConcurrentMap<UUID, StreamingSpeechHandle> activeByPlayer = new ConcurrentHashMap<>();
@@ -35,9 +36,18 @@ public final class ServerVoicePlaybackAdapter implements VoicePlaybackAdapter {
                     ? throwable.getCause()
                     : throwable;
                 AiCompanionMod.LOGGER.warn("Voice playback synthesis failed.", cause);
+                // TTS failed — fallback to text chat
+                sendTextChatFallback(companion, generatedHandle.playerUuid(), generatedHandle.intendedText());
                 return;
             }
-            if (audio == null || audio.audioBytes() == null || audio.audioBytes().length == 0 || companion.getServer() == null) {
+            if (audio == null || audio.audioBytes() == null || audio.audioBytes().length == 0) {
+                // TTS returned no audio — fallback to text chat
+                String transcript = audio != null ? audio.transcript() : null;
+                String fallbackText = transcript != null && !transcript.isBlank() ? transcript : generatedHandle.intendedText();
+                sendTextChatFallback(companion, generatedHandle.playerUuid(), fallbackText);
+                return;
+            }
+            if (companion.getServer() == null) {
                 return;
             }
 
@@ -64,5 +74,29 @@ public final class ServerVoicePlaybackAdapter implements VoicePlaybackAdapter {
 
     void clearIfCurrent(UUID playerUuid, StreamingSpeechHandle handle) {
         this.activeByPlayer.remove(playerUuid, handle);
+    }
+
+    private void sendTextChatFallback(CompanionEntity companion, UUID playerUuid, String replyText) {
+        if (companion == null || companion.getServer() == null || playerUuid == null) {
+            return;
+        }
+        ServerPlayerEntity player = companion.getServer().getPlayerManager().getPlayer(playerUuid);
+        if (player == null) {
+            return;
+        }
+        String displayName = companion.getDisplayName() != null
+            ? companion.getDisplayName().getString()
+            : "Companion";
+        String message = replyText != null && !replyText.isBlank()
+            ? replyText
+            : "";
+        if (message.isEmpty()) {
+            return;
+        }
+        player.sendMessage(
+            Text.literal("<" + displayName + "> " + message),
+            false
+        );
+        AiCompanionMod.LOGGER.info("TTS fallback: sent text chat to player={}, text={}", player.getName().getString(), message);
     }
 }

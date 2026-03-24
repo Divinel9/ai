@@ -40,6 +40,6 @@ final class VoiceRuntimeConfigTest {
         VoiceRuntimeConfig config = VoiceRuntimeConfig.load();
 
         assertEquals(Duration.ofMillis(12000), config.sttRequestTimeout());
-        assertEquals(Duration.ofMillis(12000), config.ttsRequestTimeout());
+        assertEquals(Duration.ofMillis(30000), config.ttsRequestTimeout());
     }
 }

@@ -3,35 +3,61 @@ package dev.aicompanion.mod.action;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.behavior.CompanionBehaviorSettings;
 import dev.aicompanion.mod.behavior.CompanionDirective;
+import dev.aicompanion.mod.util.StatusCodeBuilder;
 import dev.aicompanion.mod.ai.RecoveryTargeting;
 import dev.aicompanion.mod.combat.CombatTargeting;
+import dev.aicompanion.mod.dialogue.RegistryLexicon;
+import dev.aicompanion.mod.dialogue.ResponseTemplateLoader;
+import dev.aicompanion.mod.memory.PointOfInterestMemory;
+import dev.aicompanion.mod.observation.ObservationReportHandler;
+import dev.aicompanion.mod.observation.ObservationSystem;
 import dev.aicompanion.mod.dialogue.ActionClusterBinding;
 import dev.aicompanion.mod.dialogue.DialogueIntent;
 import dev.aicompanion.mod.dialogue.DialoguePlanStep;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.task.CompanionTask;
 import dev.aicompanion.mod.task.CompanionTaskQueue;
+import dev.aicompanion.mod.task.FishController;
+import dev.aicompanion.mod.task.TameController;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.Text;
 
 public final class ActionRegistry {
     private static final long PLAYER_COMMAND_HOLD_TICKS = 240L;
     private static final double DEICTIC_TERRAIN_RAYCAST_RANGE = 6.0D;
+    private static final String TARGET_DEICTIC_ENTITY = "deictic_entity";
+    private static final String TARGET_NEAREST_ENEMY = "nearest_enemy";
+    private static final String TARGET_SCOPE_NEARBY = "nearby";
+    private static final String TARGET_HOSTILE = "hostile";
+    private static final String PROTECT_TARGET_PLAYER = "player";
+    private static final String PARAM_LOCATION = "location";
+    private static final String PARAM_MOVEMENT_DIRECTION = "movement_direction";
+    private static final String PARAM_MOVEMENT_MODIFIER = "movement_modifier";
     private static final Pattern SQUARE_AREA_PATTERN = Pattern.compile("(\\d{1,2})\\s*[xX×]\\s*(\\d{1,2})");
     private static final Pattern DIG_COUNT_DIGIT_PATTERN = Pattern.compile("(\\d{1,2})\\s*(?:\\uAC1C|\\uAC1C\\uB9CC|\\uBE14\\uB85D|\\uBE14\\uB85D\\uB9CC|blocks?|ores?|times?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern DIG_COUNT_WORD_PATTERN = Pattern.compile("(?:(\\bone|two|three|four|five|six|seven|eight|nine|ten\\b)|(\\uD55C|\\uD558\\uB098|\\uB450|\\uB458|\\uC138|\\uC14B|\\uB124|\\uB137|\\uB2E4\\uC12F|\\uC5EC\\uC12F|\\uC77C\\uACF1|\\uC5EC\\uB35F|\\uC544\\uD649|\\uC5F4))\\s*(?:\\uAC1C|\\uAC1C\\uB9CC|\\uBE14\\uB85D|\\uBE14\\uB85D\\uB9CC|blocks?|ores?|times?)", Pattern.CASE_INSENSITIVE);
     private final Map<String, RegisteredAction> actions = new HashMap<>();
+    private final ObservationReportHandler observationReportHandler = new ObservationReportHandler();
+    private final ObservationSystem observationSystem = new ObservationSystem();
+    private final FishController fishController = new FishController();
+    private final TameController tameController = new TameController();
 
     public ActionRegistry() {
         register("FOLLOW_PLAYER", this::applyFollow);
@@ -43,7 +69,10 @@ public final class ActionRegistry {
         register("EXPLORE_AREA", this::applyExplore);
         register("RECOVER_TO_SAFETY", this::applyRecoverToSafety);
         register("COMBAT_SUPPORT", this::applyCombat);
+        register("PROTECT_PLAYER", this::applyProtectPlayer);
+        register("STOP_COMBAT", this::applyStopCombat);
         register("GATHER_RESOURCE", this::applyGather);
+        register("PICKUP_DROPS", this::applyPickupDrops);
         register("DELIVER_ITEMS_TO_PLAYER", this::applyDeliverToPlayer);
         register("TAKE_ITEMS_FROM_PLAYER", this::applyTakeFromPlayer);
         register("STORE_ITEMS_IN_CONTAINER", this::applyStoreItems);
@@ -52,20 +81,78 @@ public final class ActionRegistry {
         register("DROP_ITEMS", this::applyDropItems);
         register("SORT_INVENTORY", this::applySortInventory);
         register("CRAFT_RECIPE", this::applyCraftRecipe);
+        register("QUERY_CRAFTABLE", this::applyQueryCraftable);
         register("SMELT_ITEMS", this::applySmeltItems);
+        register("ENCHANT_ITEM", this::applyEnchantItem);
+        register("BREW_POTION", this::applyBrewPotion);
+        register("REPAIR_ITEM", this::applyRepairItem);
+        register("FISH", this::applyFish);
+        register("STOP_FISHING", this::applyStopFishing);
+        register("VIEW_MAP", this::applyViewMap);
+        register("VIEW_COMPASS", this::applyViewCompass);
+        register("TAME_ENTITY", this::applyTameEntity);
+        register("NAME_ENTITY", this::applyNameEntity);
+        register("SUMMON_PET", this::applySummonPet);
+        register("PET_POSTURE", this::applyPetPosture);
+        register("RAISE_SHIELD", this::applyRaiseShield);
+        register("LOWER_SHIELD", this::applyLowerShield);
+        register("USE_THROWABLE", this::applyUseThrowable);
+        register("DISENCHANT_ITEM", this::applyDisenchantItem);
+        register("USE_GRINDSTONE", this::applyUseGrindstone);
+        register("USE_STONECUTTER", this::applyUseStonecutter);
+        register("USE_LOOM", this::applyUseLoom);
+        register("USE_CARTOGRAPHY_TABLE", this::applyUseCartographyTable);
+        register("USE_SMITHING_TABLE", this::applyUseSmithingTable);
+        register("USE_HOPPER", this::applyUseHopper);
+        register("USE_DISPENSER", this::applyUseDispenser);
+        register("USE_DROPPER", this::applyUseDropper);
+        register("USE_BARREL", this::applyUseBarrel);
+        register("USE_LECTERN", this::applyUseLectern);
+        register("USE_CHEST", this::applyUseChest);
+        register("USE_ENDER_CHEST", this::applyUseEnderChest);
+        register("USE_CAMPFIRE", this::applyUseCampfire);
+        register("USE_SMOKER", this::applyUseSmoker);
+        register("USE_BLAST_FURNACE", this::applyUseBlastFurnace);
+        register("RIDE_ENTITY", this::applyRideEntity);
+        register("DISMOUNT", this::applyDismount);
+        register("ENTER_PORTAL", this::applyEnterPortal);
         register("PREPARE_FARMLAND", this::applyPrepareFarmland);
         register("PLANT_CROPS", this::applyPlantCrops);
         register("HARVEST_RIPE_CROPS", this::applyHarvestCrops);
         register("FEED_ANIMALS", this::applyFeedAnimals);
+        register("HUNT_ANIMAL", this::applyHuntAnimal);
         register("BREED_ANIMALS", this::applyBreedAnimals);
         register("SHEAR_SHEEP", this::applyShearSheep);
         register("MILK_COW", this::applyMilkCow);
+        register("HARVEST_HONEY", this::applyHarvestHoney);
+        register("CHECK_FENCE", this::applyCheckFence);
+        register("LURE_ANIMAL", this::applyLureAnimal);
+        register("BARTER_PIGLIN", this::applyPiglinBarter);
         register("OPEN_VILLAGER_TRADE", this::applyOpenTrade);
         register("TOGGLE_BLOCK", this::applyToggleBlock);
         register("RING_BELL", this::applyRingBell);
         register("PLAY_JUKEBOX", this::applyPlayJukebox);
         register("BUILD_STRUCTURE", this::applyBuild);
         register("DIG_TERRAIN", this::applyDig);
+        register("REPORT_STATUS", this::applyReportStatus);
+        register("REPORT_INVENTORY", this::applyInventoryReport);
+        register("SCAN_AREA", this::applyScanArea);
+        register("OBSERVE_SURROUNDINGS", this::applyObserveSurroundings);
+        register("INVENTORY_REPORT", this::applyInventoryReport);
+        register("REPORT_TIME_WEATHER", this::applyReportTimeWeather);
+        register("INSPECT_TARGET", this::applyInspectTarget);
+        register("REPORT_LOCATION", this::applyReportLocation);
+        register("REPORT_BIOME", this::applyReportBiome);
+        register("REPORT_TIME", this::applyReportTime);
+        register("REPORT_WEATHER", this::applyReportWeather);
+        register("SAVE_POI", this::applySavePoi);
+        register("QUERY_POI", this::applyQueryPoi);
+        register("NAVIGATE_TO_POI", this::applyNavigateToPoi);
+        register("LIST_POI", this::applyListPoi);
+        register("PAUSE_TASK", this::applyPauseTask);
+        register("RESUME_TASK", this::applyResumeTask);
+        register("SIT", this::applySit);
+        register("STAND", this::applyStand);
     }
 
     public boolean supports(String actionId) {
@@ -233,6 +320,15 @@ public final class ActionRegistry {
         if (tasks.isEmpty()) {
             return false;
         }
+        if (isPlayerIssuedSource(source)) {
+            companion.getCompanionBrain().getTaskController().beginPlayerCommand(
+                companion,
+                tasks.get(0),
+                companion.getWorld().getTime(),
+                "player-command-replan"
+            );
+            prepareForPlayerCommandOverride(companion, companion.getWorld().getTime(), "player-command-replan", false);
+        }
         CompanionTaskQueue queue = companion.getTaskQueue();
         queue.replaceWith(tasks, companion.getWorld().getTime(), "replanned");
         queue.markHeadActive(companion.getWorld().getTime());
@@ -262,11 +358,43 @@ public final class ActionRegistry {
             companion.getWorld().getTime(),
             reason
         );
+        if (isPlayerIssuedSource(source)) {
+            companion.getCompanionBrain().getTaskController().beginPlayerCommand(
+                companion,
+                task,
+                companion.getWorld().getTime(),
+                "player-command-single-action"
+            );
+            prepareForPlayerCommandOverride(companion, companion.getWorld().getTime(), "player-command-single-action", false);
+        }
         CompanionTaskQueue queue = companion.getTaskQueue();
         queue.replaceWith(List.of(task), companion.getWorld().getTime(), "replanned");
         queue.markHeadActive(companion.getWorld().getTime());
         syncFromQueue(companion);
         return true;
+    }
+
+    public void prepareForPlayerCommandOverride(CompanionEntity companion, long gameTime, String reason, boolean clearQueue) {
+        if (companion == null || companion.getBehaviorSettings() == null) {
+            return;
+        }
+        companion.getCompanionBrain().interruptForPlayerCommand(companion, reason);
+        if (clearQueue && companion.getTaskQueue() != null) {
+            companion.getTaskQueue().overrideForPlayerCommand(gameTime, reason == null ? "player-command" : reason);
+        } else if (companion.getTaskQueue() != null) {
+            companion.getTaskQueue().setPaused(false);
+        }
+        companion.getBehaviorSettings().setStandbyMode(false);
+        companion.getBehaviorSettings().markRecentPlayerCommand(gameTime, PLAYER_COMMAND_HOLD_TICKS);
+        companion.getBehaviorSettings().clearLastRuntimeResult();
+        companion.getEmotionController().onPlayerCommand(gameTime);
+        companion.getRelationshipState().onCommandAccepted();
+        companion.getCompanionBrain().getPathfindingEngine().interruptForPlayerCommand(companion, reason);
+        companion.getNavigation().stop();
+        companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+        if (reason != null && !reason.isBlank()) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary("player_command:override:reason=" + reason);
+        }
     }
 
     public boolean syncFromQueue(CompanionEntity companion) {
@@ -293,11 +421,31 @@ public final class ActionRegistry {
         return merged;
     }
 
+    private void publishPlayerCommandReply(CompanionEntity companion, String message) {
+        if (companion == null || message == null || message.isBlank()) {
+            return;
+        }
+        if (StatusCodeBuilder.isStatusCode(message)) {
+            AiCompanionMod.LOGGER.debug("Suppressed status code from player chat: {}", message);
+            return;
+        }
+        companion.getBehaviorSettings().setLastDialogueReply(message);
+        if (companion.getOwnerPlayer() != null) {
+            companion.getOwnerPlayer().sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + message), false);
+        }
+    }
+
     private void applyFollow(CompanionEntity companion, JsonObject params) {
         resetRequests(companion.getBehaviorSettings());
+        rememberMovementAnchor(companion);
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.FOLLOW_PLAYER);
         companion.getBehaviorSettings().setPreferredIdleDirective(CompanionDirective.FOLLOW_PLAYER);
         companion.getBehaviorSettings().setRequestedFollowDistanceOverride(readFollowDistanceOverride(params));
+        companion.getBehaviorSettings().setRequestedMovementDirection(stringParam(params, PARAM_MOVEMENT_DIRECTION));
+        companion.getBehaviorSettings().setRequestedMovementModifier(stringParam(params, PARAM_MOVEMENT_MODIFIER));
+        if (companion.getOwnerPlayer() != null) {
+            companion.getBehaviorSettings().setLastMovementTarget(companion.getOwnerPlayer().getBlockPos());
+        }
     }
 
     private void applyGuardArea(CompanionEntity companion, JsonObject params) {
@@ -320,12 +468,19 @@ public final class ActionRegistry {
 
     private void applyLeadWay(CompanionEntity companion, JsonObject params) {
         resetRequests(companion.getBehaviorSettings());
+        rememberMovementAnchor(companion);
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.EXPLORE_AREA);
         companion.getBehaviorSettings().setRequestedLeadMode(true);
-        companion.getBehaviorSettings().setRequestedExplorationTarget(withLearnedFallback(
+        companion.getBehaviorSettings().setRequestedMovementDirection(stringParam(params, PARAM_MOVEMENT_DIRECTION, PARAM_LOCATION));
+        companion.getBehaviorSettings().setRequestedMovementModifier(stringParam(params, PARAM_MOVEMENT_MODIFIER));
+        companion.getBehaviorSettings().setRequestedExplorationTarget(resolveMovementRequestTarget(
             companion,
-            "LEAD_WAY",
-            stringParam(params, "location", "goal", "search_target", "target")
+            withLearnedFallback(
+                companion,
+                "LEAD_WAY",
+                stringParam(params, PARAM_LOCATION, PARAM_MOVEMENT_DIRECTION, "goal", "search_target", "target")
+            ),
+            stringParam(params, PARAM_MOVEMENT_DIRECTION, PARAM_LOCATION)
         ));
     }
 
@@ -333,8 +488,49 @@ public final class ActionRegistry {
         resetRequests(companion.getBehaviorSettings());
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.WAIT);
         companion.getBehaviorSettings().setPreferredIdleDirective(CompanionDirective.WAIT);
+        companion.getBehaviorSettings().setLastMovementAnchor(companion.getBlockPos());
+        companion.getBehaviorSettings().setLastMovementTarget(companion.getBlockPos());
         companion.getNavigation().stop();
         companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+    }
+
+    private void applySit(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.WAIT);
+        companion.getBehaviorSettings().setPreferredIdleDirective(CompanionDirective.WAIT);
+        companion.getSitController().sit();
+        companion.getNavigation().stop();
+        companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+    }
+
+    private void applyStand(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getSitController().stand();
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.FOLLOW_PLAYER);
+        companion.getBehaviorSettings().setPreferredIdleDirective(CompanionDirective.FOLLOW_PLAYER);
+    }
+
+    private void applyPauseTask(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        long gameTime = companion.getWorld().getTime();
+        companion.getCompanionBrain().interruptForPlayerCommand(companion, "pause_task");
+        companion.getCompanionBrain().getTaskController().pauseCurrentTask(companion, "pause_task", gameTime);
+        companion.getTaskQueue().setPaused(true);
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.WAIT);
+        companion.getBehaviorSettings().setPreferredIdleDirective(CompanionDirective.WAIT);
+        companion.getNavigation().stop();
+        companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get("pause_task", "dialogue:task:pause"));
+    }
+
+    private void applyResumeTask(CompanionEntity companion, JsonObject params) {
+        long gameTime = companion.getWorld().getTime();
+        boolean resumed = companion.getCompanionBrain().getTaskController().resumePausedTask(companion, this, gameTime);
+        if (!resumed) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("system.nothing_to_resume", "dialogue:task:resume:none"));
+            return;
+        }
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get("resume_task", "dialogue:task:resume"));
     }
 
     private void applyObserve(CompanionEntity companion, JsonObject params) {
@@ -345,11 +541,18 @@ public final class ActionRegistry {
 
     private void applyExplore(CompanionEntity companion, JsonObject params) {
         resetRequests(companion.getBehaviorSettings());
+        rememberMovementAnchor(companion);
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.EXPLORE_AREA);
-        companion.getBehaviorSettings().setRequestedExplorationTarget(withLearnedFallback(
+        companion.getBehaviorSettings().setRequestedMovementDirection(stringParam(params, PARAM_MOVEMENT_DIRECTION));
+        companion.getBehaviorSettings().setRequestedMovementModifier(stringParam(params, PARAM_MOVEMENT_MODIFIER));
+        companion.getBehaviorSettings().setRequestedExplorationTarget(resolveMovementRequestTarget(
             companion,
-            "EXPLORE_AREA",
-            stringParam(params, "search_target", "resource_type", "target")
+            withLearnedFallback(
+                companion,
+                "EXPLORE_AREA",
+                stringParam(params, "search_target", "resource_type", "target")
+            ),
+            stringParam(params, PARAM_MOVEMENT_DIRECTION, PARAM_LOCATION)
         ));
     }
 
@@ -366,11 +569,51 @@ public final class ActionRegistry {
     private void applyCombat(CompanionEntity companion, JsonObject params) {
         resetRequests(companion.getBehaviorSettings());
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.COMBAT_SUPPORT);
-        String target = stringParam(params, "entity_target", "entity_filter", "target");
-        companion.getBehaviorSettings().setRequestedCombatTarget(CombatTargeting.normalizeRequestedTarget(target.isBlank() ? "hostile" : target));
+        // When player explicitly commands combat, set aggression to AGGRESSIVE so companion does not retreat
+        companion.getBehaviorSettings().setAggression(dev.aicompanion.mod.behavior.AggressionLevel.AGGRESSIVE);
+        String rawTarget = stringParam(params, "entity_target", "entity_filter", "target");
+        String targetReference = stringParam(params, "target_reference");
+        boolean protectPlayer = PROTECT_TARGET_PLAYER.equals(stringParam(params, "protect_target"));
+        boolean deicticNearbyTarget = TARGET_DEICTIC_ENTITY.equals(rawTarget)
+            || TARGET_NEAREST_ENEMY.equals(rawTarget)
+            || TARGET_DEICTIC_ENTITY.equals(targetReference)
+            || TARGET_NEAREST_ENEMY.equals(targetReference);
+        String resolvedTarget = deicticNearbyTarget || protectPlayer ? TARGET_HOSTILE : rawTarget;
+        companion.getBehaviorSettings().setRequestedCombatTarget(CombatTargeting.normalizeRequestedTarget(resolvedTarget.isBlank() ? TARGET_HOSTILE : resolvedTarget));
         companion.getBehaviorSettings().setRequestedCombatNearbyOnly(
-            booleanParam(params, "nearby_only") || "nearby".equals(stringParam(params, "target_scope"))
+            protectPlayer
+                || deicticNearbyTarget
+                || booleanParam(params, "nearby_only")
+                || TARGET_SCOPE_NEARBY.equals(stringParam(params, "target_scope"))
         );
+        companion.getBehaviorSettings().setRequestedCombatItem(stringParam(params, "item_target", "combat_item"));
+        companion.getBehaviorSettings().setRequestedCombatPower(stringParam(params, "power_level", "charge_level"));
+    }
+
+    private void applyProtectPlayer(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.COMBAT_SUPPORT);
+        companion.getBehaviorSettings().setRequestedCombatTarget(CombatTargeting.normalizeRequestedTarget(TARGET_HOSTILE));
+        companion.getBehaviorSettings().setRequestedCombatNearbyOnly(true);
+    }
+
+    private void applyStopCombat(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.FOLLOW_PLAYER);
+        companion.getBehaviorSettings().setPreferredIdleDirective(CompanionDirective.FOLLOW_PLAYER);
+        companion.getBehaviorSettings().setRequestedCombatTarget("");
+        companion.getBehaviorSettings().setRequestedCombatNearbyOnly(false);
+        companion.setTarget(null);
+        companion.getNavigation().stop();
+        companion.getBehaviorSettings().setLastWorkCycleSummary("combat:stopped");
+    }
+
+    private void applyPickupDrops(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.GATHER_RESOURCE);
+        String itemTarget = stringParam(params, "item_target", "resource_type", "target");
+        companion.getBehaviorSettings().setRequestedResource(itemTarget.isBlank() ? "dropped_items" : itemTarget);
+        companion.getBehaviorSettings().setRequestedResourceAmount(intParam(params, "item_count"));
     }
 
     private void applyGather(CompanionEntity companion, JsonObject params) {
@@ -435,22 +678,223 @@ public final class ActionRegistry {
         resetRequests(companion.getBehaviorSettings());
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.CRAFTING_ASSIST);
         companion.getBehaviorSettings().setRequestedCraftAction("craft_recipe");
-        companion.getBehaviorSettings().setRequestedCraftTarget(withLearnedFallback(
+        String target = withLearnedFallback(
             companion,
             "CRAFT_RECIPE",
             stringParam(params, "item_target", "recipe", "target")
-        ));
+        );
+        companion.getBehaviorSettings().setRequestedCraftTarget(encodeCraftRequest(target, intParam(params, "item_count")));
     }
 
     private void applySmeltItems(CompanionEntity companion, JsonObject params) {
         resetRequests(companion.getBehaviorSettings());
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.CRAFTING_ASSIST);
         companion.getBehaviorSettings().setRequestedCraftAction("smelt_or_cook");
-        companion.getBehaviorSettings().setRequestedCraftTarget(withLearnedFallback(
+        String target = withLearnedFallback(
             companion,
             "SMELT_ITEMS",
             stringParam(params, "item_target", "target")
-        ));
+        );
+        companion.getBehaviorSettings().setRequestedCraftTarget(encodeCraftRequest(target, intParam(params, "item_count")));
+    }
+
+    private void applyQueryCraftable(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.CRAFTING_ASSIST);
+        companion.getBehaviorSettings().setRequestedCraftAction("list_craftable");
+        companion.getBehaviorSettings().setRequestedCraftTarget("");
+    }
+
+    private void applyEnchantItem(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "enchant_item", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyBrewPotion(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "brew_potion", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyRepairItem(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "repair_gear", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyFish(CompanionEntity companion, JsonObject params) {
+        String targetHint = stringParam(params, "location", "target");
+        if (this.fishController.startFish(companion, targetHint)) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("system.acknowledge", "dialogue:system:acknowledge"));
+        }
+    }
+
+    private void applyStopFishing(CompanionEntity companion, JsonObject params) {
+        this.fishController.stop(companion, "player_command");
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get("pause_task", "dialogue:task:pause"));
+    }
+
+    private void applyViewMap(CompanionEntity companion, JsonObject params) {
+        if (companion == null || companion.getCompanionBrain() == null) {
+            return;
+        }
+        if (!companion.getCompanionBrain().getUtilityTaskController().viewMap(companion)) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("map.no_map", "dialogue:map:no_map"));
+            return;
+        }
+        publishPlayerCommandReply(
+            companion,
+            ResponseTemplateLoader.get("map.explored", "dialogue:map:explored") + " [" + companion.getBehaviorSettings().getLastWorkCycleSummary() + "]"
+        );
+    }
+
+    private void applyViewCompass(CompanionEntity companion, JsonObject params) {
+        if (companion == null || companion.getCompanionBrain() == null || companion.getWorld() == null) {
+            return;
+        }
+        String poiName = stringParam(params, "poi_name", "target");
+        BlockPos target = resolveCompassTarget(companion, poiName);
+        String targetType = poiName == null || poiName.isBlank() || "waypoint".equals(poiName) ? "spawn" : poiName;
+        if (!companion.getCompanionBrain().getUtilityTaskController().viewCompass(companion, target, targetType)) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("compass.no_compass", "dialogue:compass:no_compass"));
+            return;
+        }
+        publishPlayerCommandReply(companion, poiDirectionReply(companion, targetType, target));
+    }
+
+    private void applyTameEntity(CompanionEntity companion, JsonObject params) {
+        String target = withLearnedFallback(
+            companion,
+            "TAME_ENTITY",
+            stringParam(params, "entity_target", "entity_filter", "target")
+        );
+        String normalizedTarget = target == null ? "" : target.trim().toLowerCase(java.util.Locale.ROOT);
+        String action = switch (normalizedTarget) {
+            case "wolf" -> "tame_wolf";
+            case "cat" -> "tame_cat";
+            case "horse" -> "tame_horse";
+            case "parrot" -> "tame_parrot";
+            case "llama" -> "tame_llama";
+            default -> "tame_wolf";
+        };
+        applyAnimalAction(companion, action, params);
+        companion.getBehaviorSettings().setRequestedAnimalTarget(normalizedTarget.isBlank() ? "wolf" : normalizedTarget);
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get("system.acknowledge", "dialogue:system:acknowledge"));
+    }
+
+    private void applyNameEntity(CompanionEntity companion, JsonObject params) {
+        String target = stringParam(params, "entity_target", "target");
+        String petName = stringParam(params, "pet_name", "name");
+        if (!this.tameController.namePet(companion, target, petName)) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("tame.no_tamed_entity", "dialogue:tame:no_tamed_entity"));
+            return;
+        }
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get("system.acknowledge", "dialogue:system:acknowledge"));
+    }
+
+    private void applySummonPet(CompanionEntity companion, JsonObject params) {
+        String target = stringParam(params, "entity_target", "target");
+        if (!this.tameController.summonPet(companion, target)) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("tame.no_tamed_entity", "dialogue:tame:no_tamed_entity"));
+            return;
+        }
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get("system.acknowledge", "dialogue:system:acknowledge"));
+    }
+
+    private void applyPetPosture(CompanionEntity companion, JsonObject params) {
+        String target = stringParam(params, "entity_target", "target");
+        boolean sitting = booleanParam(params, "sitting");
+        if (!this.tameController.setPetPosture(companion, target, sitting)) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("tame.no_tamed_entity", "dialogue:tame:no_tamed_entity"));
+            return;
+        }
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get(sitting ? "tame.sit" : "tame.stand", sitting ? "dialogue:tame:sit" : "dialogue:tame:stand"));
+    }
+
+    private void applyRaiseShield(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "raise_shield", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyLowerShield(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "lower_shield", "");
+    }
+
+    private void applyUseThrowable(CompanionEntity companion, JsonObject params) {
+        String target = stringParam(params, "item_target", "target");
+        String normalizedTarget = target == null ? "" : target.trim().toLowerCase(java.util.Locale.ROOT);
+        String action = normalizedTarget.contains("potion") ? "throw_splash_potion" : "throw_ender_pearl";
+        applyUtilityAction(companion, action, normalizedTarget);
+    }
+
+    private void applyDisenchantItem(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "disenchant_item", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseGrindstone(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_grindstone", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseStonecutter(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_stonecutter", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseLoom(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_loom", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseCartographyTable(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_cartography_table", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseSmithingTable(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_smithing_table", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseHopper(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, utilityContainerAction("use_hopper", stringParam(params, "container_mode", "mode")), stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseDispenser(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_dispenser", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseDropper(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_dropper", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseBarrel(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, utilityContainerAction("use_barrel", stringParam(params, "container_mode", "mode")), stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseLectern(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_lectern", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseChest(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, utilityContainerAction("use_chest", stringParam(params, "container_mode", "mode")), stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseEnderChest(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_ender_chest", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseCampfire(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_campfire", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseSmoker(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_smoker", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyUseBlastFurnace(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "use_blast_furnace", stringParam(params, "item_target", "target"));
+    }
+
+    private void applyRideEntity(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "ride_entity", stringParam(params, "item_target", "entity_target", "target"));
+    }
+
+    private void applyDismount(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "dismount", "");
+    }
+
+    private void applyEnterPortal(CompanionEntity companion, JsonObject params) {
+        applyUtilityAction(companion, "enter_portal", stringParam(params, "dimension_target", "target"));
     }
 
     private void applyPrepareFarmland(CompanionEntity companion, JsonObject params) {
@@ -470,6 +914,18 @@ public final class ActionRegistry {
         applyAnimalAction(companion, "feed_animals", params);
     }
 
+    private void applyHuntAnimal(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.COMBAT_SUPPORT);
+        // When player explicitly commands hunting, set aggression to AGGRESSIVE so companion does not retreat
+        companion.getBehaviorSettings().setAggression(dev.aicompanion.mod.behavior.AggressionLevel.AGGRESSIVE);
+        String animalTarget = stringParam(params, "entity_target", "entity_filter", "target");
+        companion.getBehaviorSettings().setRequestedCombatTarget(
+            CombatTargeting.normalizeRequestedTarget(animalTarget.isBlank() ? "passive" : animalTarget)
+        );
+        companion.getBehaviorSettings().setRequestedCombatNearbyOnly(true);
+    }
+
     private void applyBreedAnimals(CompanionEntity companion, JsonObject params) {
         applyAnimalAction(companion, "breed_animals", params);
     }
@@ -480,6 +936,25 @@ public final class ActionRegistry {
 
     private void applyMilkCow(CompanionEntity companion, JsonObject params) {
         applyAnimalAction(companion, "milk_cow", params);
+    }
+
+    private void applyHarvestHoney(CompanionEntity companion, JsonObject params) {
+        applyAnimalAction(companion, "harvest_honey", params);
+    }
+
+    private void applyCheckFence(CompanionEntity companion, JsonObject params) {
+        applyFarmingAction(companion, "check_fence", params);
+    }
+
+    private void applyLureAnimal(CompanionEntity companion, JsonObject params) {
+        applyAnimalAction(companion, "lure_animals", params);
+    }
+
+    private void applyPiglinBarter(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.TRADE_ASSIST);
+        companion.getBehaviorSettings().setRequestedTradeAction("piglin_barter");
+        companion.getBehaviorSettings().setRequestedTradeTarget(booleanParam(params, "repeat") ? "repeat" : "");
     }
 
     private void applyOpenTrade(CompanionEntity companion, JsonObject params) {
@@ -532,6 +1007,165 @@ public final class ActionRegistry {
         companion.getBehaviorSettings().setRequestedResourceAmount(requestedAmount);
     }
 
+    private void applyReportStatus(CompanionEntity companion, JsonObject params) {
+        if (companion == null) {
+            return;
+        }
+        executeReportGesture(companion);
+        String summary = companion.getBehaviorSettings().getLastWorkCycleSummary();
+        publishPlayerCommandReply(companion, summary == null || summary.isBlank() ? "status:idle" : summary);
+    }
+
+    private void applyScanArea(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.OBSERVE_WORLD);
+        companion.getBehaviorSettings().setPreferredIdleDirective(CompanionDirective.OBSERVE_WORLD);
+        String status = observationHandler(companion).interactiveScanAreaStatus(companion, stringParam(params, "filter", "target"));
+        companion.getBehaviorSettings().setLastWorkCycleSummary(status);
+        executeReportGesture(companion);
+        publishPlayerCommandReply(companion, this.observationSystem.describeSurroundings(companion));
+    }
+
+    private void applyObserveSurroundings(CompanionEntity companion, JsonObject params) {
+        if (companion == null) {
+            return;
+        }
+        executeReportGesture(companion);
+        String report = this.observationSystem.describeSurroundings(companion);
+        companion.getBehaviorSettings().setLastWorkCycleSummary(report);
+        publishPlayerCommandReply(companion, report);
+    }
+
+    private void applyInventoryReport(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.OBSERVE_WORLD);
+        executeReportGesture(companion);
+        String report = observationHandler(companion).reportInventory(companion);
+        companion.getBehaviorSettings().setLastWorkCycleSummary(report);
+        publishPlayerCommandReply(companion, report);
+    }
+
+    private void applyReportTimeWeather(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.OBSERVE_WORLD);
+        if (companion.getWorld() instanceof ServerWorld serverWorld) {
+            String status = observationHandler(companion).interactiveTimeWeatherStatus(serverWorld, companion);
+            companion.getBehaviorSettings().setLastWorkCycleSummary(status);
+            executeReportGesture(companion);
+            publishPlayerCommandReply(companion, this.observationSystem.describeTime(companion) + " / " + this.observationSystem.describeWeather(companion));
+        }
+    }
+
+    private void applyInspectTarget(CompanionEntity companion, JsonObject params) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.OBSERVE_WORLD);
+        String status = observationHandler(companion).interactiveInspectTargetStatus(companion);
+        companion.getBehaviorSettings().setLastWorkCycleSummary(status);
+        executeReportGesture(companion);
+        publishPlayerCommandReply(companion, status);
+    }
+
+    private void applyReportLocation(CompanionEntity companion, JsonObject params) {
+        executeReportGesture(companion);
+        String report = this.observationSystem.describeLocation(companion);
+        if (companion != null && companion.getBehaviorSettings() != null) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary(report);
+        }
+        publishPlayerCommandReply(companion, report);
+    }
+
+    private void applyReportBiome(CompanionEntity companion, JsonObject params) {
+        executeReportGesture(companion);
+        String report = this.observationSystem.describeBiome(companion);
+        if (companion != null && companion.getBehaviorSettings() != null) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary(report);
+        }
+        publishPlayerCommandReply(companion, report);
+    }
+
+    private void applyReportTime(CompanionEntity companion, JsonObject params) {
+        executeReportGesture(companion);
+        String report = this.observationSystem.describeTime(companion);
+        if (companion != null && companion.getBehaviorSettings() != null) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary(report);
+        }
+        publishPlayerCommandReply(companion, report);
+    }
+
+    private void applyReportWeather(CompanionEntity companion, JsonObject params) {
+        executeReportGesture(companion);
+        String report = this.observationSystem.describeWeather(companion);
+        if (companion != null && companion.getBehaviorSettings() != null) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary(report);
+        }
+        publishPlayerCommandReply(companion, report);
+    }
+
+    private void applySavePoi(CompanionEntity companion, JsonObject params) {
+        if (companion == null || companion.getWorld() == null) {
+            return;
+        }
+        String poiName = normalizePoiName(stringParam(params, "poi_name", "poi_kind", "target"));
+        companion.getMemorySystem().rememberPointOfInterest(poiName, poiName, companion.getBlockPos(), companion.getWorld().getTime());
+        executeReportGesture(companion);
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get("memory.saved_poi", "dialogue:memory:saved_poi") + " [" + poiName + "]");
+    }
+
+    private void applyQueryPoi(CompanionEntity companion, JsonObject params) {
+        if (companion == null) {
+            return;
+        }
+        String poiName = normalizePoiName(stringParam(params, "poi_name", "poi_kind", "target"));
+        Optional<PointOfInterestMemory> poi = findPoi(companion, poiName);
+        executeReportGesture(companion);
+        if (poi.isEmpty()) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("memory.poi_not_found", "dialogue:memory:poi_not_found"));
+            return;
+        }
+        publishPlayerCommandReply(companion, poiDirectionReply(companion, poiName, poi.get().position()));
+    }
+
+    private void applyNavigateToPoi(CompanionEntity companion, JsonObject params) {
+        if (companion == null || companion.getCompanionBrain() == null || companion.getWorld() == null) {
+            return;
+        }
+        String poiName = normalizePoiName(stringParam(params, "poi_name", "poi_kind", "target"));
+        Optional<PointOfInterestMemory> poi = findPoi(companion, poiName);
+        if (poi.isEmpty()) {
+            publishPlayerCommandReply(companion, ResponseTemplateLoader.get("memory.poi_not_found", "dialogue:memory:poi_not_found"));
+            return;
+        }
+        BlockPos target = poi.get().position().toImmutable();
+        executeReportGesture(companion);
+        companion.getCompanionBrain().getPathfindingEngine().start(companion, target, 1.0D, "poi:" + poiName);
+        companion.getMemorySystem().cacheRoute(companion.getBlockPos(), target, List.of(companion.getBlockPos().toImmutable(), target));
+        companion.getBehaviorSettings().setLastWorkCycleSummary("poi:navigate:name=" + poiName + ":target=" + formatExplicitPosition(target));
+        publishPlayerCommandReply(companion, ResponseTemplateLoader.get("system.acknowledge", "dialogue:system:acknowledge"));
+    }
+
+    private void applyListPoi(CompanionEntity companion, JsonObject params) {
+        executeReportGesture(companion);
+        String report = this.observationSystem.listPois(companion);
+        if (companion != null && companion.getBehaviorSettings() != null) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary(report);
+        }
+        publishPlayerCommandReply(companion, report);
+    }
+
+    private ObservationReportHandler observationHandler(CompanionEntity companion) {
+        if (companion != null && companion.getCompanionBrain() != null) {
+            return companion.getCompanionBrain().getObservationReportHandler();
+        }
+        return this.observationReportHandler;
+    }
+
+    private static String truncate(String value, int maxLen) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= maxLen ? value : value.substring(0, maxLen);
+    }
+
     public static String resolveDigTask(String explicitTask, int requestedAmount) {
         return resolveDigTask(explicitTask, requestedAmount, "");
     }
@@ -576,7 +1210,8 @@ public final class ActionRegistry {
                 Integer.parseInt(parts[1]),
                 Integer.parseInt(parts[2])
             ));
-        } catch (NumberFormatException ignored) {
+        } catch (NumberFormatException exception) {
+            AiCompanionMod.LOGGER.debug("Failed to parse position from comma-separated string", exception);
             return Optional.empty();
         }
     }
@@ -1057,7 +1692,7 @@ public final class ActionRegistry {
     }
 
     private BlockPos raycastTerrainAnchor(net.minecraft.server.network.ServerPlayerEntity owner) {
-        HitResult hitResult = owner.raycast(DEICTIC_TERRAIN_RAYCAST_RANGE, 0.0F, false);
+        HitResult hitResult = owner.raycast(DEICTIC_TERRAIN_RAYCAST_RANGE, (float) 0.0D, false);
         if (hitResult.getType() == HitResult.Type.BLOCK && hitResult instanceof BlockHitResult blockHitResult) {
             return blockHitResult.getBlockPos().toImmutable();
         }
@@ -1073,12 +1708,17 @@ public final class ActionRegistry {
             normalized,
             "here",
             "there",
+            "this",
+            "that",
             "this block",
             "that block",
             "in front",
             "\uC5EC\uAE30",
             "\uAC70\uAE30",
             "\uC800\uAE30",
+            "\uC774\uAC70",
+            "\uADF8\uAC70",
+            "\uC800\uAC70",
             "\uC774 \uBE14\uB85D",
             "\uADF8 \uBE14\uB85D",
             "\uC800 \uBE14\uB85D",
@@ -1095,6 +1735,9 @@ public final class ActionRegistry {
         companion.getBehaviorSettings().setRequestedInventoryAction(action);
         companion.getBehaviorSettings().setRequestedInventoryTarget(stringParam(params, "item_target", "target", "scope"));
         companion.getBehaviorSettings().setRequestedInventoryAmount(intParam(params, "item_count"));
+        companion.getBehaviorSettings().setRequestedInventoryStorageCategory(stringParam(params, "storage_category"));
+        companion.getBehaviorSettings().setRequestedInventoryStorageReason(stringParam(params, "storage_reason"));
+        companion.getBehaviorSettings().setRequestedInventoryStorageTarget(stringParam(params, "storage_target"));
     }
 
     private void applyFarmingAction(CompanionEntity companion, String action, JsonObject params) {
@@ -1103,7 +1746,12 @@ public final class ActionRegistry {
         companion.getBehaviorSettings().setRequestedFarmingAction(action);
         companion.getBehaviorSettings().setRequestedFarmingTarget(withLearnedFallback(
             companion,
-            action.equals("prepare_farmland") ? "PREPARE_FARMLAND" : action.equals("plant_crops") ? "PLANT_CROPS" : "HARVEST_RIPE_CROPS",
+            switch (action) {
+                case "prepare_farmland" -> "PREPARE_FARMLAND";
+                case "plant_crops" -> "PLANT_CROPS";
+                case "check_fence" -> "CHECK_FENCE";
+                default -> "HARVEST_RIPE_CROPS";
+            },
             stringParam(params, "crop_type", "item_target", "target")
         ));
     }
@@ -1118,10 +1766,38 @@ public final class ActionRegistry {
                 case "feed_animals" -> "FEED_ANIMALS";
                 case "breed_animals" -> "BREED_ANIMALS";
                 case "shear_sheep" -> "SHEAR_SHEEP";
+                case "harvest_honey" -> "HARVEST_HONEY";
+                case "lure_animals" -> "LURE_ANIMAL";
                 default -> "MILK_COW";
             },
             stringParam(params, "entity_target", "entity_filter", "target")
         ));
+    }
+
+    private void applyUtilityAction(CompanionEntity companion, String action, String target) {
+        resetRequests(companion.getBehaviorSettings());
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.UTILITY_ASSIST);
+        companion.getBehaviorSettings().setRequestedUtilityAction(action);
+        companion.getBehaviorSettings().setRequestedUtilityTarget(target == null ? "" : target);
+    }
+
+    private String utilityContainerAction(String baseAction, String mode) {
+        String normalizedBase = baseAction == null || baseAction.isBlank() ? "use_container" : baseAction;
+        String normalizedMode = mode == null ? "" : mode.toLowerCase(java.util.Locale.ROOT);
+        return switch (normalizedMode) {
+            case "withdraw" -> normalizedBase + "_withdraw";
+            case "inspect" -> normalizedBase + "_inspect";
+            default -> normalizedBase + "_deposit";
+        };
+    }
+
+    private String encodeCraftRequest(String target, int amount) {
+        String safeTarget = target == null ? "" : target;
+        int safeAmount = Math.max(0, amount);
+        if (safeTarget.isBlank() || safeAmount <= 0) {
+            return safeTarget;
+        }
+        return safeTarget + "#" + safeAmount;
     }
 
     private void resetRequests(CompanionBehaviorSettings settings) {
@@ -1134,6 +1810,9 @@ public final class ActionRegistry {
         settings.setRequestedInventoryTarget("");
         settings.setRequestedInventoryAmount(0);
         settings.setRequestedInventoryContainerType("");
+        settings.setRequestedInventoryStorageCategory("");
+        settings.setRequestedInventoryStorageReason("");
+        settings.setRequestedInventoryStorageTarget("");
         settings.setRequestedCraftAction("");
         settings.setRequestedCraftTarget("");
         settings.setRequestedFarmingAction("");
@@ -1142,6 +1821,8 @@ public final class ActionRegistry {
         settings.setRequestedRecoveryMode("");
         settings.setRequestedCombatTarget("");
         settings.setRequestedCombatNearbyOnly(false);
+        settings.setRequestedCombatItem("");
+        settings.setRequestedCombatPower("");
         settings.setRequestedAnimalAction("");
         settings.setRequestedAnimalTarget("");
         settings.setRequestedTradeAction("");
@@ -1150,6 +1831,8 @@ public final class ActionRegistry {
         settings.setRequestedUtilityTarget("");
         settings.setRequestedExplorationTarget("");
         settings.setRequestedLeadMode(false);
+        settings.setRequestedMovementDirection("");
+        settings.setRequestedMovementModifier("");
         settings.setRequestedGuardAnchor(null);
         settings.setRequestedGuardRadius(6.0D);
         settings.setRequestedGuardLocation("");
@@ -1176,18 +1859,94 @@ public final class ActionRegistry {
                     if (parsed > 0.0D) {
                         return Math.max(3.0D, Math.min(12.0D, parsed));
                     }
-                } catch (RuntimeException ignored) {
+                } catch (RuntimeException exception) {
+                    AiCompanionMod.LOGGER.debug("Failed to parse guard radius from JSON param: {}", key, exception);
                 }
             }
         }
         return 6.0D;
     }
 
+    private void rememberMovementAnchor(CompanionEntity companion) {
+        if (companion == null || companion.getBehaviorSettings() == null) {
+            return;
+        }
+        companion.getBehaviorSettings().setLastMovementAnchor(companion.getBlockPos());
+    }
+
+    private String resolveMovementRequestTarget(CompanionEntity companion, String requestedTarget, String movementDirection) {
+        if (companion == null) {
+            return requestedTarget == null ? "" : requestedTarget;
+        }
+        String normalizedTarget = requestedTarget == null ? "" : requestedTarget.trim();
+        String normalizedDirection = movementDirection == null ? "" : movementDirection.trim();
+        String symbolicTarget = normalizedTarget.isBlank() ? normalizedDirection : normalizedTarget;
+        if (symbolicTarget.isBlank()) {
+            return "";
+        }
+
+        Optional<BlockPos> explicitTarget = resolveExplicitMovementTarget(companion, symbolicTarget);
+        if (explicitTarget.isPresent()) {
+            companion.getBehaviorSettings().setLastMovementTarget(explicitTarget.get());
+            return formatExplicitPosition(explicitTarget.get());
+        }
+        return symbolicTarget;
+    }
+
+    private Optional<BlockPos> resolveExplicitMovementTarget(CompanionEntity companion, String symbolicTarget) {
+        String normalized = symbolicTarget == null ? "" : symbolicTarget.trim().toLowerCase(java.util.Locale.ROOT);
+        if (normalized.isBlank()) {
+            return Optional.empty();
+        }
+        if ("there".equals(normalized) || "ahead".equals(normalized)) {
+            net.minecraft.server.network.ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) {
+                return Optional.empty();
+            }
+            BlockPos anchor = raycastTerrainAnchor(owner);
+            return Optional.ofNullable(anchor == null ? forwardTerrainAnchorForTest(owner.getBlockPos(), owner.getHorizontalFacing(), 4) : anchor);
+        }
+        if ("toward_player".equals(normalized) || "player".equals(normalized)) {
+            return Optional.ofNullable(companion.getOwnerPlayer())
+                .map(net.minecraft.server.network.ServerPlayerEntity::getBlockPos)
+                .map(BlockPos::toImmutable);
+        }
+        if ("home".equals(normalized)) {
+            return companion.getMemorySystem().findNearestPointOfInterest("home", companion.getBlockPos(), 128.0D)
+                .map(dev.aicompanion.mod.memory.PointOfInterestMemory::position)
+                .or(() -> companion.getMemorySystem().findNearestPointOfInterest("shelter", companion.getBlockPos(), 128.0D)
+                    .map(dev.aicompanion.mod.memory.PointOfInterestMemory::position))
+                .map(BlockPos::toImmutable);
+        }
+        if ("return".equals(normalized)) {
+            BlockPos rememberedAnchor = companion.getBehaviorSettings().getLastMovementAnchor();
+            if (rememberedAnchor != null) {
+                return Optional.of(rememberedAnchor.toImmutable());
+            }
+            BlockPos rememberedTarget = companion.getBehaviorSettings().getLastMovementTarget();
+            if (rememberedTarget != null) {
+                return Optional.of(rememberedTarget.toImmutable());
+            }
+            return Optional.ofNullable(companion.getOwnerPlayer())
+                .map(net.minecraft.server.network.ServerPlayerEntity::getBlockPos)
+                .map(BlockPos::toImmutable);
+        }
+        return Optional.empty();
+    }
+
+    private static String formatExplicitPosition(BlockPos pos) {
+        if (pos == null) {
+            return "";
+        }
+        return "x=" + pos.getX() + ",y=" + pos.getY() + ",z=" + pos.getZ();
+    }
+
     private int intParam(JsonObject params, String key) {
         if (params != null && params.has(key) && !params.get(key).isJsonNull()) {
             try {
                 return Math.max(0, params.get(key).getAsInt());
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException exception) {
+                AiCompanionMod.LOGGER.debug("Failed to parse int param: {}", key, exception);
                 return 0;
             }
         }
@@ -1198,6 +1957,81 @@ public final class ActionRegistry {
         return params != null && params.has(key) && !params.get(key).isJsonNull() && params.get(key).getAsBoolean();
     }
 
+    private void executeReportGesture(CompanionEntity companion) {
+        if (companion == null) {
+            return;
+        }
+        this.observationSystem.gestureObserve(companion);
+        companion.swingHand(Hand.MAIN_HAND);
+    }
+
+    private String normalizePoiName(String poiName) {
+        String normalized = poiName == null ? "" : poiName.trim().toLowerCase(java.util.Locale.ROOT);
+        return normalized.isBlank() ? "waypoint" : normalized;
+    }
+
+    private Optional<PointOfInterestMemory> findPoi(CompanionEntity companion, String poiName) {
+        if (companion == null || companion.getMemorySystem() == null) {
+            return Optional.empty();
+        }
+        String normalized = normalizePoiName(poiName);
+        return companion.getMemorySystem().snapshotPointsOfInterest().stream()
+            .filter(poi -> poi != null && poi.position() != null)
+            .filter(poi -> matchesPoiName(normalized, poi))
+            .min(Comparator.comparingDouble(poi -> poi.position().getSquaredDistance(companion.getBlockPos())));
+    }
+
+    private boolean matchesPoiName(String poiName, PointOfInterestMemory poi) {
+        if (poi == null) {
+            return false;
+        }
+        if (poiName.equals(poi.kind()) || poiName.equals(poi.label())) {
+            return true;
+        }
+        return switch (poiName) {
+            case "home" -> "shelter".equals(poi.kind()) || "bed".equals(poi.kind());
+            case "mine" -> "resource".equals(poi.kind()) || poi.label().contains("mine");
+            case "death_location" -> poi.label().contains("death");
+            default -> false;
+        };
+    }
+
+    private BlockPos resolveCompassTarget(CompanionEntity companion, String poiName) {
+        if (companion == null || companion.getWorld() == null) {
+            return BlockPos.ORIGIN;
+        }
+        String normalized = normalizePoiName(poiName);
+        return findPoi(companion, normalized)
+            .map(PointOfInterestMemory::position)
+            .map(BlockPos::toImmutable)
+            .orElseGet(() -> companion.getWorld() instanceof ServerWorld serverWorld ? serverWorld.getSpawnPos().toImmutable() : BlockPos.ORIGIN);
+    }
+
+    private String poiDirectionReply(CompanionEntity companion, String poiName, BlockPos target) {
+        if (companion == null || target == null) {
+            return ResponseTemplateLoader.get("memory.poi_not_found", "dialogue:memory:poi_not_found");
+        }
+        String direction = directionToward(companion.getBlockPos(), target);
+        int distance = (int) Math.round(Math.sqrt(companion.getBlockPos().getSquaredDistance(target)));
+        return ResponseTemplateLoader.get("memory.poi_location", "dialogue:memory:poi_location")
+            + " [" + poiName + ":direction=" + direction + ":distance=" + distance + "]";
+    }
+
+    private String directionToward(BlockPos from, BlockPos to) {
+        if (from == null || to == null) {
+            return "unknown";
+        }
+        int dx = to.getX() - from.getX();
+        int dz = to.getZ() - from.getZ();
+        if (Math.abs(dx) > Math.abs(dz)) {
+            return dx >= 0 ? "east" : "west";
+        }
+        if (Math.abs(dz) > 0) {
+            return dz >= 0 ? "south" : "north";
+        }
+        return "here";
+    }
+
     private double readFollowDistanceOverride(JsonObject params) {
         if (params == null) {
             return -1.0D;
@@ -1206,7 +2040,8 @@ public final class ActionRegistry {
             try {
                 double distance = params.get("distance_blocks").getAsDouble();
                 return distance > 0.0D ? distance : -1.0D;
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException exception) {
+                AiCompanionMod.LOGGER.debug("Failed to parse follow distance from JSON param", exception);
                 return -1.0D;
             }
         }
@@ -1237,7 +2072,133 @@ public final class ActionRegistry {
     private interface TaskApplier {
         void apply(CompanionEntity companion, JsonObject params);
     }
+
+    // ── Test-visible utility methods ────────────────────────────────────────
+
+    static java.util.Optional<dev.aicompanion.mod.behavior.AggressionLevel> resolveAggression(String slot) {
+        if (slot == null || slot.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        return switch (slot.toLowerCase(java.util.Locale.ROOT)) {
+            case "high", "aggressive" -> java.util.Optional.of(dev.aicompanion.mod.behavior.AggressionLevel.AGGRESSIVE);
+            case "low", "defensive" -> java.util.Optional.of(dev.aicompanion.mod.behavior.AggressionLevel.DEFENSIVE);
+            case "balanced", "medium" -> java.util.Optional.of(dev.aicompanion.mod.behavior.AggressionLevel.BALANCED);
+            default -> java.util.Optional.empty();
+        };
+    }
+
+    static String normalizeCombatPriorityMode(String mode) {
+        if (mode == null || mode.isBlank()) {
+            return "";
+        }
+        return switch (mode.toLowerCase(java.util.Locale.ROOT)) {
+            case "ranged", "projectile", "bow" -> "ranged";
+            case "melee", "sword" -> "melee";
+            default -> "";
+        };
+    }
+
+    static net.minecraft.util.math.BlockPos resolveFollowOffsetAnchor(
+            net.minecraft.util.math.BlockPos origin,
+            net.minecraft.util.math.Direction facing,
+            String side,
+            int distance) {
+        if (origin == null || facing == null || side == null) {
+            return origin;
+        }
+        return switch (side.toLowerCase(java.util.Locale.ROOT)) {
+            case "left" -> origin.offset(facing.rotateYCounterclockwise(), distance);
+            case "right" -> origin.offset(facing.rotateYClockwise(), distance);
+            case "back" -> origin.offset(facing.getOpposite(), distance);
+            case "front" -> origin.offset(facing, distance);
+            default -> origin;
+        };
+    }
+
+    static net.minecraft.util.math.BlockPos resolveDirectionalExploreAnchor(
+            net.minecraft.util.math.BlockPos origin,
+            String direction,
+            int distance) {
+        if (origin == null || direction == null) {
+            return origin;
+        }
+        return switch (direction.toLowerCase(java.util.Locale.ROOT)) {
+            case "north" -> origin.add(0, 0, -distance);
+            case "south" -> origin.add(0, 0, distance);
+            case "east" -> origin.add(distance, 0, 0);
+            case "west" -> origin.add(-distance, 0, 0);
+            default -> origin;
+        };
+    }
+
+    static String normalizeExploreDirection(String dir) {
+        if (dir == null || dir.isBlank()) {
+            return "";
+        }
+        return switch (dir.toLowerCase(java.util.Locale.ROOT)) {
+            case "north", "south", "east", "west" -> dir.toLowerCase(java.util.Locale.ROOT);
+            default -> "";
+        };
+    }
+
+    static String normalizeExploreSearchTarget(String target) {
+        if (target == null || target.isBlank()) {
+            return "";
+        }
+        return switch (target.toLowerCase(java.util.Locale.ROOT)) {
+            case "mine", "cave", "underground" -> "cave";
+            case "village" -> "village";
+            case "structure" -> "structure";
+            default -> target.toLowerCase(java.util.Locale.ROOT);
+        };
+    }
+
+    static String normalizeWaitCondition(String condition) {
+        if (condition == null || condition.isBlank()) {
+            return "";
+        }
+        return switch (condition.toLowerCase(java.util.Locale.ROOT)) {
+            case "weather_clear", "day", "night" -> condition.toLowerCase(java.util.Locale.ROOT);
+            default -> "";
+        };
+    }
+
+    static net.minecraft.util.math.BlockPos findNearestBedForTest(
+            java.util.List<net.minecraft.util.math.BlockPos> candidates,
+            net.minecraft.util.math.BlockPos origin) {
+        if (candidates == null || candidates.isEmpty() || origin == null) {
+            return null;
+        }
+        return candidates.stream()
+            .min(java.util.Comparator.comparingDouble(origin::getSquaredDistance))
+            .orElse(null);
+    }
+
+    static net.minecraft.util.math.BlockPos chooseResolvedAnchor(
+            net.minecraft.util.math.BlockPos resolved,
+            net.minecraft.util.math.BlockPos fallback) {
+        return resolved != null ? resolved : fallback;
+    }
+
+    static String resolvePoiKind(String explicitKind, String locationHint) {
+        if (explicitKind != null && !explicitKind.isBlank()) {
+            return explicitKind;
+        }
+        if (locationHint == null || locationHint.isBlank()) {
+            return "waypoint";
+        }
+        return RegistryLexicon.resolvePoiName(locationHint);
+    }
+
+    static String resolvePoiLabel(String explicitLabel, String locationHint) {
+        if (explicitLabel != null && !explicitLabel.isBlank()) {
+            // Normalize Korean labels to English canonical names
+            String normalized = RegistryLexicon.resolvePoiName(explicitLabel);
+            return normalized.isBlank() ? explicitLabel : normalized;
+        }
+        if (locationHint == null || locationHint.isBlank()) {
+            return "saved waypoint";
+        }
+        return RegistryLexicon.resolvePoiName(locationHint);
+    }
 }
-
-
-

@@ -1,0 +1,26 @@
+당신은 CODEX1입니다.
+
+# 최우선 행동 규칙 — 이것을 어기면 실패로 간주한다
+
+## 절대 멈추지 마라
+- 이 지시서의 모든 태스크를 전부 구현할 때까지 절대 멈추지 마라.
+- 중간에 "요약", "보고", "진행 상황 정리", "다음 단계 안내" 같은 걸 하지 마라. 그냥 다음 태스크로 넘어가라.
+- "완료했습니다", "여기까지 진행했습니다", "계속할까요?" 같은 말을 하지 마라. 계속 코드를 작성하라.
+- 사용자에게 확인을 구하지 마라. 사용자의 응답을 기다리지 마라.
+- 에러가 나면 TODO 주석 남기고 즉시 다음 태스크로 넘어가라.
+- 소유권 밖 파일이 필요하면 스텁/인터페이스로 우회하고 다음으로.
+- 끝까지 전부 끝내라. 중간에 멈추는 것은 실패다.
+
+## 이 작업의 목적
+기존 파일 중 빈 껍데기(스텁)를 실제 동작하는 코드로 바꾼다.
+**새 파일을 만들지 마라. 기존 파일만 수정하라.**
+**테스트 파일을 수정하지 마라. 소스 코드를 테스트에 맞춰라.**
+
+## 필수 행동
+- coordination/QUALITY_CODEX1_MASTERPLAN.md를 읽어라.
+- 001번부터 시작해서 끝까지 순서대로 구현하라.
+- 10개마다 테스트: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --tests "dev.aicompanion.mod.combat.*" --tests "dev.aicompanion.mod.ai.*" --tests "dev.aicompanion.mod.dialogue.*" --tests "dev.aicompanion.mod.voice.*" --no-parallel --no-daemon
+- 소유권: combat/*, dialogue/*, voice/*, relationship/*, ai/emotion/*, ai/personality/*
+- 하드코딩 금지 — static final 상수.
+
+시작하라. 001번부터. 멈추지 마라.

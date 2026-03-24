@@ -1,0 +1,16 @@
+CODEX3 Phase 39 작업을 이어서 진행하세요.
+
+지시서: coordination/TASK_CODEX3_PHASE39.md
+
+현재 52/54 완료. 남은 2개 항목을 마무리하세요.
+빌드 blocker 해결됨: 컴파일 정상.
+
+체크리스트에서 [ ] 로 남아있는 항목을 찾아서 완료하세요.
+
+필수 규칙:
+- 컨트롤러에 자연어 문자열 직접 삽입 금지
+- 절대 하드코딩 금지
+- 소유권: build/BuildController, observation/*, task/CompanionTask*, dialogue/ContextResolver
+- 빌드 명령: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon
+
+완료 후 coordination/STATE.md Phase 39 → "구현완료" 업데이트.

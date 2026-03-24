@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.behavior.CompanionDirective;
+import dev.aicompanion.mod.entity.CompanionFollowOwnerGoal;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
@@ -24,7 +25,12 @@ public final class GuardAreaController {
 
         double radius = companion.getBehaviorSettings().getRequestedGuardRadius();
         if (!companion.getBlockPos().isWithinDistance(anchor, radius)) {
-            companion.getNavigation().startMovingTo(anchor.getX() + 0.5D, anchor.getY(), anchor.getZ() + 0.5D, 1.0D);
+            companion.getNavigation().startMovingTo(
+                anchor.getX() + 0.5D,
+                anchor.getY(),
+                anchor.getZ() + 0.5D,
+                CompanionFollowOwnerGoal.runtimeMovementSpeedMultiplier(companion)
+            );
             companion.getBehaviorSettings().setLastWorkCycleSummary("guard:returning");
             return;
         }

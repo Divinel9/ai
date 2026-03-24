@@ -63,8 +63,19 @@ final class DangerAnalyzerTest {
     }
 
     @Test
+    void autonomyTickGateAllowsFirstDecisionWithoutPreviousTimestamp() {
+        assertFalse(AutonomousActivityController.shouldSkipTick(false, false, false, 20L, -1L, AutonomyLevel.BALANCED));
+    }
+
+    @Test
+    void autonomyTickGateAllowsOwnerAbsentSafeAutonomyOutsideCloseSupport() {
+        assertFalse(AutonomousActivityController.shouldSkipTick(true, false, false, 20L, -1L, AutonomyLevel.BALANCED));
+        assertFalse(AutonomousActivityController.shouldSkipTick(true, false, false, 20L, -1L, AutonomyLevel.INDEPENDENT));
+    }
+
+    @Test
     void autonomyTickGateStillBlocksSafetyAndThrottleCases() {
-        assertTrue(AutonomousActivityController.shouldSkipTick(true, false, false, 400L, 0L, AutonomyLevel.BALANCED));
+        assertTrue(AutonomousActivityController.shouldSkipTick(true, false, false, 400L, 0L, AutonomyLevel.CLOSE_SUPPORT));
         assertTrue(AutonomousActivityController.shouldSkipTick(false, true, false, 400L, 0L, AutonomyLevel.BALANCED));
         assertTrue(AutonomousActivityController.shouldSkipTick(false, false, true, 400L, 0L, AutonomyLevel.BALANCED));
         assertTrue(AutonomousActivityController.shouldSkipTick(false, false, false, 150L, 0L, AutonomyLevel.BALANCED));

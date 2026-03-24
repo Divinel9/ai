@@ -3,29 +3,61 @@ package dev.aicompanion.mod.ai;
 import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.behavior.AutonomyLevel;
 import dev.aicompanion.mod.behavior.CompanionDirective;
+import dev.aicompanion.mod.dialogue.ResponseTemplateLoader;
+import dev.aicompanion.mod.entity.CompanionFollowOwnerGoal;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.gather.AltitudeBehaviorPolicy;
 import dev.aicompanion.mod.gather.GatherController;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.gather.StorageDecision;
 import dev.aicompanion.mod.memory.MemoryEventType;
 import dev.aicompanion.mod.memory.PointOfInterestMemory;
+import dev.aicompanion.mod.ai.personality.PersonalityType;
 import dev.aicompanion.mod.task.CompanionTask;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 
 public final class ExplorationController {
     private static final long NAVIGATION_IDLE_STALL_TICKS = 40L;
     private static final long ACTIVE_NAVIGATION_STALL_TICKS = 100L;
-
+    private static final String TARGET_AHEAD = "ahead";
+    private static final String TARGET_THERE = "there";
+    private static final String TARGET_TOWARD_PLAYER = "toward_player";
+    private static final String TARGET_UP = "up";
+    private static final String TARGET_DOWN = "down";
+    private static final String TARGET_LEFT = "left";
+    private static final String TARGET_RIGHT = "right";
+    private static final String TARGET_BACK = "back";
+    private static final String TARGET_NORTH = "north";
+    private static final String TARGET_SOUTH = "south";
+    private static final String TARGET_EAST = "east";
+    private static final String TARGET_WEST = "west";
+    private static final String TARGET_NORTHEAST = "northeast";
+    private static final String TARGET_NORTHWEST = "northwest";
+    private static final String TARGET_SOUTHEAST = "southeast";
+    private static final String TARGET_SOUTHWEST = "southwest";
+    private static final double DEICTIC_MOVE_RAYCAST_RANGE = 6.0D;
+    private static final String MOVEMENT_SEARCHING_OWNER_KEY = "movement.searching_owner";
+    private static final String MOVEMENT_ARRIVED_KEY = "movement.arrived";
+    private static final String MOVEMENT_PATH_BLOCKED_KEY = "movement.path_blocked";
+    private static final String MOVEMENT_HOME_NOT_SET_KEY = "movement.home_not_set";
+    private static final String MOVEMENT_RETURN_UNKNOWN_KEY = "movement.return_unknown";
+    private static final String MOVEMENT_DEICTIC_FAILED_KEY = "movement.deictic_failed";
+    private static final Pattern EXPLICIT_POSITION_PATTERN = Pattern.compile("x=(-?\\d+),y=(-?\\d+),z=(-?\\d+)");
     private final InventoryController inventoryController;
     private BlockPos currentTarget;
     private long lastArrivalTick;
@@ -60,20 +92,31 @@ public final class ExplorationController {
         }
 
         if (leadMode && companion.squaredDistanceTo(owner) > 196.0D) {
-            companion.getNavigation().startMovingTo(owner, 1.08D);
-            companion.getBehaviorSettings().setLastWorkCycleSummary("lead:regroup");
+            companion.getNavigation().startMovingTo(owner, movementNavigationSpeed(companion, 1.08D));
+            emitMovementReply(companion, owner, MOVEMENT_SEARCHING_OWNER_KEY, "lead:regroup");
             resetProgressTracker(companion.getBlockPos(), gameTime);
             return;
         }
 
         if (this.currentTarget == null) {
             replenishFrontier(anchor, roamRadius);
-            this.currentTarget = leadMode
-                ? selectLeadTarget(companion, owner, anchor, roamRadius).orElse(anchor.toImmutable())
-                : selectExplorationTarget(companion, anchor, roamRadius).orElse(anchor.toImmutable());
+            Optional<BlockPos> nextTarget = leadMode
+                ? selectLeadTarget(companion, owner, anchor, roamRadius)
+                : selectExplorationTarget(companion, anchor, roamRadius);
+            if (leadMode && nextTarget.isEmpty()) {
+                handleMissingLeadTarget(companion, owner);
+                return;
+            }
+            this.currentTarget = nextTarget.orElse(anchor.toImmutable());
             this.lastTarget = this.currentTarget.toImmutable();
+            companion.getBehaviorSettings().setLastMovementTarget(this.currentTarget);
             resetProgressTracker(companion.getBlockPos(), gameTime);
-            AiCompanionMod.LOGGER.info("Exploration dispatch: target={}", this.currentTarget.toShortString());
+            AiCompanionMod.LOGGER.info(
+                "Exploration dispatch: target={}, {}, {}",
+                this.currentTarget.getX(),
+                this.currentTarget.getY(),
+                this.currentTarget.getZ()
+            );
         }
 
         double distanceSq = companion.squaredDistanceTo(this.currentTarget.getX() + 0.5D, this.currentTarget.getY(), this.currentTarget.getZ() + 0.5D);
@@ -102,6 +145,7 @@ public final class ExplorationController {
                     gameTime,
                     this.currentTarget
                 );
+                companion.recordPersonalityExperience("explore", gameTime);
                 companion.getBehaviorSettings().setLastWorkCycleSummary(
                     leadMode
                         ? (foundLead
@@ -115,6 +159,7 @@ public final class ExplorationController {
                     companion.getMemorySystem().rememberPointOfInterest("empty_sector", "scouted empty sector", this.currentTarget, gameTime);
                 }
                 companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(foundLead, summary);
+                emitMovementReply(companion, owner, MOVEMENT_ARRIVED_KEY, "movement:arrived");
             }
             if (leadMode) {
                 this.currentTarget = null;
@@ -157,7 +202,12 @@ public final class ExplorationController {
             return;
         }
 
-        companion.getNavigation().startMovingTo(this.currentTarget.getX() + 0.5D, this.currentTarget.getY(), this.currentTarget.getZ() + 0.5D, 1.05D);
+        companion.getNavigation().startMovingTo(
+            this.currentTarget.getX() + 0.5D,
+            this.currentTarget.getY(),
+            this.currentTarget.getZ() + 0.5D,
+            movementNavigationSpeed(companion, 1.05D)
+        );
     }
 
     static boolean hasExplorationProgress(double movedDistanceSq) {
@@ -178,7 +228,7 @@ public final class ExplorationController {
         }
         String requestedTarget = companion.getBehaviorSettings().getRequestedExplorationTarget();
         String label = explorationTargetLabel(requestedTarget);
-        String summary = "Could not reach nearby " + label + " sector around " + this.currentTarget.toShortString();
+        String summary = "Could not reach nearby " + label + " sector around " + formatBlockPos(this.currentTarget);
         companion.getMemorySystem().recordActionOutcome(
             explorationFailureOutcomeKey(requestedTarget),
             false,
@@ -197,6 +247,7 @@ public final class ExplorationController {
         companion.getNavigation().stop();
         this.consecutiveUnreachableTargets++;
         if (shouldAbortExplorationAfterFailures(this.consecutiveUnreachableTargets, leadMode)) {
+            emitMovementReply(companion, companion.getOwnerPlayer(), MOVEMENT_PATH_BLOCKED_KEY, "movement:path_blocked");
             abortExploration(companion, leadMode, summary, gameTime);
             return;
         }
@@ -260,10 +311,21 @@ public final class ExplorationController {
 
     private Optional<BlockPos> selectLeadTarget(CompanionEntity companion, ServerPlayerEntity owner, BlockPos anchor, int roamRadius) {
         String requestedTarget = companion.getBehaviorSettings().getRequestedExplorationTarget();
+        Optional<BlockPos> explicitTarget = parseExplicitPositionTarget(requestedTarget);
+        if (explicitTarget.isPresent()) {
+            return explicitTarget.map(BlockPos::toImmutable);
+        }
+        Optional<BlockPos> directionalTarget = selectDirectionalLeadTarget(owner, requestedTarget, roamRadius);
+        if (directionalTarget.isPresent()) {
+            return directionalTarget.map(BlockPos::toImmutable);
+        }
         if (!requestedTarget.isBlank()) {
             Optional<BlockPos> semanticTarget = selectExplorationTarget(companion, anchor, roamRadius);
             if (semanticTarget.isPresent()) {
                 return semanticTarget.map(BlockPos::toImmutable);
+            }
+            if (TARGET_THERE.equals(requestedTarget) || "home".equals(requestedTarget) || "return".equals(requestedTarget)) {
+                return Optional.empty();
             }
         }
 
@@ -275,6 +337,70 @@ public final class ExplorationController {
             MathHelper.floor(Math.cos(yawRadians) * leadDistance)
         );
         return Optional.of(ahead.toImmutable());
+    }
+
+    private Optional<BlockPos> selectDirectionalLeadTarget(ServerPlayerEntity owner, String requestedTarget, int roamRadius) {
+        if (requestedTarget == null || requestedTarget.isBlank()) {
+            return Optional.empty();
+        }
+        int leadDistance = MathHelper.clamp(roamRadius / 2, 5, 9);
+        BlockPos ownerPos = owner.getBlockPos();
+        return switch (requestedTarget) {
+            case TARGET_AHEAD -> Optional.of(relativeTarget(ownerPos, owner.getYaw(), leadDistance, 0));
+            case TARGET_THERE -> resolveLookTarget(owner);
+            case TARGET_TOWARD_PLAYER -> Optional.of(ownerPos.toImmutable());
+            case TARGET_UP -> Optional.of(ownerPos.add(0, 3, 0).toImmutable());
+            case TARGET_DOWN -> Optional.of(ownerPos.add(0, -2, 0).toImmutable());
+            case TARGET_LEFT -> Optional.of(relativeTarget(ownerPos, owner.getYaw(), 0, leadDistance));
+            case TARGET_RIGHT -> Optional.of(relativeTarget(ownerPos, owner.getYaw(), 0, -leadDistance));
+            case TARGET_BACK -> Optional.of(relativeTarget(ownerPos, owner.getYaw(), -leadDistance, 0));
+            case TARGET_NORTH -> Optional.of(ownerPos.add(0, 0, -leadDistance).toImmutable());
+            case TARGET_SOUTH -> Optional.of(ownerPos.add(0, 0, leadDistance).toImmutable());
+            case TARGET_EAST -> Optional.of(ownerPos.add(leadDistance, 0, 0).toImmutable());
+            case TARGET_WEST -> Optional.of(ownerPos.add(-leadDistance, 0, 0).toImmutable());
+            case TARGET_NORTHEAST -> Optional.of(ownerPos.add(leadDistance, 0, -leadDistance).toImmutable());
+            case TARGET_NORTHWEST -> Optional.of(ownerPos.add(-leadDistance, 0, -leadDistance).toImmutable());
+            case TARGET_SOUTHEAST -> Optional.of(ownerPos.add(leadDistance, 0, leadDistance).toImmutable());
+            case TARGET_SOUTHWEST -> Optional.of(ownerPos.add(-leadDistance, 0, leadDistance).toImmutable());
+            default -> Optional.empty();
+        };
+    }
+
+    private Optional<BlockPos> parseExplicitPositionTarget(String requestedTarget) {
+        if (requestedTarget == null || requestedTarget.isBlank()) {
+            return Optional.empty();
+        }
+        Matcher matcher = EXPLICIT_POSITION_PATTERN.matcher(requestedTarget.trim());
+        if (!matcher.find()) {
+            return Optional.empty();
+        }
+        return Optional.of(new BlockPos(
+            Integer.parseInt(matcher.group(1)),
+            Integer.parseInt(matcher.group(2)),
+            Integer.parseInt(matcher.group(3))
+        ).toImmutable());
+    }
+
+    private Optional<BlockPos> resolveLookTarget(ServerPlayerEntity owner) {
+        if (owner == null) {
+            return Optional.empty();
+        }
+        HitResult hit = owner.raycast(DEICTIC_MOVE_RAYCAST_RANGE, 0, false);
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
+            return Optional.of(blockHit.getBlockPos().toImmutable());
+        }
+        return Optional.empty();
+    }
+
+    private BlockPos relativeTarget(BlockPos origin, float ownerYaw, int forwardDistance, int sideDistance) {
+        double yawRadians = Math.toRadians(ownerYaw);
+        double forwardX = -Math.sin(yawRadians);
+        double forwardZ = Math.cos(yawRadians);
+        double sideX = Math.cos(yawRadians);
+        double sideZ = Math.sin(yawRadians);
+        int x = origin.getX() + MathHelper.floor(forwardX * forwardDistance + sideX * sideDistance);
+        int z = origin.getZ() + MathHelper.floor(forwardZ * forwardDistance + sideZ * sideDistance);
+        return new BlockPos(x, origin.getY(), z).toImmutable();
     }
 
     private Optional<BlockPos> selectExplorationTarget(CompanionEntity companion, BlockPos anchor, int roamRadius) {
@@ -389,7 +515,7 @@ public final class ExplorationController {
         return gatherResumeAmount(existingRequestedResource, existingRequestedAmount, followUpResource);
     }
 
-    static java.util.List<String> refreshPendingGatherStorageFollowersForTest(java.util.List<String> followerSpecs, StorageDecision decision, boolean inventoryEmpty) {
+    public static java.util.List<String> refreshPendingGatherStorageFollowersForTest(java.util.List<String> followerSpecs, StorageDecision decision, boolean inventoryEmpty) {
         return GatherController.refreshPendingPostGatherFollowersForCarryOver(
             followerSpecs.stream()
                 .map(spec -> {
@@ -615,12 +741,12 @@ public final class ExplorationController {
         String label = explorationTargetLabel(requestedTarget);
         if ("area".equals(label)) {
             return foundUsefulAnchor
-                ? "Finished scouting nearby area around " + targetPos.toShortString()
-                : "Scouted a nearby sector around " + targetPos.toShortString() + " but found little worth revisiting";
+                ? "Finished scouting nearby area around " + formatBlockPos(targetPos)
+                : "Scouted a nearby sector around " + formatBlockPos(targetPos) + " but found little worth revisiting";
         }
         return foundUsefulAnchor
-            ? "Scouted nearby " + label + " sector around " + targetPos.toShortString() + " and found a usable lead"
-            : "Scouted nearby " + label + " sector around " + targetPos.toShortString() + " but found no strong lead yet";
+            ? "Scouted nearby " + label + " sector around " + formatBlockPos(targetPos) + " and found a usable lead"
+            : "Scouted nearby " + label + " sector around " + formatBlockPos(targetPos) + " but found no strong lead yet";
     }
 
     private String explorationTargetLabel(String requestedTarget) {
@@ -628,27 +754,98 @@ public final class ExplorationController {
             return "area";
         }
         return switch (requestedTarget) {
-            case "village", "cave", "forest", "wood", "coal", "stone", "dirt", "sand", "food", "utility" -> requestedTarget;
+            case "village", "cave", "forest", "wood", "coal", "stone", "dirt", "sand", "food", "utility",
+                 TARGET_AHEAD, TARGET_THERE, TARGET_TOWARD_PLAYER, TARGET_UP, TARGET_DOWN, TARGET_LEFT, TARGET_RIGHT, TARGET_BACK,
+                 TARGET_NORTH, TARGET_SOUTH, TARGET_EAST, TARGET_WEST,
+                 TARGET_NORTHEAST, TARGET_NORTHWEST, TARGET_SOUTHEAST, TARGET_SOUTHWEST -> requestedTarget;
             default -> "area";
         };
     }
 
     private int tunedRoamRadius(CompanionEntity companion) {
         int base = companion.getBehaviorSettings().getAutonomy() == AutonomyLevel.INDEPENDENT ? 32 : 18;
+        PersonalityType personality = companion.getOperationalPersonalityType();
         if ("mobile".equals(companion.getHabitAnalyzer().snapshot().explorationStyle())) {
             base += 4;
         }
         if (companion.getHabitAnalyzer().snapshot().baseAffinity() >= 0.55D) {
             base -= 3;
         }
+        base += switch (personality == null ? PersonalityType.CURIOUS : personality) {
+            case CURIOUS -> 4;
+            case BRAVE -> 2;
+            case LOYAL -> -2;
+            case CAUTIOUS -> -4;
+        };
         return MathHelper.clamp(base, 14, 36);
+    }
+
+    private double movementNavigationSpeed(CompanionEntity companion, double baseSpeed) {
+        double speed = baseSpeed * CompanionFollowOwnerGoal.runtimeMovementSpeedMultiplier(companion);
+        try {
+            int y = companion.getBlockY();
+            if (AltitudeBehaviorPolicy.isHigh(y) || AltitudeBehaviorPolicy.isDeep(y)) {
+                speed *= 0.85D;
+            }
+            String altitudeStatus = AltitudeBehaviorPolicy.classify(y);
+            companion.getBehaviorSettings().setLastWorkCycleSummary(altitudeStatus);
+        } catch (Exception ignored) {
+            // altitude check is non-critical
+        }
+        return speed;
     }
 
     private double preferredHomeAnchorRange(CompanionEntity companion) {
         return "settled".equals(companion.getHabitAnalyzer().snapshot().homeStyle()) ? 40.0D : 24.0D;
     }
+
+    private void handleMissingLeadTarget(CompanionEntity companion, ServerPlayerEntity owner) {
+        if (companion == null) {
+            return;
+        }
+        String requestedTarget = companion.getBehaviorSettings().getRequestedExplorationTarget();
+        String templateKey = switch (requestedTarget) {
+            case TARGET_THERE -> MOVEMENT_DEICTIC_FAILED_KEY;
+            case "home" -> MOVEMENT_HOME_NOT_SET_KEY;
+            case "return" -> MOVEMENT_RETURN_UNKNOWN_KEY;
+            default -> MOVEMENT_PATH_BLOCKED_KEY;
+        };
+        companion.getNavigation().stop();
+        companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.WAIT);
+        companion.getBehaviorSettings().setPreferredIdleDirective(CompanionDirective.WAIT);
+        companion.getBehaviorSettings().setRequestedExplorationTarget("");
+        companion.getBehaviorSettings().setRequestedLeadMode(false);
+        emitMovementReply(companion, owner, templateKey, "movement:missing_target:" + requestedTarget);
+        this.currentTarget = null;
+    }
+
+    private void emitMovementReply(CompanionEntity companion, ServerPlayerEntity owner, String templateKey, String summaryTag) {
+        if (companion == null || owner == null || templateKey == null || templateKey.isBlank()) {
+            return;
+        }
+        if (summaryTag != null && summaryTag.equals(companion.getBehaviorSettings().getLastWorkCycleSummary())) {
+            return;
+        }
+        String reply = ResponseTemplateLoader.get(templateKey, "");
+        if (reply.isBlank()) {
+            return;
+        }
+        companion.getBehaviorSettings().setLastDialogueReply(reply);
+        if (summaryTag != null && !summaryTag.isBlank()) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary(summaryTag);
+        }
+        if (companion.getBehaviorSettings().isSubtitleRepliesEnabled()) {
+            owner.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + reply), false);
+        }
+        if (companion.getBehaviorSettings().isVoiceRepliesEnabled()) {
+            AiCompanionMod.VOICE_SYSTEM.queueReply(companion, owner, reply, true);
+        }
+    }
+
+    private static String formatBlockPos(BlockPos pos) {
+        if (pos == null) {
+            return "unknown";
+        }
+        return pos.getX() + "," + pos.getY() + "," + pos.getZ();
+    }
 }
-
-
-
-

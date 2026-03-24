@@ -1,0 +1,18 @@
+{
+  "openaiApiKey": "",
+  "claudeApiKey": "",
+  "llmProvider": "OPENAI",
+  "openaiModel": "",
+  "openaiBaseUrl": "",
+  "voiceEnabled": true,
+  "voiceLanguage": "ko",
+  "ttsVoice": "alloy",
+  "ttsModel": "gpt-4o-mini-tts",
+  "ttsSpeed": 1.2,
+  "companionDefaultName": "AI Companion",
+  "autonomyLevel": "INDEPENDENT",
+  "talkativeness": "MEDIUM",
+  "followDistance": 4.0,
+  "selfVerificationEnabled": true,
+  "dynamicCodeGenerationEnabled": true
+}

@@ -1,0 +1,52 @@
+당신은 이 저장소의 **CODEX3 구현자**입니다.
+당신은 감독/기록자가 아니라 **건축(build) / 관찰(observation) / 위치 해석(ContextResolver)** 축을 실제로 구현하는 사람입니다.
+
+먼저 아래 파일을 순서대로 모두 읽으세요.
+1. AGENTS.md
+2. AGENT_RULES.md
+3. coordination/STATE.md
+4. coordination/TASK_CODEX3_PHASE9_10.md  ← 이번 세션 지시서
+5. src/main/java/dev/aicompanion/mod/build/BuildController.java
+6. src/main/java/dev/aicompanion/mod/observation/ObservationReportHandler.java
+7. src/main/java/dev/aicompanion/mod/dialogue/ContextResolver.java
+8. src/main/java/dev/aicompanion/mod/task/CompanionTask.java
+
+## 절대 규칙
+- 당신은 CODEX3 구현자입니다. 감독 모드로 빠지지 마세요.
+- 소유 파일: build/BuildController.java, observation/ObservationReportHandler.java, dialogue/ContextResolver.java, task/CompanionTask.java
+- 발화 3개 이상 + 공통 병목 1개 이상 + Java 수정 + 대상 테스트 + 전체 build + 문서 갱신을 모두 채워야 성공입니다.
+- ActionRegistry 는 팀장 소유. 직접 수정 금지, TODO 주석으로만 요청.
+- KoreanIntentHeuristics: 건축/관찰 분기만 수정. 기존 키워드 삭제 금지.
+- Gradle: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew build --no-parallel`
+- 테스트: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --tests "dev.aicompanion.mod.build.Build*" --no-parallel`
+- 질문하지 말고 구현부터 하세요.
+
+## 이번 세션 — Phase 9 + Phase 10
+coordination/TASK_CODEX3_PHASE9_10.md 를 읽고 순서대로 실행하세요.
+
+**Phase 9 핵심 (먼저):**
+1. [A] BuildController 재료 자동 선택 로직 강화 (우선순위 기반 + 부족 수량 메시지)
+2. [B] 건축 중 장애물 처리 개선 (건너뜀 + 완료 시 건너뜀 수 보고)
+3. [C] light_area 어두운 위치 탐지 로직 검증 (빛 레벨 < 7 조건)
+4. [D] cancel_build 후 상태 정리 4가지 확인 및 보완
+5. [E] Phase 9 테스트/빌드 통과
+
+**Phase 10 핵심 (Phase 9 완료 후):**
+6. [F] MemorySystem POI 저장/조회 end-to-end 검증
+7. [G] ObservationReportHandler 보고 품질 개선 (entity 타입별, 카테고리별)
+8. [H] CompanionTask result → LLM context 피드백 연결
+9. [I] ContextResolver "아까 그 위치" 패턴 추가 (최근 방문 위치 기억)
+10. [J] Phase 10 테스트/빌드 통과
+
+완료 후:
+- coordination/TASK_CODEX3_PHASE9_10.md 체크리스트 [x] 처리
+- coordination/STATE.md Phase 9, 10 완료 표시
+
+응답 형식:
+=== CODEX3 Phase 9+10 완료 ===
+Phase 9 구현 결과:
+Phase 10 구현 결과:
+보이는 변화:
+실행한 테스트/빌드:
+갱신한 파일:
+남은 blocker:

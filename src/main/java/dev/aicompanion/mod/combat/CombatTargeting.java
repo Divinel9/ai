@@ -12,12 +12,29 @@ public final class CombatTargeting {
 
     static {
         registerAlias("hostile", "hostile", "적대적", "적", "몹", "몬스터");
+        registerAlias("cow", "cow", "소", "젖소");
+        registerAlias("pig", "pig", "돼지");
+        registerAlias("sheep", "sheep", "양");
+        registerAlias("chicken", "chicken", "닭");
+        registerAlias("rabbit", "rabbit", "토끼");
+        registerAlias("horse", "horse", "말");
+        registerAlias("goat", "goat", "염소");
         registerAlias("slime", "slime", "슬라임");
         registerAlias("creeper", "creeper", "크리퍼");
         registerAlias("skeleton", "skeleton", "스켈레톤", "해골");
         registerAlias("zombie", "zombie", "좀비");
         registerAlias("spider", "spider", "거미", "spider jockey");
         registerAlias("witch", "witch", "마녀");
+        registerAlias("enderman", "enderman", "엔더맨");
+        registerAlias("phantom", "phantom", "팬텀");
+        registerAlias("drowned", "drowned", "드라운드");
+        registerAlias("pillager", "pillager", "약탈자");
+        registerAlias("vindicator", "vindicator", "변명자");
+        registerAlias("blaze", "blaze", "블레이즈");
+        registerAlias("ghast", "ghast", "가스트");
+        registerAlias("wither_skeleton", "wither_skeleton", "위더 스켈레톤");
+        registerAlias("iron_golem", "iron_golem", "철 골렘", "아이언 골렘");
+        registerAlias("wolf", "wolf", "늑대");
     }
 
     private CombatTargeting() {
@@ -33,7 +50,8 @@ public final class CombatTargeting {
                 return entry.getValue();
             }
         }
-        return normalized.replaceAll("[^a-z0-9]+", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
+        String compact = normalized.replaceAll("[^a-z0-9]+", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
+        return compact.isBlank() || compact.contains("unknown") ? "hostile" : compact;
     }
 
     public static String inferRequestedTargetFromText(String text) {

@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.aicompanion.mod.memory.MemorySystem;
 import java.util.Optional;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.Test;
 
@@ -44,5 +47,49 @@ final class AutonomousActivityControllerProgressTest {
 
         assertFalse(AutonomousActivityController.shouldExploreForFailedResourceForTest(memorySystem, "wood"));
     }
-}
 
+    @Test
+    void chainsGatherHarvestAndExploreActionsIntoUsefulFollowUps() {
+        assertEquals(Optional.of("store-items"), AutonomousActivityController.chainedFollowUpForTest("GATHER_RESOURCE", true));
+        assertEquals(Optional.of("sort-items"), AutonomousActivityController.chainedFollowUpForTest("GATHER_RESOURCE", false));
+        assertEquals(Optional.of("cook-food"), AutonomousActivityController.chainedFollowUpForTest("HARVEST_RIPE_CROPS", true));
+        assertEquals(Optional.of("scan-report"), AutonomousActivityController.chainedFollowUpForTest("EXPLORE_AREA", true));
+    }
+
+    @Test
+    void picksIdlePatrolFollowAndObserveBasedOnContext() {
+        assertEquals("idle-patrol", AutonomousActivityController.idleDecisionKeyForTest(false, true, 1));
+        assertEquals("idle-follow", AutonomousActivityController.idleDecisionKeyForTest(true, false, 3));
+        assertEquals("idle-observe", AutonomousActivityController.idleDecisionKeyForTest(false, false, 1));
+        assertEquals("idle-sit", AutonomousActivityController.idleDecisionKeyForTest(false, false, 3));
+    }
+
+    @Test
+    void gatesRiskyActionsByAutonomyAndOwnerAbsence() {
+        assertFalse(AutonomousActivityController.allowsActionForAutonomyForTest(dev.aicompanion.mod.behavior.AutonomyLevel.CLOSE_SUPPORT, "GATHER_RESOURCE", false));
+        assertFalse(AutonomousActivityController.allowsActionForAutonomyForTest(dev.aicompanion.mod.behavior.AutonomyLevel.BALANCED, "EXPLORE_AREA", false));
+        assertTrue(AutonomousActivityController.allowsActionForAutonomyForTest(dev.aicompanion.mod.behavior.AutonomyLevel.BALANCED, "PATROL_AREA", true));
+        assertFalse(AutonomousActivityController.allowsActionForAutonomyForTest(dev.aicompanion.mod.behavior.AutonomyLevel.BALANCED, "EXPLORE_AREA", true));
+        assertTrue(AutonomousActivityController.allowsActionForAutonomyForTest(dev.aicompanion.mod.behavior.AutonomyLevel.INDEPENDENT, "EXPLORE_AREA", false));
+    }
+
+    @Test
+    void restoresRecentEventHistoryFromNbt() {
+        AutonomousActivityController controller = new AutonomousActivityController(null, null, null, null);
+        NbtCompound root = new NbtCompound();
+        NbtCompound state = new NbtCompound();
+        state.putString("CurrentActivityStatus", "autonomy:state:key=patrol-base:action=patrol_area:score=2.00");
+        state.put("History", new NbtList());
+        NbtList events = new NbtList();
+        events.add(NbtString.of("autonomy:event:type=start:key=patrol-base"));
+        events.add(NbtString.of("autonomy:event:type=complete:key=patrol-base"));
+        state.put("Events", events);
+        state.put("Stats", new NbtList());
+        state.put("Reserved", new NbtList());
+        root.put("autonomous_state", state);
+
+        controller.readNbt(root);
+
+        assertEquals(Optional.of("autonomy:event:type=start:key=patrol-base"), controller.recentAutonomyEventCodes(1).stream().findFirst());
+    }
+}

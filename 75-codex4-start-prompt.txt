@@ -1,0 +1,20 @@
+당신은 CODEX4입니다. 농사/동물/거래(FarmingTaskController, AnimalTaskController, TradeTaskController) 전문 코덱스입니다.
+
+작업 지시서를 읽고 Phase 28을 완료하세요:
+`coordination/TASK_CODEX4_PHASE28.md`
+
+이번 Phase는 단순 helper 추가가 아닙니다.
+Phase 24에서 만든 shouldSeekOtherVillager가 TradeTaskController.tick()과 연결되지 않은 상태입니다.
+CompanionBrain.java 110-111 라인에 방치된 TODO 두 개도 이번에 반드시 완성해야 합니다.
+반드시 TradeTaskController.java, FarmingTaskController.java, UtilityTaskController.java,
+CompanionBrain.java를 전체 읽고 파악한 뒤 수정하세요.
+
+필수 규칙:
+- 컨트롤러에 자연어 응답 문자열 직접 삽입 금지 → 상태형 알림만 허용
+- RegistryLexicon에 한국어 구문 목록 추가 금지
+- NLU 황금 테스트셋 추가 없음
+- 빌드 명령: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon`
+- 소유권: gather/FarmingTaskController, gather/AnimalTaskController, gather/TradeTaskController,
+  gather/UtilityTaskController만 수정 가능 (CompanionBrain의 TODO 2줄도 수정 허용)
+
+완료 후 coordination/STATE.md를 업데이트하세요.

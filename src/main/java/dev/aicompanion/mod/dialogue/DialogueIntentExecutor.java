@@ -1,6 +1,11 @@
 package dev.aicompanion.mod.dialogue;
 
 import dev.aicompanion.mod.AiCompanionMod;
+import dev.aicompanion.mod.ai.confidence.MasteryStatusEmitter;
+import dev.aicompanion.mod.util.StatusCodeBuilder;
+import dev.aicompanion.mod.ai.confidence.MasteryTracker;
+import dev.aicompanion.mod.ai.emotion.EmotionStatusEmitter;
+import dev.aicompanion.mod.ai.emotion.EmotionState;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.CompanionMemoryStore;
 import dev.aicompanion.mod.memory.MemoryEventType;
@@ -15,6 +20,9 @@ public final class DialogueIntentExecutor {
     private final DialogueStateUpdater stateUpdater;
     private final ResponseGenerationAdapter responseGenerator;
     private final CompanionMemoryStore memoryStore = new CompanionMemoryStore();
+    private final SentimentParser sentimentParser = new SentimentParser();
+    private final EmotionStatusEmitter emotionStatusEmitter = new EmotionStatusEmitter();
+    private final MasteryStatusEmitter masteryStatusEmitter = new MasteryStatusEmitter();
 
     public DialogueIntentExecutor(DialogueStateUpdater stateUpdater, ResponseGenerationAdapter responseGenerator) {
         this.stateUpdater = stateUpdater;
@@ -23,8 +31,12 @@ public final class DialogueIntentExecutor {
 
     public void execute(CompanionEntity companion, ServerPlayerEntity player, String message, DialogueIntent intent) {
         LlmRuntimeDiagnostics.INSTANCE.recordParsedIntent(intent);
+        if (companion.getCompanionBrain() != null) {
+            companion.getCompanionBrain().getSelfVerifier().observePlayerMessage(companion, player, message);
+        }
 
         companion.getHabitAnalyzer().recordCommand();
+        companion.getRelationshipStatsTracker().recordConversation();
         companion.getBehaviorSettings().markRecentPlayerCommand(companion.getWorld().getTime(), 0L);
         companion.getPlayerPreferenceModel().observeIntent(intent);
         companion.getMemorySystem().record(
@@ -52,6 +64,7 @@ public final class DialogueIntentExecutor {
         );
 
         recordDialogueLearningSignals(companion, player, intent);
+        applySentimentSignals(companion, player, message);
         boolean changed = this.stateUpdater.apply(companion, intent);
         AiCompanionMod.LOGGER.info(
             "Executor result: player={}, changed={}, directive={}, gatherTarget={}, buildTarget={}, talkativeness={}, autonomy={}, aggression={}",
@@ -66,6 +79,11 @@ public final class DialogueIntentExecutor {
         );
         if (changed) {
             companion.getRelationshipState().onCommandAccepted();
+            companion.recordPersonalityExperience("command", companion.getWorld().getTime());
+            String masteryAction = intent.subaction().orElse(intent.type().name().toLowerCase(java.util.Locale.ROOT));
+            MasteryTracker.MasteryLevel beforeLevel = companion.getMasteryTracker().getLevel(masteryAction);
+            companion.getMasteryTracker().recordAction(masteryAction);
+            MasteryTracker.MasteryLevel afterLevel = companion.getMasteryTracker().getLevel(masteryAction);
             if (intent.teachMode().orElse(false)) {
                 companion.getRelationshipState().onTeachModeEnabled();
             }
@@ -76,10 +94,27 @@ public final class DialogueIntentExecutor {
                 companion.getWorld().getTime(),
                 companion.getBlockPos()
             );
+            if (afterLevel != beforeLevel) {
+                companion.getMemorySystem().record(
+                    MemoryEventType.OBSERVATION,
+                    this.masteryStatusEmitter.emitMasteryLevelUp(masteryAction, afterLevel),
+                    1,
+                    companion.getWorld().getTime(),
+                    companion.getBlockPos()
+                );
+            }
         }
 
         String reply = this.responseGenerator.generateReply(companion, player, intent);
-        if (!reply.isBlank()) {
+        reply = companion.getCompanionBrain().getDialogueSkillEvolutionManager().optimizeReply(
+            companion,
+            player,
+            message,
+            intent,
+            reply,
+            companion.getWorld().getTime()
+        );
+        if (!reply.isBlank() && !StatusCodeBuilder.isStatusCode(reply)) {
             companion.getBehaviorSettings().setLastDialogueReply(reply);
             companion.getMemorySystem().record(
                 MemoryEventType.OBSERVATION,
@@ -89,11 +124,50 @@ public final class DialogueIntentExecutor {
                 companion.getBlockPos()
             );
             if (companion.getBehaviorSettings().isVoiceRepliesEnabled() && shouldQueueVoiceReply(intent, reply)) {
-                AiCompanionMod.VOICE_SYSTEM.queueReply(companion, player, reply, shouldPreferLowLatencyVoice(intent, reply));
+                companion.getMemorySystem().record(
+                    MemoryEventType.OBSERVATION,
+                    this.emotionStatusEmitter.emitSpeakTrigger(companion.getEmotionController().getCurrent()),
+                    1,
+                    companion.getWorld().getTime(),
+                    companion.getBlockPos()
+                );
+                AiCompanionMod.VOICE_SYSTEM.queueReply(
+                    companion,
+                    player,
+                    reply,
+                    shouldPreferLowLatencyVoice(intent, reply),
+                    EmotionToneMapper.toVoiceEmotionTone(resolveEmotionTone(companion)),
+                    companion.getEmotionController().getCurrent()
+                );
             }
-            if (companion.getBehaviorSettings().isSubtitleRepliesEnabled()) {
+            companion.getCompanionBrain().getDialogueSkillEvolutionManager().observeDialogueTurn(
+                companion,
+                player,
+                message,
+                intent,
+                reply,
+                companion.getWorld().getTime()
+            );
+            if (companion.getBehaviorSettings().isSubtitleRepliesEnabled()
+                    && !dev.aicompanion.mod.util.StatusCodeBuilder.isStatusCode(reply)) {
                 player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + reply), false);
             }
+        }
+        if (companion.getCompanionBrain() != null) {
+            companion.getCompanionBrain().getSelfVerifier().recordDialogueOutcome(
+                companion,
+                companion.getCompanionBrain().getDialogueSkillLibrary(),
+                player,
+                message,
+                reply,
+                intent
+            );
+            companion.getCompanionBrain().getCodeGenerator().triggerForIntent(
+                companion,
+                companion.getCompanionBrain().getDialogueSkillLibrary(),
+                intent,
+                message
+            );
         }
     }
 
@@ -168,6 +242,88 @@ public final class DialogueIntentExecutor {
         });
     }
 
+    private void applySentimentSignals(CompanionEntity companion, ServerPlayerEntity player, String message) {
+        if (companion == null || player == null || message == null || message.isBlank()) {
+            return;
+        }
+        long gameTime = companion.getWorld().getTime();
+        String normalized = message.trim();
+        EmotionState sentimentEmotion = resolveSentimentEmotion(normalized, companion.getRelationshipState().trust());
+        if (sentimentEmotion != EmotionState.CALM) {
+            companion.getEmotionController().forceEmotion(sentimentEmotion, sentimentEmotion.getDurationTicks());
+        }
+        if (PraiseDetector.isPraise(normalized) || this.sentimentParser.parsePraise(normalized) > 0.0D) {
+            companion.getRelationshipState().onPlayerPraise();
+            companion.getConfidenceTracker().recordSuccess();
+            companion.getCompanionBrain().getAutoCurriculum().onPlayerFeedback(companion, normalized);
+            companion.getMemorySystem().record(
+                MemoryEventType.RELATIONSHIP_CHANGE,
+                "dialogue:sentiment:praise",
+                2,
+                gameTime,
+                player.getBlockPos()
+            );
+        }
+        if (CriticismDetector.isCriticism(normalized) || this.sentimentParser.parseCriticism(normalized) > 0.0D) {
+            companion.getRelationshipState().onPlayerCriticism();
+            companion.getConfidenceTracker().recordFailure();
+            companion.getCompanionBrain().getAutoCurriculum().onPlayerFeedback(companion, normalized);
+            companion.getMemorySystem().record(
+                MemoryEventType.RELATIONSHIP_CHANGE,
+                "dialogue:sentiment:criticism",
+                3,
+                gameTime,
+                player.getBlockPos()
+            );
+        }
+        if (this.sentimentParser.parseGratitude(normalized) > 0) {
+            companion.getRelationshipState().addCooperation(this.sentimentParser.parseGratitude(normalized));
+            companion.getMemorySystem().record(
+                MemoryEventType.RELATIONSHIP_CHANGE,
+                "dialogue:sentiment:gratitude",
+                2,
+                gameTime,
+                player.getBlockPos()
+            );
+        }
+        if (this.sentimentParser.parseApology(normalized)) {
+            companion.getRelationshipState().onTaskResumed();
+            companion.getMemorySystem().record(
+                MemoryEventType.RELATIONSHIP_CHANGE,
+                "dialogue:sentiment:apology",
+                1,
+                gameTime,
+                player.getBlockPos()
+            );
+        }
+    }
+
+    static EmotionState resolveSentimentEmotionForTest(String message) {
+        return resolveSentimentEmotion(message, 0);
+    }
+
+    static String speakTriggerStatusForTest(EmotionState state) {
+        return new EmotionStatusEmitter().emitSpeakTrigger(state);
+    }
+
+    static String masteryLevelUpStatusForTest(String actionType, MasteryTracker.MasteryLevel newLevel) {
+        return new MasteryStatusEmitter().emitMasteryLevelUp(actionType, newLevel);
+    }
+
+    private static EmotionState resolveSentimentEmotion(String message, int trustLevel) {
+        if (message == null || message.isBlank()) {
+            return EmotionState.CALM;
+        }
+        String normalized = message.trim();
+        if (PraiseDetector.isPraise(normalized)) {
+            return PraiseDetector.onPraiseDetected(EmotionState.CALM);
+        }
+        if (CriticismDetector.isCriticism(normalized)) {
+            return CriticismDetector.onCriticismDetected(EmotionState.CALM, trustLevel);
+        }
+        return EmotionState.CALM;
+    }
+
     private static boolean isStrategyChangeIntent(DialogueIntent intent) {
         if (intent == null) {
             return false;
@@ -237,5 +393,35 @@ public final class DialogueIntentExecutor {
 
     private String blankToDash(String value) {
         return value == null || value.isBlank() ? "-" : value;
+    }
+
+    private String resolveEmotionTone(CompanionEntity companion) {
+        EmotionState state = companion == null ? EmotionState.CALM : companion.getEmotionController().getCurrent();
+        return EmotionToneMapper.getTone(state);
+    }
+
+    static dev.aicompanion.mod.voice.TtsPriorityContext voicePriorityContext(DialogueIntent intent, String reply) {
+        if (intent == null) {
+            return dev.aicompanion.mod.voice.TtsPriorityContext.NORMAL;
+        }
+        String family = intent.intentFamily().orElse("");
+        if ("protection_combat".equals(family) || intent.type() == DialogueIntentType.COMBAT) {
+            return dev.aicompanion.mod.voice.TtsPriorityContext.COMBAT;
+        }
+        if ("fluids_fire_hazards".equals(family)) {
+            return dev.aicompanion.mod.voice.TtsPriorityContext.ALERT;
+        }
+        if ("conversation_social".equals(family)) {
+            return dev.aicompanion.mod.voice.TtsPriorityContext.CASUAL;
+        }
+        return dev.aicompanion.mod.voice.TtsPriorityContext.NORMAL;
+    }
+
+    static boolean shouldApplyPraiseForTest(String message) {
+        return PraiseDetector.isPraise(message) || new SentimentParser().parsePraise(message) > 0.0D;
+    }
+
+    static boolean shouldApplyCriticismForTest(String message) {
+        return CriticismDetector.isCriticism(message) || new SentimentParser().parseCriticism(message) > 0.0D;
     }
 }

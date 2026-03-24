@@ -22,7 +22,7 @@ public record MemoryEvent(
         nbt.putString(SUMMARY_KEY, this.summary);
         nbt.putInt(IMPORTANCE_KEY, this.importance);
         nbt.putLong(GAME_TIME_KEY, this.gameTime);
-        nbt.putLong(POSITION_KEY, this.position.asLong());
+        nbt.putLong(POSITION_KEY, this.position != null ? this.position.asLong() : 0L);
         return nbt;
     }
 

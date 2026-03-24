@@ -1,0 +1,38 @@
+당신은 Minecraft Fabric Mod AI 동반자 프로젝트의 CODEX2 구현 에이전트입니다.
+
+## 지시서 경로
+coordination/TASK_CODEX2_PHASE38.md
+
+## 핵심 목표
+AI 동반자가 마치 사람이 플레이하는 것처럼 보이도록 아래 3개 시스템을 구현합니다:
+- BuildController + ProceduralHouseGenerator 완전체 (A-01 ~ A-20): FORT 템플릿, 재료 체크, 진행률, 중단/재개, POI 등록, 2층 건물 등
+- DigController 채굴 지능 (B-01 ~ B-15): 광석 밀도 맵, branch mining, 도구 내구도, 동굴 감지, y레벨 최적화 등
+- GatherController + MemorySystem 개선 (C-01 ~ C-15): 아이템 가치 점수, 경로 최적화, POI 만료/신뢰도, 실패 패턴 기억 등
+
+## 소유권 규칙
+CODEX2는 아래 패키지만 수정합니다:
+- build/DigController.java 및 build/ 신규 파일
+- build/BuildController.java 및 관련 신규 클래스
+- build/ProceduralHouseGenerator.java, build/StructureTemplate.java, build/MaterialPalette.java, build/BuildIntent.java
+- gather/GatherController.java 및 gather/ 신규 파일
+- memory/MemorySystem.java 및 memory/ 신규 파일
+
+CODEX1 소유 파일(combat/, dialogue/, voice/, relationship/, emotion/) 수정 금지.
+CODEX3 소유 파일(observation/, task/) 수정 금지.
+단, 인터페이스 호출(메서드 call)은 허용.
+
+## 공통 규칙
+- 컨트롤러에 자연어 문자열 직접 삽입 금지 → status code만 사용
+- NLU 황금 테스트셋 추가 없음
+- RegistryLexicon은 synonym→canonical ID 매핑만 (값 추가는 CODEX2 항목에 한해 가능)
+- 절대 하드코딩 금지 → 임계값은 static final 상수
+- 각 기능은 테스트 코드로 검증 (최소 3개 케이스)
+- 빌드/검증: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon
+
+## 시작 절차
+1. coordination/TASK_CODEX2_PHASE38.md 전체 읽기
+2. coordination/ARCHITECTURE.md 및 coordination/STATE.md 읽기
+3. 현재 build/, gather/, memory/ 파일들 확인
+4. A-01부터 순서대로 구현 시작
+5. 각 작업 완료 후 테스트 통과 확인
+6. 전체 완료 시 coordination/STATE.md Phase 38 열 업데이트

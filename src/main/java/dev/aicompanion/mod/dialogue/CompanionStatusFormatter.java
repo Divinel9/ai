@@ -19,6 +19,7 @@ public final class CompanionStatusFormatter {
             ? "앞장서 안내하는 중"
             : readableDirective(settings.getCurrentDirective().name());
         String objective = currentObjective(settings);
+        String movementDetail = movementDirectiveDetail(settings);
         String decision = settings.getLastAutonomousDecision().isBlank()
             ? "아직 자율 판단 기록이 많지 않아."
             : "최근 자율 판단은 " + settings.getLastAutonomousDecision()
@@ -69,6 +70,7 @@ public final class CompanionStatusFormatter {
         return String.join(" ", List.of(
             "지금은 " + directive + ".",
             objective,
+            movementDetail,
             decision,
             decisionReason,
             decisionComparison,
@@ -159,7 +161,9 @@ public final class CompanionStatusFormatter {
             return "지금 목표는 " + Math.round(settings.getRequestedGuardRadius()) + "블록 반경을 돌면서 그 근처를 순찰하는 거야.";
         }
         if (settings.isRequestedLeadMode() && settings.getCurrentDirective().name().equals("EXPLORE_AREA")) {
-            String target = settings.getRequestedExplorationTarget().isBlank() ? "근처 길" : settings.getRequestedExplorationTarget();
+            String target = settings.getRequestedExplorationTarget().isBlank()
+                ? "근처 길"
+                : readableMovementTarget(settings.getRequestedExplorationTarget());
             return "지금 목표는 " + target + " 쪽으로 앞장서서 길을 이끌어 주는 거야.";
         }
         if (!settings.getRequestedResource().isBlank()) {
@@ -181,6 +185,21 @@ public final class CompanionStatusFormatter {
             return "???????????? ??? ??????.";
         }
         return "????? ??? ????????????? ??? ??????????";
+    }
+
+    private static String movementDirectiveDetail(CompanionBehaviorSettings settings) {
+        String modifier = movementModifierPrefix(settings.getRequestedMovementModifier());
+        String direction = movementDirectionLabel(settings.getRequestedMovementDirection());
+        if (modifier.isBlank() && direction.isBlank()) {
+            return "";
+        }
+        if (settings.isRequestedLeadMode() && settings.getCurrentDirective().name().equals("EXPLORE_AREA")) {
+            return "지금은 " + modifier + (direction.isBlank() ? "앞쪽 길" : direction + " 쪽") + "을 보면서 앞장서고 있어.";
+        }
+        if (settings.getCurrentDirective().name().equals("FOLLOW_PLAYER")) {
+            return "지금은 " + modifier + (direction.isBlank() ? "주인 쪽" : direction) + " 기준으로 따라붙는 위치를 맞추고 있어.";
+        }
+        return "";
     }
 
     private static String describePoi(Optional<PointOfInterestMemory> poi, String label) {
@@ -208,6 +227,47 @@ public final class CompanionStatusFormatter {
             case "EXPLORE_AREA" -> "??????????? ??";
             default -> directive.toLowerCase(Locale.ROOT);
         };
+    }
+
+    private static String movementModifierPrefix(String modifier) {
+        if (modifier == null || modifier.isBlank()) {
+            return "";
+        }
+        return switch (modifier) {
+            case "modifier.fast" -> "빠르게 ";
+            case "modifier.slow" -> "천천히 ";
+            case "modifier.careful" -> "조심해서 ";
+            default -> "";
+        };
+    }
+
+    private static String movementDirectionLabel(String direction) {
+        if (direction == null || direction.isBlank()) {
+            return "";
+        }
+        return switch (direction) {
+            case "toward_player" -> "주인 쪽";
+            case "back" -> "뒤쪽";
+            case "left" -> "왼쪽";
+            case "right" -> "오른쪽";
+            case "up" -> "위쪽";
+            case "down" -> "아래쪽";
+            case "north" -> "북쪽";
+            case "south" -> "남쪽";
+            case "east" -> "동쪽";
+            case "west" -> "서쪽";
+            case "northeast" -> "북동쪽";
+            case "northwest" -> "북서쪽";
+            case "southeast" -> "남동쪽";
+            case "southwest" -> "남서쪽";
+            case "there" -> "그쪽";
+            default -> direction;
+        };
+    }
+
+    private static String readableMovementTarget(String target) {
+        String mapped = movementDirectionLabel(target);
+        return mapped.isBlank() ? target : mapped;
     }
 
     private static String formatScore(double score) {

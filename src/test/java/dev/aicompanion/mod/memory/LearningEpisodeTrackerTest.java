@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import dev.aicompanion.mod.task.CompanionTask;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.nbt.NbtCompound;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,28 @@ final class LearningEpisodeTrackerTest {
         assertEquals("gather_wood", outcome.key());
         assertEquals(2, outcome.successCount());
         assertEquals(0, outcome.failureCount());
+    }
+
+    @Test
+    void testEpisodeRecording() {
+        LearningEpisodeTracker tracker = new LearningEpisodeTracker();
+        for (int i = 0; i < 6; i++) {
+            tracker.recordEpisodeResult("gather", true, 1.0F);
+        }
+        tracker.recordEpisodeResult("explore", false, -0.5F);
+
+        assertEquals("gather", tracker.selectBestStrategy(List.of("explore", "gather")));
+    }
+
+    @Test
+    void testStrategySelection() {
+        LearningEpisodeTracker tracker = new LearningEpisodeTracker();
+        for (int i = 0; i < 5; i++) {
+            tracker.recordEpisodeResult("gather", true, 1.0F);
+            tracker.recordEpisodeResult("explore", false, -0.2F);
+        }
+
+        assertEquals("gather", tracker.selectBestStrategy(List.of("explore", "gather", "farm")));
     }
 
     private JsonObject slot(String key, String value) {

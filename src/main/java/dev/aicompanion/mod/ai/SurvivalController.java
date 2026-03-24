@@ -1,7 +1,9 @@
 package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.behavior.CompanionDirective;
+import dev.aicompanion.mod.entity.CompanionFollowOwnerGoal;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.gather.AutoEvacuation;
 import dev.aicompanion.mod.memory.PointOfInterestMemory;
 import java.util.Comparator;
 import java.util.Optional;
@@ -11,8 +13,13 @@ import net.minecraft.util.math.BlockPos;
 public final class SurvivalController {
     private static final long NIGHT_SHELTER_INTERVAL = 80L;
     private static final double RECOVERY_ARRIVAL_RANGE = 2.5D;
+    private static final double FORMATION_ARRIVAL_DISTANCE_SQ = 2.25D;
+    private static final double RECOVERY_MOVE_SPEED = 1.1D;
+    private static final double FALLBACK_FOLLOW_SPEED = 1.15D;
+    private static final String RECOVERY_MODE_REGROUP = "regroup";
     private long lastRecoveryTick;
     private final DangerAnalyzer dangerAnalyzer = new DangerAnalyzer();
+    private final AutoEvacuation autoEvacuation = new AutoEvacuation();
 
     public void tick(CompanionEntity companion) {
         ServerPlayerEntity owner = companion.getOwnerPlayer();
@@ -38,6 +45,26 @@ public final class SurvivalController {
         }
         this.lastRecoveryTick = gameTime;
 
+        try {
+            double hpRatio = companion.getMaxHealth() > 0.0F
+                ? (double) companion.getHealth() / (double) companion.getMaxHealth()
+                : 1.0D;
+            if (this.autoEvacuation.shouldEvacuate(hpRatio, snapshot.nearbyHostileCount(), snapshot.isNight())) {
+                this.autoEvacuation.setHomeBase(owner.getBlockPos());
+                Optional<BlockPos> evacTarget = this.autoEvacuation.getEvacuationTarget();
+                if (evacTarget.isPresent()) {
+                    companion.setTarget(null);
+                    moveToRecoveryTarget(companion, owner, evacTarget.get(), RECOVERY_MOVE_SPEED * 1.15D);
+                    companion.getBehaviorSettings().setLastWorkCycleSummary(
+                        this.autoEvacuation.emitEvacuationCode(evacTarget));
+                    companion.getBehaviorSettings().setLastAutonomousDecision("emergency-evacuation");
+                    return;
+                }
+            }
+        } catch (Exception ignored) {
+            // evacuation check is non-critical
+        }
+
         Optional<BlockPos> shelterPos = findNearbyShelter(companion, explicitRecovery ? companion.getBlockPos() : owner.getBlockPos());
         Optional<BlockPos> recoveryTarget = explicitRecovery
             ? chooseRequestedRecoveryTarget(companion, owner, shelterPos, assessment)
@@ -51,7 +78,7 @@ public final class SurvivalController {
                 return;
             }
             companion.setTarget(null);
-            companion.getNavigation().startMovingTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 1.1D);
+            moveToRecoveryTarget(companion, owner, pos, RECOVERY_MOVE_SPEED);
             companion.getMemorySystem().recordActionOutcome(
                 "survival_recover",
                 true,
@@ -72,7 +99,7 @@ public final class SurvivalController {
         } else {
             companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.FOLLOW_PLAYER);
         }
-        companion.getNavigation().startMovingTo(owner, 1.15D);
+        moveTowardOwnerFormation(companion, owner, FALLBACK_FOLLOW_SPEED);
     }
 
     private Optional<BlockPos> findNearbyShelter(CompanionEntity companion, BlockPos ownerPos) {
@@ -131,7 +158,8 @@ public final class SurvivalController {
             case "hide" -> shelterPos
                 .or(() -> safeArea)
                 .or(() -> Optional.of(owner.getBlockPos().toImmutable()));
-            case "regroup" -> Optional.of(owner.getBlockPos().toImmutable())
+            case RECOVERY_MODE_REGROUP -> desiredFollowTarget(companion, owner)
+                .or(() -> Optional.of(owner.getBlockPos().toImmutable()))
                 .or(() -> shelterPos);
             case "retreat" -> safeArea
                 .or(() -> shelterPos)
@@ -155,8 +183,15 @@ public final class SurvivalController {
     }
 
     private boolean hasReachedRecoveryTarget(CompanionEntity companion, ServerPlayerEntity owner, BlockPos target, DangerAssessment assessment) {
-        if (requestedRecoveryMode(companion).equals("regroup")) {
-            return owner.getBlockPos().isWithinDistance(companion.getBlockPos(), companion.getDesiredFollowDistance());
+        if (requestedRecoveryMode(companion).equals(RECOVERY_MODE_REGROUP)) {
+            Optional<BlockPos> followTarget = desiredFollowTarget(companion, owner);
+            if (followTarget.isPresent()) {
+                return squaredDistanceTo(companion, followTarget.get()) <= FORMATION_ARRIVAL_DISTANCE_SQ;
+            }
+            return owner.getBlockPos().isWithinDistance(
+                companion.getBlockPos(),
+                CompanionFollowOwnerGoal.effectiveFollowDistance(companion, true)
+            );
         }
         return target.isWithinDistance(companion.getBlockPos(), RECOVERY_ARRIVAL_RANGE) && !assessment.immediateThreat();
     }
@@ -168,5 +203,30 @@ public final class SurvivalController {
 
     private String requestedRecoveryMode(CompanionEntity companion) {
         return RecoveryTargeting.normalizeRequestedMode(companion.getBehaviorSettings().getRequestedRecoveryMode());
+    }
+
+    private void moveToRecoveryTarget(CompanionEntity companion, ServerPlayerEntity owner, BlockPos target, double baseSpeed) {
+        double speed = baseSpeed * CompanionFollowOwnerGoal.runtimeMovementSpeedMultiplier(companion);
+        companion.getNavigation().startMovingTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, speed);
+    }
+
+    private void moveTowardOwnerFormation(CompanionEntity companion, ServerPlayerEntity owner, double baseSpeed) {
+        Optional<BlockPos> followTarget = desiredFollowTarget(companion, owner);
+        if (followTarget.isPresent()) {
+            moveToRecoveryTarget(companion, owner, followTarget.get(), baseSpeed);
+            return;
+        }
+        companion.getNavigation().startMovingTo(
+            owner,
+            baseSpeed * CompanionFollowOwnerGoal.runtimeMovementSpeedMultiplier(companion)
+        );
+    }
+
+    private Optional<BlockPos> desiredFollowTarget(CompanionEntity companion, ServerPlayerEntity owner) {
+        return CompanionFollowOwnerGoal.resolveFollowTarget(companion, owner.getBlockPos(), owner.getHorizontalFacing(), true);
+    }
+
+    private static double squaredDistanceTo(CompanionEntity companion, BlockPos target) {
+        return companion.squaredDistanceTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D);
     }
 }

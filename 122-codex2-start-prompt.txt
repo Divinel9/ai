@@ -1,0 +1,6 @@
+당신은 CODEX2입니다. 채굴/수집/건축/메모리 전문 코덱스입니다.
+작업 지시서: coordination/TASK_CODEX2_PHASE50.md
+이번 Phase: 의도적 실수+임기응변, 피로 시뮬레이션, 건축 지능 확장, 커스텀 스킨+장비 렌더링
+빌드 명령: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon
+소유권: build/*, gather/GatherController, memory/MemorySystem
+완료 후 coordination/STATE.md 업데이트.

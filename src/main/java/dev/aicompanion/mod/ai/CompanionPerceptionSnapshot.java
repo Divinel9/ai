@@ -43,6 +43,31 @@ public record CompanionPerceptionSnapshot(
         return this.ownerDistance > 18.0D;
     }
 
+    public boolean isDangerous() {
+        return this.nearbyHostileCount > 0 || this.nearbyHazardBlocks > 2;
+    }
+
+    public boolean isCriticallyDangerous() {
+        return this.nearbyHostileCount >= 3 || (isCompanionLowHealth() && this.nearbyHostileCount > 0);
+    }
+
+    public boolean hasNearbyResources() {
+        return this.nearbyDroppedItemCount > 0 || this.nearbyCropBlocks > 0;
+    }
+
+    public boolean isStormy() {
+        return "thunder".equalsIgnoreCase(this.weather);
+    }
+
+    public int dangerLevel() {
+        int level = 0;
+        level += this.nearbyHazardBlocks;
+        if (isCompanionLowHealth()) level += 3;
+        if (isNight()) level += 1;
+        if (isStormy()) level += 1;
+        return level;
+    }
+
     public static CompanionPerceptionSnapshot empty() {
         return new CompanionPerceptionSnapshot(
             List.of(),

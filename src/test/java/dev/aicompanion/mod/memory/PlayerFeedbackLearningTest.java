@@ -51,6 +51,24 @@ final class PlayerFeedbackLearningTest {
         assertEquals(2, memorySystem.summarizeRecentDialogueFriction(4).size());
     }
 
+    @Test
+    void testFeedbackRecording() {
+        PlayerFeedbackLearning learning = new PlayerFeedbackLearning();
+        learning.recordFeedback("gather_wood", true, 10L);
+        learning.recordFeedback("gather_wood", false, 20L);
+
+        assertTrue(learning.getActionAdjustment("gather_wood") < PlayerFeedbackLearning.POSITIVE_FEEDBACK_BOOST);
+    }
+
+    @Test
+    void testActionAdjustment() {
+        PlayerFeedbackLearning learning = new PlayerFeedbackLearning();
+        learning.recordFeedback("gather_wood", true, 10L);
+        learning.recordFeedback("gather_wood", true, 20L);
+
+        assertTrue(learning.getActionAdjustment("gather_wood") > 0.0F);
+    }
+
     private DialogueIntent intent(String actionId, JsonObject params) {
         return new DialogueIntent(
             DialogueIntentType.TALK,

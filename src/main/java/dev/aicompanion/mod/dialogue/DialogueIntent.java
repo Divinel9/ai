@@ -385,4 +385,66 @@ public record DialogueIntent(
         }
         return this.plan.stream().map(DialoguePlanStep::summary).reduce((left, right) -> left + ", " + right).orElse("[]");
     }
+
+    public Optional<String> omniCategory() {
+        return this.intentFamily;
+    }
+
+    public DialogueIntent withTeachMode(boolean enabled) {
+        return new DialogueIntent(
+            this.type,
+            this.originalMessage,
+            this.directive,
+            this.talkativeness,
+            this.autonomy,
+            this.aggression,
+            this.askBeforeBuilding,
+            Optional.of(enabled),
+            this.gatherTarget,
+            this.buildTarget,
+            this.terrainTarget,
+            this.learningMode,
+            this.intentFamily,
+            this.subaction,
+            this.slots,
+            this.clarificationRequired,
+            this.unsupportedReason,
+            this.canonicalActions,
+            this.generatedReply,
+            this.confidence,
+            this.rationale,
+            this.plan,
+            this.memoryCitations,
+            this.actionClusterBindings
+        );
+    }
+
+    public DialogueIntent withSlots(JsonObject newSlots) {
+        return new DialogueIntent(
+            this.type,
+            this.originalMessage,
+            this.directive,
+            this.talkativeness,
+            this.autonomy,
+            this.aggression,
+            this.askBeforeBuilding,
+            this.teachMode,
+            this.gatherTarget,
+            this.buildTarget,
+            this.terrainTarget,
+            this.learningMode,
+            this.intentFamily,
+            this.subaction,
+            newSlots == null ? new JsonObject() : newSlots,
+            this.clarificationRequired,
+            this.unsupportedReason,
+            this.canonicalActions,
+            this.generatedReply,
+            this.confidence,
+            this.rationale,
+            this.plan,
+            this.memoryCitations,
+            this.actionClusterBindings
+        );
+    }
 }
