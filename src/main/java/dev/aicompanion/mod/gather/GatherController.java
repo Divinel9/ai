@@ -197,6 +197,7 @@ public final class GatherController {
     private String lastCrossDomainStatus = "gather:crossdomain:idle";
     private String lastAdaptationStatus = "gather:adaptation:idle";
     private long lastSpokenGatherTick = Long.MIN_VALUE;
+    private boolean gatherStartLogged;
     private final Map<String, Integer> crossSystemErrorCounts = new LinkedHashMap<>();
     private Map<String, Object> cachedResourceDashboard = Map.of();
     private final GatherLearningOrchestrator gatherLearningOrchestrator = new GatherLearningOrchestrator();
@@ -278,12 +279,18 @@ public final class GatherController {
         if (companion == null || companion.getWorld() == null) {
             return;
         }
-        AiCompanionMod.LOGGER.info("GATHER: requestedResource={}, currentTarget={}, state=directive:{},paused:{},harvestCd:{}",
-            companion.getBehaviorSettings().getRequestedResource(),
-            this.currentTarget,
-            companion.getBehaviorSettings().getCurrentDirective().name(),
-            this.gatherPaused,
-            this.harvestCooldown);
+        if (!this.gatherStartLogged
+            && companion.getBehaviorSettings().getCurrentDirective() == CompanionDirective.GATHER_RESOURCE
+            && !companion.getBehaviorSettings().getRequestedResource().isBlank()) {
+            AiCompanionMod.LOGGER.info("GATHER STARTED: resource={}, target={}",
+                companion.getBehaviorSettings().getRequestedResource(), this.currentTarget);
+            this.gatherStartLogged = true;
+        }
+        if (this.gatherStartLogged
+            && (companion.getBehaviorSettings().getCurrentDirective() != CompanionDirective.GATHER_RESOURCE
+                || companion.getBehaviorSettings().getRequestedResource().isBlank())) {
+            this.gatherStartLogged = false;
+        }
         long currentTick = Math.max(0L, companion.getWorld().getTime());
         try {
             this.gatherSubIntegrator.tick(companion, currentTick);

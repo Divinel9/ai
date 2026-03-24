@@ -400,6 +400,9 @@ public final class ActionRegistry {
     public boolean syncFromQueue(CompanionEntity companion) {
         return companion.getTaskQueue().peek()
             .flatMap(task -> Optional.ofNullable(this.actions.get(task.actionId())).map(action -> {
+                AiCompanionMod.LOGGER.info("[WIRING] syncFromQueue → actionId={}, taskId={}, params.keys={}",
+                    task.actionId(), task.id(),
+                    task.params() != null ? task.params().keySet() : "null");
                 companion.getBehaviorSettings().beginRuntimeTask(task.id(), task.actionId());
                 action.applier().apply(companion, task.params());
                 return true;
@@ -446,6 +449,11 @@ public final class ActionRegistry {
         if (companion.getOwnerPlayer() != null) {
             companion.getBehaviorSettings().setLastMovementTarget(companion.getOwnerPlayer().getBlockPos());
         }
+        AiCompanionMod.LOGGER.info("[WIRING] FOLLOW_PLAYER → directive={}, followDistance={}, direction={}, modifier={}",
+            CompanionDirective.FOLLOW_PLAYER.name(),
+            readFollowDistanceOverride(params),
+            stringParam(params, PARAM_MOVEMENT_DIRECTION),
+            stringParam(params, PARAM_MOVEMENT_MODIFIER));
     }
 
     private void applyGuardArea(CompanionEntity companion, JsonObject params) {
@@ -571,6 +579,8 @@ public final class ActionRegistry {
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.COMBAT_SUPPORT);
         // When player explicitly commands combat, set aggression to AGGRESSIVE so companion does not retreat
         companion.getBehaviorSettings().setAggression(dev.aicompanion.mod.behavior.AggressionLevel.AGGRESSIVE);
+        AiCompanionMod.LOGGER.info("[WIRING] COMBAT_SUPPORT → rawTarget={}, aggression=AGGRESSIVE",
+            stringParam(params, "entity_target", "entity_filter", "target"));
         String rawTarget = stringParam(params, "entity_target", "entity_filter", "target");
         String targetReference = stringParam(params, "target_reference");
         boolean protectPlayer = PROTECT_TARGET_PLAYER.equals(stringParam(params, "protect_target"));
@@ -623,6 +633,8 @@ public final class ActionRegistry {
             "GATHER_RESOURCE",
             stringParam(params, "resource_type", "item_target", "target")
         );
+        AiCompanionMod.LOGGER.info("[WIRING] GATHER_RESOURCE → requestedTarget={}, amount={}",
+            requestedTarget, intParam(params, "item_count"));
         String originalMessage = stringParam(params, "original_message", "utterance_context");
         int requestedAmount = intParam(params, "item_count");
         String digTask = inferDigTaskFromGatherTarget(requestedTarget);
@@ -990,6 +1002,8 @@ public final class ActionRegistry {
         resetRequests(companion.getBehaviorSettings());
         companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.BUILD_STRUCTURE);
         companion.getBehaviorSettings().setRequestedBuild(stringParam(params, "structure_type", "target"));
+        AiCompanionMod.LOGGER.info("[WIRING] BUILD_STRUCTURE → requestedBuild={}",
+            stringParam(params, "structure_type", "target"));
     }
 
     private void applyDig(CompanionEntity companion, JsonObject params) {

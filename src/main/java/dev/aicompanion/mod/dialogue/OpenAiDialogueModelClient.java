@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
 public final class OpenAiDialogueModelClient implements DialogueModelClient {
     private static final Gson GSON = new Gson();
     private static final String DEFAULT_BASE_URL = "https://api.openai.com/v1";
-    private static final String DEFAULT_MODEL = "gpt-4o-mini";
+    private static final String DEFAULT_MODEL = "gpt-4.1-nano";
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
     private static final String RESPONSE_SCHEMA_NAME = "companion_dialogue_intent";
     private static final Pattern SQUARE_AREA_PATTERN = Pattern.compile("(\\d{1,2})\\s*[xX×]\\s*(\\d{1,2})");
@@ -150,13 +150,12 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
 
         String emotionState = context.emotionState() == null ? "calm" : context.emotionState().name().toLowerCase(Locale.ROOT);
 
-        // Cache disabled to prevent stale/polluted entries from wrong model/URL
-        // Optional<DialogueIntent> cached = responseCache.get(context.message(), emotionState);
-        // if (cached.isPresent()) {
-        //     AiCompanionMod.LOGGER.info("LLM cache hit for player={}", context.player().getName().getString());
-        //     diagnostics.recordInterpreterUsed("openai-cache");
-        //     return Optional.of(new CachedPreparedRequest(cached.get()));
-        // }
+        Optional<DialogueIntent> cached = responseCache.get(context.message(), emotionState);
+        if (cached.isPresent()) {
+            AiCompanionMod.LOGGER.info("LLM cache hit for player={}", context.player().getName().getString());
+            diagnostics.recordInterpreterUsed("openai-cache");
+            return Optional.of(new CachedPreparedRequest(cached.get()));
+        }
 
         AiCompanionMod.LOGGER.info("LLM config debug: baseUrl={}, apiKeySource={}, model={}", config.baseUrl(), config.apiKeySource(), config.model());
         String baseUrl = config.baseUrl().orElse(DEFAULT_BASE_URL);
@@ -165,15 +164,22 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
 
         String requestUrl = baseUrl + "/chat/completions";
         AiCompanionMod.LOGGER.info("LLM prepare: url={}, model={}, source={}", requestUrl, model, config.apiKeySource());
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest legacyRequest = HttpRequest.newBuilder()
             .uri(URI.create(requestUrl))
             .timeout(REQUEST_TIMEOUT)
             .header("Authorization", "Bearer " + apiKey)
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(buildLegacyRequestBody(context, config)))
             .build();
+        HttpRequest streamingRequest = HttpRequest.newBuilder()
+            .uri(URI.create(requestUrl))
+            .timeout(REQUEST_TIMEOUT)
+            .header("Authorization", "Bearer " + apiKey)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(buildStreamingLegacyRequestBody(context, config)))
+            .build();
         return Optional.of(new PreparedRequest(
-            request, request, request,
+            legacyRequest, legacyRequest, streamingRequest,
             context.message(),
             context.player().getName().getString(),
             config.apiKeySource(),
@@ -192,27 +198,64 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         PreparedRequest prepared = (PreparedRequest) raw;
         LlmRuntimeDiagnostics diagnostics = LlmRuntimeDiagnostics.INSTANCE;
         diagnostics.recordRequestStarted();
-        AiCompanionMod.LOGGER.info("LLM request URL: {}", prepared.legacyRequest().uri());
-        AiCompanionMod.LOGGER.info("LLM request started (non-streaming): player={}, source={}", prepared.playerName(), prepared.apiKeySource());
+        AiCompanionMod.LOGGER.info("LLM request URL: {}", prepared.streamingRequest().uri());
+        AiCompanionMod.LOGGER.info("LLM request started (streaming): player={}, source={}", prepared.playerName(), prepared.apiKeySource());
 
-        return this.httpClient.sendAsync(prepared.legacyRequest(), HttpResponse.BodyHandlers.ofString())
+        // Primary path: streaming for fast first-token
+        return this.httpClient.sendAsync(prepared.streamingRequest(), HttpResponse.BodyHandlers.ofInputStream())
             .thenApplyAsync(response -> {
-                diagnostics.recordResponseReceived();
-                String rawBody = response.body();
-                AiCompanionMod.LOGGER.info("LLM response received: status={}, player={}, bodyLength={}, body={}",
-                    response.statusCode(), prepared.playerName(), rawBody.length(),
-                    rawBody.length() > 500 ? rawBody.substring(0, 500) + "..." : rawBody);
                 if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                    AiCompanionMod.LOGGER.warn("LLM request failed: status={}, body={}", response.statusCode(), rawBody);
+                    AiCompanionMod.LOGGER.warn("LLM streaming request failed: status={}, falling back to non-streaming", response.statusCode());
                     return Optional.<DialogueIntent>empty();
                 }
-                Optional<DialogueIntent> result = handleResponse(prepared, response, diagnostics);
-                result.ifPresent(intent -> {
-                    // Cache disabled to prevent stale entries
-                    // responseCache.put(prepared.originalMessage(), prepared.emotionState(), intent);
-                    diagnostics.recordInterpreterUsed("openai");
+                AtomicReference<String> earlySpeech = new AtomicReference<>("");
+                Optional<String> streamedContent = SseStreamParser.parseOpenAiStream(
+                    response.body(),
+                    speech -> {
+                        earlySpeech.set(speech);
+                        AiCompanionMod.LOGGER.debug("LLM early speech extracted: {}",
+                            speech.length() > 40 ? speech.substring(0, 40) + "..." : speech);
+                    }
+                );
+                diagnostics.recordResponseReceived();
+                if (streamedContent.isEmpty()) {
+                    AiCompanionMod.LOGGER.warn("LLM streaming produced no content, falling back");
+                    return Optional.<DialogueIntent>empty();
+                }
+                String wrapped = wrapContentAsLegacyResponse(streamedContent.get());
+                AiCompanionMod.LOGGER.info("LLM streaming response complete: player={}, contentLength={}", prepared.playerName(), streamedContent.get().length());
+                Optional<DialogueIntent> parsed = parseIntentFromResponseBody(prepared.originalMessage(), wrapped);
+                parsed.ifPresent(intent -> {
+                    responseCache.put(prepared.originalMessage(), prepared.emotionState(), intent);
+                    diagnostics.recordParsedIntent(intent);
+                    diagnostics.recordInterpreterUsed("openai-streaming");
                 });
-                return result;
+                return parsed;
+            }, executor)
+            .thenComposeAsync(streamResult -> {
+                if (streamResult.isPresent()) {
+                    return CompletableFuture.completedFuture(streamResult);
+                }
+                // Fallback: non-streaming
+                AiCompanionMod.LOGGER.info("Falling back to non-streaming LLM request: player={}", prepared.playerName());
+                diagnostics.recordRequestStarted();
+                return this.httpClient.sendAsync(prepared.legacyRequest(), HttpResponse.BodyHandlers.ofString())
+                    .thenApplyAsync(response -> {
+                        diagnostics.recordResponseReceived();
+                        String rawBody = response.body();
+                        AiCompanionMod.LOGGER.info("LLM non-streaming response received: status={}, player={}, bodyLength={}",
+                            response.statusCode(), prepared.playerName(), rawBody.length());
+                        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                            AiCompanionMod.LOGGER.warn("LLM non-streaming request failed: status={}, body={}", response.statusCode(), rawBody);
+                            return Optional.<DialogueIntent>empty();
+                        }
+                        Optional<DialogueIntent> result = handleResponse(prepared, response, diagnostics);
+                        result.ifPresent(intent -> {
+                            responseCache.put(prepared.originalMessage(), prepared.emotionState(), intent);
+                            diagnostics.recordInterpreterUsed("openai");
+                        });
+                        return result;
+                    }, executor);
             }, executor)
             .exceptionally(exception -> {
                 diagnostics.recordFallback("openai-request-failed");
@@ -295,7 +338,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         List<String> teachings = buildTeachingContext(context.companion());
         payload.addProperty("model", config.model().orElse(DEFAULT_MODEL));
         payload.addProperty("temperature", 0.2D);
-        payload.addProperty("max_completion_tokens", 200);
+        payload.addProperty("max_completion_tokens", 48);
 
         JsonObject responseFormat = new JsonObject();
         responseFormat.addProperty("type", "json_object");
@@ -315,7 +358,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         List<String> teachings = buildTeachingContext(context.companion());
         payload.addProperty("model", config.model().orElse(DEFAULT_MODEL));
         payload.addProperty("temperature", 0.2D);
-        payload.addProperty("max_completion_tokens", 200);
+        payload.addProperty("max_completion_tokens", 48);
         payload.addProperty("stream", true);
 
         JsonObject responseFormat = new JsonObject();
@@ -565,8 +608,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         diagnostics.recordResponseReceived();
         AiCompanionMod.LOGGER.info("LLM response received: status={}, player={}", response.statusCode(), prepared.playerName());
         Optional<DialogueIntent> result = handleResponse(prepared, response, diagnostics);
-        // Cache disabled to prevent stale entries
-        // result.ifPresent(intent -> responseCache.put(prepared.originalMessage(), prepared.emotionState(), intent));
+        result.ifPresent(intent -> responseCache.put(prepared.originalMessage(), prepared.emotionState(), intent));
         return result;
     }
 

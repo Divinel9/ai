@@ -832,6 +832,10 @@ public final class CombatController {
             this.lastObservedTargetHealth = target.getHealth();
             this.unreachableTicks = 0;
             clearLostTargetSearch();
+            AiCompanionMod.LOGGER.info("COMBAT STARTED: target={}, aggression={}, requestedTarget={}",
+                hostileTypeKey(target),
+                companion.getBehaviorSettings().getAggression().name(),
+                companion.getBehaviorSettings().getRequestedCombatTarget());
             // Record combat session start for fatigue and summary tracking
             try {
                 this.combatFatigueTracker.recordCombat(companion.getWorld().getTime());
