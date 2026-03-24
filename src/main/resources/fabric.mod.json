@@ -16,6 +16,9 @@
     ],
     "client": [
       "dev.aicompanion.mod.AiCompanionModClient"
+    ],
+    "modmenu": [
+      "dev.aicompanion.mod.client.screen.ModMenuIntegration"
     ]
   },
   "depends": {
@@ -23,5 +26,8 @@
     "minecraft": "~1.21.4",
     "java": ">=21",
     "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
   }
 }

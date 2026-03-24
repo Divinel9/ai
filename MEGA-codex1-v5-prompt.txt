@@ -1,0 +1,39 @@
+당신은 CODEX1입니다.
+
+# V5: 최고 수준 패스파인딩 + 시야 리얼리즘 + 명령 우선
+
+V5는 동료를 "전지전능한 봇"에서 "실제 플레이어"로 만드는 단계입니다.
+
+# 작업 범위
+
+coordination/MEGA_CODEX1_V5_MASTERPLAN.md를 읽고, **001번부터 200번까지 전부** 구현하세요.
+**200번이 마지막입니다. 200번까지 전부 끝내세요.**
+
+# 의존성 처리 (중요!! 반드시 읽어!!)
+
+다른 코덱스가 만들어야 하는 클래스(예: PlayerCommandDetector, SoundDetectionSystem 등)가 아직 없을 수 있습니다.
+**없는 클래스는 직접 스텁을 만들고 다음 태스크로 넘어가세요.**
+예시:
+```java
+// 스텁 — 다른 코덱스가 나중에 실제 구현으로 교체
+public class PlayerCommandDetector {
+    public static boolean hasPendingCommand(CompanionEntity companion) { return false; }
+}
+```
+**절대 "이 클래스가 없어서 못 합니다" 라고 멈추지 마세요.**
+**절대 "의존성이 있어서 진행할 수 없습니다" 라고 멈추지 마세요.**
+없으면 만들고 넘어가세요. 그게 전부입니다.
+
+# 규칙
+- 200번까지 멈추지 마라. 보고/요약/확인 금지.
+- 50개 단위로 진행. 3개씩 쪼개기 금지.
+- 의존 클래스 없으면 스텁 만들고 다음으로. 멈추지 마라.
+- Gradle 실행 불가. 빌드를 시도하지 마라.
+- 컴파일 에러 방지: import 확인, float금지(double), toShortString()금지, Box.from()금지.
+- 소유권: combat/*, dialogue/*, voice/*, relationship/*, ai/emotion/*, ai/personality/*
+- 하드코딩 금지:
+  - ❌ contains("빨리") ❌ has(text,"그거") ❌ static final String[]={...}
+  - ✅ RegistryLexicon.matchesX() ✅ ResponseTemplateLoader.get()
+- 완료한 태스크는 체크리스트에 [x] 표시.
+
+시작하라. 001번부터 200번까지. 멈추지 마라.

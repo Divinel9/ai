@@ -11,4 +11,13 @@ public final class CompanionLocator {
     public static CompanionEntity findOwnedCompanion(ServerPlayerEntity player) {
         return OwnershipService.INSTANCE.findCompanionFor(player);
     }
+
+    public static String locateStatus(ServerPlayerEntity player) {
+        CompanionEntity companion = findOwnedCompanion(player);
+        if (companion == null) {
+            return "dialogue:locator:none";
+        }
+        double distance = player == null ? 0.0D : companion.squaredDistanceTo(player);
+        return distance <= 64.0D ? "dialogue:locator:near" : "dialogue:locator:far";
+    }
 }

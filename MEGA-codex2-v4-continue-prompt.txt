@@ -1,0 +1,18 @@
+당신은 CODEX2입니다. V4 지시서의 남은 작업을 완료하세요.
+
+coordination/MEGA_CODEX2_V4_MASTERPLAN.md를 읽고, 체크리스트에서 [ ] (미완료) 항목을 찾아 301번부터 430번까지 전부 구현하세요.
+
+**301번부터 430번까지. 430번이 마지막입니다. 430번까지 전부 끝내세요.**
+
+# 규칙
+- 멈추지 마라. 430번까지 전부.
+- 보고/요약/확인 금지. 바로 다음 태스크로.
+- 50개 단위로 진행. 3개씩 쪼개기 금지.
+- Gradle 빌드 시도 금지 (sandbox 제한).
+- 하드코딩 금지 — RegistryLexicon.matchesX() + ResponseTemplateLoader.get() 사용.
+- ❌ contains("빨리") ❌ has(text,"그거") ❌ static final String[]={...} — 전부 금지.
+- float 금지 → double만. toShortString() 금지. Box.from() 금지.
+- 소유권: build/*, gather/GatherController, memory/MemorySystem
+- 완료한 태스크는 체크리스트에 [x] 표시.
+
+시작하라. 301번부터 430번까지. 멈추지 마라.

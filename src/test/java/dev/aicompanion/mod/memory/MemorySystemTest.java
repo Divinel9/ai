@@ -3,9 +3,12 @@ package dev.aicompanion.mod.memory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.aicompanion.mod.behavior.CompanionBehaviorSettings;
+import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 final class MemorySystemTest {
     @Test
@@ -205,5 +208,163 @@ final class MemorySystemTest {
         assertTrue(memorySystem.getActionOutcome("inventory_store_owner").successRate() > 0.5D);
         assertTrue(memorySystem.getActionOutcome("inventory_store_container").successRate() < 0.5D);
         assertTrue(memorySystem.getAverageSuccessRate("inventory_store_") > 0.0D);
+    }
+
+    @Test
+    void blacklistsRepeatedGatherFailuresByPosition() {
+        MemorySystem memorySystem = new MemorySystem();
+        BlockPos pos = new BlockPos(4, 64, 4);
+
+        memorySystem.recordGatherFailure(pos, 10L);
+        memorySystem.recordGatherFailure(pos, 20L);
+        memorySystem.recordGatherFailure(pos, 30L);
+
+        assertTrue(memorySystem.isBlacklisted(pos, 31L));
+        assertTrue(memorySystem.findRecentEvents("observation", 1).isEmpty());
+    }
+
+    @Test
+    void remembersVisitedChunksByPosition() {
+        MemorySystem memorySystem = new MemorySystem();
+        BlockPos pos = new BlockPos(17, 64, 17);
+
+        memorySystem.recordVisitedPosition(pos);
+
+        assertTrue(memorySystem.hasVisited(new BlockPos(31, 70, 31)));
+    }
+
+    @Test
+    void keepsTimelineInReverseChronologicalOrder() {
+        MemorySystem memorySystem = new MemorySystem();
+        memorySystem.recordTimedEvent("gather", "pickup:coal", 10L);
+        memorySystem.recordTimedEvent("gather", "pickup:iron_ingot", 30L);
+
+        assertEquals("gather@30:pickup:iron_ingot", memorySystem.getTimeline(1).getFirst());
+    }
+
+    @Test
+    void tracksAssociationsSymmetrically() {
+        MemorySystem memorySystem = new MemorySystem();
+        BlockPos pos = new BlockPos(8, 64, 8);
+        memorySystem.recordAssociation("iron_ingot", "coal", pos);
+        memorySystem.recordAssociation("iron_ingot", "coal", pos);
+
+        assertEquals(2, memorySystem.getAssociations("iron_ingot").get("coal"));
+        assertEquals(2, memorySystem.getAssociations("coal").get("iron_ingot"));
+    }
+
+    @Test
+    void decaysImportanceForOldUnpinnedMemories() {
+        MemorySystem memorySystem = new MemorySystem();
+        BlockPos pos = BlockPos.ORIGIN;
+        memorySystem.record(MemoryEventType.OBSERVATION, "old-memory", 10, 0L, pos);
+
+        memorySystem.decayImportance(MemorySystem.CONFIDENCE_DECAY_INTERVAL_TICKS * 10L);
+
+        assertTrue(memorySystem.buildMemoryContext(1).containsValue("old-memory"));
+    }
+
+    @Test
+    void compressionReplacesManyObservationsWithSummary() {
+        MemorySystem memorySystem = new MemorySystem();
+        BlockPos pos = BlockPos.ORIGIN;
+        for (int i = 0; i < 21; i++) {
+            memorySystem.record(MemoryEventType.OBSERVATION, "obs-" + i, 1, i, pos);
+        }
+
+        String summary = memorySystem.compressMemories("observation", 20);
+
+        assertEquals("memory:compressed:type=observation:count=21", summary);
+        assertEquals(1, memorySystem.findByType("observation", 10).size());
+    }
+
+    @Test
+    void pinnedMemoriesSurviveDecayCycle() {
+        MemorySystem memorySystem = new MemorySystem();
+        BlockPos pos = BlockPos.ORIGIN;
+        memorySystem.record(MemoryEventType.OBSERVATION, "pinned-memory", 10, 0L, pos);
+        memorySystem.pinMemory("OBSERVATION:0:pinned-memory");
+
+        memorySystem.decayImportance(MemorySystem.CONFIDENCE_DECAY_INTERVAL_TICKS * 10L);
+
+        assertTrue(memorySystem.buildMemoryContext(1).containsValue("pinned-memory"));
+    }
+
+    @Test
+    void predictsNearbyResourceFromGatherHistory() {
+        MemorySystem memorySystem = new MemorySystem();
+        BlockPos area = new BlockPos(0, 64, 0);
+        memorySystem.record(MemoryEventType.OBSERVATION, "gather:pickup:item=iron_ingot:count=1", 2, 10L, area);
+        memorySystem.record(MemoryEventType.OBSERVATION, "gather:pickup:item=iron_ingot:count=1", 2, 20L, area);
+        memorySystem.record(MemoryEventType.OBSERVATION, "gather:pickup:item=iron_ingot:count=1", 2, 30L, area);
+
+        assertEquals("memory:predict:iron_ingot:high", memorySystem.predictResource(area));
+    }
+
+    @Test
+    void buildsBoundedMemoryContext() {
+        MemorySystem memorySystem = new MemorySystem();
+        BlockPos pos = BlockPos.ORIGIN;
+        memorySystem.record(MemoryEventType.OBSERVATION, "a", 1, 10L, pos);
+        memorySystem.record(MemoryEventType.OBSERVATION, "b", 1, 20L, pos);
+
+        assertEquals(1, memorySystem.buildMemoryContext(1).size());
+    }
+
+    @Test
+    void testFullNbtSerialization() {
+        MemorySystem system = new MemorySystem();
+        system.record(MemoryEventType.OBSERVATION, "mine ore", 3, 20L, BlockPos.ORIGIN);
+        system.recordPlayerFeedback("gather", true, 40L);
+
+        NbtCompound nbt = new NbtCompound();
+        system.writeFullMemoryNbt(nbt);
+
+        MemorySystem restored = new MemorySystem();
+        restored.readFullMemoryNbt(nbt);
+
+        assertEquals(MemorySystem.MEMORY_NBT_VERSION, nbt.getInt("MemoryNbtVersion"));
+        assertEquals(system.snapshot().size(), restored.snapshot().size());
+        assertTrue(restored.getPlayerFeedbackAdjustment("gather") > 0.0F);
+    }
+
+    @Test
+    void testMemoryIntelligenceTick() {
+        MemorySystem system = new MemorySystem();
+        system.record(MemoryEventType.OBSERVATION, "mine ore vein", 2, 10L, BlockPos.ORIGIN);
+        system.record(MemoryEventType.OBSERVATION, "mine diamond ore", 3, 20L, BlockPos.ORIGIN);
+
+        CompanionBehaviorSettings settings = new CompanionBehaviorSettings();
+        settings.setLastInventorySummary("12xcoal");
+
+        PlayerPreferenceModel preferenceModel = new PlayerPreferenceModel();
+        preferenceModel.updatePreference("activity", "gather", 1.0F);
+        LearningEpisodeTracker tracker = new LearningEpisodeTracker();
+        for (int i = 0; i < 5; i++) {
+            tracker.recordEpisodeResult("gather", true, 1.0F);
+        }
+
+        CompanionEntity companion = Mockito.mock(CompanionEntity.class);
+        Mockito.when(companion.getBehaviorSettings()).thenReturn(settings);
+        Mockito.when(companion.getPlayerPreferenceModel()).thenReturn(preferenceModel);
+        Mockito.when(companion.getLearningEpisodeTracker()).thenReturn(tracker);
+
+        system.tickMemoryIntelligence(companion, 40L);
+
+        assertTrue(system.findRecentEvents(MemoryEventType.EVALUATION, 5).stream()
+            .anyMatch(event -> event.summary().startsWith("memory:intelligence:")));
+        assertTrue(system.findRecentEvents(MemoryEventType.OBSERVATION, 5).stream()
+            .anyMatch(event -> event.summary().startsWith("inventory:delta.gained:coal")));
+    }
+
+    @Test
+    void remembersChestCategories() {
+        MemorySystem system = new MemorySystem();
+        BlockPos chest = new BlockPos(8, 64, 8);
+
+        system.rememberChestCategory(chest, "chest.blocks", 60L);
+
+        assertEquals("chest.blocks", system.findChestCategory(chest).orElseThrow());
+        assertEquals(chest, system.findKnownChestsByCategory("chest.blocks", BlockPos.ORIGIN, 32.0D).getFirst());
     }
 }

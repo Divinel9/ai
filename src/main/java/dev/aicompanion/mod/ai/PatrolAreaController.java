@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.behavior.CompanionDirective;
+import dev.aicompanion.mod.entity.CompanionFollowOwnerGoal;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
@@ -24,7 +25,12 @@ public final class PatrolAreaController {
 
         double radius = Math.max(4.0D, companion.getBehaviorSettings().getRequestedGuardRadius());
         if (!companion.getBlockPos().isWithinDistance(anchor, radius * 1.35D)) {
-            companion.getNavigation().startMovingTo(anchor.getX() + 0.5D, anchor.getY(), anchor.getZ() + 0.5D, 1.0D);
+            companion.getNavigation().startMovingTo(
+                anchor.getX() + 0.5D,
+                anchor.getY(),
+                anchor.getZ() + 0.5D,
+                CompanionFollowOwnerGoal.runtimeMovementSpeedMultiplier(companion)
+            );
             companion.getBehaviorSettings().setLastWorkCycleSummary("patrol:returning");
             return;
         }
@@ -37,7 +43,12 @@ public final class PatrolAreaController {
             return;
         }
 
-        companion.getNavigation().startMovingTo(waypoint.getX() + 0.5D, waypoint.getY(), waypoint.getZ() + 0.5D, 1.0D);
+        companion.getNavigation().startMovingTo(
+            waypoint.getX() + 0.5D,
+            waypoint.getY(),
+            waypoint.getZ() + 0.5D,
+            CompanionFollowOwnerGoal.runtimeMovementSpeedMultiplier(companion)
+        );
         companion.getBehaviorSettings().setLastWorkCycleSummary("patrol:moving");
     }
 

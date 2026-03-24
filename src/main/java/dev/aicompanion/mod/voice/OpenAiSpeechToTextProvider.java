@@ -40,32 +40,41 @@ public final class OpenAiSpeechToTextProvider implements SpeechToTextProvider {
             .POST(HttpRequest.BodyPublishers.ofByteArray(buildMultipartBody(boundary, config, audioBytes)))
             .build();
 
-        try {
-            HttpResponse<String> response = this.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                AiCompanionMod.LOGGER.warn("STT request failed: status={}", response.statusCode());
-                return Optional.empty();
-            }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                HttpResponse<String> response = this.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    AiCompanionMod.LOGGER.warn("STT request failed: status={}, attempt={}", response.statusCode(), attempt + 1);
+                    if (attempt == 0) {
+                        continue;
+                    }
+                    return Optional.empty();
+                }
 
-            JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
-            String text = json.has("text") && !json.get("text").isJsonNull()
-                ? json.get("text").getAsString().trim()
-                : "";
-            if (text.isBlank()) {
-                return Optional.empty();
-            }
+                JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+                String text = json.has("text") && !json.get("text").isJsonNull()
+                    ? json.get("text").getAsString().trim()
+                    : "";
+                if (text.isBlank()) {
+                    return Optional.empty();
+                }
 
-            String language = json.has("language") && !json.get("language").isJsonNull()
-                ? json.get("language").getAsString()
-                : config.sttLanguage();
-            return Optional.of(new SpeechInput(text, normalizeLocale(language), 0.85D));
-        } catch (IOException | InterruptedException | RuntimeException exception) {
-            if (exception instanceof InterruptedException) {
+                String language = json.has("language") && !json.get("language").isJsonNull()
+                    ? json.get("language").getAsString()
+                    : config.sttLanguage();
+                return Optional.of(new SpeechInput(text, normalizeLocale(language), 0.85D));
+            } catch (IOException | RuntimeException exception) {
+                AiCompanionMod.LOGGER.warn("STT request failed (network), attempt={}.", attempt + 1, exception);
+                if (attempt == 0) {
+                    continue;
+                }
+                return Optional.empty();
+            } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
+                return Optional.empty();
             }
-            AiCompanionMod.LOGGER.warn("STT request failed.", exception);
-            return Optional.empty();
         }
+        return Optional.empty();
     }
 
     private byte[] buildMultipartBody(String boundary, VoiceRuntimeConfig config, byte[] audioBytes) {

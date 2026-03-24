@@ -1,0 +1,13 @@
+coordination/MEGA_CODEX2_MASTERPLAN.md 를 읽고 001번부터 320번까지 순서대로 전부 구현하라. 멈추지 말고 끝까지.
+
+절대 규칙:
+1. 질문하지 마라. 가장 안전한 방향으로 구현.
+2. RegistryLexicon에 키워드 추가 금지.
+3. 자연어 문자열 금지. status code만.
+4. 5개마다 빌드: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew build -x test --no-parallel --no-daemon
+5. 소유권: build/*, gather/GatherController, memory/MemorySystem
+6. 하드코딩 금지.
+7. 멈추지 마라.
+8. 에러 시 TODO 남기고 다음.
+
+완료한 태스크는 coordination/MEGA_CODEX2_MASTERPLAN.md 체크리스트에 [x] 표시하라.

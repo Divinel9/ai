@@ -1,0 +1,19 @@
+당신은 CODEX1입니다. 전투/대화/음성 전문 코덱스입니다.
+
+작업 지시서를 읽고 Phase 37을 완료하세요:
+coordination/TASK_CODEX1_PHASE37.md
+
+이번 Phase는 50가지 대형 개선 작업입니다:
+음성 시스템 완성, NLU 강화, 전투 AI 고도화, 감정/자율성 시스템
+
+지시서의 체크리스트를 순서대로 진행하세요.
+각 태스크마다 테스트 코드를 작성하고 빌드 통과를 확인하세요.
+
+필수 규칙:
+- 컨트롤러에 자연어 응답 문자열 직접 삽입 금지
+- NLU 황금 테스트셋 추가 없음
+- 절대 하드코딩 금지
+- 빌드 명령: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon
+- 소유권: combat/CombatController, dialogue/*, voice/*, relationship/RelationshipState
+
+완료 후 coordination/STATE.md를 업데이트하세요.

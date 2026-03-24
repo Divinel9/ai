@@ -11,7 +11,7 @@ public final class ProfileScreenKeybinds {
     private static final KeyBinding OPEN_PROFILE = KeyBindingHelper.registerKeyBinding(new KeyBinding(
         "key.ai-companion.profile",
         InputUtil.Type.KEYSYM,
-        GLFW.GLFW_KEY_O,
+        GLFW.GLFW_KEY_HOME,
         "category.ai-companion"
     ));
 

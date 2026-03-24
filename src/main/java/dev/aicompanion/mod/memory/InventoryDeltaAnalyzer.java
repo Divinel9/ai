@@ -9,6 +9,11 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 
 public final class InventoryDeltaAnalyzer {
+    public static final String DELTA_GAINED = "delta.gained";
+    public static final String DELTA_LOST = "delta.lost";
+    public static final int SIGNIFICANT_DELTA_THRESHOLD = 10;
+    private static final java.util.Set<String> IMPORTANT_ITEMS = java.util.Set.of("diamond", "netherite_ingot", "elytra");
+
     private InventoryDeltaAnalyzer() {}
 
     public static String summarizeInventory(Inventory inventory) {
@@ -77,6 +82,62 @@ public final class InventoryDeltaAnalyzer {
             largestLossItem,
             largestLoss
         );
+    }
+
+    public static String detectItemLoss(Map<String, Integer> before, Map<String, Integer> after) {
+        if (before == null || before.isEmpty()) {
+            return "";
+        }
+        Map<String, Integer> safeAfter = after == null ? Map.of() : after;
+        for (String itemId : IMPORTANT_ITEMS) {
+            int beforeCount = Math.max(0, before.getOrDefault(itemId, 0));
+            int afterCount = Math.max(0, safeAfter.getOrDefault(itemId, 0));
+            if (beforeCount > afterCount) {
+                return "inventory:lost:" + itemId + ":" + (beforeCount - afterCount);
+            }
+        }
+        return "";
+    }
+
+    public static String detectItemLoss(String beforeSummary, String afterSummary) {
+        return detectItemLoss(parseSummary(beforeSummary), parseSummary(afterSummary));
+    }
+
+    public static Map<String, Integer> analyzeDelta(Map<String, Integer> before, Map<String, Integer> after) {
+        Map<String, Integer> safeBefore = before == null ? Map.of() : before;
+        Map<String, Integer> safeAfter = after == null ? Map.of() : after;
+        Map<String, Integer> normalized = new HashMap<>();
+        safeBefore.forEach((item, count) -> normalized.put(normalize(item), -Math.max(0, count)));
+        safeAfter.forEach((item, count) -> normalized.merge(normalize(item), Math.max(0, count), Integer::sum));
+
+        Map<String, Integer> analyzed = new java.util.LinkedHashMap<>();
+        normalized.entrySet().stream()
+            .sorted(Map.Entry.comparingByKey())
+            .forEach(entry -> {
+                if (entry.getValue() > 0) {
+                    analyzed.put(DELTA_GAINED + ":" + entry.getKey(), entry.getValue());
+                } else if (entry.getValue() < 0) {
+                    analyzed.put(DELTA_LOST + ":" + entry.getKey(), -entry.getValue());
+                }
+            });
+        return Map.copyOf(analyzed);
+    }
+
+    public static void recordSignificantDelta(Map<String, Integer> delta, MemorySystem memory) {
+        if (delta == null || delta.isEmpty() || memory == null) {
+            return;
+        }
+        long gameTime = memory.snapshot().stream().mapToLong(MemoryEvent::gameTime).max().orElse(0L);
+        delta.entrySet().stream()
+            .filter(entry -> entry.getValue() >= SIGNIFICANT_DELTA_THRESHOLD)
+            .sorted(Map.Entry.comparingByKey())
+            .forEach(entry -> memory.record(
+                MemoryEventType.OBSERVATION,
+                "inventory:" + entry.getKey() + ":" + entry.getValue(),
+                2,
+                gameTime,
+                null
+            ));
     }
 
     static Map<String, Integer> parseSummary(String summary) {

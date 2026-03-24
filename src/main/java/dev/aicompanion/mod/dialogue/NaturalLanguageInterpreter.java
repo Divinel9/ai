@@ -19,6 +19,18 @@ public final class NaturalLanguageInterpreter implements DialogueInterpreter {
     public DialogueIntent interpret(DialogueContext context) {
         LlmRuntimeDiagnostics diagnostics = LlmRuntimeDiagnostics.INSTANCE;
 
+        // Step 1: Try heuristics first (instant) to avoid LLM latency for simple commands
+        String normalized = this.normalizer.normalize(context.message());
+        var heuristicIntent = this.heuristics.infer(normalized, context.message());
+        if (heuristicIntent.isPresent() && isHighConfidenceHeuristic(heuristicIntent.get())) {
+            diagnostics.recordInterpreterUsed("heuristic");
+            diagnostics.recordParsedIntent(heuristicIntent.get());
+            diagnostics.recordFallback("none");
+            AiCompanionMod.LOGGER.info("Dialogue path=heuristic intent={} plan={}", heuristicIntent.get().type(), heuristicIntent.get().planSummary());
+            return heuristicIntent.get();
+        }
+
+        // Step 2: Heuristic not confident enough — fall back to LLM
         var modelIntent = this.modelClient.interpret(context);
         if (modelIntent.isPresent()) {
             diagnostics.recordInterpreterUsed("openai");
@@ -28,8 +40,7 @@ public final class NaturalLanguageInterpreter implements DialogueInterpreter {
             return modelIntent.get();
         }
 
-        String normalized = this.normalizer.normalize(context.message());
-        var heuristicIntent = this.heuristics.infer(normalized, context.message());
+        // Step 3: LLM also failed — use heuristic result if available (relaxed check)
         if (heuristicIntent.isPresent() && shouldUseHeuristicFallback(normalized, heuristicIntent.get())) {
             diagnostics.recordInterpreterUsed("heuristic");
             diagnostics.recordParsedIntent(heuristicIntent.get());
@@ -38,12 +49,23 @@ public final class NaturalLanguageInterpreter implements DialogueInterpreter {
             return heuristicIntent.get();
         }
 
+        // Step 4: Everything failed — rule-based fallback
         diagnostics.recordFallback("heuristic-miss");
         DialogueIntent fallbackIntent = this.fallbackInterpreter.interpret(context);
         diagnostics.recordInterpreterUsed("rule-based");
         diagnostics.recordParsedIntent(fallbackIntent);
         AiCompanionMod.LOGGER.info("Dialogue path=rule-based intent={} plan={}", fallbackIntent.type(), fallbackIntent.planSummary());
         return fallbackIntent;
+    }
+
+    /**
+     * High-confidence heuristic check: skip LLM entirely when the heuristic
+     * produced a clear, unambiguous result.
+     */
+    private boolean isHighConfidenceHeuristic(DialogueIntent intent) {
+        return !intent.clarificationRequired()
+            && intent.unsupportedReason().isEmpty()
+            && intent.confidence() >= 0.7D;
     }
 
     private boolean shouldUseHeuristicFallback(String normalized, DialogueIntent intent) {

@@ -12,6 +12,7 @@ public final class CompanionBehaviorSettings {
     private Talkativeness talkativeness = Talkativeness.MEDIUM;
     private AggressionLevel aggression = AggressionLevel.DEFENSIVE;
     private AutonomyLevel autonomy = AutonomyLevel.INDEPENDENT;
+    private dev.aicompanion.mod.ai.personality.SocialStyle socialStyle = dev.aicompanion.mod.ai.personality.SocialStyle.ADAPTIVE;
     private boolean askBeforeBuilding = true;
     private boolean learningMode;
     private boolean teachMode;
@@ -19,6 +20,8 @@ public final class CompanionBehaviorSettings {
     private boolean voiceRepliesEnabled = true;
     private boolean subtitleRepliesEnabled = true;
     private double requestedFollowDistanceOverride = -1.0D;
+    private String requestedMovementDirection = "";
+    private String requestedMovementModifier = "";
     private BlockPos requestedGuardAnchor;
     private double requestedGuardRadius = 6.0D;
     private String requestedGuardLocation = "";
@@ -31,6 +34,9 @@ public final class CompanionBehaviorSettings {
     private String requestedInventoryTarget = "";
     private int requestedInventoryAmount;
     private String requestedInventoryContainerType = "";
+    private String requestedInventoryStorageCategory = "";
+    private String requestedInventoryStorageReason = "";
+    private String requestedInventoryStorageTarget = "";
     private String requestedCraftAction = "";
     private String requestedCraftTarget = "";
     private String requestedFarmingAction = "";
@@ -39,6 +45,8 @@ public final class CompanionBehaviorSettings {
     private String requestedRecoveryMode = "";
     private String requestedCombatTarget = "";
     private boolean requestedCombatNearbyOnly;
+    private String requestedCombatItem = "";
+    private String requestedCombatPower = "";
     private String requestedAnimalAction = "";
     private String requestedAnimalTarget = "";
     private String requestedTradeAction = "";
@@ -65,6 +73,8 @@ public final class CompanionBehaviorSettings {
     private RuntimeTaskResult latestVerifiedRuntimeResult;
     private String lastDialogueReply = "";
     private String lastDialogueContextSummary = "";
+    private BlockPos lastMovementAnchor;
+    private BlockPos lastMovementTarget;
     private CompanionDirective preferredIdleDirective = CompanionDirective.OBSERVE_WORLD;
     private long playerCommandHoldUntilTick = Long.MIN_VALUE;
     private long lastPlayerCommandTick = Long.MIN_VALUE;
@@ -159,6 +169,14 @@ public final class CompanionBehaviorSettings {
         this.autonomy = autonomy;
     }
 
+    public dev.aicompanion.mod.ai.personality.SocialStyle getSocialStyle() {
+        return this.socialStyle;
+    }
+
+    public void setSocialStyle(dev.aicompanion.mod.ai.personality.SocialStyle socialStyle) {
+        this.socialStyle = socialStyle == null ? dev.aicompanion.mod.ai.personality.SocialStyle.ADAPTIVE : socialStyle;
+    }
+
     public boolean isAskBeforeBuilding() {
         return this.askBeforeBuilding;
     }
@@ -213,6 +231,22 @@ public final class CompanionBehaviorSettings {
 
     public void setRequestedFollowDistanceOverride(double requestedFollowDistanceOverride) {
         this.requestedFollowDistanceOverride = requestedFollowDistanceOverride > 0.0D ? requestedFollowDistanceOverride : -1.0D;
+    }
+
+    public String getRequestedMovementDirection() {
+        return this.requestedMovementDirection;
+    }
+
+    public void setRequestedMovementDirection(String requestedMovementDirection) {
+        this.requestedMovementDirection = requestedMovementDirection == null ? "" : requestedMovementDirection;
+    }
+
+    public String getRequestedMovementModifier() {
+        return this.requestedMovementModifier;
+    }
+
+    public void setRequestedMovementModifier(String requestedMovementModifier) {
+        this.requestedMovementModifier = requestedMovementModifier == null ? "" : requestedMovementModifier;
     }
 
     public BlockPos getRequestedGuardAnchor() {
@@ -316,6 +350,30 @@ public final class CompanionBehaviorSettings {
         this.requestedInventoryContainerType = requestedInventoryContainerType == null ? "" : requestedInventoryContainerType;
     }
 
+    public String getRequestedInventoryStorageCategory() {
+        return this.requestedInventoryStorageCategory;
+    }
+
+    public void setRequestedInventoryStorageCategory(String requestedInventoryStorageCategory) {
+        this.requestedInventoryStorageCategory = requestedInventoryStorageCategory == null ? "" : requestedInventoryStorageCategory;
+    }
+
+    public String getRequestedInventoryStorageReason() {
+        return this.requestedInventoryStorageReason;
+    }
+
+    public void setRequestedInventoryStorageReason(String requestedInventoryStorageReason) {
+        this.requestedInventoryStorageReason = requestedInventoryStorageReason == null ? "" : requestedInventoryStorageReason;
+    }
+
+    public String getRequestedInventoryStorageTarget() {
+        return this.requestedInventoryStorageTarget;
+    }
+
+    public void setRequestedInventoryStorageTarget(String requestedInventoryStorageTarget) {
+        this.requestedInventoryStorageTarget = requestedInventoryStorageTarget == null ? "" : requestedInventoryStorageTarget;
+    }
+
     public String getRequestedCraftAction() {
         return this.requestedCraftAction;
     }
@@ -380,6 +438,22 @@ public final class CompanionBehaviorSettings {
         this.requestedCombatNearbyOnly = requestedCombatNearbyOnly;
     }
 
+    public String getRequestedCombatItem() {
+        return this.requestedCombatItem;
+    }
+
+    public void setRequestedCombatItem(String requestedCombatItem) {
+        this.requestedCombatItem = requestedCombatItem == null ? "" : requestedCombatItem;
+    }
+
+    public String getRequestedCombatPower() {
+        return this.requestedCombatPower;
+    }
+
+    public void setRequestedCombatPower(String requestedCombatPower) {
+        this.requestedCombatPower = requestedCombatPower == null ? "" : requestedCombatPower;
+    }
+
     public String getRequestedAnimalAction() {
         return this.requestedAnimalAction;
     }
@@ -442,6 +516,22 @@ public final class CompanionBehaviorSettings {
 
     public void setLastDialogueContextSummary(String lastDialogueContextSummary) {
         this.lastDialogueContextSummary = lastDialogueContextSummary == null ? "" : lastDialogueContextSummary;
+    }
+
+    public BlockPos getLastMovementAnchor() {
+        return this.lastMovementAnchor == null ? null : this.lastMovementAnchor.toImmutable();
+    }
+
+    public void setLastMovementAnchor(BlockPos lastMovementAnchor) {
+        this.lastMovementAnchor = lastMovementAnchor == null ? null : lastMovementAnchor.toImmutable();
+    }
+
+    public BlockPos getLastMovementTarget() {
+        return this.lastMovementTarget == null ? null : this.lastMovementTarget.toImmutable();
+    }
+
+    public void setLastMovementTarget(BlockPos lastMovementTarget) {
+        this.lastMovementTarget = lastMovementTarget == null ? null : lastMovementTarget.toImmutable();
     }
 
     public String getRequestedExplorationTarget() {
@@ -819,8 +909,4 @@ public final class CompanionBehaviorSettings {
         }
     }
 }
-
-
-
-
 

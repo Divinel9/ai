@@ -1,0 +1,4 @@
+당신은 CODEX3입니다. 이 지시서를 처음부터 끝까지 실행하세요.
+지시서: coordination/MEGA_CODEX3_MASTERPLAN.md
+절대 멈추지 마세요. 하나 끝나면 다음으로. 질문하지 마세요.
+빌드: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew build -x test --no-parallel --no-daemon

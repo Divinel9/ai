@@ -2,13 +2,22 @@ package dev.aicompanion.mod.memory;
 
 import dev.aicompanion.mod.dialogue.DialogueIntent;
 import dev.aicompanion.mod.task.CompanionTask;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import net.minecraft.nbt.NbtCompound;
 
 public final class PlayerFeedbackLearning {
+    public static final float POSITIVE_FEEDBACK_BOOST = 0.2F;
+    public static final float NEGATIVE_FEEDBACK_PENALTY = 0.3F;
+    public static final float ADJUSTMENT_MAX = 0.5F;
+    public static final float ADJUSTMENT_MIN = -0.5F;
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^a-z0-9_]+");
+    private static final String ADJUSTMENTS_KEY = "Adjustments";
+    private final Map<String, Float> actionAdjustments = new LinkedHashMap<>();
 
-    private PlayerFeedbackLearning() {
+    public PlayerFeedbackLearning() {
     }
 
     public static String feedbackKeyFor(CompanionTask task) {
@@ -109,5 +118,39 @@ public final class PlayerFeedbackLearning {
         String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
         normalized = NON_ALPHANUMERIC.matcher(normalized).replaceAll("_");
         return normalized.replaceAll("_+", "_").replaceAll("^_|_$", "");
+    }
+
+    public void recordFeedback(String actionType, boolean positive, long tick) {
+        String normalized = normalize(actionType);
+        if (normalized.isBlank()) {
+            return;
+        }
+        float delta = positive ? POSITIVE_FEEDBACK_BOOST : -NEGATIVE_FEEDBACK_PENALTY;
+        float updated = Math.max(ADJUSTMENT_MIN, Math.min(ADJUSTMENT_MAX, this.actionAdjustments.getOrDefault(normalized, 0.0F) + delta));
+        this.actionAdjustments.put(normalized, updated);
+    }
+
+    public float getActionAdjustment(String actionType) {
+        String normalized = normalize(actionType);
+        if (normalized.isBlank()) {
+            return 0.0F;
+        }
+        return this.actionAdjustments.getOrDefault(normalized, 0.0F);
+    }
+
+    public NbtCompound toNbt() {
+        NbtCompound nbt = new NbtCompound();
+        NbtCompound adjustments = new NbtCompound();
+        this.actionAdjustments.forEach(adjustments::putFloat);
+        nbt.put(ADJUSTMENTS_KEY, adjustments);
+        return nbt;
+    }
+
+    public void readNbt(NbtCompound nbt) {
+        this.actionAdjustments.clear();
+        NbtCompound adjustments = nbt.getCompound(ADJUSTMENTS_KEY);
+        for (String key : adjustments.getKeys()) {
+            this.actionAdjustments.put(key, adjustments.getFloat(key));
+        }
     }
 }

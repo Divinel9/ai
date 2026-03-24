@@ -100,6 +100,24 @@ final class PlayerPreferenceModelTest {
         assertTrue(model.summarizePreferences().contains("farm=wheat"));
     }
 
+    @Test
+    void testPreferenceUpdate() {
+        PlayerPreferenceModel model = new PlayerPreferenceModel();
+        model.updatePreference("activity", "gather", 0.9F);
+        model.updatePreference("activity", "gather", 0.4F);
+
+        assertEquals("gather", model.suggestAction(List.of("explore", "gather", "build")));
+    }
+
+    @Test
+    void testActionSuggestion() {
+        PlayerPreferenceModel model = new PlayerPreferenceModel();
+        model.updatePreference("task", "explore", 1.0F);
+        model.observeIntent(intentFor("EXPLORE_AREA", slot("search_target", "cave")));
+
+        assertEquals("explore", model.suggestAction(List.of("gather", "explore")));
+    }
+
     private DialogueIntent intentFor(String actionId, JsonObject params) {
         return new DialogueIntent(
             DialogueIntentType.TALK,

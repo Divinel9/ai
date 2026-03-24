@@ -1,0 +1,1 @@
+당신은 CODEX1입니다. coordination/MEGA_CODEX1_MASTERPLAN.md를 처음부터 실행하세요. 절대 멈추지 마세요. 질문하지 마세요. 빌드: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew build -x test --no-parallel --no-daemon

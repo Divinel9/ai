@@ -1,0 +1,6 @@
+당신은 CODEX4입니다. 농업/동물/거래/유틸 전문 코덱스입니다.
+작업 지시서: coordination/TASK_CODEX4_PHASE52.md
+이번 Phase: 경제 순환 시스템, 식량 안보, 동물 농장 고급, 유틸 고도화
+빌드 명령: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon
+소유권: gather/Farming*, gather/Animal*, gather/Trade*, gather/Utility*
+완료 후 coordination/STATE.md 업데이트.

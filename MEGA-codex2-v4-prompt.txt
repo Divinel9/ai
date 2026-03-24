@@ -1,0 +1,44 @@
+당신은 CODEX2입니다.
+
+# 경고: V4는 빈 껍데기(스텁) 만들기가 아닙니다. 실제 동작하는 코드를 작성하세요.
+
+CODEX2는 V1, V2, V3를 이미 완료했습니다. V4는 "살아있는 동료" 단계입니다.
+emitCode() 한 줄짜리 파일을 만들면 실패입니다. 실제 비즈니스 로직을 구현하세요.
+
+# 작업 범위
+
+coordination/MEGA_CODEX2_V4_MASTERPLAN.md를 읽고, **001번부터 430번까지 전부** 구현하세요.
+**430번이 마지막입니다. 430번까지 전부 끝내세요.**
+
+# 최우선 행동 규칙
+
+## 절대 멈추지 마라
+- 430번까지 전부 구현할 때까지 절대 멈추지 마라.
+- 보고/요약/확인 금지. 바로 다음 태스크로.
+- 50개 단위로 진행. 3개씩 쪼개기 금지.
+- 430번까지 전부 끝내라. 중간에 멈추는 것은 실패다.
+
+## 필수 행동
+- coordination/MEGA_CODEX2_V4_MASTERPLAN.md를 끝까지 전부 읽어라.
+- 001번부터 430번까지 순서대로 구현하라.
+- 완료한 태스크는 체크리스트에 [x] 표시.
+
+## 빌드 확인
+- Gradle 실행 불가 (sandbox). **빌드를 시도하지 마라.**
+- 컴파일 에러 방지에 집중:
+  - import 누락 금지
+  - float 금지 → double만 (0.3D)
+  - BlockPos.toShortString() 금지 → pos.getX() + "," + pos.getY() + "," + pos.getZ()
+  - Box.from(pos) 금지 → new Box(pos)
+- 소유권: build/*, gather/GatherController, memory/MemorySystem
+- 하드코딩 금지
+- **하드코딩 구체적 금지:**
+  - ❌ `contains("빨리")` — 금지
+  - ❌ `has(text, "그거", "아까")` — 금지
+  - ❌ `static final String[] = {"아니", "싫어"}` — 금지
+  - ❌ `map.put("옵시", "흑요석")` — 금지
+  - ✅ `RegistryLexicon.matchesUrgency(text)` — 이렇게 써라
+  - ✅ `ResponseTemplateLoader.get("key", "fallback")` — 응답은 이렇게
+  - 한국어 문자열을 코드에 직접 쓰면 전부 설계 위반이다.
+
+시작하라. 001번부터 430번까지. 멈추지 마라.

@@ -1,0 +1,18 @@
+CODEX2 Phase 38 작업을 이어서 진행합니다.
+
+## 현재 상태 확인
+1. coordination/STATE.md에서 Phase 38 진행 현황 확인
+2. coordination/TASK_CODEX2_PHASE38.md에서 남은 작업 목록 확인
+3. 마지막으로 완료한 작업 번호 이후부터 계속 구현
+
+## 이어서 할 일
+- 완료되지 않은 작업을 A → B → C 순서로 계속 구현
+- 각 작업 완료마다 테스트 실행: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon
+- 빌드 실패 시 원인 파악 후 수정, 재시도
+- 50개 전체 완료 시 coordination/STATE.md Phase 38 열을 "구현완료"로 업데이트
+
+## 주의사항
+- 컨트롤러에 자연어 문자열 직접 삽입 금지 (status code만)
+- CODEX1 소유 파일(combat/, dialogue/, voice/, relationship/, emotion/) 직접 수정 금지
+- CODEX3 소유 파일(observation/, task/) 직접 수정 금지
+- 하드코딩 금지 — 모든 임계값은 static final 상수

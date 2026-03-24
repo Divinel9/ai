@@ -1,10 +1,12 @@
 package dev.aicompanion.mod.dialogue;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import java.util.List;
+import dev.aicompanion.mod.voice.TtsPriorityContext;
 import org.junit.jupiter.api.Test;
 
 final class DialogueIntentExecutorVoicePolicyTest {
@@ -33,6 +35,7 @@ final class DialogueIntentExecutorVoicePolicyTest {
 
         assertTrue(DialogueIntentExecutor.shouldQueueVoiceReply(combatIntent, "I see it. I will handle it now."));
         assertTrue(DialogueIntentExecutor.shouldPreferLowLatencyVoice(combatIntent, "I see it. I will handle it now."));
+        assertEquals(TtsPriorityContext.COMBAT, DialogueIntentExecutor.voicePriorityContext(combatIntent, "I see it. I will handle it now."));
     }
 
     @Test
@@ -43,5 +46,14 @@ final class DialogueIntentExecutorVoicePolicyTest {
 
         assertTrue(DialogueIntentExecutor.shouldQueueVoiceReply(freeformIntent, "The cave feels quiet today. I will stay close."));
         assertFalse(DialogueIntentExecutor.shouldPreferLowLatencyVoice(freeformIntent, "The cave feels quiet today. I will stay close."));
+        assertEquals(TtsPriorityContext.CASUAL, DialogueIntentExecutor.voicePriorityContext(freeformIntent, "The cave feels quiet today. I will stay close."));
+    }
+
+    @Test
+    void mapsRecoveryRepliesToAlertPriority() {
+        DialogueIntent recoveryIntent = DialogueIntent.freeform("불 피해", 0.9D, "test")
+            .withOmniMetadata("fluids_fire_hazards", "recover_to_safety", new JsonObject(), false, null, List.of("RECOVER_TO_SAFETY"));
+
+        assertEquals(TtsPriorityContext.ALERT, DialogueIntentExecutor.voicePriorityContext(recoveryIntent, "I will move to safety now."));
     }
 }

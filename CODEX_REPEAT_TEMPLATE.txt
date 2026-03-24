@@ -1,0 +1,16 @@
+작업을 이어서 진행하세요.
+
+## 작업 전 필수 확인 (이것부터 읽어라)
+1. coordination/TEAM_RULES.md — 절대 규칙. 위반 시 리젝.
+2. coordination/RULE_REGISTRY_LEXICON.md — RegistryLexicon에 키워드 넣지 마라.
+3. coordination/CODEX_PREFLIGHT.md — 사전점검.
+
+## 자주 걸리는 위반 사항 (과거에 실제 발생)
+- ❌ RegistryLexicon에 FILLER_PHRASES, URGENCY_KEYWORDS 등 추가 → 리젝됨
+- ❌ notifyOwner()에 status code 직접 전송 → 채팅창에 "farm:idle:pickup_drops" 출력됨
+- ❌ 다른 코덱스 소유 파일 수정 → 충돌 발생
+- ❌ 없는 메서드 호출하고 정의 안 함 → 빌드 깨짐
+
+## 이어서 할 일
+지시서의 체크리스트에서 [ ] 항목을 순서대로 진행하세요.
+5개마다 빌드 확인: GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew build -x test --no-parallel --no-daemon

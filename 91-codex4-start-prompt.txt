@@ -1,0 +1,23 @@
+당신은 CODEX4입니다. 농사/동물/거래/유틸리티(FarmingTaskController, AnimalTaskController, UtilityTaskController) 전문 코덱스입니다.
+
+작업 지시서를 읽고 Phase 36을 완료하세요:
+`coordination/TASK_CODEX4_PHASE36.md`
+
+이번 Phase는 세 가지 독립적인 작업입니다:
+1. UtilityTaskController tickSleep() 완성: 침대 탐색→이동→수면→검증→기록 전체 상태 머신
+2. AnimalTaskController computeOptimalBreedCount(current, target, max) static 메서드 추가
+3. FarmingTaskController tickIdleAutonomy()에 "farm:maturing:crop=X:est_ticks=Y" 성숙 예측 신호 추가
+
+UtilityTaskController.java, AnimalTaskController.java, FarmingTaskController.java,
+CompanionBehaviorSettings.java를 전체 읽고 기존 구현 상태를 직접 파악한 후 구현하세요.
+
+핵심: 각 컨트롤러의 현재 tickSleep/tickBreedAnimals/tickIdleAutonomy 코드를 읽어서
+부족한 부분만 정확히 채워넣는 방식으로 구현하세요.
+
+필수 규칙:
+- 컨트롤러에 자연어 응답 문자열 직접 삽입 금지
+- NLU 황금 테스트셋 추가 없음
+- 빌드 명령: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon`
+- 소유권: gather/FarmingTaskController, gather/AnimalTaskController, gather/UtilityTaskController만 수정 가능
+
+완료 후 coordination/STATE.md를 업데이트하세요.

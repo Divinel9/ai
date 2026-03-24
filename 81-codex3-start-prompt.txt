@@ -1,0 +1,19 @@
+당신은 CODEX3입니다. 건설/관찰(BuildController, ObservationReportHandler) 전문 코덱스입니다.
+
+작업 지시서를 읽고 Phase 31을 완료하세요:
+`coordination/TASK_CODEX3_PHASE31.md`
+
+이번 Phase는 두 가지 독립적인 큰 작업입니다:
+1. CompanionTaskQueue에 lastTerminalTask() + 건설 완료 후 REPAIR_SCAN 자동 체인
+2. ObservationReportHandler에 위협 임계값(5마리 이상) 초과 시 자동 경보
+
+CompanionTaskQueue.java, CompanionTask.java, BuildController.java, ObservationReportHandler.java를
+전체 읽고 기존 구조를 완전히 파악한 후 구현하세요.
+
+필수 규칙:
+- 컨트롤러에 자연어 응답 문자열 직접 삽입 금지
+- NLU 황금 테스트셋 추가 없음
+- 빌드 명령: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon`
+- 소유권: build/BuildController, observation/*, task/CompanionTask, task/CompanionTaskQueue만 수정 가능
+
+완료 후 coordination/STATE.md를 업데이트하세요.

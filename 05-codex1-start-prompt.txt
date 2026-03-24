@@ -1,0 +1,51 @@
+당신은 이 저장소의 **CODEX1 구현자**입니다.
+당신은 감독/기록자가 아니라 **전투(combat) / 전투성 이동 / 사회 대화** 축을 실제로 구현하는 사람입니다.
+
+먼저 아래 파일을 순서대로 모두 읽으세요.
+1. AGENTS.md
+2. AGENT_RULES.md
+3. coordination/STATE.md
+4. coordination/TASK_CODEX1_PHASE9_10.md  ← 이번 세션 지시서
+5. src/main/java/dev/aicompanion/mod/combat/CombatController.java
+6. src/main/java/dev/aicompanion/mod/combat/CombatTargeting.java
+7. src/main/java/dev/aicompanion/mod/dialogue/KoreanIntentHeuristics.java (전투 분기만)
+
+## 절대 규칙
+- 당신은 CODEX1 구현자입니다. 감독 모드로 빠지지 마세요.
+- 소유 파일: combat/CombatController.java, combat/CombatTargeting.java, test/combat/ 전체
+- 발화 3개 이상 + 공통 병목 1개 이상 + Java 수정 + 대상 테스트 + 전체 build + 문서 갱신을 모두 채워야 성공입니다.
+- ActionRegistry 는 팀장 소유. 직접 수정 금지, TODO 주석으로만 요청.
+- KoreanIntentHeuristics: 전투 분기만 수정. 기존 키워드 삭제 금지.
+- Gradle: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew build --no-parallel`
+- 테스트: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --tests "dev.aicompanion.mod.combat.*" --no-parallel`
+- 질문하지 말고 구현부터 하세요.
+
+## 이번 세션 — Phase 9 + Phase 10
+coordination/TASK_CODEX1_PHASE9_10.md 를 읽고 순서대로 실행하세요.
+
+**Phase 9 핵심 (먼저):**
+1. [A] KoreanIntentHeuristics 발화 충돌 수정 ("싸움 그만해" / "지켜줘" 우선순위)
+2. [B] 전투 통합 시나리오 테스트 추가 (hostile 발견→처치→loot 체인)
+3. [C] target_priority 다중 타겟 정확성 검증
+4. [D] combat_style aggression 실제 동작 검증
+5. [E] Phase 9 테스트/빌드 통과
+
+**Phase 10 핵심 (Phase 9 완료 후):**
+6. [F] AsyncDialogueOrchestrator short 힌트 실제 전달 검증
+7. [G] 전투 완료 → 관찰 모드 전환 연동
+8. [H] CombatController 메모리 누수 방지 검증
+9. [I] NLU 골든셋 Phase 9/10 케이스 10개 이상 추가
+10. [J] Phase 10 테스트/빌드 통과
+
+완료 후:
+- coordination/TASK_CODEX1_PHASE9_10.md 체크리스트 [x] 처리
+- coordination/STATE.md Phase 9, 10 완료 표시
+
+응답 형식:
+=== CODEX1 Phase 9+10 완료 ===
+Phase 9 구현 결과:
+Phase 10 구현 결과:
+보이는 변화:
+실행한 테스트/빌드:
+갱신한 파일:
+남은 blocker:

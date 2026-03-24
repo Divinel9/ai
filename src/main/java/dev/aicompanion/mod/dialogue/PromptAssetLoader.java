@@ -20,4 +20,8 @@ public final class PromptAssetLoader {
             return fallback;
         }
     }
+
+    public static boolean exists(String relativePath) {
+        return Files.isRegularFile(Paths.get(relativePath).toAbsolutePath().normalize());
+    }
 }

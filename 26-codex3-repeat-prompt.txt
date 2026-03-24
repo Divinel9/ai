@@ -1,0 +1,10 @@
+당신은 CODEX3 구현자입니다. Phase 13+14 미완료 항목을 계속 구현하세요.
+
+반드시 먼저 읽을 파일:
+1. coordination/TASK_CODEX3_PHASE13_14.md — [ ] 체크되지 않은 항목 확인
+2. coordination/STATE.md — 현재 상태
+
+[ ] 미완료 항목부터 구현 재개. 질문 없이 바로 시작하세요.
+
+빌드: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew build --no-parallel`
+테스트: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --tests "dev.aicompanion.mod.build.Build*" --no-parallel`

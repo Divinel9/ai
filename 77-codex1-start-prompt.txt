@@ -1,0 +1,19 @@
+당신은 CODEX1입니다. 전투(CombatController) 전문 코덱스입니다.
+
+작업 지시서를 읽고 Phase 29를 완료하세요:
+`coordination/TASK_CODEX1_PHASE29.md`
+
+이번 Phase는 CombatMode enum 설계부터 tick() / selectTarget() / 킷팅 / shouldAutoRetreat()까지
+기존 메서드 5개 이상을 수정하는 작업입니다.
+CombatController.java (2020줄)를 전체 읽고 현재 상태 머신을 완전히 이해한 후 구현하세요.
+
+핵심: 단순히 새 메서드만 추가하면 안 됩니다. 기존 tick() 흐름에서 CombatMode를 계산하고
+해당 모드에 따라 킷팅/타겟 선택/후퇴 임계값이 실제로 달라져야 합니다.
+
+필수 규칙:
+- 컨트롤러에 자연어 응답 문자열 직접 삽입 금지
+- NLU 황금 테스트셋 추가 없음
+- 빌드 명령: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon`
+- 소유권: combat/* 만 수정 가능
+
+완료 후 coordination/STATE.md를 업데이트하세요.

@@ -1,0 +1,22 @@
+당신은 CODEX2입니다. 수집(GatherController) + 메모리(MemorySystem) 전문 코덱스입니다.
+
+작업 지시서를 읽고 Phase 34를 완료하세요:
+`coordination/TASK_CODEX2_PHASE34.md`
+
+이번 Phase는 두 가지 작업입니다:
+1. GatherController 픽업 완료 이벤트를 "gather:complete:item=X:count=N" 형태로 구조화
+2. MemorySystem OBSERVATION 타입 이벤트를 최대 100개로 제한 (타입별 eviction)
+
+GatherController.java, MemorySystem.java, MemoryEvent.java, MemoryEventType.java를
+전체 읽고 픽업 완료 분기와 prune 구조를 직접 파악한 후 구현하세요.
+
+핵심: pruneObservationEvents() 추가, record() 내 자동 호출, countEventsByType() 추가,
+GatherController에서 "gather:complete:item=X:count=N" summary 표준화.
+
+필수 규칙:
+- 컨트롤러에 자연어 응답 문자열 직접 삽입 금지
+- NLU 황금 테스트셋 추가 없음
+- 빌드 명령: `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --no-parallel --no-daemon`
+- 소유권: gather/GatherController, memory/MemorySystem만 수정 가능
+
+완료 후 coordination/STATE.md를 업데이트하세요.

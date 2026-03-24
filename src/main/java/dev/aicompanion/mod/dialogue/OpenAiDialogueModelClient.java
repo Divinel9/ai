@@ -16,10 +16,10 @@ import dev.aicompanion.mod.behavior.CompanionDirective;
 import dev.aicompanion.mod.behavior.Talkativeness;
 import dev.aicompanion.mod.combat.CombatTargeting;
 import dev.aicompanion.mod.entity.CompanionEntity;
-import dev.aicompanion.mod.memory.HabitProfile;
 import dev.aicompanion.mod.memory.MemoryEvent;
-import dev.aicompanion.mod.relationship.RelationshipState;
+import dev.aicompanion.mod.memory.MemorySystem;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -77,22 +78,24 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
     private static final JsonObject OUTPUT_SCHEMA_JSON = parseSchema(OUTPUT_SCHEMA);
 
     private final HttpClient httpClient;
+    private final LlmResponseCache responseCache = new LlmResponseCache();
 
     public OpenAiDialogueModelClient() {
         this.httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
+            .version(HttpClient.Version.HTTP_2)
             .build();
     }
 
     @Override
     public Optional<DialogueIntent> interpret(DialogueContext context) {
-        Optional<PreparedRequest> prepared = prepare(context);
+        Optional<PreparedDialogueRequest> prepared = prepare(context);
         if (prepared.isEmpty()) {
             return Optional.empty();
         }
 
         try {
-            return execute(prepared.get());
+            return execute((PreparedRequest) prepared.get());
         } catch (IOException | InterruptedException | RuntimeException exception) {
             if (exception instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -104,7 +107,8 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         }
     }
 
-    public Optional<PreparedRequest> prepare(DialogueContext context) {
+    @Override
+    public Optional<PreparedDialogueRequest> prepare(DialogueContext context) {
         OpenAiRuntimeConfig config = OpenAiRuntimeConfig.load();
         LlmRuntimeDiagnostics diagnostics = LlmRuntimeDiagnostics.INSTANCE;
         diagnostics.recordApiKeyVisibility(config.apiKey().isPresent(), config.apiKeySource());
@@ -113,6 +117,17 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
             diagnostics.recordFallback("openai-api-key-missing");
             AiCompanionMod.LOGGER.warn("fallback used: OPENAI_API_KEY is not visible (source={})", config.apiKeySource());
             return Optional.empty();
+        }
+
+        String emotionState = context.emotionState() == null ? "calm" : context.emotionState().name().toLowerCase(Locale.ROOT);
+
+        // Check cache before building requests
+        Optional<DialogueIntent> cached = responseCache.get(context.message(), emotionState);
+        if (cached.isPresent()) {
+            AiCompanionMod.LOGGER.info("LLM cache hit for player={}, message hash={}",
+                context.player().getName().getString(), context.message().hashCode());
+            diagnostics.recordInterpreterUsed("openai-cache");
+            return Optional.of(new CachedPreparedRequest(cached.get()));
         }
 
         String baseUrl = config.baseUrl().orElse(DEFAULT_BASE_URL);
@@ -130,24 +145,86 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(buildLegacyRequestBody(context, config)))
             .build();
+        // Build streaming request (legacy chat/completions with stream=true)
+        HttpRequest streamingRequest = HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + "/chat/completions"))
+            .timeout(config.requestTimeout())
+            .header("Authorization", "Bearer " + config.apiKey().orElseThrow())
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(buildStreamingLegacyRequestBody(context, config)))
+            .build();
         return Optional.of(new PreparedRequest(
             request,
             legacyRequest,
+            streamingRequest,
             context.message(),
             context.player().getName().getString(),
-            config.apiKeySource()
+            config.apiKeySource(),
+            emotionState,
+            buildTeachingContext(context.companion())
         ));
     }
 
-    public CompletableFuture<Optional<DialogueIntent>> interpretAsync(PreparedRequest prepared, Executor executor) {
+    @Override
+    public CompletableFuture<Optional<DialogueIntent>> interpretAsync(PreparedDialogueRequest raw, Executor executor) {
+        // Handle cached results
+        if (raw instanceof CachedPreparedRequest cachedRequest) {
+            return CompletableFuture.completedFuture(Optional.of(cachedRequest.cachedIntent()));
+        }
+
+        PreparedRequest prepared = (PreparedRequest) raw;
         LlmRuntimeDiagnostics diagnostics = LlmRuntimeDiagnostics.INSTANCE;
         diagnostics.recordRequestStarted();
-        AiCompanionMod.LOGGER.info("LLM request started: player={}, source={}", prepared.playerName(), prepared.apiKeySource());
-        return this.httpClient.sendAsync(prepared.request(), HttpResponse.BodyHandlers.ofString())
+        AiCompanionMod.LOGGER.info("LLM streaming request started: player={}, source={}", prepared.playerName(), prepared.apiKeySource());
+
+        // Try streaming first, fall back to non-streaming on failure
+        return this.httpClient.sendAsync(prepared.streamingRequest(), HttpResponse.BodyHandlers.ofInputStream())
             .thenApplyAsync(response -> {
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    AiCompanionMod.LOGGER.warn("Streaming request returned status={}, falling back to non-streaming", response.statusCode());
+                    return Optional.<DialogueIntent>empty();
+                }
+                AtomicReference<String> earlySpeech = new AtomicReference<>("");
+                Optional<String> streamedContent = SseStreamParser.parseOpenAiStream(
+                    response.body(),
+                    speech -> {
+                        earlySpeech.set(speech);
+                        AiCompanionMod.LOGGER.debug("Early speech extracted: {}",
+                            (Object) (speech.length() > 40 ? speech.substring(0, 40) + "..." : speech));
+                    }
+                );
                 diagnostics.recordResponseReceived();
-                AiCompanionMod.LOGGER.info("LLM response received: status={}, player={}", response.statusCode(), prepared.playerName());
-                return handleResponse(prepared, response, diagnostics);
+                if (streamedContent.isEmpty()) {
+                    AiCompanionMod.LOGGER.warn("Streaming response produced no content, falling back");
+                    return Optional.<DialogueIntent>empty();
+                }
+                // Wrap streamed content as a legacy chat/completions response for the parser
+                String wrappedResponse = wrapContentAsLegacyResponse(streamedContent.get());
+                Optional<DialogueIntent> parsed = parseResponse(prepared.originalMessage(), wrappedResponse);
+                parsed.ifPresent(intent -> {
+                    responseCache.put(prepared.originalMessage(), prepared.emotionState(), intent);
+                    diagnostics.recordParsedIntent(intent);
+                    diagnostics.recordInterpreterUsed("openai-streaming");
+                });
+                return parsed;
+            }, executor)
+            .thenComposeAsync(streamResult -> {
+                if (streamResult.isPresent()) {
+                    return CompletableFuture.completedFuture(streamResult);
+                }
+                // Fallback to non-streaming request
+                AiCompanionMod.LOGGER.info("Falling back to non-streaming LLM request: player={}", prepared.playerName());
+                diagnostics.recordRequestStarted();
+                return this.httpClient.sendAsync(prepared.request(), HttpResponse.BodyHandlers.ofString())
+                    .thenApplyAsync(response -> {
+                        diagnostics.recordResponseReceived();
+                        AiCompanionMod.LOGGER.info("LLM non-streaming response received: status={}, player={}",
+                            response.statusCode(), prepared.playerName());
+                        Optional<DialogueIntent> result = handleResponse(prepared, response, diagnostics);
+                        result.ifPresent(intent ->
+                            responseCache.put(prepared.originalMessage(), prepared.emotionState(), intent));
+                        return result;
+                    }, executor);
             }, executor)
             .exceptionally(exception -> {
                 diagnostics.recordFallback("openai-async-request-failed");
@@ -158,11 +235,12 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
 
     private String buildRequestBody(DialogueContext context, OpenAiRuntimeConfig config) {
         JsonObject payload = buildResponsesPayloadEnvelope(config.model().orElse(DEFAULT_MODEL));
+        List<String> teachings = buildTeachingContext(context.companion());
 
         JsonArray input = new JsonArray();
         input.add(message("system", SYSTEM_PROMPT));
         input.add(message("system", "Return JSON that matches the provided schema exactly."));
-        input.add(message("user", buildUserPrompt(context)));
+        input.add(message("user", LlmClientFactory.injectTeachingContext(buildUserPrompt(context), teachings)));
         payload.add("input", input);
 
         return GSON.toJson(payload);
@@ -193,11 +271,12 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
     }
 
     static JsonArray availableActionsForTest() {
-        return new OpenAiDialogueModelClient().buildAvailableActions();
+        return DialoguePromptPayloadSupport.buildAvailableActions();
     }
 
     private String buildLegacyRequestBody(DialogueContext context, OpenAiRuntimeConfig config) {
         JsonObject payload = new JsonObject();
+        List<String> teachings = buildTeachingContext(context.companion());
         payload.addProperty("model", config.model().orElse(DEFAULT_MODEL));
         payload.addProperty("temperature", 0.2D);
         payload.addProperty("max_completion_tokens", 320);
@@ -209,10 +288,51 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         JsonArray messages = new JsonArray();
         messages.add(message("system", SYSTEM_PROMPT));
         messages.add(message("system", LEGACY_JSON_GUIDANCE));
-        messages.add(message("user", buildUserPrompt(context)));
+        messages.add(message("user", LlmClientFactory.injectTeachingContext(buildUserPrompt(context), teachings)));
         payload.add("messages", messages);
 
         return GSON.toJson(payload);
+    }
+
+    private String buildStreamingLegacyRequestBody(DialogueContext context, OpenAiRuntimeConfig config) {
+        JsonObject payload = new JsonObject();
+        List<String> teachings = buildTeachingContext(context.companion());
+        payload.addProperty("model", config.model().orElse(DEFAULT_MODEL));
+        payload.addProperty("temperature", 0.2D);
+        payload.addProperty("max_completion_tokens", 320);
+        payload.addProperty("stream", true);
+
+        JsonObject responseFormat = new JsonObject();
+        responseFormat.addProperty("type", "json_object");
+        payload.add("response_format", responseFormat);
+
+        JsonArray messages = new JsonArray();
+        messages.add(message("system", SYSTEM_PROMPT));
+        messages.add(message("system", LEGACY_JSON_GUIDANCE));
+        messages.add(message("user", LlmClientFactory.injectTeachingContext(buildUserPrompt(context), teachings)));
+        payload.add("messages", messages);
+
+        return GSON.toJson(payload);
+    }
+
+    /**
+     * Wraps raw streamed content into a legacy chat/completions response envelope
+     * so the existing parseResponse/parseIntentFromResponseBody can process it.
+     */
+    private static String wrapContentAsLegacyResponse(String content) {
+        JsonObject message = new JsonObject();
+        message.addProperty("role", "assistant");
+        message.addProperty("content", content);
+
+        JsonObject choice = new JsonObject();
+        choice.add("message", message);
+
+        JsonArray choices = new JsonArray();
+        choices.add(choice);
+
+        JsonObject envelope = new JsonObject();
+        envelope.add("choices", choices);
+        return GSON.toJson(envelope);
     }
 
     private JsonObject message(String role, String content) {
@@ -223,69 +343,24 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
     }
 
     private String buildUserPrompt(DialogueContext context) {
-        JsonObject root = new JsonObject();
-        root.addProperty("player_name", context.player().getName().getString());
-        root.addProperty("companion_name", context.companion().getDisplayName().getString());
-        root.addProperty("world_time", context.companion().getWorld().getTime());
-        root.addProperty("player_message", context.message());
-        root.addProperty("player_position", context.player().getBlockPos().toShortString());
-        root.addProperty("companion_position", context.companion().getBlockPos().toShortString());
-        root.addProperty("default_survival_mode", true);
-        root.add("available_actions", buildAvailableActions());
+        JsonObject root = DialoguePromptPayloadSupport.createPromptRoot(context);
+        root.add("available_actions", DialoguePromptPayloadSupport.buildAvailableActions());
         root.add("memory_snapshot", buildMemorySnapshot(context.companion()));
-        root.add("dialogue_history", buildDialogueHistory(context.companion()));
+        root.add("dialogue_history", DialoguePromptPayloadSupport.buildDialogueHistory(context.companion()));
         root.add("perception_snapshot", buildPerceptionSnapshot(context.companion().getPerceptionSnapshot()));
         root.add("behavior_state", buildBehaviorState(context.companion()));
-        root.add("task_queue", buildTaskQueue(context.companion()));
-        root.add("learned_demonstrations", buildLearnedDemonstrations(context.companion()));
-        root.add("habit_profile", buildHabitProfile(context.companion()));
-        root.add("relationship_state", buildRelationshipState(context.companion().getRelationshipState()));
+        root.add("task_queue", DialoguePromptPayloadSupport.buildTaskQueue(context.companion()));
+        root.add("learned_demonstrations", DialoguePromptPayloadSupport.buildLearnedDemonstrations(context.companion()));
+        root.add("habit_profile", DialoguePromptPayloadSupport.buildHabitProfile(context.companion()));
         return GSON.toJson(root);
     }
 
-    private JsonArray buildAvailableActions() {
-        JsonArray array = new JsonArray();
-        array.add("FOLLOW_PLAYER");
-        array.add("GUARD_AREA");
-        array.add("PATROL_AREA");
-        array.add("WAIT");
-        array.add("OBSERVE_WORLD");
-        array.add("EXPLORE_AREA");
-        array.add("RECOVER_TO_SAFETY");
-        array.add("COMBAT_SUPPORT");
-        array.add("GATHER_RESOURCE");
-        array.add("DELIVER_ITEMS_TO_PLAYER");
-        array.add("TAKE_ITEMS_FROM_PLAYER");
-        array.add("STORE_ITEMS_IN_CONTAINER");
-        array.add("RETRIEVE_ITEMS_FROM_CONTAINER");
-        array.add("EQUIP_ITEM");
-        array.add("DROP_ITEMS");
-        array.add("SORT_INVENTORY");
-        array.add("PREPARE_FARMLAND");
-        array.add("PLANT_CROPS");
-        array.add("HARVEST_RIPE_CROPS");
-        array.add("FEED_ANIMALS");
-        array.add("BREED_ANIMALS");
-        array.add("SHEAR_SHEEP");
-        array.add("MILK_COW");
-        array.add("OPEN_VILLAGER_TRADE");
-        array.add("TOGGLE_BLOCK");
-        array.add("RING_BELL");
-        array.add("PLAY_JUKEBOX");
-        array.add("CRAFT_RECIPE");
-        array.add("SMELT_ITEMS");
-        array.add("BUILD_STRUCTURE");
-        array.add("DIG_TERRAIN");
-        array.add("ADJUST_TALKATIVENESS");
-        array.add("ADJUST_AUTONOMY");
-        array.add("ADJUST_AGGRESSION");
-        array.add("SET_ASK_BEFORE_BUILDING");
-        array.add("SET_TEACH_MODE");
-        array.add("SET_LEARNING_MODE");
-        array.add("REPORT_STATUS");
-        array.add("REPORT_INVENTORY");
-        array.add("CHAT");
-        return array;
+    JsonObject buildUserPromptJsonForTest(DialogueContext context) {
+        return JsonParser.parseString(buildUserPrompt(context)).getAsJsonObject();
+    }
+
+    static JsonObject buildRuntimeContextForTest(List<String> contextCodes) {
+        return DialogueRuntimeContextEncoder.buildRuntimeContext(contextCodes);
     }
 
     private JsonArray buildMemorySnapshot(CompanionEntity companion) {
@@ -301,7 +376,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
             json.addProperty("summary", event.summary());
             json.addProperty("importance", event.importance());
             json.addProperty("game_time", event.gameTime());
-            json.addProperty("position", event.position().toShortString());
+            json.addProperty("position", DialoguePromptPayloadSupport.formatBlockPos(event.position()));
             array.add(json);
         }
         companion.getMemorySystem().snapshotPointsOfInterest().stream()
@@ -313,7 +388,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
                 json.addProperty("summary", poi.kind() + ":" + poi.label());
                 json.addProperty("importance", Math.min(6, 2 + poi.sightings()));
                 json.addProperty("game_time", poi.lastSeenGameTime());
-                json.addProperty("position", poi.position().toShortString());
+                json.addProperty("position", DialoguePromptPayloadSupport.formatBlockPos(poi.position()));
                 array.add(json);
             });
         companion.getMemorySystem().summarizeRecentExplorationObservations(2).forEach(summary -> {
@@ -322,7 +397,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
             json.addProperty("summary", summary);
             json.addProperty("importance", 2);
             json.addProperty("game_time", contextTimeFallback(companion));
-            json.addProperty("position", companion.getBlockPos().toShortString());
+            json.addProperty("position", DialoguePromptPayloadSupport.formatBlockPos(companion.getBlockPos()));
             array.add(json);
         });
         companion.getMemorySystem().summarizeRecentPlannerTelemetry(2).forEach(summary -> {
@@ -331,28 +406,25 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
             json.addProperty("summary", summary);
             json.addProperty("importance", 2);
             json.addProperty("game_time", contextTimeFallback(companion));
-            json.addProperty("position", companion.getBlockPos().toShortString());
+            json.addProperty("position", DialoguePromptPayloadSupport.formatBlockPos(companion.getBlockPos()));
             array.add(json);
         });
         return array;
     }
 
-    private JsonArray buildDialogueHistory(CompanionEntity companion) {
-        JsonArray history = new JsonArray();
-        companion.getMemorySystem().snapshot().stream()
-            .sorted(Comparator.comparingLong(MemoryEvent::gameTime).reversed())
-            .filter(event -> event.type() == dev.aicompanion.mod.memory.MemoryEventType.COMMAND
-                || (event.type() == dev.aicompanion.mod.memory.MemoryEventType.OBSERVATION
-                    && event.summary().startsWith("Recent companion reply: ")))
-            .limit(6)
-            .forEach(event -> {
-                JsonObject item = new JsonObject();
-                item.addProperty("type", event.type().name());
-                item.addProperty("summary", event.summary());
-                item.addProperty("game_time", event.gameTime());
-                history.add(item);
-            });
-        return history;
+    private List<String> buildTeachingContext(CompanionEntity companion) {
+        if (companion == null) {
+            return List.of();
+        }
+        MemorySystem memory = companion.getMemorySystem();
+        if (memory == null) {
+            return List.of();
+        }
+        return memory.findTeachings("").stream()
+            .map(MemoryEvent::summary)
+            .filter(summary -> summary != null && !summary.isBlank())
+            .limit(5)
+            .toList();
     }
 
     private JsonObject buildPerceptionSnapshot(CompanionPerceptionSnapshot snapshot) {
@@ -381,25 +453,25 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         json.addProperty("companion_health", snapshot.companionHealth());
         json.addProperty("owner_distance", snapshot.ownerDistance());
         json.addProperty("owner_visible", snapshot.ownerVisible());
-        json.addProperty("anchor_pos", snapshot.anchorPos().toShortString());
+        json.addProperty("anchor_pos", DialoguePromptPayloadSupport.formatBlockPos(snapshot.anchorPos()));
         JsonArray nearbyExploreTargets = new JsonArray();
         for (String value : List.of("village", "cave", "forest", "wood", "coal", "stone", "dirt", "sand")) {
             nearbyExploreTargets.add(value);
         }
         json.add("nearby_explore_targets", nearbyExploreTargets);
-        snapshot.nearestCropPos().ifPresent(pos -> json.addProperty("nearest_crop_pos", pos.toShortString()));
-        snapshot.nearestContainerPos().ifPresent(pos -> json.addProperty("nearest_container_pos", pos.toShortString()));
-        snapshot.nearestWorkstationPos().ifPresent(pos -> json.addProperty("nearest_workstation_pos", pos.toShortString()));
-        snapshot.nearestHazardPos().ifPresent(pos -> json.addProperty("nearest_hazard_pos", pos.toShortString()));
-        snapshot.nearestPassiveAnimalPos().ifPresent(pos -> json.addProperty("nearest_passive_animal_pos", pos.toShortString()));
-        snapshot.nearestDroppedItemPos().ifPresent(pos -> json.addProperty("nearest_dropped_item_pos", pos.toShortString()));
+        snapshot.nearestCropPos().ifPresent(pos -> json.addProperty("nearest_crop_pos", DialoguePromptPayloadSupport.formatBlockPos(pos)));
+        snapshot.nearestContainerPos().ifPresent(pos -> json.addProperty("nearest_container_pos", DialoguePromptPayloadSupport.formatBlockPos(pos)));
+        snapshot.nearestWorkstationPos().ifPresent(pos -> json.addProperty("nearest_workstation_pos", DialoguePromptPayloadSupport.formatBlockPos(pos)));
+        snapshot.nearestHazardPos().ifPresent(pos -> json.addProperty("nearest_hazard_pos", DialoguePromptPayloadSupport.formatBlockPos(pos)));
+        snapshot.nearestPassiveAnimalPos().ifPresent(pos -> json.addProperty("nearest_passive_animal_pos", DialoguePromptPayloadSupport.formatBlockPos(pos)));
+        snapshot.nearestDroppedItemPos().ifPresent(pos -> json.addProperty("nearest_dropped_item_pos", DialoguePromptPayloadSupport.formatBlockPos(pos)));
         snapshot.playerState().ifPresent(playerState -> json.add("player_state", buildPlayerState(playerState)));
         return json;
     }
 
     private JsonObject buildPlayerState(PlayerStateSnapshot playerState) {
         JsonObject json = new JsonObject();
-        json.addProperty("block_pos", playerState.blockPos().toShortString());
+        json.addProperty("block_pos", DialoguePromptPayloadSupport.formatBlockPos(playerState.blockPos()));
         json.addProperty("health", playerState.health());
         json.addProperty("food_level", playerState.foodLevel());
         json.addProperty("sneaking", playerState.sneaking());
@@ -409,27 +481,6 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
 
     private JsonObject buildBehaviorState(CompanionEntity companion) {
         return buildBehaviorStateForTest(companion.getBehaviorSettings(), companion.getMemorySystem());
-    }
-
-    private JsonArray buildTaskQueue(CompanionEntity companion) {
-        JsonArray tasks = new JsonArray();
-        companion.getTaskQueue().snapshot().stream().limit(4).forEach(task -> {
-            JsonObject json = new JsonObject();
-            json.addProperty("id", task.id());
-            json.addProperty("action", task.actionId());
-            json.addProperty("goal", task.goal());
-            json.addProperty("source", task.source());
-            json.addProperty("status", task.status().name());
-            json.add("params", task.params());
-            tasks.add(json);
-        });
-        return tasks;
-    }
-
-    private JsonArray buildLearnedDemonstrations(CompanionEntity companion) {
-        JsonArray learned = new JsonArray();
-        companion.getDemonstrationStore().summarizeTopPatterns(4).forEach(learned::add);
-        return learned;
     }
 
     static JsonObject buildBehaviorStateForTest(CompanionBehaviorSettings settings, dev.aicompanion.mod.memory.MemorySystem memorySystem) {
@@ -482,29 +533,6 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         return companion.getWorld().getTime();
     }
 
-    private JsonObject buildHabitProfile(CompanionEntity companion) {
-        HabitProfile profile = companion.getHabitAnalyzer().snapshot();
-        JsonObject json = new JsonObject();
-        json.addProperty("exploration_style", profile.explorationStyle());
-        json.addProperty("autonomy_preference", profile.autonomyPreference());
-        json.addProperty("combat_confidence", profile.combatConfidence());
-        json.addProperty("home_style", profile.homeStyle());
-        json.addProperty("sprint_ratio", profile.sprintRatio());
-        json.addProperty("sneak_ratio", profile.sneakRatio());
-        json.addProperty("combat_ratio", profile.combatRatio());
-        json.addProperty("base_affinity", profile.baseAffinity());
-        json.addProperty("command_count", profile.commandCount());
-        return json;
-    }
-
-    private JsonObject buildRelationshipState(RelationshipState state) {
-        JsonObject json = new JsonObject();
-        json.addProperty("trust", state.trust());
-        json.addProperty("familiarity", state.familiarity());
-        json.addProperty("cooperation", state.cooperation());
-        return json;
-    }
-
     private Optional<DialogueIntent> parseResponse(String originalMessage, String rawResponse) {
         return parseIntentFromResponseBody(originalMessage, rawResponse);
     }
@@ -516,7 +544,9 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         HttpResponse<String> response = this.httpClient.send(prepared.request(), HttpResponse.BodyHandlers.ofString());
         diagnostics.recordResponseReceived();
         AiCompanionMod.LOGGER.info("LLM response received: status={}, player={}", response.statusCode(), prepared.playerName());
-        return handleResponse(prepared, response, diagnostics);
+        Optional<DialogueIntent> result = handleResponse(prepared, response, diagnostics);
+        result.ifPresent(intent -> responseCache.put(prepared.originalMessage(), prepared.emotionState(), intent));
+        return result;
     }
 
     private Optional<DialogueIntent> handleResponse(PreparedRequest prepared, HttpResponse<String> response, LlmRuntimeDiagnostics diagnostics) {
@@ -1466,12 +1496,10 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
             return Optional.empty();
         }
         String lower = unsupportedInferenceText(originalMessage, hints);
-        if (lower.contains("sign") || lower.contains("표지판")) {
+        if (RegistryLexicon.matchesSignKeyword(lower)) {
             return Optional.of("sign_text");
         }
-        if (lower.contains("jukebox") || lower.contains("record") || lower.contains("play music")
-            || lower.contains("주크박스") || lower.contains("음악")
-            || lower.contains("노래") || lower.contains("레코드")) {
+        if (RegistryLexicon.matchesJukeboxKeyword(lower)) {
             return Optional.of("jukebox");
         }
         return Optional.empty();
@@ -1479,9 +1507,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
 
     private static boolean looksLikeUtilityUnsupported(String originalMessage, JsonObject hints) {
         String lower = unsupportedInferenceText(originalMessage, hints);
-        return lower.contains("sign") || lower.contains("jukebox") || lower.contains("record") || lower.contains("play music")
-            || lower.contains("표지판") || lower.contains("주크박스")
-            || lower.contains("음악") || lower.contains("노래") || lower.contains("레코드");
+        return RegistryLexicon.matchesSignKeyword(lower) || RegistryLexicon.matchesJukeboxKeyword(lower);
     }
 
     private static String unsupportedInferenceText(String originalMessage, JsonObject hints) {
@@ -1672,9 +1698,38 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
     public record PreparedRequest(
         HttpRequest request,
         HttpRequest legacyRequest,
+        HttpRequest streamingRequest,
         String originalMessage,
         String playerName,
-        String apiKeySource
-    ) {
+        String apiKeySource,
+        String emotionState,
+        List<String> teachings
+    ) implements PreparedDialogueRequest {
+        public PreparedRequest {
+            teachings = teachings == null ? List.of() : List.copyOf(teachings);
+        }
+
+        @Override
+        public PreparedDialogueRequest withTeachings(List<String> nextTeachings) {
+            return new PreparedRequest(
+                request,
+                legacyRequest,
+                streamingRequest,
+                originalMessage,
+                playerName,
+                apiKeySource,
+                emotionState,
+                nextTeachings
+            );
+        }
+    }
+
+    /**
+     * A PreparedDialogueRequest that wraps a cached intent, skipping the API call entirely.
+     */
+    record CachedPreparedRequest(DialogueIntent cachedIntent) implements PreparedDialogueRequest {
+        @Override public String originalMessage() { return ""; }
+        @Override public String playerName() { return ""; }
+        @Override public String apiKeySource() { return "cache"; }
     }
 }

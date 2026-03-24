@@ -2,6 +2,7 @@ package dev.aicompanion.mod.gather;
 
 import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.behavior.CompanionDirective;
+import dev.aicompanion.mod.dialogue.ResponseTemplateLoader;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.InventoryDeltaAnalyzer;
 import dev.aicompanion.mod.memory.MemoryEventType;
@@ -12,9 +13,16 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 
+import java.util.Map;
+import java.util.Optional;
+
 public final class InventoryTaskController {
+    private static final int CONTAINER_SCAN_RADIUS = 4;
+
     private final InventoryController inventoryController;
 
     public InventoryTaskController(InventoryController inventoryController) {
@@ -69,6 +77,7 @@ public final class InventoryTaskController {
             return;
         }
 
+        companion.swingHand(Hand.MAIN_HAND);
         String destinationBefore = InventoryDeltaAnalyzer.summarizeInventory(owner.getInventory());
         companion.getBehaviorSettings().setActiveRuntimeDestinationBaselineSummary(destinationBefore);
         boolean moved = this.inventoryController.deliverMatchingToOwner(
@@ -93,6 +102,7 @@ public final class InventoryTaskController {
                 companion.getWorld().getTime()
             );
             companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:owner-handoff");
+            reportOwner(companion, "inventory.give", "여기.");
             AiCompanionMod.LOGGER.info(
                 "Inventory result: delivered items to owner={}, target={}",
                 owner.getName().getString(),
@@ -115,6 +125,7 @@ public final class InventoryTaskController {
             );
             companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:failed-owner-handoff");
             companion.getMemorySystem().setActionCooldown("inventory_store_owner", companion.getWorld().getTime() + 120L);
+            reportOwner(companion, "inventory.nothing_to_give", "줄 게 없어.");
             AiCompanionMod.LOGGER.info(
                 "Inventory result: nothing to deliver target={}",
                 blankToDash(companion.getBehaviorSettings().getRequestedInventoryTarget())
@@ -125,7 +136,12 @@ public final class InventoryTaskController {
     }
 
     private void handleStoreInContainer(CompanionEntity companion) {
-        BlockPos containerPos = findNearbyContainer(companion, companion.getBehaviorSettings().getRequestedInventoryContainerType());
+        BlockPos containerPos = findNearbyContainer(
+            companion,
+            companion.getBehaviorSettings().getRequestedInventoryContainerType(),
+            companion.getBehaviorSettings().getRequestedInventoryStorageCategory(),
+            companion.getBehaviorSettings().getRequestedInventoryStorageTarget()
+        );
         if (containerPos == null) {
             companion.getMemorySystem().record(
                 MemoryEventType.OBSERVATION,
@@ -138,11 +154,12 @@ public final class InventoryTaskController {
             companion.getMemorySystem().setActionCooldown("inventory_store_container", companion.getWorld().getTime() + 120L);
             companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(
                 false,
-                "Wanted to store items, but no nearby chest or barrel was found",
+                "Wanted to store items, but no nearby chest or barrel was found for " + storageRequestSummary(companion),
                 inventoryOutcomeKind("store_in_container", false, "Wanted to store items, but no nearby chest or barrel was found"),
                 companion.getWorld().getTime()
             );
             companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:failed-no-container");
+            reportOwner(companion, "storage.container_not_found", "상자가 안 보여.");
             AiCompanionMod.LOGGER.info("Inventory result: no nearby container for store action");
             clear(companion);
             return;
@@ -153,6 +170,7 @@ public final class InventoryTaskController {
             return;
         }
 
+        companion.swingHand(Hand.MAIN_HAND);
         BlockEntity blockEntity = companion.getWorld().getBlockEntity(containerPos);
         if (!(blockEntity instanceof Inventory inventory)) {
             rememberFailedContainer(companion, containerPos, "stale container");
@@ -176,9 +194,10 @@ public final class InventoryTaskController {
         );
         recordDestinationDelta(companion, "container", destinationBefore, InventoryDeltaAnalyzer.summarizeInventory(inventory));
         if (moved) {
+            rememberContainerCategory(companion, containerPos);
             companion.getMemorySystem().record(
                 MemoryEventType.OBSERVATION,
-                "Stored carried items in nearby container: " + containerPos.toShortString(),
+                "Stored carried items in nearby container: " + formatPos(containerPos) + " for " + storageRequestSummary(companion),
                 3,
                 companion.getWorld().getTime(),
                 containerPos
@@ -186,15 +205,17 @@ public final class InventoryTaskController {
             companion.getMemorySystem().recordActionOutcome("inventory_store_container", true, companion.getWorld().getTime(), containerPos, "Stored carried items in container");
             companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(
                 true,
-                "Stored carried items in container",
+                "Stored carried items in container for " + storageRequestSummary(companion),
                 inventoryOutcomeKind("store_in_container", true, "Stored carried items in container"),
                 companion.getWorld().getTime()
             );
             companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:container-store");
+            reportOwner(companion, "storage.stored", "상자에 넣었어.");
             AiCompanionMod.LOGGER.info(
-                "Inventory result: stored items in container={}, target={}",
-                containerPos.toShortString(),
-                blankToDash(companion.getBehaviorSettings().getRequestedInventoryTarget())
+                "Inventory result: stored items in container={}, target={}, storage={}",
+                formatPos(containerPos),
+                blankToDash(companion.getBehaviorSettings().getRequestedInventoryTarget()),
+                storageRequestSummary(companion)
             );
         } else {
             companion.getMemorySystem().record(
@@ -208,7 +229,7 @@ public final class InventoryTaskController {
             companion.getMemorySystem().recordActionOutcome("inventory_store_container", false, companion.getWorld().getTime(), containerPos, "Nearby container rejected carried items");
             companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(
                 false,
-                "Nearby container rejected carried items",
+                "Nearby container rejected carried items for " + storageRequestSummary(companion),
                 inventoryOutcomeKind("store_in_container", false, "Nearby container rejected carried items"),
                 companion.getWorld().getTime()
             );
@@ -224,7 +245,12 @@ public final class InventoryTaskController {
     }
 
     private void handleRetrieveFromContainer(CompanionEntity companion) {
-        BlockPos containerPos = findNearbyContainer(companion, companion.getBehaviorSettings().getRequestedInventoryContainerType());
+        BlockPos containerPos = findNearbyContainer(
+            companion,
+            companion.getBehaviorSettings().getRequestedInventoryContainerType(),
+            companion.getBehaviorSettings().getRequestedInventoryStorageCategory(),
+            companion.getBehaviorSettings().getRequestedInventoryStorageTarget()
+        );
         if (containerPos == null) {
             companion.getMemorySystem().record(
                 MemoryEventType.OBSERVATION,
@@ -237,11 +263,12 @@ public final class InventoryTaskController {
             companion.getMemorySystem().setActionCooldown("inventory_retrieve_container", companion.getWorld().getTime() + 120L);
             companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(
                 false,
-                "Wanted to retrieve items, but no nearby chest or barrel was found",
+                "Wanted to retrieve items, but no nearby chest or barrel was found for " + storageRequestSummary(companion),
                 inventoryOutcomeKind("retrieve_from_container", false, "Wanted to retrieve items, but no nearby chest or barrel was found"),
                 companion.getWorld().getTime()
             );
             companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:failed-no-container");
+            reportOwner(companion, "storage.container_not_found", "상자가 안 보여.");
             AiCompanionMod.LOGGER.info("Inventory result: no nearby container for retrieve action");
             clear(companion);
             return;
@@ -252,6 +279,7 @@ public final class InventoryTaskController {
             return;
         }
 
+        companion.swingHand(Hand.MAIN_HAND);
         BlockEntity blockEntity = companion.getWorld().getBlockEntity(containerPos);
         if (!(blockEntity instanceof Inventory inventory)) {
             rememberFailedContainer(companion, containerPos, "stale container");
@@ -275,9 +303,10 @@ public final class InventoryTaskController {
         );
         recordDestinationDelta(companion, "container", destinationBefore, InventoryDeltaAnalyzer.summarizeInventory(inventory));
         if (moved) {
+            rememberContainerCategory(companion, containerPos);
             companion.getMemorySystem().record(
                 MemoryEventType.OBSERVATION,
-                "Retrieved items from nearby container: " + containerPos.toShortString(),
+                "Retrieved items from nearby container: " + formatPos(containerPos) + " for " + storageRequestSummary(companion),
                 3,
                 companion.getWorld().getTime(),
                 containerPos
@@ -285,15 +314,17 @@ public final class InventoryTaskController {
             companion.getMemorySystem().recordActionOutcome("inventory_retrieve_container", true, companion.getWorld().getTime(), containerPos, "Retrieved items from container");
             companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(
                 true,
-                "Retrieved items from container",
+                "Retrieved items from container for " + storageRequestSummary(companion),
                 inventoryOutcomeKind("retrieve_from_container", true, "Retrieved items from container"),
                 companion.getWorld().getTime()
             );
             companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:container-retrieve");
+            reportOwner(companion, "storage.retrieved", "상자에서 꺼냈어.");
             AiCompanionMod.LOGGER.info(
-                "Inventory result: retrieved items from container={}, target={}",
-                containerPos.toShortString(),
-                blankToDash(companion.getBehaviorSettings().getRequestedInventoryTarget())
+                "Inventory result: retrieved items from container={}, target={}, storage={}",
+                formatPos(containerPos),
+                blankToDash(companion.getBehaviorSettings().getRequestedInventoryTarget()),
+                storageRequestSummary(companion)
             );
         } else {
             companion.getMemorySystem().record(
@@ -388,10 +419,16 @@ public final class InventoryTaskController {
     }
 
     private void handleEquipItem(CompanionEntity companion) {
-        this.inventoryController.extractEquipment(companion.getBehaviorSettings().getRequestedInventoryTarget()).ifPresentOrElse(equipped -> {
+        String requestedTarget = companion.getBehaviorSettings().getRequestedInventoryTarget();
+        if ("armor".equals(requestedTarget)) {
+            handleEquipArmorLoadout(companion);
+            return;
+        }
+        this.inventoryController.extractEquipment(requestedTarget).ifPresentOrElse(equipped -> {
             if (!companion.getEquippedStack(equipped.slot()).isEmpty()) {
                 this.inventoryController.add(companion.getEquippedStack(equipped.slot()).copy());
             }
+            companion.swingHand(Hand.MAIN_HAND);
             companion.equipStack(equipped.slot(), equipped.stack());
             ItemStack equippedStack = companion.getEquippedStack(equipped.slot());
             if (!verifyEquippedItem(equippedStack, equipped.stack())) {
@@ -432,6 +469,7 @@ public final class InventoryTaskController {
                 companion.getWorld().getTime()
             );
             companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:equip");
+            reportOwner(companion, "inventory.equipped", "장착했어.");
             AiCompanionMod.LOGGER.info(
                 "Inventory result: equipped slot={}, target={}",
                 equipped.slot().getName(),
@@ -454,6 +492,12 @@ public final class InventoryTaskController {
                 companion.getWorld().getTime()
             );
             companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:failed-equip");
+            reportOwner(
+                companion,
+                "inventory.item_not_found",
+                "찾는 장비가 없어.",
+                Map.of("item", blankToDash(requestedTarget))
+            );
             AiCompanionMod.LOGGER.info(
                 "Inventory result: nothing equipped target={}",
                 blankToDash(companion.getBehaviorSettings().getRequestedInventoryTarget())
@@ -475,6 +519,7 @@ public final class InventoryTaskController {
                 companion.getWorld().getTime(),
                 companion.getBlockPos()
             );
+            reportOwner(companion, "inventory.drop_what", "뭘 버릴지 모르겠어.");
             AiCompanionMod.LOGGER.info(
                 "Inventory result: nothing dropped target={}",
                 blankToDash(companion.getBehaviorSettings().getRequestedInventoryTarget())
@@ -487,6 +532,7 @@ public final class InventoryTaskController {
             ItemEntity itemEntity = new ItemEntity(companion.getWorld(), companion.getX(), companion.getY(), companion.getZ(), stack);
             companion.getWorld().spawnEntity(itemEntity);
         }
+        companion.swingHand(Hand.MAIN_HAND);
         companion.getMemorySystem().record(
             MemoryEventType.OBSERVATION,
             "Dropped matching carried items on the ground",
@@ -503,6 +549,7 @@ public final class InventoryTaskController {
 
     private void handleSortInventory(CompanionEntity companion) {
         boolean sorted = this.inventoryController.sortStoredItems();
+        companion.swingHand(Hand.MAIN_HAND);
         if (sorted) {
             companion.getMemorySystem().record(
                 MemoryEventType.OBSERVATION,
@@ -520,42 +567,119 @@ public final class InventoryTaskController {
                 companion.getWorld().getTime(),
                 companion.getBlockPos()
             );
+            reportOwner(companion, "inventory.empty", "인벤이 비어있어.");
             AiCompanionMod.LOGGER.info("Inventory result: nothing to sort");
         }
         clear(companion);
     }
 
-    private BlockPos findNearbyContainer(CompanionEntity companion, String preferredType) {
+    private void handleEquipArmorLoadout(CompanionEntity companion) {
+        long gameTime = companion.getWorld().getTime();
+        int equippedCount = 0;
+        for (String armorTarget : new String[]{"helmet", "chestplate", "leggings", "boots"}) {
+            Optional<InventoryController.EquippedItem> equipped = this.inventoryController.extractEquipment(armorTarget);
+            if (equipped.isEmpty()) {
+                continue;
+            }
+            InventoryController.EquippedItem piece = equipped.get();
+            ItemStack currentlyEquipped = companion.getEquippedStack(piece.slot());
+            if (!currentlyEquipped.isEmpty()) {
+                this.inventoryController.add(currentlyEquipped.copy());
+            }
+            companion.swingHand(Hand.MAIN_HAND);
+            companion.equipStack(piece.slot(), piece.stack());
+            ItemStack actual = companion.getEquippedStack(piece.slot());
+            if (!verifyEquippedItem(actual, piece.stack())) {
+                this.inventoryController.returnStack(piece.stack());
+                companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(
+                    false,
+                    "Armor equip verification failed for " + armorTarget,
+                    inventoryOutcomeKind("equip_item", false, "Armor equip verification failed"),
+                    gameTime
+                );
+                companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:failed-armor-equip");
+                clear(companion);
+                return;
+            }
+            equippedCount++;
+        }
+
+        if (equippedCount <= 0) {
+            companion.getMemorySystem().record(
+                MemoryEventType.OBSERVATION,
+                "Tried to equip armor, but no carried armor pieces were available",
+                2,
+                gameTime,
+                companion.getBlockPos()
+            );
+            companion.getMemorySystem().recordActionOutcome("inventory_equip", false, gameTime, companion.getBlockPos(), "No carried armor was available");
+            companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(
+                false,
+                "No carried armor was available",
+                inventoryOutcomeKind("equip_item", false, "No carried armor was available"),
+                gameTime
+            );
+            companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:failed-armor-equip");
+            reportOwner(companion, "inventory.no_armor", "갑옷이 없어.");
+            clear(companion);
+            return;
+        }
+
+        companion.getMemorySystem().record(
+            MemoryEventType.OBSERVATION,
+            "Equipped carried armor loadout pieces=" + equippedCount,
+            3,
+            gameTime,
+            companion.getBlockPos()
+        );
+        companion.getMemorySystem().recordActionOutcome("inventory_equip", true, gameTime, companion.getBlockPos(), "Equipped carried armor loadout");
+        companion.getBehaviorSettings().recordRuntimeActionResultForActiveTask(
+            true,
+            "Equipped carried armor loadout pieces=" + equippedCount,
+            inventoryOutcomeKind("equip_item", true, "Equipped carried armor loadout"),
+            gameTime
+        );
+        companion.getBehaviorSettings().setLastWorkCycleSummary("inventory:equip-armor");
+        reportOwner(companion, "inventory.equipped", "장착했어.");
+        AiCompanionMod.LOGGER.info("Inventory result: equipped armor loadout pieces={}", equippedCount);
+        clear(companion);
+    }
+
+    private BlockPos findNearbyContainer(CompanionEntity companion, String preferredType, String preferredCategory, String preferredTarget) {
+        BlockPos requestedTarget = parseRequestedStorageTarget(preferredTarget);
+        if (requestedTarget != null && isUsableContainer(companion, requestedTarget, preferredType)) {
+            return requestedTarget.toImmutable();
+        }
         BlockPos center = companion.getBlockPos();
-        BlockPos fallback = null;
-        for (BlockPos pos : BlockPos.iterate(center.add(-4, -1, -4), center.add(4, 2, 4))) {
-            if (isKnownFailedContainer(companion, pos)) {
+        BlockPos best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        for (BlockPos pos : BlockPos.iterate(center.add(-CONTAINER_SCAN_RADIUS, -1, -CONTAINER_SCAN_RADIUS), center.add(CONTAINER_SCAN_RADIUS, 2, CONTAINER_SCAN_RADIUS))) {
+            if (!isUsableContainer(companion, pos, preferredType)) {
                 continue;
             }
-            BlockEntity blockEntity = companion.getWorld().getBlockEntity(pos);
-            boolean isChest = blockEntity instanceof ChestBlockEntity;
-            boolean isBarrel = blockEntity instanceof BarrelBlockEntity;
-            if (!isChest && !isBarrel) {
-                continue;
-            }
-            if (fallback == null) {
-                fallback = pos.toImmutable();
-            }
-            if (preferredType == null || preferredType.isBlank()) {
-                return pos.toImmutable();
-            }
-            if ("chest".equals(preferredType) && isChest) {
-                return pos.toImmutable();
-            }
-            if ("barrel".equals(preferredType) && isBarrel) {
-                return pos.toImmutable();
+            double score = containerScore(companion, pos.toImmutable(), preferredType, preferredCategory, requestedTarget);
+            if (best == null || score > bestScore) {
+                best = pos.toImmutable();
+                bestScore = score;
             }
         }
-        return fallback;
+        return best;
     }
 
     private void rememberFailedContainer(CompanionEntity companion, BlockPos containerPos, String label) {
         companion.getMemorySystem().rememberPointOfInterest("failed_container", label, containerPos, companion.getWorld().getTime());
+    }
+
+    private void rememberContainerCategory(CompanionEntity companion, BlockPos containerPos) {
+        if (companion == null || containerPos == null) {
+            return;
+        }
+        String category = companion.getBehaviorSettings().getRequestedInventoryStorageCategory();
+        if (category == null || category.isBlank()) {
+            return;
+        }
+        companion.getMemorySystem().rememberPointOfInterest("container", category, containerPos, companion.getWorld().getTime());
+        companion.getMemorySystem().rememberChestCategory(containerPos, category, companion.getWorld().getTime());
     }
 
     private boolean isKnownFailedContainer(CompanionEntity companion, BlockPos pos) {
@@ -578,8 +702,144 @@ public final class InventoryTaskController {
         companion.getBehaviorSettings().setRequestedInventoryTarget("");
         companion.getBehaviorSettings().setRequestedInventoryAmount(0);
         companion.getBehaviorSettings().setRequestedInventoryContainerType("");
+        companion.getBehaviorSettings().setRequestedInventoryStorageCategory("");
+        companion.getBehaviorSettings().setRequestedInventoryStorageReason("");
+        companion.getBehaviorSettings().setRequestedInventoryStorageTarget("");
         companion.getBehaviorSettings().setActiveRuntimeDestinationBaselineSummary("");
         companion.getBehaviorSettings().setCurrentDirective(postTaskDirective(companion));
+    }
+
+    private boolean isUsableContainer(CompanionEntity companion, BlockPos pos, String preferredType) {
+        if (companion == null || pos == null || isKnownFailedContainer(companion, pos)) {
+            return false;
+        }
+        BlockEntity blockEntity = companion.getWorld().getBlockEntity(pos);
+        boolean isChest = blockEntity instanceof ChestBlockEntity;
+        boolean isBarrel = blockEntity instanceof BarrelBlockEntity;
+        if (!isChest && !isBarrel) {
+            return false;
+        }
+        if (preferredType == null || preferredType.isBlank()) {
+            return true;
+        }
+        return ("chest".equals(preferredType) && isChest) || ("barrel".equals(preferredType) && isBarrel);
+    }
+
+    private double containerScore(CompanionEntity companion, BlockPos pos, String preferredType, String preferredCategory, BlockPos requestedTarget) {
+        double score = -Math.sqrt(companion.getBlockPos().getSquaredDistance(pos));
+        if (requestedTarget != null && requestedTarget.equals(pos)) {
+            score += 20.0D;
+        }
+        String rememberedCategory = companion.getMemorySystem().findChestCategory(pos).orElse("");
+        if (!preferredCategory.isBlank() && preferredCategory.equals(rememberedCategory)) {
+            score += 12.0D;
+        }
+        if (!preferredCategory.isBlank() && isContainerCategoryMatch(companion, pos, preferredCategory)) {
+            score += 8.0D;
+        }
+        if ("barrel".equals(preferredType) || "chest".equals(preferredType)) {
+            score += 2.0D;
+        }
+        return score;
+    }
+
+    private boolean isContainerCategoryMatch(CompanionEntity companion, BlockPos pos, String preferredCategory) {
+        if (companion == null || pos == null || preferredCategory == null || preferredCategory.isBlank()) {
+            return false;
+        }
+        BlockEntity blockEntity = companion.getWorld().getBlockEntity(pos);
+        if (!(blockEntity instanceof Inventory inventory)) {
+            return false;
+        }
+        int matching = 0;
+        int total = 0;
+        for (int slot = 0; slot < inventory.size(); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            total += stack.getCount();
+            if (preferredCategory.equals(classifyStorageCategory(stack))) {
+                matching += stack.getCount();
+            }
+        }
+        return total == 0 || matching >= Math.max(1, total / 2);
+    }
+
+    private String classifyStorageCategory(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return "";
+        }
+        String itemId = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+        String normalized = itemId.toLowerCase(java.util.Locale.ROOT);
+        if (normalized.contains("sword")
+            || normalized.contains("axe")
+            || normalized.contains("pickaxe")
+            || normalized.contains("shovel")
+            || normalized.contains("bow")
+            || normalized.contains("shield")
+            || normalized.contains("helmet")
+            || normalized.contains("chestplate")
+            || normalized.contains("leggings")
+            || normalized.contains("boots")) {
+            return "combat";
+        }
+        if (normalized.contains("bread")
+            || normalized.contains("beef")
+            || normalized.contains("pork")
+            || normalized.contains("chicken")
+            || normalized.contains("mutton")
+            || normalized.contains("rabbit")
+            || normalized.contains("apple")
+            || normalized.contains("carrot")
+            || normalized.contains("potato")
+            || normalized.contains("wheat")) {
+            return "food";
+        }
+        if (normalized.contains("planks")
+            || normalized.contains("log")
+            || normalized.contains("cobblestone")
+            || normalized.contains("stone")
+            || normalized.contains("glass")
+            || normalized.contains("sand")
+            || normalized.contains("brick")
+            || normalized.contains("barrel")
+            || normalized.contains("chest")) {
+            return "build";
+        }
+        return "misc";
+    }
+
+    private BlockPos parseRequestedStorageTarget(String target) {
+        if (target == null || target.isBlank() || "-".equals(target)) {
+            return null;
+        }
+        String[] parts = target.split(",");
+        if (parts.length != 3) {
+            return null;
+        }
+        try {
+            return new BlockPos(
+                Integer.parseInt(parts[0].trim()),
+                Integer.parseInt(parts[1].trim()),
+                Integer.parseInt(parts[2].trim())
+            );
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private String storageRequestSummary(CompanionEntity companion) {
+        return blankToDash(companion.getBehaviorSettings().getRequestedInventoryStorageCategory())
+            + "/" + blankToDash(companion.getBehaviorSettings().getRequestedInventoryStorageReason())
+            + "/" + blankToDash(companion.getBehaviorSettings().getRequestedInventoryStorageTarget());
+    }
+
+    private String formatPos(BlockPos pos) {
+        if (pos == null) {
+            return "-";
+        }
+        return pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
     private String blankToDash(String value) {
@@ -651,12 +911,23 @@ public final class InventoryTaskController {
         }
         return success ? "inventory_action_completed" : "inventory_action_failed";
     }
+
+    private void reportOwner(CompanionEntity companion, String key, String fallback) {
+        reportOwner(companion, key, fallback, Map.of());
+    }
+
+    private void reportOwner(CompanionEntity companion, String key, String fallback, Map<String, String> replacements) {
+        if (companion == null || companion.getWorld() == null) {
+            return;
+        }
+        ServerPlayerEntity owner = companion.getOwnerPlayer();
+        if (owner == null || !companion.getDialogueThrottle().trySpeak(companion.getWorld().getTime(), companion.getTarget() != null)) {
+            return;
+        }
+        String resolved = ResponseTemplateLoader.get(key, fallback);
+        for (Map.Entry<String, String> entry : replacements.entrySet()) {
+            resolved = resolved.replace("{" + entry.getKey() + "}", entry.getValue());
+        }
+        owner.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + resolved), false);
+    }
 }
-
-
-
-
-
-
-
-

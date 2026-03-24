@@ -38,9 +38,16 @@ public final class SupportedCanonicalTaskCompiler {
             "EXPLORE_AREA",
             "RECOVER_TO_SAFETY",
             "COMBAT_SUPPORT",
+            "PROTECT_PLAYER",
             "GATHER_RESOURCE",
             "BUILD_STRUCTURE",
             "REPORT_STATUS",
+            "STOP_COMBAT",
+            "PICKUP_DROPS",
+            "SCAN_AREA",
+            "INVENTORY_REPORT",
+            "REPORT_TIME_WEATHER",
+            "INSPECT_TARGET",
             "REPORT_INVENTORY",
             "REPORT_TASK_QUEUE",
             "REPORT_DIAGNOSTICS",
@@ -66,10 +73,17 @@ public final class SupportedCanonicalTaskCompiler {
             case "EXPLORE_AREA" -> Optional.of(new SupportedCanonicalTask(TaskKind.EXPLORE_AREA, Optional.of(CompanionDirective.EXPLORE_AREA), "movement"));
             case "RECOVER_TO_SAFETY" -> Optional.of(new SupportedCanonicalTask(TaskKind.RECOVER_TO_SAFETY, Optional.of(CompanionDirective.SURVIVAL_RECOVER), "survival"));
             case "COMBAT_SUPPORT" -> Optional.of(new SupportedCanonicalTask(TaskKind.COMBAT_SUPPORT, Optional.of(CompanionDirective.COMBAT_SUPPORT), "combat"));
+            case "PROTECT_PLAYER" -> Optional.of(new SupportedCanonicalTask(TaskKind.COMBAT_SUPPORT, Optional.of(CompanionDirective.COMBAT_SUPPORT), "combat"));
+            case "STOP_COMBAT" -> Optional.of(new SupportedCanonicalTask(TaskKind.STOP_COMBAT, Optional.of(CompanionDirective.FOLLOW_PLAYER), "combat"));
             case "GATHER_RESOURCE" -> Optional.of(new SupportedCanonicalTask(TaskKind.GATHER_RESOURCE, Optional.of(CompanionDirective.GATHER_RESOURCE), "gathering"));
+            case "PICKUP_DROPS" -> Optional.of(new SupportedCanonicalTask(TaskKind.PICKUP_DROPS, Optional.of(CompanionDirective.GATHER_RESOURCE), "gathering"));
             case "BUILD_STRUCTURE" -> Optional.of(new SupportedCanonicalTask(TaskKind.BUILD_STRUCTURE, Optional.of(CompanionDirective.BUILD_STRUCTURE), "building"));
             case "REPORT_STATUS" -> Optional.of(new SupportedCanonicalTask(TaskKind.REPORT_STATUS, Optional.empty(), "reporting"));
             case "REPORT_INVENTORY" -> Optional.of(new SupportedCanonicalTask(TaskKind.REPORT_INVENTORY, Optional.empty(), "reporting"));
+            case "SCAN_AREA" -> Optional.of(new SupportedCanonicalTask(TaskKind.SCAN_AREA, Optional.of(CompanionDirective.OBSERVE_WORLD), "reporting"));
+            case "INVENTORY_REPORT" -> Optional.of(new SupportedCanonicalTask(TaskKind.INVENTORY_REPORT, Optional.of(CompanionDirective.OBSERVE_WORLD), "reporting"));
+            case "REPORT_TIME_WEATHER" -> Optional.of(new SupportedCanonicalTask(TaskKind.REPORT_TIME_WEATHER, Optional.of(CompanionDirective.OBSERVE_WORLD), "reporting"));
+            case "INSPECT_TARGET" -> Optional.of(new SupportedCanonicalTask(TaskKind.INSPECT_TARGET, Optional.of(CompanionDirective.OBSERVE_WORLD), "reporting"));
             case "REPORT_TASK_QUEUE" -> Optional.of(new SupportedCanonicalTask(TaskKind.REPORT_TASK_QUEUE, Optional.empty(), "task-control"));
             case "REPORT_DIAGNOSTICS" -> Optional.of(new SupportedCanonicalTask(TaskKind.REPORT_DIAGNOSTICS, Optional.empty(), "task-control"));
             case "CANCEL_TASK" -> Optional.of(new SupportedCanonicalTask(TaskKind.CANCEL_TASK, Optional.empty(), "task-control"));
@@ -114,6 +128,12 @@ public final class SupportedCanonicalTaskCompiler {
         DIG_TERRAIN,
         PREPARE_FARMLAND,
         RING_BELL,
-        PLAY_JUKEBOX
+        PLAY_JUKEBOX,
+        STOP_COMBAT,
+        PICKUP_DROPS,
+        SCAN_AREA,
+        INVENTORY_REPORT,
+        REPORT_TIME_WEATHER,
+        INSPECT_TARGET
     }
 }
