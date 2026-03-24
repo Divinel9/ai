@@ -16,7 +16,7 @@ public final class RecoveryTargeting {
         return switch (normalized) {
             case "hide", "cover", "shelter", "conceal", "safe_house" -> "hide";
             case "retreat", "escape", "fallback", "back_off", "evade", "hazard_edge" -> "retreat";
-            case "regroup", "owner", "player", "follow_owner" -> "regroup";
+            case "regroup", "owner", "player", "follow_owner", "stick_to_me", "close_to_me" -> "regroup";
             default -> "safe";
         };
     }
@@ -50,6 +50,9 @@ public final class RecoveryTargeting {
             "전장 이탈",
             "안전한 데",
             "안전한 곳",
+            "내 쪽",
+            "붙어",
+            "합류",
             "피해",
             "벗어나",
             "run away",
@@ -57,7 +60,10 @@ public final class RecoveryTargeting {
             "escape",
             "hide",
             "take cover",
-            "get safe"
+            "get safe",
+            "regroup",
+            "come back to me",
+            "stick to me"
         );
     }
 

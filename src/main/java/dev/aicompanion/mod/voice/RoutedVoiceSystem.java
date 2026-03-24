@@ -11,9 +11,9 @@ import java.util.concurrent.ConcurrentMap;
 import net.minecraft.server.network.ServerPlayerEntity;
 
 public final class RoutedVoiceSystem implements VoiceSystem {
-    private static final int IDEAL_TTS_LENGTH = 72;
+    private static final int IDEAL_TTS_LENGTH = NormalVoiceLimiter.NORMAL_MAX_CHARS;
     private static final int HARD_TTS_LIMIT = 96;
-    private static final int LOW_LATENCY_IDEAL_TTS_LENGTH = 40;
+    private static final int LOW_LATENCY_IDEAL_TTS_LENGTH = EmotionVoiceAdapter.ALERT_MAX_CHARS;
     private static final int LOW_LATENCY_HARD_TTS_LIMIT = 56;
     private static final long DUPLICATE_REPLY_COOLDOWN_MS = 1600L;
     private static final String DIALOGUE_CREEPER_PREFIX = "dialogue:combat:creeper:";

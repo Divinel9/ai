@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.dialogue;
 
+import dev.aicompanion.mod.config.CompanionConfig;
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.file.Files;
@@ -21,9 +22,12 @@ public record OpenAiRuntimeConfig(
     private static final long DEFAULT_REQUEST_TIMEOUT_MS = 8_000L;
 
     public static OpenAiRuntimeConfig load() {
+        CompanionConfig config = CompanionConfig.get();
         Value apiKey = resolve("OPENAI_API_KEY", "openai.api.key").orElse(new Value("", "none"));
-        Value model = resolve("OPENAI_MODEL", "openai.model").orElse(new Value("", "default"));
-        Value baseUrl = resolve("OPENAI_BASE_URL", "openai.base_url").orElse(new Value("", "default"));
+        Value model = resolve("OPENAI_MODEL", "openai.model")
+            .orElse(new Value(config.getOpenaiModel(), "config:ai-companion.json"));
+        Value baseUrl = resolve("OPENAI_BASE_URL", "openai.base_url")
+            .orElse(new Value(config.getOpenaiBaseUrl(), "config:ai-companion.json"));
         Value requestTimeout = resolve("OPENAI_REQUEST_TIMEOUT_MS", "openai.request_timeout_ms")
             .orElse(new Value(Long.toString(DEFAULT_REQUEST_TIMEOUT_MS), "default"));
         return new OpenAiRuntimeConfig(
