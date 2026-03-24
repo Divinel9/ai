@@ -11,7 +11,8 @@ public record LlmProviderConfig(Provider provider) {
 
     public enum Provider {
         OPENAI,
-        CLAUDE
+        CLAUDE,
+        NONE
     }
 
     public static LlmProviderConfig load() {
@@ -28,6 +29,10 @@ public record LlmProviderConfig(Provider provider) {
         return this.provider == Provider.OPENAI;
     }
 
+    public boolean isNone() {
+        return this.provider == Provider.NONE;
+    }
+
     private static String resolveRaw() {
         String env = System.getenv("LLM_PROVIDER");
         if (env != null && !env.isBlank()) {
@@ -37,6 +42,15 @@ public record LlmProviderConfig(Provider provider) {
         String sysProp = System.getProperty("llm.provider");
         if (sysProp != null && !sysProp.isBlank()) {
             return sysProp.trim();
+        }
+
+        // CompanionConfig (ai-companion.json) 에서 읽음
+        try {
+            String configProvider = dev.aicompanion.mod.config.CompanionConfig.get().getLlmProvider();
+            if (configProvider != null && !configProvider.isBlank()) {
+                return configProvider.trim();
+            }
+        } catch (Throwable ignored) {
         }
 
         // config/ai-companion.properties 에서도 읽음
@@ -63,6 +77,7 @@ public record LlmProviderConfig(Provider provider) {
         }
         return switch (raw.toLowerCase(java.util.Locale.ROOT)) {
             case "claude", "anthropic" -> Provider.CLAUDE;
+            case "none", "noop", "off" -> Provider.NONE;
             default -> Provider.OPENAI;
         };
     }

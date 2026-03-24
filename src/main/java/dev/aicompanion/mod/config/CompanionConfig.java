@@ -3,6 +3,7 @@ package dev.aicompanion.mod.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import dev.aicompanion.mod.AiCompanionMod;
+import dev.aicompanion.mod.voice.VoiceRuntimeConfig;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -48,18 +49,21 @@ public final class CompanionConfig {
         if (instance == null) {
             instance = load();
         }
+        applyRuntimeOverrides(instance);
         return instance;
     }
 
     /** Forces a reload from disk. */
     public static CompanionConfig reload() {
         instance = load();
+        applyRuntimeOverrides(instance);
         return instance;
     }
 
     /** Replaces the singleton with the given instance and persists it. */
     public static void apply(CompanionConfig config) {
         instance = config;
+        applyRuntimeOverrides(config);
         config.save();
     }
 
@@ -70,7 +74,11 @@ public final class CompanionConfig {
     }
 
     public void setLlmProvider(String llmProvider) {
-        this.llmProvider = llmProvider == null ? "OPENAI" : llmProvider;
+        String normalized = llmProvider == null ? "" : llmProvider.trim().toUpperCase();
+        this.llmProvider = switch (normalized) {
+            case "CLAUDE", "OPENAI", "NONE" -> normalized;
+            default -> "OPENAI";
+        };
     }
 
     public String getOpenaiModel() {
@@ -204,6 +212,7 @@ public final class CompanionConfig {
                 String json = Files.readString(path);
                 CompanionConfig loaded = GSON.fromJson(json, CompanionConfig.class);
                 if (loaded != null) {
+                    applyRuntimeOverrides(loaded);
                     return loaded;
                 }
             } catch (Exception e) {
@@ -211,6 +220,7 @@ public final class CompanionConfig {
             }
         }
         CompanionConfig defaults = new CompanionConfig();
+        applyRuntimeOverrides(defaults);
         defaults.save();
         return defaults;
     }
@@ -224,6 +234,14 @@ public final class CompanionConfig {
         } catch (IOException e) {
             AiCompanionMod.LOGGER.error("Failed to save config to {}", path, e);
         }
+    }
+
+    private static void applyRuntimeOverrides(CompanionConfig config) {
+        if (config == null) {
+            return;
+        }
+        VoiceRuntimeConfig.setVoiceEnabled(config.isVoiceEnabled());
+        VoiceRuntimeConfig.setTtsLanguage(config.getVoiceLanguage());
     }
 
 }

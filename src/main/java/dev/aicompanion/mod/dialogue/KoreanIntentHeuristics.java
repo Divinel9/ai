@@ -123,7 +123,7 @@ public final class KoreanIntentHeuristics {
         }
         if (RegistryLexicon.matchesVoicePolicy(text)) return Optional.of(voicePolicyIntent(text, safeOriginal));
         if (RegistryLexicon.matchesStandby(text)) return Optional.of(simpleFree(safeOriginal, "system_voice_task_control", "despawn_or_standby", json("mode", "standby"), "ENTER_STANDBY_MODE", "heuristic-standby"));
-        if (RecoveryTargeting.isRecoveryRequest(text) && !RegistryLexicon.matchesStopCombat(text)) return Optional.of(recoveryIntent(text, safeOriginal));
+        if (RecoveryTargeting.isRecoveryRequest(text) && !RegistryLexicon.matchesStopCombat(text) && !RegistryLexicon.matchesProtectPlayer(text)) return Optional.of(recoveryIntent(text, safeOriginal));
         if (RegistryLexicon.matchesCombatStyle(text) && !RegistryLexicon.matchesCombatMisc(text)) return Optional.of(combatStyleIntent(text, safeOriginal));
         if (NegationDetector.isNegated(text, RegistryLexicon.getNegationSuffixes(), RegistryLexicon.getNegationPrefixes())) {
             String negatedCore = NegationDetector.extractNegatedCore(text);

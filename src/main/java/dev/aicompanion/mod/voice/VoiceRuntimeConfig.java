@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.voice;
 
+import dev.aicompanion.mod.config.CompanionConfig;
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.file.Files;
@@ -10,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
-import dev.aicompanion.mod.AiCompanionMod;
 
 public record VoiceRuntimeConfig(
     Optional<String> apiKey,
@@ -67,22 +67,23 @@ public record VoiceRuntimeConfig(
     private static final long DEFAULT_TTS_TIMEOUT_MS = 30_000L;
 
     public static VoiceRuntimeConfig load() {
+        CompanionConfig config = CompanionConfig.get();
         Value apiKey = resolve(List.of("OPENAI_API_KEY"), List.of("openai.api.key"))
             .orElse(new Value("", "none"));
         Value baseUrl = resolve(List.of("OPENAI_BASE_URL"), List.of("openai.base_url"))
-            .orElse(new Value(DEFAULT_BASE_URL, "default"));
+            .orElse(new Value(blankToDefault(config.getOpenaiBaseUrl(), DEFAULT_BASE_URL), "config:ai-companion.json"));
         Value sttModel = resolve(List.of("OPENAI_STT_MODEL"), List.of("openai.stt.model"))
             .orElse(new Value(DEFAULT_STT_MODEL, "default"));
         Value sttLanguage = resolve(List.of("OPENAI_STT_LANGUAGE"), List.of("openai.stt.language"))
-            .orElse(new Value(DEFAULT_STT_LANGUAGE, "default"));
+            .orElse(new Value(blankToDefault(config.getVoiceLanguage(), DEFAULT_STT_LANGUAGE), "config:ai-companion.json"));
         Value ttsModel = resolve(List.of("OPENAI_TTS_MODEL"), List.of("openai.tts.model"))
-            .orElse(new Value(DEFAULT_TTS_MODEL, "default"));
+            .orElse(new Value(blankToDefault(config.getTtsModel(), DEFAULT_TTS_MODEL), "config:ai-companion.json"));
         Value ttsVoice = resolve(List.of("OPENAI_TTS_VOICE"), List.of("openai.tts.voice"))
-            .orElse(new Value(DEFAULT_TTS_VOICE, "default"));
+            .orElse(new Value(blankToDefault(config.getTtsVoice(), DEFAULT_TTS_VOICE), "config:ai-companion.json"));
         Value ttsResponseFormat = resolve(List.of("OPENAI_TTS_RESPONSE_FORMAT"), List.of("openai.tts.response_format"))
             .orElse(new Value(DEFAULT_TTS_RESPONSE_FORMAT, "default"));
         Value ttsSpeed = resolve(List.of("OPENAI_TTS_SPEED"), List.of("openai.tts.speed"))
-            .orElse(new Value(Double.toString(DEFAULT_TTS_SPEED), "default"));
+            .orElse(new Value(Double.toString(config.getTtsSpeed()), "config:ai-companion.json"));
         Value sttTimeout = resolve(List.of("OPENAI_STT_TIMEOUT_MS"), List.of("openai.stt.timeout_ms"))
             .orElse(new Value(Long.toString(DEFAULT_STT_TIMEOUT_MS), "default"));
         Value ttsTimeout = resolve(List.of("OPENAI_TTS_TIMEOUT_MS"), List.of("openai.tts.timeout_ms"))
@@ -90,6 +91,9 @@ public record VoiceRuntimeConfig(
 
         Value sttMinConfidence = resolve(List.of("AI_COMPANION_STT_MIN_CONFIDENCE"), List.of("ai.companion.stt.min_confidence"))
             .orElse(new Value(Double.toString(DEFAULT_STT_MIN_CONFIDENCE), "default"));
+
+        setVoiceEnabled(config.isVoiceEnabled());
+        setTtsLanguage(config.getVoiceLanguage());
 
         return new VoiceRuntimeConfig(
             apiKey.value().isBlank() ? Optional.empty() : Optional.of(apiKey.value()),
@@ -156,8 +160,7 @@ public record VoiceRuntimeConfig(
     private static Path resolveGameDir() {
         try {
             return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize();
-        } catch (Throwable throwable) {
-            AiCompanionMod.LOGGER.debug("FabricLoader not available for game dir resolution, using CWD", throwable);
+        } catch (Throwable ignored) {
             return Paths.get("").toAbsolutePath().normalize();
         }
     }
@@ -184,8 +187,7 @@ public record VoiceRuntimeConfig(
                     return Optional.of(new Value(propertyValue.trim(), "file:" + path.getFileName()));
                 }
             }
-        } catch (IOException ioException) {
-            AiCompanionMod.LOGGER.debug("Failed to read config file: {}", path, ioException);
+        } catch (IOException ignored) {
             return Optional.empty();
         }
         return Optional.empty();
@@ -224,8 +226,7 @@ public record VoiceRuntimeConfig(
         }
         try {
             return Double.parseDouble(value.trim());
-        } catch (NumberFormatException exception) {
-            AiCompanionMod.LOGGER.debug("Failed to parse double from config value '{}', using fallback {}", value, fallback);
+        } catch (NumberFormatException ignored) {
             return fallback;
         }
     }
@@ -236,8 +237,7 @@ public record VoiceRuntimeConfig(
         }
         try {
             return Long.parseLong(value.trim());
-        } catch (NumberFormatException exception) {
-            AiCompanionMod.LOGGER.debug("Failed to parse long from config value '{}', using fallback {}", value, fallback);
+        } catch (NumberFormatException ignored) {
             return fallback;
         }
     }
