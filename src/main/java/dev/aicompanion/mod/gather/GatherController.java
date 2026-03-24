@@ -250,6 +250,8 @@ public final class GatherController {
     private String lastMiningAutoSmeltStatus = "gather:mining:smelt:resource=coal:raw=0:fuel=0:action=skip";
     private String lastMiningNetheriteStatus = "gather:mining:netherite:active=false:target_y=15:mode=standby:danger=low";
     private String lastMiningDiamondStatus = "gather:mining:diamond:active=false:target_y=-59:mode=standby:cave=false";
+    private final Map<String, String> advancedMiningStatuses = new LinkedHashMap<>();
+    private final Map<String, String> advancedGatherStatuses = new LinkedHashMap<>();
 
     public GatherController(InventoryController inventoryController) {
         this.inventoryController = inventoryController;
@@ -2797,6 +2799,12 @@ public final class GatherController {
     private void refreshMiningSurfaceStatus(CompanionEntity companion) {
         String query = resolveMiningSurfaceQuery(companion);
         int reservePickaxes = Math.max(0, this.inventoryController.countMatchingTarget("pickaxe") - (holdsMiningTool(companion) ? 1 : 0));
+        int miningUtilityStock = this.inventoryController.countMatchingTarget("ladder")
+            + this.inventoryController.countMatchingTarget("scaffolding")
+            + this.inventoryController.countMatchingTarget("bucket")
+            + this.inventoryController.countMatchingTarget("water_bucket")
+            + this.inventoryController.countMatchingTarget("shovel")
+            + (hasMiningSupportBlocks() ? 1 : 0);
         this.lastMiningToolStatus = this.miningToolDurabilityTracker.plan(
             companion == null ? ItemStack.EMPTY : companion.getMainHandStack(),
             query,
@@ -2879,6 +2887,7 @@ public final class GatherController {
             ).statusCode();
             this.lastMiningNetheriteStatus = this.miningNetheriteExtractor.plan(query, inNether, depthPlan.targetY(), 0, "low").statusCode();
             this.lastMiningDiamondStatus = this.miningDiamondOptimizer.plan(query, depthPlan.targetY(), 0, false, false).statusCode();
+            refreshAdvancedMiningStatuses(query, depthPlan.targetY(), 0, 0, 0, false, false, false, false, inNether, miningUtilityStock);
             return;
         }
 
@@ -2991,6 +3000,121 @@ public final class GatherController {
             caveOpen,
             hazardSnapshot.lavaRisk()
         ).statusCode();
+        refreshAdvancedMiningStatuses(
+            query,
+            depthPlan.targetY(),
+            corridorLength,
+            oreScan.matches(),
+            oreScan.exposedMatches(),
+            caveOpen,
+            hazardSnapshot.lavaRisk(),
+            hazardSnapshot.waterRisk(),
+            hazardSnapshot.gravelRisk(),
+            inNether,
+            miningUtilityStock
+        );
+    }
+
+    private void refreshAdvancedMiningStatuses(
+        String query,
+        int targetY,
+        int corridorLength,
+        int oreMatches,
+        int exposedMatches,
+        boolean caveOpen,
+        boolean lavaRisk,
+        boolean waterRisk,
+        boolean gravelRisk,
+        boolean inNether,
+        int stock
+    ) {
+        this.advancedMiningStatuses.clear();
+        this.advancedMiningStatuses.put("mining_quarry", new MiningQuarryController().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_tunnel_borer", new MiningTunnelBorer().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_shaft_sinker", new MiningShaftSinker().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_crosscut", new MiningCrosscut().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_safety_ladder", new MiningSafetyLadder().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_air_ventilation", new MiningAirVentilation().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_water_drainer", new MiningWaterDrainer().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_ore_grader", new MiningOreGrader().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_gem_detector", new MiningGemDetector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_fossil_detector", new MiningFossilDetector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_geode_detector", new MiningGeodeDetector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_ancient_debris", new MiningAncientDebrisFinder().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_bedrock_mapper", new MiningBedrockMapper().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_cave_mapper", new MiningCaveMapper().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_mineshaft_explorer", new MiningMineshaftExplorer().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_dungeon_explorer", new MiningDungeonExplorer().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_stronghold_finder", new MiningStrongholdFinder().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_deepslate_specialist", new MiningDeepslateSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_copper_specialist", new MiningCopperSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_lapis_specialist", new MiningLapisSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_redstone_specialist", new MiningRedstoneSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_emerald_specialist", new MiningEmeraldSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_quartz_specialist", new MiningQuartzSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_glowstone_specialist", new MiningGlowstoneSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_amethyst_specialist", new MiningAmethystSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_obsidian_specialist", new MiningObsidianSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_sand_specialist", new MiningSandSpecialist().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_gravel_processor", new MiningGravelProcessor().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_clay_collector", new MiningClayCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_ice_harvester", new MiningIceHarvester().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_prismarine_collector", new MiningPrismarineCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_end_stone_collector", new MiningEndStoneCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_netherrack_processor", new MiningNetherrackProcessor().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_soul_sand_collector", new MiningSoulSandCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_basalt_collector", new MiningBasaltCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_blackstone_collector", new MiningBlackstoneCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_tuff_collector", new MiningTuffCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_dripstone_collector", new MiningDripstoneCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_mud_collector", new MiningMudCollector().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+        this.advancedMiningStatuses.put("mining_scaffolding", new MiningScaffoldingPlacer().plan(query, targetY, corridorLength, oreMatches, exposedMatches, caveOpen, lavaRisk, waterRisk, gravelRisk, inNether, stock));
+    }
+
+    private void refreshAdvancedGatherStatuses(CompanionEntity companion, long currentTick) {
+        String query = this.currentTask == null ? primaryCarriedCategory() : firstNonBlank(this.currentTask.resourceQuery(), primaryCarriedCategory());
+        String dimension = companion == null || companion.getWorld() == null ? "minecraft:overworld" : companion.getWorld().getRegistryKey().getValue().toString();
+        boolean raining = companion != null && companion.getWorld() != null && companion.getWorld().isRaining();
+        boolean thundering = companion != null && companion.getWorld() != null && companion.getWorld().isThundering();
+        boolean danger = containsRiskToken(this.lastSystemHealthStatus) || "survival".equals(priorityFocusFromStatus(this.lastPriorityStatus));
+        int freeCapacity = this.inventoryController.estimatedFreeCapacity();
+        int toolStock = this.inventoryController.countMatchingTarget("axe")
+            + this.inventoryController.countMatchingTarget("shears")
+            + this.inventoryController.countMatchingTarget("shovel")
+            + this.inventoryController.countMatchingTarget("bucket")
+            + this.inventoryController.countMatchingTarget("bottle");
+        int variety = this.gatheredItemCounts.size();
+        this.advancedGatherStatuses.clear();
+        this.advancedGatherStatuses.put("gather_priority_engine", new GatherPriorityEngine().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_route_optimizer", new GatherRouteOptimizer().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_multi_target", new GatherMultiTargetPlanner().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_time_budget", new GatherTimeBudgetManager().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_weather_awareness", new GatherWeatherAwareness().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_danger_awareness", new GatherDangerAwareness().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_tool_requirement", new GatherToolRequirement().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_drop_chance", new GatherDropChanceCalculator().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_experience", new GatherExperienceTracker().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_efficiency", new GatherEfficiencyAnalyzer().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_scarcity", new GatherResourceScarcityDetector().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_alternative", new GatherAlternativeResourceFinder().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_seasonal", new GatherSeasonalResource().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_biome_map", new GatherBiomeResourceMap().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_dimension_map", new GatherDimensionResourceMap().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_tree_chopper", new GatherTreeChopper().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_leaf_collector", new GatherLeafCollector().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_sapling_collector", new GatherSaplingCollector().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_flower_picker", new GatherFlowerPicker().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_mushroom_picker", new GatherMushroomPicker().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_berry_harvester", new GatherBerryHarvester().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_kelp_harvester", new GatherKelpHarvester().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_seagrass_collector", new GatherSeagrassCollector().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_coral_collector", new GatherCoralCollector().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_honey_collector", new GatherHoneyCollector().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_snow_collector", new GatherSnowCollector().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_cobweb_collector", new GatherCobwebCollector().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_bamboo_harvester", new GatherBambooHarvester().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_sugar_cane_harvester", new GatherSugarCaneHarvester().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
+        this.advancedGatherStatuses.put("gather_cactus_harvester", new GatherCactusHarvester().plan(query, currentTick, dimension, freeCapacity, this.totalItemsCollected, this.containerStoreCount, this.inventoryController.isInventoryPressured(), raining, thundering, danger, toolStock, variety));
     }
 
     private String resolveMiningSurfaceQuery(CompanionEntity companion) {
@@ -4897,6 +5021,7 @@ public final class GatherController {
         String animalTradeStatus = linkAnimalToTrade(currentTick);
         String utilityFarmStatus = linkUtilityToFarm(currentTick);
         this.lastPriorityStatus = arbitratePriority(companion, currentTick, farmAnimalStatus, farmTradeStatus, animalTradeStatus, utilityFarmStatus);
+        refreshAdvancedGatherStatuses(companion, currentTick);
 
         if (this.lastDashboardTick == Long.MIN_VALUE || currentTick - this.lastDashboardTick >= GATHER_DASHBOARD_INTERVAL) {
             this.cachedResourceDashboard = buildResourceDashboard(currentTick, farmAnimalStatus, farmTradeStatus, animalTradeStatus, utilityFarmStatus);
@@ -5160,6 +5285,8 @@ public final class GatherController {
         dashboard.put("mining_smelt", this.lastMiningAutoSmeltStatus);
         dashboard.put("mining_netherite", this.lastMiningNetheriteStatus);
         dashboard.put("mining_diamond", this.lastMiningDiamondStatus);
+        this.advancedMiningStatuses.forEach(dashboard::put);
+        this.advancedGatherStatuses.forEach(dashboard::put);
         return Map.copyOf(dashboard);
     }
 
@@ -5351,6 +5478,8 @@ public final class GatherController {
         context.put("mining_smelt", this.lastMiningAutoSmeltStatus);
         context.put("mining_netherite", this.lastMiningNetheriteStatus);
         context.put("mining_diamond", this.lastMiningDiamondStatus);
+        this.advancedMiningStatuses.forEach(context::put);
+        this.advancedGatherStatuses.forEach(context::put);
         return Map.copyOf(context);
     }
 
@@ -5538,6 +5667,41 @@ public final class GatherController {
         return builder.toString();
     }
 
+    private static String joinStatusMap(Map<String, String> statuses) {
+        if (statuses == null || statuses.isEmpty()) {
+            return "none";
+        }
+        return statuses.entrySet().stream()
+            .sorted(Map.Entry.comparingByKey())
+            .map(entry -> entry.getKey() + "=" + sanitizeStatusFragment(entry.getValue()))
+            .reduce((left, right) -> left + "," + right)
+            .orElse("none");
+    }
+
+    private static NbtCompound toStatusNbt(Map<String, String> statuses) {
+        NbtCompound nbt = new NbtCompound();
+        if (statuses == null) {
+            return nbt;
+        }
+        for (Map.Entry<String, String> entry : statuses.entrySet()) {
+            if (entry.getKey() == null || entry.getKey().isBlank()) {
+                continue;
+            }
+            nbt.putString(entry.getKey(), firstNonBlank(entry.getValue(), ""));
+        }
+        return nbt;
+    }
+
+    private static void readStatusNbt(NbtCompound nbt, Map<String, String> target) {
+        target.clear();
+        if (nbt == null) {
+            return;
+        }
+        for (String key : nbt.getKeys()) {
+            target.put(key, nbt.getString(key));
+        }
+    }
+
     public String getGatherStats() {
         StringJoiner joiner = new StringJoiner(",");
         this.gatheredItemCounts.entrySet().stream()
@@ -5592,6 +5756,8 @@ public final class GatherController {
             + ";mining_smelt=" + this.lastMiningAutoSmeltStatus
             + ";mining_netherite=" + this.lastMiningNetheriteStatus
             + ";mining_diamond=" + this.lastMiningDiamondStatus
+            + ";advanced_mining=" + joinStatusMap(this.advancedMiningStatuses)
+            + ";advanced_gather=" + joinStatusMap(this.advancedGatherStatuses)
             + ";integrated=" + this.lastIntegratedReport
             + ";storage_decision=" + storageDecisionSummary()
             + ";storage_category=" + preferredChestCategoryForCarriedItems()
@@ -5644,6 +5810,8 @@ public final class GatherController {
             + ", mining_smelt=" + this.lastMiningAutoSmeltStatus
             + ", mining_netherite=" + this.lastMiningNetheriteStatus
             + ", mining_diamond=" + this.lastMiningDiamondStatus
+            + ", advanced_mining=" + joinStatusMap(this.advancedMiningStatuses)
+            + ", advanced_gather=" + joinStatusMap(this.advancedGatherStatuses)
             + ", integrated=" + this.lastIntegratedReport
             + ", storage_decision=" + storageDecisionSummary()
             + ", storage_category=" + preferredChestCategoryForCarriedItems()
@@ -5708,6 +5876,8 @@ public final class GatherController {
             + ",mining_smelt=" + this.lastMiningAutoSmeltStatus
             + ",mining_netherite=" + this.lastMiningNetheriteStatus
             + ",mining_diamond=" + this.lastMiningDiamondStatus
+            + ",advanced_mining=" + joinStatusMap(this.advancedMiningStatuses)
+            + ",advanced_gather=" + joinStatusMap(this.advancedGatherStatuses)
             + ",cross_errors=" + this.crossSystemErrorCounts
             + ",target=" + formatPos(this.currentTarget)
             + ",last_pickup_tick=" + this.lastPickupTick
@@ -5775,6 +5945,8 @@ public final class GatherController {
         probe.lastMiningAutoSmeltStatus = "gather:mining:smelt:resource=iron:raw=6:fuel=8:action=queue";
         probe.lastMiningNetheriteStatus = "gather:mining:netherite:active=false:target_y=15:mode=standby:danger=low";
         probe.lastMiningDiamondStatus = "gather:mining:diamond:active=true:target_y=-59:mode=extract:cave=true";
+        probe.advancedMiningStatuses.put("mining_quarry", "gather:mining:quarry:active=true:benches=3:grade=high");
+        probe.advancedGatherStatuses.put("gather_priority_engine", "gather:advanced:priority:focus=berry:danger=false:inventory=false");
         probe.chestMemories.put(
             new BlockPos(1, 64, 1).asLong(),
             new ChestMemory(new BlockPos(1, 64, 1), "food", List.of(new ChestStackMemory("bread", 4)), 18, 12L)
@@ -5828,7 +6000,9 @@ public final class GatherController {
             && restored.lastMiningProgressStatus.equals(probe.lastMiningProgressStatus)
             && restored.lastMiningAutoSmeltStatus.equals(probe.lastMiningAutoSmeltStatus)
             && restored.lastMiningNetheriteStatus.equals(probe.lastMiningNetheriteStatus)
-            && restored.lastMiningDiamondStatus.equals(probe.lastMiningDiamondStatus);
+            && restored.lastMiningDiamondStatus.equals(probe.lastMiningDiamondStatus)
+            && restored.advancedMiningStatuses.equals(probe.advancedMiningStatuses)
+            && restored.advancedGatherStatuses.equals(probe.advancedGatherStatuses);
         boolean foodReady = probe.inventoryController.hasFoodItems();
         return "gather:self_test:"
             + (organized ? "organized" : "stable")
@@ -5836,6 +6010,8 @@ public final class GatherController {
             + ":food=" + (foodReady ? "ok" : "missing")
             + ":stats=" + (statsRestored ? "ok" : "mismatch")
             + ":v6=" + (!probe.lastSkillLibraryStatus.isBlank() && !probe.lastCurriculumStatus.isBlank() && !probe.lastCodegenStatus.isBlank())
+            + ":advanced_mining=" + !probe.advancedMiningStatuses.isEmpty()
+            + ":advanced_gather=" + !probe.advancedGatherStatuses.isEmpty()
             + ":storage=" + probe.preferredChestCategoryForCarriedItems()
             + ":report=" + restored.getGatherReport();
     }
@@ -6190,6 +6366,8 @@ public final class GatherController {
         gatherNbt.putString("LastMiningAutoSmeltStatus", this.lastMiningAutoSmeltStatus);
         gatherNbt.putString("LastMiningNetheriteStatus", this.lastMiningNetheriteStatus);
         gatherNbt.putString("LastMiningDiamondStatus", this.lastMiningDiamondStatus);
+        gatherNbt.put("AdvancedMiningStatuses", toStatusNbt(this.advancedMiningStatuses));
+        gatherNbt.put("AdvancedGatherStatuses", toStatusNbt(this.advancedGatherStatuses));
         NbtCompound crossSystemErrors = new NbtCompound();
         for (Map.Entry<String, Integer> entry : this.crossSystemErrorCounts.entrySet()) {
             crossSystemErrors.putInt(entry.getKey(), Math.max(0, entry.getValue()));
@@ -6279,6 +6457,8 @@ public final class GatherController {
         this.lastMiningAutoSmeltStatus = "gather:mining:smelt:resource=coal:raw=0:fuel=0:action=skip";
         this.lastMiningNetheriteStatus = "gather:mining:netherite:active=false:target_y=15:mode=standby:danger=low";
         this.lastMiningDiamondStatus = "gather:mining:diamond:active=false:target_y=-59:mode=standby:cave=false";
+        this.advancedMiningStatuses.clear();
+        this.advancedGatherStatuses.clear();
         this.crossSystemErrorCounts.clear();
         this.cachedResourceDashboard = Map.of();
         if (nbt == null || !nbt.contains("GatherRuntime")) {
@@ -6365,6 +6545,8 @@ public final class GatherController {
         this.lastMiningAutoSmeltStatus = firstNonBlank(gatherNbt.getString("LastMiningAutoSmeltStatus"), this.lastMiningAutoSmeltStatus);
         this.lastMiningNetheriteStatus = firstNonBlank(gatherNbt.getString("LastMiningNetheriteStatus"), this.lastMiningNetheriteStatus);
         this.lastMiningDiamondStatus = firstNonBlank(gatherNbt.getString("LastMiningDiamondStatus"), this.lastMiningDiamondStatus);
+        readStatusNbt(gatherNbt.getCompound("AdvancedMiningStatuses"), this.advancedMiningStatuses);
+        readStatusNbt(gatherNbt.getCompound("AdvancedGatherStatuses"), this.advancedGatherStatuses);
         NbtCompound crossSystemErrors = gatherNbt.getCompound("CrossSystemErrors");
         for (String key : crossSystemErrors.getKeys()) {
             this.crossSystemErrorCounts.put(key, Math.max(0, crossSystemErrors.getInt(key)));

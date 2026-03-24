@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class ContextAggregator {
-    private static final int MAX_ENTRIES = 24;
+    private static final int MAX_ENTRIES = 40;
     private final List<ContextProvider> providers = List.of(
         new CombatContextProvider(),
         new BuildContextProvider(),
@@ -19,6 +19,16 @@ public final class ContextAggregator {
         new EmotionContextProvider(),
         new WeatherContextProvider(),
         new TimeContextProvider(),
+        new BiomeContextProvider(),
+        new DimensionContextProvider(),
+        new SeasonContextProvider(),
+        new MoonPhaseContextProvider(),
+        new NearbyMobContextProvider(),
+        new NearbyPlayerContextProvider(),
+        new RecentEventContextProvider(),
+        new CompanionStateContextProvider(),
+        new HistoricalContextProvider(),
+        new GoalContextProvider(),
         new DangerContextProvider(),
         new TaskContextProvider(),
         new SkillContextProvider()

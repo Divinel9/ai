@@ -3,6 +3,20 @@ package dev.aicompanion.mod.observation;
 import dev.aicompanion.mod.dialogue.ResponseTemplateLoader;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.PointOfInterestMemory;
+import dev.aicompanion.mod.observation.report.DailyReport;
+import dev.aicompanion.mod.observation.report.EnvironmentReport;
+import dev.aicompanion.mod.observation.report.ExplorationReport;
+import dev.aicompanion.mod.observation.report.SafetyReport;
+import dev.aicompanion.mod.observation.report.SummaryReport;
+import dev.aicompanion.mod.observation.scanner.AltitudeScanner;
+import dev.aicompanion.mod.observation.scanner.BiomeScanner;
+import dev.aicompanion.mod.observation.scanner.BlockScanner;
+import dev.aicompanion.mod.observation.scanner.DepthScanner;
+import dev.aicompanion.mod.observation.scanner.EntityScanner;
+import dev.aicompanion.mod.observation.scanner.HumidityScanner;
+import dev.aicompanion.mod.observation.scanner.LightScanner;
+import dev.aicompanion.mod.observation.scanner.StructureScanner;
+import dev.aicompanion.mod.observation.scanner.TemperatureScanner;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -83,11 +97,27 @@ public final class ObservationSystem {
         );
         PortalStatusObserver portalReport = observeNearbyPortal(nearbyBlockIds);
         SpawnerDetector spawnerReport = observeNearbySpawner(nearbyBlockIds);
+        BlockScanner blockScanner = BlockScanner.scan(nearbyBlockIds);
+        EntityScanner entityScanner = EntityScanner.scan(visibleEntities);
+        StructureScanner structureScanner = StructureScanner.scan(nearbyBlockIds, visibleEntities);
+        ExplorationReport explorationReport = ExplorationReport.compile(
+            structureScanner.primaryStructure(),
+            structureScanner.detected() + resourceReport.totalBlocks(),
+            dangerFromLightAndHostiles(lightReport, visibleHostileCount(companion)),
+            List.of(structureScanner.primaryStructure(), blockScanner.dominantBlock())
+        );
+        SummaryReport summaryReport = SummaryReport.compile(
+            "surroundings",
+            List.of(blockScanner.dominantBlock(), entityScanner.dominantType(), structureScanner.primaryStructure()),
+            explorationReport.outlook()
+        );
         return ResponseTemplateLoader.get("observation.surroundings", "dialogue:observation:surroundings")
             + " ["
             + formatSurroundingsDetails(entityReport, resourceReport, terrainReport, lightReport)
             + " feature{"
             + formatFeatureDetails(waterReport, villageReport, portalReport, spawnerReport)
+            + "} advanced{"
+            + formatAdvancedObservationDetails(blockScanner, entityScanner, structureScanner, explorationReport, summaryReport)
             + "}"
             + "]";
     }
@@ -105,8 +135,20 @@ public final class ObservationSystem {
         if (!(companion != null && companion.getWorld() instanceof ServerWorld serverWorld)) {
             return ResponseTemplateLoader.get("observation.nothing", "dialogue:observation:nothing");
         }
-        BiomeAnalysisReport report = BiomeAnalysisReport.analyze(sampleNearbyBiomes(serverWorld, companion.getBlockPos()));
-        return ResponseTemplateLoader.get("observation.biome", "dialogue:observation:biome") + " [" + formatBiomeDetails(report) + "]";
+        List<String> biomeSamples = sampleNearbyBiomes(serverWorld, companion.getBlockPos());
+        BiomeAnalysisReport report = BiomeAnalysisReport.analyze(biomeSamples);
+        BiomeScanner biomeScanner = BiomeScanner.scan(biomeSamples);
+        EnvironmentReport environmentReport = EnvironmentReport.compile(
+            biomeScanner.dominantBiome(),
+            serverWorld.isThundering() ? "thunder" : (serverWorld.isRaining() ? "rain" : "clear"),
+            Math.max(20, 100 - visibleHostileCount(companion) * 8)
+        );
+        return ResponseTemplateLoader.get("observation.biome", "dialogue:observation:biome")
+            + " ["
+            + formatBiomeDetails(report)
+            + " advanced{"
+            + formatBiomeAdvancedDetails(biomeScanner, environmentReport)
+            + "}]";
     }
 
     public String describeTime(CompanionEntity companion) {
@@ -118,8 +160,19 @@ public final class ObservationSystem {
         int hours = minutes / 60;
         int remainder = minutes % 60;
         DaylightCycleTracker cycle = DaylightCycleTracker.track(ticks, ticks);
+        List<Integer> heights = sampleTerrainHeights(companion);
+        AltitudeScanner altitudeScanner = AltitudeScanner.scan(heights);
+        int surfaceY = altitudeScanner.maxY();
+        DepthScanner depthScanner = DepthScanner.scan(surfaceY, companion.getBlockPos().getY());
+        DailyReport dailyReport = DailyReport.compile(timePhase(ticks), companion.getTaskQueue().size(), visibleHostileCount(companion));
         return ResponseTemplateLoader.get("observation.time", "dialogue:observation:time")
-            + " [" + String.format(java.util.Locale.ROOT, "%02d:%02d", hours, remainder) + " " + cycle.summary() + "]";
+            + " ["
+            + String.format(java.util.Locale.ROOT, "%02d:%02d", hours, remainder)
+            + " "
+            + cycle.summary()
+            + " advanced{"
+            + formatTimeAdvancedDetails(altitudeScanner, depthScanner, dailyReport)
+            + "}]";
     }
 
     public String describeWeather(CompanionEntity companion) {
@@ -131,6 +184,10 @@ public final class ObservationSystem {
         }
         WeatherForecastReport weatherReport = WeatherForecastReport.analyze(new dev.aicompanion.mod.observation.scanner.WeatherForecast().forecast(serverWorld));
         LightLevelReport lightReport = LightLevelReport.analyze(sampleNearbyLight(companion));
+        List<String> nearbyBlockIds = sampleNearbyBlocks(companion, 4, 2);
+        LightScanner lightScanner = LightScanner.scan(sampleNearbyLight(companion));
+        TemperatureScanner temperatureScanner = TemperatureScanner.scan(nearbyBlockIds);
+        HumidityScanner humidityScanner = HumidityScanner.scan(nearbyBlockIds);
         DangerLevelAssessment danger = DangerLevelAssessment.assess(
             visibleHostileCount(companion),
             0,
@@ -138,9 +195,13 @@ public final class ObservationSystem {
             serverWorld.isThundering(),
             nearestVisibleHostileDistance(companion)
         );
+        SafetyReport safetyReport = SafetyReport.compile(danger.severity(), lightScanner.darkSpots(), containsBlock(nearbyBlockIds, "door") ? 1 : 0);
         return ResponseTemplateLoader.get("observation.weather", "dialogue:observation:weather")
             + " ["
             + formatTimeWeatherDetails(timePhase(serverWorld.getTimeOfDay()), weatherReport, danger, lightReport)
+            + " advanced{"
+            + formatWeatherAdvancedDetails(lightScanner, temperatureScanner, humidityScanner, safetyReport)
+            + "}"
             + "]";
     }
 
@@ -213,8 +274,50 @@ public final class ObservationSystem {
             + ",spawner=" + safeSummary(spawnerDetector == null ? null : spawnerDetector.summary());
     }
 
+    static String formatAdvancedObservationDetails(
+        BlockScanner blockScanner,
+        EntityScanner entityScanner,
+        StructureScanner structureScanner,
+        ExplorationReport explorationReport,
+        SummaryReport summaryReport
+    ) {
+        return "blocks=" + safeSummary(blockScanner == null ? null : blockScanner.summary())
+            + ",entities=" + safeSummary(entityScanner == null ? null : entityScanner.summary())
+            + ",structures=" + safeSummary(structureScanner == null ? null : structureScanner.summary())
+            + ",exploration=" + safeSummary(explorationReport == null ? null : explorationReport.summary())
+            + ",summary=" + safeSummary(summaryReport == null ? null : summaryReport.summary());
+    }
+
+    static String formatBiomeAdvancedDetails(BiomeScanner biomeScanner, EnvironmentReport environmentReport) {
+        return "biome=" + safeSummary(biomeScanner == null ? null : biomeScanner.summary())
+            + ",environment=" + safeSummary(environmentReport == null ? null : environmentReport.summary());
+    }
+
+    static String formatTimeAdvancedDetails(AltitudeScanner altitudeScanner, DepthScanner depthScanner, DailyReport dailyReport) {
+        return "altitude=" + safeSummary(altitudeScanner == null ? null : altitudeScanner.summary())
+            + ",depth=" + safeSummary(depthScanner == null ? null : depthScanner.summary())
+            + ",daily=" + safeSummary(dailyReport == null ? null : dailyReport.summary());
+    }
+
+    static String formatWeatherAdvancedDetails(
+        LightScanner lightScanner,
+        TemperatureScanner temperatureScanner,
+        HumidityScanner humidityScanner,
+        SafetyReport safetyReport
+    ) {
+        return "light=" + safeSummary(lightScanner == null ? null : lightScanner.summary())
+            + ",temperature=" + safeSummary(temperatureScanner == null ? null : temperatureScanner.summary())
+            + ",humidity=" + safeSummary(humidityScanner == null ? null : humidityScanner.summary())
+            + ",safety=" + safeSummary(safetyReport == null ? null : safetyReport.summary());
+    }
+
     private static String safeSummary(String summary) {
         return summary == null || summary.isBlank() ? "none" : summary;
+    }
+
+    private static int dangerFromLightAndHostiles(LightLevelReport lightReport, int visibleHostiles) {
+        int darkness = lightReport == null ? 0 : Math.max(0, 10 - lightReport.averageLight());
+        return Math.max(0, Math.min(100, visibleHostiles * 18 + darkness * 6));
     }
 
     private static List<String> sampleNearbyBiomes(ServerWorld world, BlockPos center) {

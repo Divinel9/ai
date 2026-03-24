@@ -1,0 +1,177 @@
+## CODEX2 라운드2 - 165개 태스크
+담당: build/*, gather/GatherController, memory/*
+규칙: RegistryLexicon에만 한국어. 절대경로. 컴파일에러 없게. [x] 체크. 멈추지 말고 끝까지, 질문금지, 종료할 시점은 165 체크 완료시.
+### A. 건축 고급 (55개)
+- [ ] 1. build/BuildTowerGenerator.java - 탑 생성기
+- [ ] 2. build/BuildCastleGenerator.java - 성 생성기
+- [ ] 3. build/BuildFarmhouseGenerator.java - 농가 생성기
+- [ ] 4. build/BuildLibraryGenerator.java - 도서관 생성기
+- [ ] 5. build/BuildBlacksmithGenerator.java - 대장간 생성기
+- [ ] 6. build/BuildStableGenerator.java - 마구간 생성기
+- [ ] 7. build/BuildWatchtowerGenerator.java - 감시탑 생성기
+- [ ] 8. build/BuildGreenhouse.java - 온실 생성기
+- [ ] 9. build/BuildDockGenerator.java - 부두 생성기
+- [ ] 10. build/BuildMineshaftEntrance.java - 광산 입구 생성기
+- [ ] 11. build/BuildParkGenerator.java - 공원 생성기
+- [ ] 12. build/BuildMarketGenerator.java - 시장 생성기
+- [ ] 13. build/BuildTempleGenerator.java - 사원 생성기
+- [ ] 14. build/BuildBridgeStyleSelector.java - 다리 스타일 선택기
+- [ ] 15. build/BuildFountainGenerator.java - 분수대 생성기
+- [ ] 16. build/BuildStatueGenerator.java - 동상 생성기
+- [ ] 17. build/BuildGateGenerator.java - 대문 생성기
+- [ ] 18. build/BuildWellGenerator.java - 우물 생성기
+- [ ] 19. build/BuildSignpostGenerator.java - 이정표 생성기
+- [ ] 20. build/BuildFlagpoleGenerator.java - 깃대 생성기
+- [ ] 21. build/BuildPixelArtGenerator.java - 픽셀아트 생성기
+- [ ] 22. build/BuildFloorPatternLibrary.java - 바닥 패턴 라이브러리
+- [ ] 23. build/BuildWallPatternLibrary.java - 벽 패턴 라이브러리
+- [ ] 24. build/BuildCeilingPatternLibrary.java - 천장 패턴 라이브러리
+- [ ] 25. build/BuildArchGenerator.java - 아치 생성기
+- [ ] 26. build/BuildColumnGenerator.java - 기둥 생성기
+- [ ] 27. build/BuildPillarGenerator.java - 필러 생성기
+- [ ] 28. build/BuildBeamGenerator.java - 보 생성기
+- [ ] 29. build/BuildCornerDetailer.java - 모서리 디테일
+- [ ] 30. build/BuildEdgeTrimmer.java - 가장자리 트리밍
+- [ ] 31. build/BuildTextureVariator.java - 텍스처 변형기
+- [ ] 32. build/BuildGradientApplier.java - 그라데이션 적용기
+- [ ] 33. build/BuildMossApplier.java - 이끼 적용기 (자연스러운 풍화)
+- [ ] 34. build/BuildVineApplier.java - 덩굴 적용기
+- [ ] 35. build/BuildSnowCapper.java - 눈 덮기
+- [ ] 36. build/BuildLightingAutomatic.java - 자동 조명 배치
+- [ ] 37. build/BuildFurnitureLibrary.java - 가구 라이브러리
+- [ ] 38. build/BuildKitchenDesigner.java - 주방 디자인
+- [ ] 39. build/BuildBedroomDesigner.java - 침실 디자인
+- [ ] 40. build/BuildLivingRoomDesigner.java - 거실 디자인
+- [ ] 41. build/BuildStorageRoomDesigner.java - 창고 디자인
+- [ ] 42. build/BuildEnchantingRoomDesigner.java - 인챈팅룸 디자인
+- [ ] 43. build/BuildBrewingRoomDesigner.java - 양조실 디자인
+- [ ] 44. build/BuildSmithingRoomDesigner.java - 대장간방 디자인
+- [ ] 45. build/BuildThroneRoomDesigner.java - 왕좌실 디자인
+- [ ] 46. build/BuildAquariumBuilder.java - 수족관 빌더
+- [ ] 47. build/BuildFireplaceBuilder.java - 벽난로 빌더
+- [ ] 48. build/BuildBookshelfWall.java - 책장 벽
+- [ ] 49. build/BuildTrophyRoom.java - 트로피룸
+- [ ] 50. build/BuildSecretRoom.java - 비밀방
+- [ ] 51. build/BuildBasementGenerator.java - 지하실 생성기
+- [ ] 52. build/BuildAtticGenerator.java - 다락방 생성기
+- [ ] 53. build/BuildGarageGenerator.java - 차고/보트 격납고
+- [ ] 54. build/BuildObservatoryGenerator.java - 천문대 생성기
+- [ ] 55. build/BuildMusicHallGenerator.java - 음악당 생성기
+
+### B. 채굴 고급 (40개)
+- [ ] 56. gather/MiningQuarryController.java - 채석장 컨트롤러
+- [ ] 57. gather/MiningTunnelBorer.java - 터널 굴착기
+- [ ] 58. gather/MiningShaftSinker.java - 수직 갱도 굴착
+- [ ] 59. gather/MiningCrosscut.java - 횡갱도 굴착
+- [ ] 60. gather/MiningSafetyLadder.java - 안전 사다리 설치
+- [ ] 61. gather/MiningAirVentilation.java - 환기 시스템
+- [ ] 62. gather/MiningWaterDrainer.java - 배수 시스템
+- [ ] 63. gather/MiningOreGrader.java - 광석 등급 분류
+- [ ] 64. gather/MiningGemDetector.java - 보석 감지기
+- [ ] 65. gather/MiningFossilDetector.java - 화석 감지기
+- [ ] 66. gather/MiningGeodeDetector.java - 정동석 감지기
+- [ ] 67. gather/MiningAncientDebrisFinder.java - 고대 잔해 탐색기
+- [ ] 68. gather/MiningBedrockMapper.java - 기반암 맵핑
+- [ ] 69. gather/MiningCaveMapper.java - 동굴 맵핑
+- [ ] 70. gather/MiningMineshaftExplorer.java - 폐광 탐험기
+- [ ] 71. gather/MiningDungeonExplorer.java - 던전 탐험기
+- [ ] 72. gather/MiningStrongholdFinder.java - 요새 탐색기
+- [ ] 73. gather/MiningDeepslateSpecialist.java - 딥슬레이트 전문
+- [ ] 74. gather/MiningCopperSpecialist.java - 구리 전문
+- [ ] 75. gather/MiningLapisSpecialist.java - 청금석 전문
+- [ ] 76. gather/MiningRedstoneSpecialist.java - 레드스톤 전문
+- [ ] 77. gather/MiningEmeraldSpecialist.java - 에메랄드 전문
+- [ ] 78. gather/MiningQuartzSpecialist.java - 석영 전문
+- [ ] 79. gather/MiningGlowstoneSpecialist.java - 발광석 전문
+- [ ] 80. gather/MiningAmethystSpecialist.java - 자수정 전문
+- [ ] 81. gather/MiningObsidianSpecialist.java - 흑요석 전문
+- [ ] 82. gather/MiningSandSpecialist.java - 모래 전문
+- [ ] 83. gather/MiningGravelProcessor.java - 자갈 가공기
+- [ ] 84. gather/MiningClayCollector.java - 점토 수집기
+- [ ] 85. gather/MiningIceHarvester.java - 얼음 수확기
+- [ ] 86. gather/MiningPrismarineCollector.java - 프리즈마린 수집기
+- [ ] 87. gather/MiningEndStoneCollector.java - 엔드 스톤 수집기
+- [ ] 88. gather/MiningNetherrackProcessor.java - 네더랙 가공기
+- [ ] 89. gather/MiningSoulSandCollector.java - 소울 샌드 수집기
+- [ ] 90. gather/MiningBasaltCollector.java - 현무암 수집기
+- [ ] 91. gather/MiningBlackstoneCollector.java - 흑암 수집기
+- [ ] 92. gather/MiningTuffCollector.java - 응회암 수집기
+- [ ] 93. gather/MiningDripstoneCollector.java - 종유석 수집기
+- [ ] 94. gather/MiningMudCollector.java - 진흙 수집기
+- [ ] 95. gather/MiningScaffoldingPlacer.java - 비계 설치기
+
+### C. 메모리 고급 (40개)
+- [ ] 96. memory/MemoryBiomeAtlas.java - 바이옴 지도
+- [ ] 97. memory/MemoryStructureAtlas.java - 구조물 지도
+- [ ] 98. memory/MemoryVillageRegistry.java - 마을 등록부
+- [ ] 99. memory/MemoryMobSpawnMap.java - 몹 스폰 맵
+- [ ] 100. memory/MemoryDeathMap.java - 사망 위치 맵
+- [ ] 101. memory/MemoryTreasureMap.java - 보물 위치 맵
+- [ ] 102. memory/MemoryDungeonMap.java - 던전 위치 맵
+- [ ] 103. memory/MemoryPortalMap.java - 포탈 위치 맵
+- [ ] 104. memory/MemoryChestContentCache.java - 상자 내용물 캐시
+- [ ] 105. memory/MemoryPlayerBuildStyle.java - 플레이어 건축 스타일 기억
+- [ ] 106. memory/MemoryCraftingHistory.java - 크래프팅 이력
+- [ ] 107. memory/MemoryTradeHistory.java - 거래 이력
+- [ ] 108. memory/MemoryFarmYieldHistory.java - 농사 수확량 이력
+- [ ] 109. memory/MemoryCombatHistory.java - 전투 이력
+- [ ] 110. memory/MemoryExplorationLog.java - 탐험 기록
+- [ ] 111. memory/MemoryWeatherLog.java - 날씨 기록
+- [ ] 112. memory/MemoryTimeSpentTracker.java - 시간 소비 추적
+- [ ] 113. memory/MemoryFavoriteLocation.java - 즐겨찾기 위치
+- [ ] 114. memory/MemoryDangerousLocation.java - 위험 위치 기억
+- [ ] 115. memory/MemorySafeLocation.java - 안전 위치 기억
+- [ ] 116. memory/MemoryResourceHotspot.java - 자원 집중지
+- [ ] 117. memory/MemoryAnimalPopulation.java - 동물 개체수 기억
+- [ ] 118. memory/MemoryVillagerDirectory.java - 주민 목록
+- [ ] 119. memory/MemoryRecipeBook.java - 레시피 북
+- [ ] 120. memory/MemoryEnchantmentLog.java - 인챈트 기록
+- [ ] 121. memory/MemoryPotionLog.java - 포션 기록
+- [ ] 122. memory/MemoryToolUsageLog.java - 도구 사용 기록
+- [ ] 123. memory/MemoryBlockPlacementLog.java - 블록 배치 기록
+- [ ] 124. memory/MemoryPlayerCommandLog.java - 플레이어 명령 기록
+- [ ] 125. memory/MemoryCompanionDiary.java - 동반자 일기
+- [ ] 126. memory/MemoryMilestoneLog.java - 마일스톤 기록
+- [ ] 127. memory/MemoryStatisticsEngine.java - 통계 엔진
+- [ ] 128. memory/MemoryTrendAnalyzer.java - 트렌드 분석기
+- [ ] 129. memory/MemoryPatternMatcher.java - 패턴 매처
+- [ ] 130. memory/MemoryAnomalyDetector.java - 이상 감지기
+- [ ] 131. memory/MemoryCorrelationFinder.java - 상관관계 탐색기
+- [ ] 132. memory/MemorySummaryWriter.java - 요약 작성기
+- [ ] 133. memory/MemoryQueryEngine.java - 쿼리 엔진
+- [ ] 134. memory/MemoryIndexBuilder.java - 인덱스 빌더
+- [ ] 135. memory/MemoryGarbageCollector.java - 가비지 컬렉터
+
+### D. GatherController 강화 (30개)
+- [ ] 136. gather/GatherPriorityEngine.java - 수집 우선순위 엔진
+- [ ] 137. gather/GatherRouteOptimizer.java - 수집 경로 최적화
+- [ ] 138. gather/GatherMultiTargetPlanner.java - 다중 타겟 계획
+- [ ] 139. gather/GatherTimeBudgetManager.java - 수집 시간 예산
+- [ ] 140. gather/GatherWeatherAwareness.java - 수집 날씨 인식
+- [ ] 141. gather/GatherDangerAwareness.java - 수집 위험 인식
+- [ ] 142. gather/GatherToolRequirement.java - 수집 도구 요구사항
+- [ ] 143. gather/GatherDropChanceCalculator.java - 드롭 확률 계산기
+- [ ] 144. gather/GatherExperienceTracker.java - 수집 경험 추적
+- [ ] 145. gather/GatherEfficiencyAnalyzer.java - 수집 효율 분석
+- [ ] 146. gather/GatherResourceScarcityDetector.java - 자원 고갈 감지
+- [ ] 147. gather/GatherAlternativeResourceFinder.java - 대체 자원 탐색
+- [ ] 148. gather/GatherSeasonalResource.java - 계절별 자원
+- [ ] 149. gather/GatherBiomeResourceMap.java - 바이옴별 자원 맵
+- [ ] 150. gather/GatherDimensionResourceMap.java - 차원별 자원 맵
+- [ ] 151. gather/GatherTreeChopper.java - 나무 벌목기 (전체 나무)
+- [ ] 152. gather/GatherLeafCollector.java - 나뭇잎 수집기
+- [ ] 153. gather/GatherSaplingCollector.java - 묘목 수집기
+- [ ] 154. gather/GatherFlowerPicker.java - 꽃 수집기
+- [ ] 155. gather/GatherMushroomPicker.java - 버섯 수집기
+- [ ] 156. gather/GatherBerryHarvester.java - 베리 수확기
+- [ ] 157. gather/GatherKelpHarvester.java - 켈프 수확기
+- [ ] 158. gather/GatherSeagrassCollector.java - 해초 수집기
+- [ ] 159. gather/GatherCoralCollector.java - 산호 수집기
+- [ ] 160. gather/GatherHoneyCollector.java - 꿀 수집기
+- [ ] 161. gather/GatherSnowCollector.java - 눈 수집기
+- [ ] 162. gather/GatherCobwebCollector.java - 거미줄 수집기
+- [ ] 163. gather/GatherBambooHarvester.java - 대나무 수확기
+- [ ] 164. gather/GatherSugarCaneHarvester.java - 사탕수수 수확기
+- [ ] 165. gather/GatherCactusHarvester.java - 선인장 수확기
+
+하나씩 순서대로 구현하세요. 멈추지 말고 165개 전부 완료하세요.

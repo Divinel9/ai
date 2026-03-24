@@ -40,6 +40,12 @@ final class FarmingCropValueRanker {
             + (yield * YIELD_WEIGHT);
     }
 
+    String emitCode(String cropType, double score) {
+        return "farm:crop_value:crop=" + normalize(cropType)
+            + ":score=" + String.format(Locale.ROOT, "%.2f", Math.max(0.0D, score))
+            + ":base=" + valueOf(cropType);
+    }
+
     private String normalize(String cropType) {
         return cropType == null || cropType.isBlank() ? "crop" : cropType.toLowerCase(Locale.ROOT);
     }

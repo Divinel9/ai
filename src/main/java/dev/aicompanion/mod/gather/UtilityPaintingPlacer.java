@@ -17,4 +17,8 @@ final class UtilityPaintingPlacer {
             + ":pos="
             + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
+
+    String emitCode(BlockPos wallPos, int wallWidth, int wallHeight) {
+        return planPlacement(wallPos, selectPainting(wallWidth, wallHeight));
+    }
 }

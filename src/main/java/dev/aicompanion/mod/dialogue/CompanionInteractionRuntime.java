@@ -44,6 +44,11 @@ public final class CompanionInteractionRuntime {
     private static final ConversationStateMachine CONVERSATION_STATE_MACHINE = new ConversationStateMachine();
     private static final ConversationInterruptHandler CONVERSATION_INTERRUPT_HANDLER = new ConversationInterruptHandler();
     private static final ConversationRepairHandler CONVERSATION_REPAIR_HANDLER = new ConversationRepairHandler();
+    private static final AmbiguityResolver AMBIGUITY_RESOLVER = new AmbiguityResolver();
+    private static final PlayerMoodDetector PLAYER_MOOD_DETECTOR = new PlayerMoodDetector();
+    private static final DialogueSentimentTracker SENTIMENT_TRACKER = new DialogueSentimentTracker();
+    private static final ConversationFlowController FLOW_CONTROLLER = new ConversationFlowController();
+    private static final DialogueVarietyManager VARIETY_MANAGER = new DialogueVarietyManager();
 
     private CompanionInteractionRuntime() {
     }
@@ -95,6 +100,41 @@ public final class CompanionInteractionRuntime {
         }
 
         AiCompanionMod.LOGGER.info("Companion {} input routed: player={}, message={}", source, sender.getName().getString(), normalizedText);
+
+        // Ambiguity resolution: resolve "그거/저기/아까" before intent parsing
+        try {
+            if (AMBIGUITY_RESOLVER.isAmbiguous(normalizedText)) {
+                java.util.Optional<String> resolved = AMBIGUITY_RESOLVER.resolveFromContext(normalizedText);
+                if (resolved.isPresent()) {
+                    AiCompanionMod.LOGGER.debug("Ambiguity resolved: {} -> {}", normalizedText, resolved.get());
+                    normalizedText = resolved.get();
+                }
+            }
+        } catch (RuntimeException e) {
+            AiCompanionMod.LOGGER.debug("AmbiguityResolver error: {}", e.getMessage());
+        }
+
+        // Track player mood from input pattern
+        try {
+            PLAYER_MOOD_DETECTOR.detectMood(normalizedText, companion.getWorld().getTime());
+        } catch (RuntimeException e) {
+            AiCompanionMod.LOGGER.debug("PlayerMoodDetector error: {}", e.getMessage());
+        }
+
+        // Track dialogue sentiment
+        try {
+            SENTIMENT_TRACKER.recordSentiment(normalizedText, companion.getWorld().getTime());
+        } catch (RuntimeException e) {
+            AiCompanionMod.LOGGER.debug("DialogueSentimentTracker error: {}", e.getMessage());
+        }
+
+        // Manage conversation flow state
+        try {
+            FLOW_CONTROLLER.processInput(normalizedText, companion.getWorld().getTime());
+        } catch (RuntimeException e) {
+            AiCompanionMod.LOGGER.debug("ConversationFlowController error: {}", e.getMessage());
+        }
+
         // Conversation state tracking: transition on player speech
         try {
             CONVERSATION_STATE_MACHINE.transition(ConversationStateMachine.ConversationEvent.PLAYER_SPEAK);
@@ -133,8 +173,21 @@ public final class CompanionInteractionRuntime {
             // 명령 인텐트 → 상태 업데이트만 실행 (executor의 응답 생성은 사용 안 함)
             STATE_UPDATER.apply(companion, intent);
             // 인텐트 기반 명확한 확인 응답 직접 보내기 (1회만)
+            // Update ambiguity context with resolved intent for future reference
+            try {
+                String subject = intent.planSummary();
+                AMBIGUITY_RESOLVER.addContext(subject, intent.type().name(), companion.getWorld().getTime());
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("AmbiguityResolver context update error: {}", e.getMessage());
+            }
             String ackKey = resolveAckKeyForIntent(intent);
             String ack = ResponseTemplateLoader.get(ackKey, "알겠어.");
+            // Ensure response variety: block duplicate responses
+            try {
+                ack = VARIETY_MANAGER.ensureVariety(ack, java.util.List.of());
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("DialogueVarietyManager error: {}", e.getMessage());
+            }
             sendCompanionReply(companion, sender, ack);
             AiCompanionMod.LOGGER.info("Companion ack: player={}, key={}, reply={}", sender.getName().getString(), ackKey, ack);
             // 디버그: 현재 상태 로그
@@ -146,6 +199,11 @@ public final class CompanionInteractionRuntime {
             // 대화/질문 → LLM 시도, 실패하면 대화형 기본 응답
             if (!ASYNC_DIALOGUE.tryHandle(companion, sender, normalizedText, source)) {
                 String chatReply = resolveConversationFallback(normalizedText);
+                try {
+                    chatReply = VARIETY_MANAGER.ensureVariety(chatReply, java.util.List.of());
+                } catch (RuntimeException e) {
+                    AiCompanionMod.LOGGER.debug("DialogueVarietyManager fallback error: {}", e.getMessage());
+                }
                 sendCompanionReply(companion, sender, chatReply);
             }
         }

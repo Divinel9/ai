@@ -1,0 +1,180 @@
+## CODEX1 라운드2 - 165개 태스크
+담당: combat/*, dialogue/*, voice/*, relationship/*, ai/emotion/*, ai/personality/*
+규칙: RegistryLexicon에만 한국어. 절대경로. 컴파일에러 없게. [x] 체크. 멈추지 말고 끝까지, 질문금지, 종료할 시점은 165 체크 완료시.
+
+### A. 전투 고급 (40개)
+- [x] 1. combat/CombatComboTracker.java - 연속 공격 콤보 추적 (2연타, 3연타 보너스)
+- [x] 2. combat/CombatCriticalHitDetector.java - 크리티컬 히트 감지/보고
+- [x] 3. combat/CombatParryController.java - 패리(방어 후 반격) 타이밍
+- [x] 4. combat/CombatAggroManager.java - 어그로 관리 (적 타겟팅 유도)
+- [x] 5. combat/CombatFlankingDetector.java - 측면 공격 감지/실행
+- [x] 6. combat/CombatRangedAimAssist.java - 원거리 조준 보조
+- [x] 7. combat/CombatMeleePatternAnalyzer.java - 근접 공격 패턴 분석
+- [x] 8. combat/CombatDefensivePosture.java - 방어 자세 관리
+- [x] 9. combat/CombatEnviroDamageTracker.java - 환경 피해 추적 (낙하, 화염, 익사)
+- [x] 10. combat/CombatMobWeaknessDatabase.java - 몹별 약점 데이터베이스
+- [x] 11. combat/CombatTacticalRetreat.java - 전술적 후퇴 (체력 회복 후 재진입)
+- [x] 12. combat/CombatSiegeController.java - 공성전 컨트롤러 (필라거 전초기지)
+- [x] 13. combat/CombatUnderwaterCombat.java - 수중 전투 특화
+- [x] 14. combat/CombatMountedCombat.java - 탑승 전투 (말 위에서)
+- [x] 15. combat/CombatPvEScorecard.java - PvE 성적표
+- [x] 16. combat/CombatKillStreakTracker.java - 연속 킬 추적/보상
+- [x] 17. combat/CombatDamageTypeAnalyzer.java - 피해 유형 분석
+- [x] 18. combat/CombatArmorEfficiencyCalc.java - 방어구 효율 계산
+- [x] 19. combat/CombatWeaponDurabilityAlert.java - 무기 내구도 경고
+- [x] 20. combat/CombatPotionEffectTracker.java - 포션 효과 추적
+- [x] 21. combat/CombatThreatLevelIndicator.java - 위협 수준 표시
+- [x] 22. combat/CombatSoundCueDetector.java - 소리 단서 감지 (크리퍼 쉿)
+- [x] 23. combat/CombatVisibilityChecker.java - 시야 확인 (벽 뒤 적)
+- [x] 24. combat/CombatTargetLockController.java - 타겟 고정 컨트롤러
+- [x] 25. combat/CombatAoeDamagePredictor.java - 범위 피해 예측 (크리퍼, TNT)
+- [x] 26. combat/CombatBlockPlaceDefense.java - 블록 배치 방어 (급조 벽)
+- [x] 27. combat/CombatFoodBuffManager.java - 전투 음식 버프 관리
+- [x] 28. combat/CombatEnchantmentAnalyzer.java - 인챈트 효과 분석
+- [x] 29. combat/CombatSpawnPrediction.java - 몹 스폰 예측
+- [x] 30. combat/CombatBossTimerDisplay.java - 보스전 타이머
+- [x] 31. combat/CombatLootPriority.java - 전리품 우선순위
+- [x] 32. combat/CombatDeathAnalysis.java - 사망 원인 분석
+- [x] 33. combat/CombatReviveAssist.java - 부활 지원 (아이템 회수)
+- [x] 34. combat/CombatNetherSpecialist.java - 네더 전투 특화
+- [x] 35. combat/CombatEndSpecialist.java - 엔드 전투 특화
+- [x] 36. combat/CombatCaveSpecialist.java - 동굴 전투 특화
+- [x] 37. combat/CombatOceanSpecialist.java - 해양 전투 특화
+- [x] 38. combat/CombatRaidDefender.java - 습격 방어 전문
+- [x] 39. combat/CombatMinibossHandler.java - 미니보스 (라베저, 에보커) 전략
+- [x] 40. combat/CombatPhantomCounter.java - 팬텀 대응 전략
+
+### B. 대화 심화 (45개)
+- [x] 41. dialogue/BiomeCommentary.java - 바이옴별 코멘트
+- [x] 42. dialogue/CraftingCommentary.java - 크래프팅 코멘트
+- [x] 43. dialogue/MiningCommentary.java - 채굴 코멘트
+- [x] 44. dialogue/BuildingCommentary.java - 건축 코멘트
+- [x] 45. dialogue/FishingCommentary.java - 낚시 코멘트
+- [x] 46. dialogue/TradingCommentary.java - 거래 코멘트
+- [x] 47. dialogue/ExplorationCommentaryV2.java - 탐험 코멘트 V2
+- [x] 48. dialogue/HungerCommentary.java - 배고픔 코멘트
+- [x] 49. dialogue/InjuryCommentary.java - 부상 코멘트
+- [x] 50. dialogue/LevelUpCommentary.java - 레벨업 코멘트
+- [x] 51. dialogue/RareFindCommentary.java - 희귀 발견 코멘트
+- [x] 52. dialogue/DangerZoneCommentary.java - 위험지역 코멘트
+- [x] 53. dialogue/HomeComingCommentary.java - 귀가 코멘트
+- [x] 54. dialogue/MorningRoutineDialogue.java - 아침 루틴 대화
+- [x] 55. dialogue/EveningWindDownDialogue.java - 저녁 마무리 대화
+- [x] 56. dialogue/RandomThoughtGenerator.java - 랜덤 생각 생성
+- [x] 57. dialogue/PhilosophicalMusing.java - 철학적 사색 (마인크래프트 세계관)
+- [x] 58. dialogue/CompanionOpinionSystem.java - 동반자 의견 시스템
+- [x] 59. dialogue/DebateSimulator.java - 플레이어와 토론
+- [x] 60. dialogue/SecretRevealSystem.java - 비밀 공개 시스템 (호감도별)
+- [x] 61. dialogue/PunGenerator.java - 말장난 생성기
+- [x] 62. dialogue/LoreKnowledgeBase.java - 마인크래프트 로어 지식
+- [x] 63. dialogue/RecipeHintGenerator.java - 레시피 힌트 생성
+- [x] 64. dialogue/SurvivalTipGenerator.java - 서바이벌 팁 생성
+- [x] 65. dialogue/CombatAdviceGenerator.java - 전투 조언 생성
+- [x] 66. dialogue/BuildingAdviceGenerator.java - 건축 조언 생성
+- [x] 67. dialogue/FarmingAdviceGenerator.java - 농사 조언 생성
+- [x] 68. dialogue/NavigationAdviceGenerator.java - 길찾기 조언 생성
+- [x] 69. dialogue/EquipmentAdviceGenerator.java - 장비 조언 생성
+- [x] 70. dialogue/PotionAdviceGenerator.java - 포션 조언 생성
+- [x] 71. dialogue/EnchantmentAdviceGenerator.java - 인챈트 조언 생성
+- [x] 72. dialogue/VillagerTipGenerator.java - 주민 거래 팁
+- [x] 73. dialogue/NetherTipGenerator.java - 네더 팁
+- [x] 74. dialogue/EndTipGenerator.java - 엔드 팁
+- [x] 75. dialogue/RedstoneExplanation.java - 레드스톤 설명
+- [x] 76. dialogue/AnimalCareAdvice.java - 동물 관리 조언
+- [x] 77. dialogue/WeatherDialogueReactor.java - 날씨 반응 대화
+- [x] 78. dialogue/SeasonalDialogue.java - 계절 대화
+- [x] 79. dialogue/AchievementCongratulator.java - 업적 축하
+- [x] 80. dialogue/DeathComfortDialogue.java - 사망 위로 대화
+- [x] 81. dialogue/LongJourneyCommentary.java - 장거리 이동 코멘트
+- [x] 82. dialogue/UndergroundCommentary.java - 지하 코멘트
+- [x] 83. dialogue/OceanCommentary.java - 바다 코멘트
+- [x] 84. dialogue/MountainCommentary.java - 산 코멘트
+- [x] 85. dialogue/ForestCommentary.java - 숲 코멘트
+
+### C. 음성 강화 (20개)
+- [x] 86. voice/VoiceProximityScaler.java - 거리별 음량 조절
+- [x] 87. voice/VoicePitchVariator.java - 음성 피치 변화
+- [x] 88. voice/VoiceSpeedContextAdapter.java - 상황별 속도 어댑터
+- [x] 89. voice/VoiceEmphasisDetector.java - 강조 감지
+- [x] 90. voice/VoicePauseInserter.java - 자연스러운 쉼 삽입
+- [x] 91. voice/VoiceWhisperMode.java - 속삭임 모드 (은신 시)
+- [x] 92. voice/VoiceShoutMode.java - 외침 모드 (위험 시)
+- [x] 93. voice/VoiceNarrationMode.java - 나레이션 모드 (이야기 시)
+- [x] 94. voice/VoiceSongMode.java - 노래 모드 (주크박스 근처)
+- [x] 95. voice/VoiceCountdownMode.java - 카운트다운 모드 (전투 시작)
+- [x] 96. voice/VoiceDirectionalAudio.java - 방향성 오디오
+- [x] 97. voice/VoiceSubtitleGenerator.java - 자막 생성
+- [x] 98. voice/VoiceHistoryRecorder.java - 음성 기록
+- [x] 99. voice/VoiceReplaySystem.java - 음성 재생 시스템
+- [x] 100. voice/VoiceTranscriptFormatter.java - 음성 텍스트 포맷터
+- [x] 101. voice/VoiceEmotionBlender.java - 감정 블렌딩 음성
+- [x] 102. voice/VoiceBreathSimulator.java - 호흡 시뮬레이션
+- [x] 103. voice/VoiceAccentController.java - 억양 컨트롤러
+- [x] 104. voice/VoiceMuteController.java - 음소거 컨트롤러
+- [x] 105. voice/VoiceVolumeNormalizer.java - 음량 정규화
+
+### D. 감정/성격/관계 추가 (40개)
+- [x] 106. ai/emotion/EmotionDreamSystem.java - 꿈 시스템 (수면 시 감정 처리)
+- [x] 107. ai/emotion/EmotionNostalgia.java - 향수 시스템 (장소 기반)
+- [x] 108. ai/emotion/EmotionGratitude.java - 감사 감정 추적
+- [x] 109. ai/emotion/EmotionJealousy.java - 질투 감정 (다른 몹에 관심)
+- [x] 110. ai/emotion/EmotionPride.java - 자부심 (업적 후)
+- [x] 111. ai/emotion/EmotionRelief.java - 안도감 (위기 후)
+- [x] 112. ai/emotion/EmotionAnticipation.java - 기대감 (이벤트 전)
+- [x] 113. ai/emotion/EmotionSurprise.java - 놀람 (예상치 못한 상황)
+- [x] 114. ai/emotion/EmotionDisgust.java - 혐오 (더러운 환경)
+- [x] 115. ai/emotion/EmotionAwe.java - 경외감 (거대 구조물)
+- [x] 116. ai/emotion/EmotionLoneliness.java - 외로움 (주인 부재)
+- [x] 117. ai/emotion/EmotionContentment.java - 만족감 (목표 달성)
+- [x] 118. ai/emotion/EmotionFrustration.java - 좌절감 (반복 실패)
+- [x] 119. ai/emotion/EmotionDetermination.java - 결의 (실패 후 재시도)
+- [x] 120. ai/emotion/EmotionCompassion.java - 동정심 (약한 몹에)
+- [x] 121. ai/personality/PersonalityGrowthTracker.java - 성격 성장 추적
+- [x] 122. ai/personality/PersonalityMoodCycle.java - 성격별 기분 사이클
+- [x] 123. ai/personality/PersonalityStressResponse.java - 성격별 스트레스 반응
+- [x] 124. ai/personality/PersonalityHumorStyle.java - 성격별 유머 스타일
+- [x] 125. ai/personality/PersonalityWorkEthic.java - 성격별 작업 윤리
+- [x] 126. ai/personality/PersonalityFoodPreference.java - 성격별 음식 선호
+- [x] 127. ai/personality/PersonalityBiomePreference.java - 성격별 바이옴 선호
+- [x] 128. ai/personality/PersonalitySleepPattern.java - 성격별 수면 패턴
+- [x] 129. ai/personality/PersonalityCommunicationStyle.java - 성격별 소통 스타일
+- [x] 130. ai/personality/PersonalityLearningSpeed.java - 성격별 학습 속도
+- [x] 131. relationship/TrustBuildingEvent.java - 신뢰 구축 이벤트
+- [x] 132. relationship/TrustBreakingEvent.java - 신뢰 손상 이벤트
+- [x] 133. relationship/RelationshipMemoryBook.java - 관계 기억 책
+- [x] 134. relationship/RelationshipGiftHistory.java - 선물 이력
+- [x] 135. relationship/RelationshipConversationLog.java - 대화 기록
+- [x] 136. relationship/RelationshipQuestSystem.java - 관계 퀘스트 시스템
+- [x] 137. relationship/RelationshipNicknameEvolution.java - 닉네임 진화
+- [x] 138. relationship/RelationshipTrustTest.java - 신뢰 테스트 이벤트
+- [x] 139. relationship/RelationshipAnniversaryTracker.java - 기념일 추적
+- [x] 140. relationship/RelationshipMoodSync.java - 감정 동기화
+- [x] 141. relationship/RelationshipInsideJoke.java - 내부 농담 시스템
+- [x] 142. relationship/RelationshipProtectiveInstinct.java - 보호 본능
+- [x] 143. relationship/RelationshipSeparationAnxiety.java - 분리 불안
+- [x] 144. relationship/RelationshipReunionJoy.java - 재회 기쁨
+- [x] 145. relationship/RelationshipSecretKeeper.java - 비밀 유지
+
+### E. NLU 추가 패턴 (20개)
+- [x] 146. dialogue/IntentPatternMining.java - 채굴 인텐트 패턴 20개
+- [x] 147. dialogue/IntentPatternBuilding.java - 건축 인텐트 패턴 20개
+- [x] 148. dialogue/IntentPatternFarming.java - 농사 인텐트 패턴 20개
+- [x] 149. dialogue/IntentPatternCombat.java - 전투 인텐트 패턴 20개
+- [x] 150. dialogue/IntentPatternNavigation.java - 탐색 인텐트 패턴 20개
+- [x] 151. dialogue/IntentPatternInventory.java - 인벤토리 인텐트 패턴 20개
+- [x] 152. dialogue/IntentPatternSocial.java - 소셜 인텐트 패턴 20개
+- [x] 153. dialogue/IntentPatternUtility.java - 유틸리티 인텐트 패턴 20개
+- [x] 154. dialogue/IntentPatternStatus.java - 상태 인텐트 패턴 20개
+- [x] 155. dialogue/IntentPatternEmergency.java - 긴급 인텐트 패턴 20개
+- [x] 156. dialogue/SlangNormalizer.java - 줄임말/슬랭 정규화
+- [x] 157. dialogue/TypoCorrector.java - 오타 교정
+- [x] 158. dialogue/HomophoneResolver.java - 동음이의어 해결
+- [x] 159. dialogue/ContextDisambiguator.java - 문맥 모호성 해결
+- [x] 160. dialogue/MultiCommandChainer.java - 복합 명령 체이닝
+- [x] 161. dialogue/FeedbackResponseLearner.java - 피드백 응답 학습
+- [x] 162. dialogue/DialoguePersonalityFilter.java - 성격별 대화 필터
+- [x] 163. dialogue/EmotionAwareResponder.java - 감정 인식 응답
+- [x] 164. dialogue/RelationshipAwareResponder.java - 관계 인식 응답
+- [x] 165. dialogue/SituationAwareResponder.java - 상황 인식 응답
+
+하나씩 순서대로 구현하세요. 멈추지 말고 165개 전부 완료하세요.

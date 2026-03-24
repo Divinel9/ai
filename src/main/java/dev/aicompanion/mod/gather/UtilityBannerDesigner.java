@@ -13,6 +13,10 @@ final class UtilityBannerDesigner {
         return "utility:banner:layers=" + safePatterns.size() + ":pattern=" + firstPattern + ":color=" + firstColor;
     }
 
+    String emitCode(List<String> patterns, List<String> colors) {
+        return designBanner(patterns, colors);
+    }
+
     private String normalize(String value) {
         return value == null || value.isBlank() ? "none" : value.toLowerCase(java.util.Locale.ROOT);
     }

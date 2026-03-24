@@ -40,6 +40,8 @@ public final class PlannerLoop {
     private final ActionRegistry actionRegistry;
     private final AutonomousActivityController fallbackController;
     private final CompanionMemoryStore memoryStore = new CompanionMemoryStore();
+    private final dev.aicompanion.mod.memory.LearningFromFailure learningFromFailure = new dev.aicompanion.mod.memory.LearningFromFailure();
+    private final dev.aicompanion.mod.memory.LearningFromSuccess learningFromSuccess = new dev.aicompanion.mod.memory.LearningFromSuccess();
     private final ConcurrentMap<UUID, CompletableFuture<Optional<DialogueIntent>>> inFlight = new ConcurrentHashMap<>();
     private long lastAttemptTick = Long.MIN_VALUE;
 
@@ -107,6 +109,28 @@ public final class PlannerLoop {
             .ifPresent(outcome -> this.memoryStore.recordEpisodeOutcome(companion, outcome, gameTime, companion.getBlockPos()));
         if (companion.getBehaviorSettings().isLearningMode() || companion.getBehaviorSettings().isTeachMode()) {
             this.memoryStore.recordDemonstration(companion, task, success, gameTime);
+        }
+
+        // Learning subsystems: record success/failure patterns
+        try {
+            if (success) {
+                this.learningFromSuccess.recordSuccess(
+                    task.actionId(),
+                    outcomeKind.isBlank() ? "general" : outcomeKind,
+                    companion.getBlockPos().getY(),
+                    detail,
+                    gameTime
+                );
+            } else {
+                this.learningFromFailure.recordFailure(
+                    "",
+                    task.actionId(),
+                    detail,
+                    gameTime
+                );
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("Learning subsystem error: {}", e.getMessage());
         }
     }
 

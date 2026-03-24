@@ -262,6 +262,14 @@ public class CompanionEntity extends PathAwareEntity {
     private final CompanionPetSystem companionPetSystem = new CompanionPetSystem();
     private final ObservationTrendAnalyzer observationTrendAnalyzer = new ObservationTrendAnalyzer();
     private final DialogueThrottle dialogueThrottle = new DialogueThrottle();
+    private final dev.aicompanion.mod.tutorial.TutorialManager tutorialManager = new dev.aicompanion.mod.tutorial.TutorialManager();
+    private final dev.aicompanion.mod.memory.SkillExperienceSystem skillExperienceSystem = new dev.aicompanion.mod.memory.SkillExperienceSystem();
+    private final dev.aicompanion.mod.relationship.GiftSystem giftSystem = new dev.aicompanion.mod.relationship.GiftSystem();
+    private final dev.aicompanion.mod.relationship.MilestoneTracker milestoneTracker = new dev.aicompanion.mod.relationship.MilestoneTracker();
+    private final dev.aicompanion.mod.relationship.SharedAdventureJournal sharedAdventureJournal = new dev.aicompanion.mod.relationship.SharedAdventureJournal();
+    private final dev.aicompanion.mod.relationship.PreferenceTracker preferenceTracker = new dev.aicompanion.mod.relationship.PreferenceTracker();
+    private final dev.aicompanion.mod.relationship.SocialBondLevel socialBondLevel = new dev.aicompanion.mod.relationship.SocialBondLevel();
+    private final dev.aicompanion.mod.relationship.EmotionalSupportSystem emotionalSupportSystem = new dev.aicompanion.mod.relationship.EmotionalSupportSystem();
     private PersonalityType personalityType = PersonalityType.CURIOUS;
     private String lastAudibleWorkSummary = "";
 
@@ -359,6 +367,14 @@ public class CompanionEntity extends PathAwareEntity {
         this.soloMissionController.tick(this);
         this.companionDiary.tick(this);
         this.companionPetSystem.tick(this);
+        try {
+            ServerPlayerEntity tutOwner = this.getOwnerPlayer();
+            if (tutOwner != null) {
+                this.tutorialManager.tick(this.getWorld().getTime(), tutOwner, this.relationshipState);
+            }
+        } catch (Exception exception) {
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("TutorialManager tick failed", exception);
+        }
         this.observationTrendAnalyzer.tick(this);
         CompanionCommand.tickSurvivalAdvancement(this);
         emitWorkCycleSoundIfNeeded();
@@ -383,6 +399,49 @@ public class CompanionEntity extends PathAwareEntity {
         this.tickVehicleBoarding();
         this.tickHunger();
         this.tickDeathRecovery();
+
+        // ── Relationship subsystem ticks ──────────────────────────────
+        try {
+            long currentTick = this.getWorld().getTime();
+            // MilestoneTracker: check milestones every 100 ticks
+            if (currentTick % 100 == 0) {
+                int daysKnown = (int) (currentTick / 24000L);
+                this.milestoneTracker.checkDaysKnown(daysKnown);
+            }
+            // SocialBondLevel: update bond level every 200 ticks
+            if (currentTick % 200 == 0) {
+                this.socialBondLevel.calculateLevel(this.relationshipState);
+            }
+            // SharedAdventureJournal: record significant combat/exploration events
+            String lastWork = this.behaviorSettings.getLastWorkCycleSummary();
+            if (lastWork != null && !lastWork.isBlank() && currentTick % 40 == 0) {
+                if (lastWork.startsWith("combat:kill:")) {
+                    this.sharedAdventureJournal.recordEvent("combat", lastWork, currentTick);
+                } else if (lastWork.startsWith("explore:")) {
+                    this.sharedAdventureJournal.recordExploration(lastWork, currentTick);
+                }
+            }
+            // PreferenceTracker: update from activity
+            if (lastWork != null && !lastWork.isBlank() && currentTick % 200 == 0) {
+                String activity = lastWork.contains(":") ? lastWork.substring(0, lastWork.indexOf(':')) : lastWork;
+                this.preferenceTracker.recordActivity(activity);
+                // Track biome preference
+                String biomeName = this.getWorld().getBiome(this.getBlockPos()).getKey()
+                    .map(key -> key.getValue().getPath()).orElse("");
+                if (!biomeName.isEmpty()) {
+                    this.preferenceTracker.recordBiomeTime(biomeName, 200);
+                }
+            }
+            // EmotionalSupportSystem: detect player states and respond
+            ServerPlayerEntity ownerPlayer = this.getOwnerPlayer();
+            if (ownerPlayer != null && currentTick % 60 == 0) {
+                this.emotionalSupportSystem.checkAbsence(currentTick);
+                this.emotionalSupportSystem.checkHealth(ownerPlayer.getHealth());
+            }
+        } catch (Exception exception) {
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("Relationship subsystem tick failed", exception);
+        }
+
         if (this.activationTicks < 0) {
             return;
         }
@@ -999,6 +1058,12 @@ public class CompanionEntity extends PathAwareEntity {
             killsNbt.putInt(entry.getKey(), entry.getValue());
         }
         nbt.put("KillTracker", killsNbt);
+        // TutorialManager persistence
+        NbtCompound tutorialNbt = new NbtCompound();
+        this.tutorialManager.writeNbt(tutorialNbt);
+        nbt.put("TutorialManager", tutorialNbt);
+        // SkillExperienceSystem persistence
+        nbt.put("SkillExperienceSystem", this.skillExperienceSystem.toNbt());
     }
 
     @Override
@@ -1351,6 +1416,14 @@ public class CompanionEntity extends PathAwareEntity {
                     this.killTracker.record(key);
                 }
             }
+        }
+        // TutorialManager restore
+        if (nbt.contains("TutorialManager")) {
+            this.tutorialManager.readNbt(nbt.getCompound("TutorialManager"));
+        }
+        // SkillExperienceSystem restore
+        if (nbt.contains("SkillExperienceSystem")) {
+            this.skillExperienceSystem.loadNbt(nbt.getCompound("SkillExperienceSystem"));
         }
         // R2-L5: Ensure name tag is visible after loading from NBT when first contact is complete
         if (this.firstContactComplete && this.hasCustomName()) {
@@ -1760,6 +1833,18 @@ public class CompanionEntity extends PathAwareEntity {
 
     public DialogueThrottle getDialogueThrottle() {
         return this.dialogueThrottle;
+    }
+
+    public dev.aicompanion.mod.tutorial.TutorialManager getTutorialManager() {
+        return this.tutorialManager;
+    }
+
+    public dev.aicompanion.mod.memory.SkillExperienceSystem getSkillExperienceSystem() {
+        return this.skillExperienceSystem;
+    }
+
+    public dev.aicompanion.mod.relationship.GiftSystem getGiftSystem() {
+        return this.giftSystem;
     }
 
     public CompanionDamageTracker getCompanionDamageTracker() {

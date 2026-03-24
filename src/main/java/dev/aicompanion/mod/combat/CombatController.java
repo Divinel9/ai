@@ -334,6 +334,8 @@ public final class CombatController {
     private final CombatEscortController combatEscortController = new CombatEscortController();
     private final CombatAllyCoordinator combatAllyCoordinator = new CombatAllyCoordinator();
     private final CombatItemPickupController combatItemPickupController = new CombatItemPickupController();
+    private final CombatArenaDetector combatArenaDetector = new CombatArenaDetector();
+    private final CombatComboTracker combatComboTracker = new CombatComboTracker();
     private final CombatPostAnalyzer combatPostAnalyzer = new CombatPostAnalyzer();
     private final CombatWeaponSwapController combatWeaponSwapController = new CombatWeaponSwapController();
     private final CombatRewardCalculator combatRewardCalculator = new CombatRewardCalculator();
@@ -353,6 +355,7 @@ public final class CombatController {
     private final dev.aicompanion.mod.combat.strategy.RangedCombatController rangedCombatController = new dev.aicompanion.mod.combat.strategy.RangedCombatController();
     private final dev.aicompanion.mod.combat.strategy.GroupFormationManager groupFormationManager = new dev.aicompanion.mod.combat.strategy.GroupFormationManager();
     private final dev.aicompanion.mod.combat.strategy.CombatRetreatPlanner combatRetreatPlanner = new dev.aicompanion.mod.combat.strategy.CombatRetreatPlanner();
+    private final dev.aicompanion.mod.memory.CombatLearningEngine combatLearningEngine = new dev.aicompanion.mod.memory.CombatLearningEngine();
     private long combatEngageStartTick = Long.MIN_VALUE;
     private double combatSessionDamageDealt;
     private double combatSessionDamageTaken;
@@ -518,6 +521,77 @@ public final class CombatController {
                 }
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.debug("BossPatternRecognizer tick failed", e);
+            }
+            // Staggered combat subsystems: dodge, healing, weapon swap, escort, terrain
+            try {
+                this.combatDodgeController.tick(companion);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatDodgeController tick failed", e);
+            }
+            try {
+                boolean bossPressure = companion.getTarget() instanceof WitherEntity
+                    || companion.getTarget() instanceof EnderDragonEntity
+                    || companion.getTarget() instanceof WardenEntity;
+                boolean hasWitherOrDarkness = companion.hasStatusEffect(StatusEffects.WITHER)
+                    || companion.hasStatusEffect(StatusEffects.DARKNESS);
+                CombatHealingController.HealingPlan healingPlan = this.combatHealingController.plan(
+                    companion.getHealth(), companion.getMaxHealth(),
+                    bossPressure, hasWitherOrDarkness, 0, 0, 0, 0
+                );
+                if (healingPlan.shouldHeal()) {
+                    companion.getBehaviorSettings().setLastWorkCycleSummary("combat:healing:" + healingPlan.summaryCode());
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatHealingController tick failed", e);
+            }
+            try {
+                String currentWeapon = companion.getMainHandStack().isEmpty() ? "none"
+                    : Registries.ITEM.getId(companion.getMainHandStack().getItem()).getPath();
+                String hostileType = this.lastTargetTypeKey;
+                double dist = companion.getTarget() != null ? companion.distanceTo(companion.getTarget()) : 0.0D;
+                boolean canSee = companion.getTarget() != null && companion.canSee(companion.getTarget());
+                this.combatWeaponSwapController.plan(
+                    "", currentWeapon, hostileType, dist, canSee,
+                    false, false, true, false, false, false,
+                    this.lastWeaponSwapTick, companion.getWorld().getTime()
+                );
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatWeaponSwapController tick failed", e);
+            }
+            try {
+                this.combatEscortController.tick(companion);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatEscortController tick failed", e);
+            }
+            try {
+                this.combatTerrainExploiter.tick(companion);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatTerrainExploiter tick failed", e);
+            }
+            // Arena detection and trap controller
+            try {
+                String arenaResult = this.combatArenaDetector.tick(companion);
+                if (arenaResult != null && !arenaResult.isBlank()) {
+                    companion.getBehaviorSettings().setLastWorkCycleSummary(arenaResult);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatArenaDetector tick failed", e);
+            }
+            try {
+                String potionResult = this.combatPotionController.tick(companion);
+                if (potionResult != null && !potionResult.isBlank()) {
+                    companion.getBehaviorSettings().setLastWorkCycleSummary(potionResult);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatPotionController tick failed", e);
+            }
+            try {
+                String trapResult = this.combatTrapController.tick(companion);
+                if (trapResult != null && !trapResult.isBlank()) {
+                    companion.getBehaviorSettings().setLastWorkCycleSummary(trapResult);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatTrapController tick failed", e);
             }
             // Group formation: auto-assign combat role based on equipment
             try {
@@ -823,6 +897,13 @@ public final class CombatController {
             );
             updateCombatStrategySummary(companion, postCombatStatusCode(companion.getHealth() / companion.getMaxHealth(), currentTarget.getBlockPos()), currentTarget.getBlockPos());
 
+            // CombatLearningEngine: record encounter after kill
+            try {
+                String strategyUsed = this.lastCombatStrategySummary.isBlank() ? "melee" : this.lastCombatStrategySummary;
+                this.combatLearningEngine.recordEncounter(hostileType, strategyUsed, true, 0.5F);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CombatLearningEngine recordEncounter failed", e);
+            }
             // Post-kill: combat summary, highlight recording, loot report
             this.combatSessionKillCount++;
             try {
@@ -1646,6 +1727,17 @@ public final class CombatController {
             this.lastManualAttackTick = now;
             this.attackCooldownProgress = 0.0D;
             this.lastSwingFailureTick = 0L;
+            // Track combo on successful hit
+            try {
+                CombatComboTracker.ComboState comboState = this.combatComboTracker.recordHit(now);
+                if (comboState.active() && comboState.comboCount() > 1) {
+                    companion.getBehaviorSettings().setLastWorkCycleSummary(
+                        "combat:combo:" + comboState.comboCount() + ":bonus=" + String.format("%.1f", comboState.bonusMultiplier())
+                    );
+                }
+            } catch (Exception comboEx) {
+                AiCompanionMod.LOGGER.debug("CombatComboTracker recordHit failed", comboEx);
+            }
             companion.getBehaviorSettings().setLastWorkCycleSummary(
                 isCriticalHit ? "combat:pressure:critical" : "combat:pressure"
             );
@@ -3946,6 +4038,17 @@ public final class CombatController {
         clearPostCombatScan();
         this.combatDialogueEmitter.resetTracking();
         this.combatProgressReporter.resetCooldown();
+        // Post-combat analysis
+        try {
+            String postAnalysis = this.combatPostAnalyzer.execute(companion);
+            if (postAnalysis != null && !postAnalysis.isBlank()) {
+                companion.getMemorySystem().record(
+                    MemoryEventType.OBSERVATION, postAnalysis, 1,
+                    companion.getWorld().getTime(), companion.getBlockPos());
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CombatPostAnalyzer execute failed", e);
+        }
         // Reset combat session tracking
         this.combatEngageStartTick = Long.MIN_VALUE;
         this.combatSessionDamageDealt = 0.0D;

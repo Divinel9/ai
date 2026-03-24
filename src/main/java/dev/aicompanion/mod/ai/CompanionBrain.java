@@ -22,6 +22,9 @@ import dev.aicompanion.mod.combat.CombatController;
 import dev.aicompanion.mod.dialogue.codegen.CodeGenerator;
 import dev.aicompanion.mod.dialogue.DialogueSystemIntegrator;
 import dev.aicompanion.mod.dialogue.PlayerStyleMirror;
+import dev.aicompanion.mod.observation.PlayerDeathObserver;
+import dev.aicompanion.mod.observation.RareItemDetector;
+import dev.aicompanion.mod.observation.WeatherTransitionObserver;
 import dev.aicompanion.mod.dialogue.TeachingApplicator;
 import dev.aicompanion.mod.dialogue.verify.SelfVerifier;
 import dev.aicompanion.mod.entity.CompanionEntity;
@@ -213,6 +216,48 @@ public final class CompanionBrain {
     private final DimensionAwareness dimensionAwareness = new DimensionAwareness();
     private final SmallTalkGenerator smallTalkGenerator = new SmallTalkGenerator();
     private final DialoguePaceController dialoguePaceController = new DialoguePaceController();
+    private final dev.aicompanion.mod.dialogue.AdviceGenerator adviceGenerator = new dev.aicompanion.mod.dialogue.AdviceGenerator();
+    private final dev.aicompanion.mod.dialogue.EmergencyDialogue emergencyDialogue = new dev.aicompanion.mod.dialogue.EmergencyDialogue();
+    private final dev.aicompanion.mod.dialogue.CelebrationDialogue celebrationDialogue = new dev.aicompanion.mod.dialogue.CelebrationDialogue();
+    private final dev.aicompanion.mod.dialogue.NightTimeDialogue nightTimeDialogue = new dev.aicompanion.mod.dialogue.NightTimeDialogue();
+    private final dev.aicompanion.mod.dialogue.TeachingFeedback teachingFeedback = new dev.aicompanion.mod.dialogue.TeachingFeedback();
+    private final dev.aicompanion.mod.memory.BehaviorPatternLearner behaviorPatternLearner = new dev.aicompanion.mod.memory.BehaviorPatternLearner();
+    private final AutonomousCooperationEngine autonomousCooperationEngine = new AutonomousCooperationEngine();
+    private final EnvironmentHazardTracker environmentHazardTracker = new EnvironmentHazardTracker();
+    private final PathfindingNightNavigator pathfindingNightNavigator = new PathfindingNightNavigator();
+    private final TemperatureAwareness temperatureAwareness = new TemperatureAwareness();
+    private final NaturalEventDetector naturalEventDetector = new NaturalEventDetector();
+    private final JukeboxDancer jukeboxDancer = new JukeboxDancer();
+    private final MoonPhaseAwareness moonPhaseAwareness = new MoonPhaseAwareness();
+    private final SignReadController signReadController = new SignReadController();
+    // --- Wired systems (highest priority) ---
+    private final DecisionTreeEvaluator decisionTreeEvaluator = new DecisionTreeEvaluator();
+    private final EmergencyOverrideSystem emergencyOverrideSystem = new EmergencyOverrideSystem();
+    private final WorkRestBalancer workRestBalancer = new WorkRestBalancer();
+    private final CompanionMoodEngine companionMoodEngine = new CompanionMoodEngine();
+    private final PlayerIntentPredictor playerIntentPredictor = new PlayerIntentPredictor();
+    private final ProactiveHelpDetector proactiveHelpDetector = new ProactiveHelpDetector();
+    private final ContextSwitchManager contextSwitchManager = new ContextSwitchManager();
+    private final MultiObjectiveOptimizer multiObjectiveOptimizer = new MultiObjectiveOptimizer();
+    // --- Wired systems (should wire) ---
+    private final WeatherBasedPlanner weatherBasedPlanner = new WeatherBasedPlanner();
+    private final TimeBasedPlanner timeBasedPlanner = new TimeBasedPlanner();
+    private final BiomeBasedPlanner biomeBasedPlanner = new BiomeBasedPlanner();
+    private final DimensionBasedPlanner dimensionBasedPlanner = new DimensionBasedPlanner();
+    private final ActivityTransitionManager activityTransitionManager = new ActivityTransitionManager();
+    private final IdleCreativityEngine idleCreativityEngine = new IdleCreativityEngine();
+    private final GoalDecomposer goalDecomposer = new GoalDecomposer();
+    private final PlanValidator planValidator = new PlanValidator();
+    // --- Survival systems ---
+    private final SurvivalOxygenController survivalOxygenController = new SurvivalOxygenController();
+    private final SurvivalFireController survivalFireController = new SurvivalFireController();
+    private final SurvivalFallController survivalFallController = new SurvivalFallController();
+    private final SurvivalNavigationSafety survivalNavigationSafety = new SurvivalNavigationSafety();
+    private final SurvivalEmergencyProtocol survivalEmergencyProtocol = new SurvivalEmergencyProtocol();
+    // --- Observation systems ---
+    private final PlayerDeathObserver playerDeathObserver = new PlayerDeathObserver();
+    private final RareItemDetector rareItemDetector = new RareItemDetector();
+    private final WeatherTransitionObserver weatherTransitionObserver = new WeatherTransitionObserver();
     private int lastHazardLevel;
     private long lastObservationTick;
     private long lastObservationReportTick = -1L;
@@ -366,15 +411,38 @@ public final class CompanionBrain {
                 safeTick(companion, this.pathfindingEngine::tick, "pathfinding");
                 safeTick(companion, this.pathfindingWaypointSystem::tick, "pathfindingWaypoint");
                 safeTick(companion, this.pathfindingObstacleDetector::tick, "pathfindingObstacle");
+                safeTick(companion, this.contextSwitchManager::tick, "contextSwitchManager");
+                safeTick(companion, entity -> {
+                    java.util.List<String> steps = java.util.List.of(entity.getBehaviorSettings().getLastWorkCycleSummary());
+                    this.planValidator.validate(entity, steps);
+                }, "planValidator");
             }
             case 1 -> {
                 safeTick(companion, this.dangerResponse::tick, "dangerResponse");
                 safeTick(companion, this.creeperAlert::tick, "creeperAlert");
+                safeTick(companion, this.emergencyOverrideSystem::tick, "emergencyOverride");
+                safeTick(companion, entity -> {
+                    if (this.survivalEmergencyProtocol.isEmergency(entity)) {
+                        String result = this.survivalEmergencyProtocol.execute(entity);
+                        if (result != null && !result.isBlank()) {
+                            entity.getBehaviorSettings().setLastWorkCycleSummary(result);
+                        }
+                    }
+                }, "survivalEmergencyProtocol");
             }
             case 2 -> {
                 safeTick(companion, this.autonomousActivityController::tick, "autonomousActivity");
                 safeTick(companion, this.plannerLoop::tick, "plannerLoop");
                 safeTick(companion, this.autonomousGoalEngine::tick, "autonomousGoalEngine");
+                safeTick(companion, this.autonomousCooperationEngine::tick, "autonomousCooperation");
+                safeTick(companion, entity -> this.decisionTreeEvaluator.evaluate(entity), "decisionTreeEvaluator");
+                safeTick(companion, entity -> this.multiObjectiveOptimizer.evaluate(entity), "multiObjectiveOptimizer");
+                safeTick(companion, entity -> {
+                    String goal = entity.getBehaviorSettings().getLastWorkCycleSummary();
+                    if (this.goalDecomposer.isDecomposable(goal)) {
+                        this.goalDecomposer.evaluate(entity, goal);
+                    }
+                }, "goalDecomposer");
             }
             case 3 -> {
                 safeTick(companion, this.survivalController::tick, "survival");
@@ -382,6 +450,24 @@ public final class CompanionBrain {
                 safeTick(companion, this.damageTakenReactor::tick, "damageTaken");
                 safeTick(companion, this.survivalFoodManager::tick, "survivalFood");
                 safeTick(companion, this.survivalHealthMonitor::tick, "survivalHealth");
+                safeTick(companion, entity -> {
+                    String oxygenResult = this.survivalOxygenController.tick(entity);
+                    if (oxygenResult != null && !oxygenResult.isBlank()) {
+                        entity.getBehaviorSettings().setLastWorkCycleSummary(oxygenResult);
+                    }
+                }, "survivalOxygen");
+                safeTick(companion, entity -> {
+                    String fireResult = this.survivalFireController.tick(entity);
+                    if (fireResult != null && !fireResult.isBlank()) {
+                        entity.getBehaviorSettings().setLastWorkCycleSummary(fireResult);
+                    }
+                }, "survivalFire");
+                safeTick(companion, entity -> {
+                    String fallResult = this.survivalFallController.tick(entity);
+                    if (fallResult != null && !fallResult.isBlank()) {
+                        entity.getBehaviorSettings().setLastWorkCycleSummary(fallResult);
+                    }
+                }, "survivalFall");
             }
             case 4 -> {
                 safeTick(companion, this.guardAreaController::tick, "guardArea");
@@ -391,6 +477,7 @@ public final class CompanionBrain {
                 safeTick(companion, this.explorationController::tick, "exploration");
                 safeTick(companion, this.inventoryTaskController::tick, "inventoryTask");
                 safeTick(companion, this.survivalEquipmentManager::tick, "survivalEquipment");
+                safeTick(companion, this.environmentHazardTracker::tick, "environmentHazard");
             }
             case 6 -> {
                 safeTick(companion, this.craftingTaskController::tick, "craftingTask");
@@ -403,6 +490,13 @@ public final class CompanionBrain {
             case 8 -> {
                 safeTick(companion, this.nightSafety::tick, "nightSafety");
                 safeTick(companion, this.headTracker::tick, "headTracker");
+                safeTick(companion, this.pathfindingNightNavigator::tick, "pathfindingNightNav");
+                safeTick(companion, entity -> {
+                    String navSafetyResult = this.survivalNavigationSafety.tick(entity);
+                    if (navSafetyResult != null && !navSafetyResult.isBlank()) {
+                        entity.getBehaviorSettings().setLastWorkCycleSummary(navSafetyResult);
+                    }
+                }, "survivalNavSafety");
             }
             case 9 -> {
                 safeTick(companion, this.cliffHesitation::tick, "cliffHesitation");
@@ -421,7 +515,7 @@ public final class CompanionBrain {
                 int envSub = (int) Math.floorMod(tickCount / 20, 5);
                 switch (envSub) {
                     case 0 -> { safeTick(companion, this.playerHealthWatch::tick, "playerHealthWatch"); safeTick(companion, this.foodLevelWatcher::tick, "foodLevel"); }
-                    case 1 -> { safeTick(companion, this.equipDurability::tick, "equipDurability"); safeTick(companion, this.ownerDeathReactor::tick, "ownerDeath"); }
+                    case 1 -> { safeTick(companion, this.equipDurability::tick, "equipDurability"); safeTick(companion, this.ownerDeathReactor::tick, "ownerDeath"); safeTick(companion, entity -> { ServerPlayerEntity ownerRef = entity.getOwnerPlayer(); boolean alive = ownerRef != null && ownerRef.isAlive(); int px = ownerRef != null ? ownerRef.getBlockX() : 0; int py = ownerRef != null ? ownerRef.getBlockY() : 0; int pz = ownerRef != null ? ownerRef.getBlockZ() : 0; String deathObs = this.playerDeathObserver.observe(alive, px, py, pz); if (deathObs != null && !deathObs.isBlank()) { entity.getBehaviorSettings().setLastWorkCycleSummary(deathObs); } }, "playerDeathObserver"); }
                     case 2 -> { safeTick(companion, this.hungerReactionController::tick, "hungerReaction"); safeTick(companion, this.potionMonitor::tick, "potionMonitor"); }
                     case 3 -> { safeTick(companion, this.healthRecoveryMonitor::tick, "healthRecovery"); safeTick(companion, this.toolBreakPredictor::tick, "toolBreakPredictor"); }
                     case 4 -> { safeTick(companion, this.waterDepthChecker::tick, "waterDepthChecker"); safeTick(companion, this.fallingBlockAlert::tick, "fallingBlock"); }
@@ -434,7 +528,7 @@ public final class CompanionBrain {
                     case 0 -> { safeTick(companion, this.explosionDetector::tick, "explosion"); safeTick(companion, this.fireSpreadDetector::tick, "fireSpread"); }
                     case 1 -> { safeTick(companion, this.itemDropAlert::tick, "itemDropAlert"); safeTick(companion, this.lightChecker::tick, "lightChecker"); }
                     case 2 -> { safeTick(companion, this.mobSpawnPredictor::tick, "mobSpawnPredictor"); safeTick(companion, this.zoneSafetyEval::tick, "zoneSafety"); }
-                    case 3 -> { safeTick(companion, this.weatherReaction::tick, "weatherReaction"); safeTick(companion, this.dayNightReaction::tick, "dayNightReaction"); safeTick(companion, this.rainResponseController::tick, "rainResponse"); safeTick(companion, this.thunderstormResponseController::tick, "thunderstormResponse"); }
+                    case 3 -> { safeTick(companion, this.weatherReaction::tick, "weatherReaction"); safeTick(companion, this.dayNightReaction::tick, "dayNightReaction"); safeTick(companion, this.rainResponseController::tick, "rainResponse"); safeTick(companion, this.thunderstormResponseController::tick, "thunderstormResponse"); safeTick(companion, this.temperatureAwareness::tick, "temperatureAwareness"); safeTick(companion, this.naturalEventDetector::tick, "naturalEventDetector"); safeTick(companion, this.weatherBasedPlanner::tick, "weatherBasedPlanner"); safeTick(companion, entity -> { boolean raining = entity.getWorld().isRaining(); boolean thundering = entity.getWorld().isThundering(); String transition = this.weatherTransitionObserver.observe(raining, thundering); if (transition != null && !transition.isBlank()) { entity.getBehaviorSettings().setLastWorkCycleSummary(transition); } }, "weatherTransitionObserver"); }
                     case 4 -> { safeTick(companion, this.inventoryMonitor::tick, "inventoryMonitor"); safeTick(companion, this.proximityReactor::tick, "proximityReactor"); }
                     default -> { }
                 }
@@ -445,16 +539,16 @@ public final class CompanionBrain {
                 switch (midSub) {
                     case 0 -> { safeTick(companion, this.dropItemReminderController::tick, "dropItemReminder"); safeTick(companion, this.blockBreakWatcher::tick, "blockBreakWatcher"); }
                     case 1 -> { safeTick(companion, this.rainShelterSeeker::tick, "rainShelter"); safeTick(companion, this.workEfficiency::tick, "workEfficiency"); }
-                    case 2 -> { safeTick(companion, e -> lazySpawnTracker().tick(e), "spawnTracker"); safeTick(companion, this.rareDiscovery::tick, "rareDiscovery"); }
+                    case 2 -> { safeTick(companion, e -> lazySpawnTracker().tick(e), "spawnTracker"); safeTick(companion, this.rareDiscovery::tick, "rareDiscovery"); safeTick(companion, entity -> { java.util.List<String> nearbyItems = new java.util.ArrayList<>(); entity.getWorld().getEntitiesByClass(net.minecraft.entity.ItemEntity.class, entity.getBoundingBox().expand(8.0D), e -> true).forEach(item -> { String id = net.minecraft.registry.Registries.ITEM.getId(item.getStack().getItem()).getPath(); nearbyItems.add(id); }); String rareResult = this.rareItemDetector.observe(nearbyItems); if (rareResult != null && !rareResult.isBlank()) { entity.getBehaviorSettings().setLastWorkCycleSummary(rareResult); } }, "rareItemDetector"); }
                     default -> { }
                 }
             }
             case 15 -> {
                 int midSub = (int) Math.floorMod(tickCount / 20, 3);
                 switch (midSub) {
-                    case 0 -> { safeTick(companion, this.xpDetector::tick, "xpDetector"); safeTick(companion, this.ownerActivityTracker::tick, "ownerActivity"); }
+                    case 0 -> { safeTick(companion, this.xpDetector::tick, "xpDetector"); safeTick(companion, this.ownerActivityTracker::tick, "ownerActivity"); safeTick(companion, this.playerIntentPredictor::tick, "playerIntentPredictor"); }
                     case 1 -> { safeTick(companion, this.ownerEquipmentWatcher::tick, "ownerEquipment"); safeTick(companion, this.curiosityDriver::tick, "curiosity"); }
-                    case 2 -> { safeTick(companion, this.animalCountReporter::tick, "animalCount"); safeTick(companion, this.biomeChangeDetector::tick, "biomeChange"); }
+                    case 2 -> { safeTick(companion, this.animalCountReporter::tick, "animalCount"); safeTick(companion, this.biomeChangeDetector::tick, "biomeChange"); safeTick(companion, this.biomeBasedPlanner::tick, "biomeBasedPlanner"); }
                     default -> { }
                 }
             }
@@ -463,7 +557,7 @@ public final class CompanionBrain {
                 int lowSub = (int) Math.floorMod(tickCount / 20, 3);
                 switch (lowSub) {
                     case 0 -> { safeTick(companion, this.containerFullMonitor::tick, "containerFull"); safeTick(companion, e -> lazyNearbyPlayerCounter().tick(e), "nearbyPlayer"); }
-                    case 1 -> { safeTick(companion, this.taskCompletionCelebrator::tick, "taskCelebrator"); safeTick(companion, this.secretLocationDiscovery::tick, "secretLocationDiscovery"); safeTick(companion, this.celebrationController::tick, "celebration"); }
+                    case 1 -> { safeTick(companion, this.taskCompletionCelebrator::tick, "taskCelebrator"); safeTick(companion, this.secretLocationDiscovery::tick, "secretLocationDiscovery"); safeTick(companion, this.celebrationController::tick, "celebration"); safeTick(companion, this.jukeboxDancer::tick, "jukeboxDancer"); }
                     case 2 -> { safeTick(companion, this.campfireDetector::tick, "campfire"); safeTick(companion, this.structureDetector::tick, "structure"); }
                     default -> { }
                 }
@@ -473,7 +567,7 @@ public final class CompanionBrain {
                 switch (lowSub) {
                     case 0 -> { safeTick(companion, e -> lazyCaveDetector().tick(e), "cave"); safeTick(companion, e -> lazySurfaceReturnAdvisor().tick(e), "surfaceReturn"); }
                     case 1 -> { safeTick(companion, e -> lazyPortalDetector().tick(e), "portalDetector"); safeTick(companion, e -> lazyVillagerScanner().tick(e), "villagerScanner"); }
-                    case 2 -> { safeTick(companion, e -> lazyEndDetector().tick(e), "endDetector"); safeTick(companion, e -> lazyNetherDetector().tick(e), "netherDetector"); safeTick(companion, this.dimensionAwareness::tick, "dimensionAwareness"); }
+                    case 2 -> { safeTick(companion, e -> lazyEndDetector().tick(e), "endDetector"); safeTick(companion, e -> lazyNetherDetector().tick(e), "netherDetector"); safeTick(companion, this.dimensionAwareness::tick, "dimensionAwareness"); safeTick(companion, this.moonPhaseAwareness::tick, "moonPhaseAwareness"); safeTick(companion, this.signReadController::tick, "signReadController"); safeTick(companion, this.dimensionBasedPlanner::tick, "dimensionBasedPlanner"); }
                     default -> { }
                 }
             }
@@ -484,6 +578,9 @@ public final class CompanionBrain {
                     safeTick(companion, this.autoDailyRoutine::tick, "autoDailyRoutine");
                     safeTick(companion, this.autonomousDailySchedule::tick, "autonomousDailySchedule");
                     safeTick(companion, entity -> this.codeGenerator.tick(entity, this.dialogueSkillLibrary), "codeGenerator");
+                    safeTick(companion, this.workRestBalancer::tick, "workRestBalancer");
+                    safeTick(companion, this.timeBasedPlanner::tick, "timeBasedPlanner");
+                    safeTick(companion, this.activityTransitionManager::tick, "activityTransitionManager");
                 } else {
                     int flavorSub = (int) Math.floorMod(tickCount / 20, 3);
                     switch (flavorSub) {
@@ -505,7 +602,7 @@ public final class CompanionBrain {
                     int flavorSub = (int) Math.floorMod(tickCount / 20, 3);
                     switch (flavorSub) {
                         case 0 -> { safeTick(companion, e -> lazyAmbientReactor().tick(e), "ambientReactor"); safeTick(companion, e -> lazySleepAdvisor().tick(e), "sleepAdvisor"); }
-                        case 1 -> { safeTick(companion, e -> lazyIdleStretchController().tick(e), "idleStretch"); safeTick(companion, e -> lazyIdleActivitySelector().tick(e), "idleActivity"); }
+                        case 1 -> { safeTick(companion, e -> lazyIdleStretchController().tick(e), "idleStretch"); safeTick(companion, e -> lazyIdleActivitySelector().tick(e), "idleActivity"); safeTick(companion, this.proactiveHelpDetector::tick, "proactiveHelpDetector"); safeTick(companion, this.idleCreativityEngine::tick, "idleCreativityEngine"); }
                         case 2 -> {
                             safeTick(companion, this::tickObservationReporting, "observationReporting");
                             safeTick(companion, entity -> this.selfVerifier.tick(entity), "selfVerifier");
@@ -546,6 +643,7 @@ public final class CompanionBrain {
         }
 
         updateEmotionState(companion, owner, directive);
+        safeTick(companion, this.companionMoodEngine::tick, "companionMoodEngine");
         this.emotionLearningModifier.applyCurriculumInfluence(companion, companion.getLearningSystemManager().curriculumEngine());
         this.relationshipLearningModifier.reevaluate(companion);
         this.emotionParticleEmitter.tick(companion, companion.getEmotionController().getCurrent());
@@ -898,6 +996,13 @@ public final class CompanionBrain {
             return;
         }
         long currentTick = companion.getWorld().getTime();
+        // DialoguePaceController gate: suppress autonomous dialogue if pace limit reached
+        boolean inCombatPace = companion.getTarget() != null;
+        boolean isIdlePace = companion.getBehaviorSettings().getCurrentDirective() == CompanionDirective.FOLLOW_PLAYER
+            || companion.getBehaviorSettings().getCurrentDirective() == CompanionDirective.OBSERVE_WORLD;
+        if (!this.dialoguePaceController.canSpeak(currentTick, inCombatPace, isIdlePace)) {
+            return;
+        }
         if (companion.getBehaviorSettings().getSocialStyle() == dev.aicompanion.mod.ai.personality.SocialStyle.ADAPTIVE) {
             this.playerStyleMirror.tick(companion, currentTick);
         }
@@ -911,6 +1016,97 @@ public final class CompanionBrain {
             if (teachingResponse.startsWith("dialogue:teaching:apply:")) {
                 response = teachingResponse;
             }
+        }
+        // EmergencyDialogue: urgent alerts for danger situations
+        if (response.isBlank()) {
+            try {
+                dev.aicompanion.mod.ai.personality.SocialStyle style = companion.getBehaviorSettings().getSocialStyle();
+                float healthRatio = companion.getHealth() / Math.max(1.0F, companion.getMaxHealth());
+                if (healthRatio < 0.3F) {
+                    response = this.emergencyDialogue.alertLowHealth(healthRatio, style);
+                }
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("EmergencyDialogue error: {}", e.getMessage());
+            }
+        }
+        // AdviceGenerator: contextual advice when player health low or in danger
+        if (response.isBlank()) {
+            try {
+                float healthRatio = owner != null ? owner.getHealth() / Math.max(1.0F, owner.getMaxHealth()) : 1.0F;
+                long timeOfDay = companion.getWorld().getTimeOfDay() % 24000L;
+                boolean isNight = timeOfDay >= 12000L && timeOfDay <= 23000L;
+                boolean isOutdoors = companion.getWorld().isSkyVisible(companion.getBlockPos());
+                boolean isMining = companion.getBehaviorSettings().getCurrentDirective() == CompanionDirective.GATHER_RESOURCE;
+                boolean inCombat = companion.getTarget() != null;
+                String advice = this.adviceGenerator.generateContextualAdvice(
+                    currentTick, healthRatio, isNight, isOutdoors, isMining, inCombat,
+                    companion.getBehaviorSettings().getSocialStyle()
+                );
+                if (advice != null && !advice.isBlank()) {
+                    response = advice;
+                }
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("AdviceGenerator error: {}", e.getMessage());
+            }
+        }
+        // CelebrationDialogue: celebrate wow moments
+        if (response.isBlank()) {
+            try {
+                String lastWork = companion.getBehaviorSettings().getLastWorkCycleSummary();
+                if (lastWork != null && lastWork.contains("combat:kill:boss")) {
+                    response = this.celebrationDialogue.celebrateBossKill("", companion.getBehaviorSettings().getSocialStyle());
+                } else if (lastWork != null && lastWork.contains("rare_item")) {
+                    response = this.celebrationDialogue.celebrateRareFind("", companion.getBehaviorSettings().getSocialStyle());
+                }
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("CelebrationDialogue error: {}", e.getMessage());
+            }
+        }
+        // NightTimeDialogue: night-specific dialogue
+        if (response.isBlank()) {
+            try {
+                long timeOfDay = companion.getWorld().getTimeOfDay() % 24000L;
+                boolean isNight = timeOfDay >= 12000L && timeOfDay <= 23000L;
+                if (isNight) {
+                    boolean hasMobsNearby = companion.getTarget() != null;
+                    boolean isIndoors = !companion.getWorld().isSkyVisible(companion.getBlockPos());
+                    response = this.nightTimeDialogue.generateNightDialogue(
+                        currentTick,
+                        companion.getEmotionController().getCurrent(),
+                        companion.getBehaviorSettings().getSocialStyle(),
+                        hasMobsNearby,
+                        isIndoors
+                    );
+                }
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("NightTimeDialogue error: {}", e.getMessage());
+            }
+        }
+        // TeachingFeedback: report on applied teachings periodically
+        if (response.isBlank()) {
+            try {
+                String lastWork = companion.getBehaviorSettings().getLastWorkCycleSummary();
+                if (lastWork != null && !lastWork.isBlank()) {
+                    java.util.Optional<String> teachingCtx = this.teachingFeedback.getTeachingForContext(lastWork);
+                    if (teachingCtx.isPresent()) {
+                        boolean success = !lastWork.contains(":failed") && !lastWork.contains(":abort");
+                        response = success
+                            ? this.teachingFeedback.reportTeachingSuccess(teachingCtx.get(), companion.getBehaviorSettings().getSocialStyle())
+                            : this.teachingFeedback.reportTeachingFailure(teachingCtx.get(), companion.getBehaviorSettings().getSocialStyle());
+                    }
+                }
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("TeachingFeedback error: {}", e.getMessage());
+            }
+        }
+        // BehaviorPatternLearner: observe activity alongside habit analyzer
+        try {
+            String lastWork = companion.getBehaviorSettings().getLastWorkCycleSummary();
+            if (lastWork != null && !lastWork.isBlank()) {
+                this.behaviorPatternLearner.observeActivity(lastWork, currentTick);
+            }
+        } catch (RuntimeException e) {
+            AiCompanionMod.LOGGER.debug("BehaviorPatternLearner error: {}", e.getMessage());
         }
         // Proactive report trigger: emit reports for notable events when idle
         if (response.isBlank()) {
@@ -933,9 +1129,27 @@ public final class CompanionBrain {
                 AiCompanionMod.LOGGER.debug("ProactiveReportTrigger error: {}", e.getMessage());
             }
         }
+        // SmallTalkGenerator: generate small talk if no other response
+        if (response.isBlank()) {
+            try {
+                boolean raining = companion.getWorld().isRaining();
+                boolean thundering = companion.getWorld().isThundering();
+                long timeOfDay = companion.getWorld().getTimeOfDay() % 24000L;
+                String biomeName = companion.getWorld().getBiome(companion.getBlockPos()).getKey()
+                    .map(key -> key.getValue().getPath()).orElse("unknown");
+                String smallTalk = this.smallTalkGenerator.generate(currentTick, raining, thundering, timeOfDay, biomeName, companion.getBehaviorSettings().getSocialStyle());
+                if (smallTalk != null && !smallTalk.isBlank()) {
+                    response = smallTalk;
+                    this.smallTalkGenerator.recordTalk(currentTick);
+                }
+            } catch (RuntimeException e) {
+                AiCompanionMod.LOGGER.debug("SmallTalkGenerator error: {}", e.getMessage());
+            }
+        }
         if (response.isBlank()) {
             return;
         }
+        this.dialoguePaceController.recordSpeak(currentTick);
         publishAutonomousDialogue(companion, owner, response);
     }
 

@@ -9,7 +9,7 @@ import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
-final class InventoryOrganizer {
+public final class InventoryOrganizer {
     static final int SORT_CATEGORY_TOOLS = 0;
     static final int SORT_CATEGORY_WEAPONS = 1;
     static final int SORT_CATEGORY_BLOCKS = 2;

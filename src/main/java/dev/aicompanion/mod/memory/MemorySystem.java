@@ -236,6 +236,11 @@ public final class MemorySystem {
     private final MemoryTimeClassifier memoryTimeClassifier = new MemoryTimeClassifier();
     private final MemoryAssociationTrigger memoryAssociationTrigger = new MemoryAssociationTrigger();
     private final PlayerFeedbackLearning playerFeedbackLearning = new PlayerFeedbackLearning();
+    private final MemoryForgettingCurve forgettingCurve = new MemoryForgettingCurve();
+    private final MemoryFlashbackTrigger flashbackTrigger = new MemoryFlashbackTrigger(this);
+    private final MemoryEmotionalTag emotionalTag = new MemoryEmotionalTag();
+    private final MemoryAssociationNetwork associationNetwork = new MemoryAssociationNetwork();
+    private final MemoryCausalChain causalChain = new MemoryCausalChain();
     private final EmotionStateTracker emotionStateTracker = new EmotionStateTracker();
     private final PlayerRelationship playerRelationship = new PlayerRelationship();
     private final MemoryCleanupScheduler cleanupScheduler = new MemoryCleanupScheduler();
@@ -530,6 +535,35 @@ public final class MemorySystem {
         this.derivedStateDirty = true;
         linkRecentCause(event);
         updateEmotionForEvent(event);
+
+        // Wire new memory subsystems on record
+        try {
+            // MemoryEmotionalTag: tag emotions for this event
+            this.emotionalTag.tagMemory(event);
+        } catch (Exception ignored) { /* non-critical */ }
+        try {
+            // MemoryAssociationNetwork: add to association graph and link with recent memories
+            this.associationNetwork.addMemory(event);
+            MemoryEvent previousRecent = this.recentMemories.size() > 1
+                ? this.recentMemories.stream().skip(Math.max(0, this.recentMemories.size() - 2)).findFirst().orElse(null)
+                : null;
+            if (previousRecent != null) {
+                this.associationNetwork.linkByProximity(previousRecent, event);
+                this.associationNetwork.linkByTemporalProximity(previousRecent, event);
+            }
+        } catch (Exception ignored) { /* non-critical */ }
+        try {
+            // MemoryCausalChain: update chains on action outcomes
+            if (type == MemoryEventType.ACTION_OUTCOME) {
+                this.causalChain.startChain(event);
+            }
+        } catch (Exception ignored) { /* non-critical */ }
+        try {
+            // MemoryFlashbackTrigger: check for flashbacks when visiting old locations
+            if (position != null) {
+                this.flashbackTrigger.triggerByLocation(position, gameTime);
+            }
+        } catch (Exception ignored) { /* non-critical */ }
         if (type == MemoryEventType.OBSERVATION) {
             pruneObservationEvents();
         } else if (type == MemoryEventType.ACTION_OUTCOME) {
@@ -3125,6 +3159,166 @@ public final class MemorySystem {
         return new MemoryClusterAnalyzer().build(this).statusCode();
     }
 
+    public String buildMemoryBiomeAtlasReport() {
+        return new MemoryBiomeAtlas().build(this);
+    }
+
+    public String buildMemoryStructureAtlasReport() {
+        return new MemoryStructureAtlas().build(this);
+    }
+
+    public String buildMemoryVillageRegistryReport() {
+        return new MemoryVillageRegistry().build(this);
+    }
+
+    public String buildMemoryMobSpawnMapReport() {
+        return new MemoryMobSpawnMap().build(this);
+    }
+
+    public String buildMemoryDeathMapReport() {
+        return new MemoryDeathMap().build(this);
+    }
+
+    public String buildMemoryTreasureMapReport() {
+        return new MemoryTreasureMap().build(this);
+    }
+
+    public String buildMemoryDungeonMapReport() {
+        return new MemoryDungeonMap().build(this);
+    }
+
+    public String buildMemoryPortalMapReport() {
+        return new MemoryPortalMap().build(this);
+    }
+
+    public String buildMemoryChestContentCacheReport() {
+        return new MemoryChestContentCache().build(this);
+    }
+
+    public String buildMemoryPlayerBuildStyleReport() {
+        return new MemoryPlayerBuildStyle().build(this);
+    }
+
+    public String buildMemoryCraftingHistoryReport() {
+        return new MemoryCraftingHistory().build(this);
+    }
+
+    public String buildMemoryTradeHistoryReport() {
+        return new MemoryTradeHistory().build(this);
+    }
+
+    public String buildMemoryFarmYieldHistoryReport() {
+        return new MemoryFarmYieldHistory().build(this);
+    }
+
+    public String buildMemoryCombatHistoryReport() {
+        return new MemoryCombatHistory().build(this);
+    }
+
+    public String buildMemoryExplorationLogReport() {
+        return new MemoryExplorationLog().build(this);
+    }
+
+    public String buildMemoryWeatherLogReport() {
+        return new MemoryWeatherLog().build(this);
+    }
+
+    public String buildMemoryTimeSpentTrackerReport() {
+        return new MemoryTimeSpentTracker().build(this);
+    }
+
+    public String buildMemoryFavoriteLocationReport() {
+        return new MemoryFavoriteLocation().build(this);
+    }
+
+    public String buildMemoryDangerousLocationReport() {
+        return new MemoryDangerousLocation().build(this);
+    }
+
+    public String buildMemorySafeLocationReport() {
+        return new MemorySafeLocation().build(this);
+    }
+
+    public String buildMemoryResourceHotspotReport() {
+        return new MemoryResourceHotspot().build(this);
+    }
+
+    public String buildMemoryAnimalPopulationReport() {
+        return new MemoryAnimalPopulation().build(this);
+    }
+
+    public String buildMemoryVillagerDirectoryReport() {
+        return new MemoryVillagerDirectory().build(this);
+    }
+
+    public String buildMemoryRecipeBookReport() {
+        return new MemoryRecipeBook().build(this);
+    }
+
+    public String buildMemoryEnchantmentLogReport() {
+        return new MemoryEnchantmentLog().build(this);
+    }
+
+    public String buildMemoryPotionLogReport() {
+        return new MemoryPotionLog().build(this);
+    }
+
+    public String buildMemoryToolUsageLogReport() {
+        return new MemoryToolUsageLog().build(this);
+    }
+
+    public String buildMemoryBlockPlacementLogReport() {
+        return new MemoryBlockPlacementLog().build(this);
+    }
+
+    public String buildMemoryPlayerCommandLogReport() {
+        return new MemoryPlayerCommandLog().build(this);
+    }
+
+    public String buildMemoryCompanionDiaryReport() {
+        return new MemoryCompanionDiary().build(this);
+    }
+
+    public String buildMemoryMilestoneLogReport() {
+        return new MemoryMilestoneLog().build(this);
+    }
+
+    public String buildMemoryStatisticsEngineReport() {
+        return new MemoryStatisticsEngine().build(this);
+    }
+
+    public String buildMemoryTrendAnalyzerReport() {
+        return new MemoryTrendAnalyzer().build(this);
+    }
+
+    public String buildMemoryPatternMatcherReport() {
+        return new MemoryPatternMatcher().build(this);
+    }
+
+    public String buildMemoryAnomalyDetectorReport() {
+        return new MemoryAnomalyDetector().build(this);
+    }
+
+    public String buildMemoryCorrelationFinderReport() {
+        return new MemoryCorrelationFinder().build(this);
+    }
+
+    public String buildMemorySummaryWriterReport() {
+        return new MemorySummaryWriter().build(this);
+    }
+
+    public String buildMemoryQueryEngineReport() {
+        return new MemoryQueryEngine().build(this);
+    }
+
+    public String buildMemoryIndexBuilderReport() {
+        return new MemoryIndexBuilder().build(this);
+    }
+
+    public String buildMemoryGarbageCollectorReport() {
+        return new MemoryGarbageCollector().build(this);
+    }
+
     public MemoryEvent dequeuePriorityMemory() {
         ensureDerivedStateRebuilt();
         return this.memoryPriorityQueue.dequeue();
@@ -3284,6 +3478,22 @@ public final class MemorySystem {
         this.lastTrackedInventorySummary = inventorySummary == null || inventorySummary.isBlank() ? "empty" : inventorySummary;
 
         compressOldMemories(gameTick, FULL_MEMORY_COMPRESSION_AGE_TICKS);
+
+        // MemoryForgettingCurve: apply forgetting to old memories
+        try {
+            List<MemoryEvent> toForget = new ArrayList<>();
+            for (MemoryEvent evt : this.events) {
+                if (this.forgettingCurve.shouldForget(evt, gameTick)) {
+                    toForget.add(evt);
+                }
+            }
+            for (MemoryEvent evt : toForget) {
+                this.events.remove(evt);
+                notifyMemoryRemoved(evt);
+            }
+        } catch (Exception ignored) {
+            // Forgetting curve failure is non-critical
+        }
 
         // Periodic subsystem ticks with try-catch protection
         try {
@@ -3656,6 +3866,46 @@ public final class MemorySystem {
         boolean conflictReady = probe.buildMemoryConflictReport().contains("memory:conflict:");
         boolean priorityReady = probe.buildMemoryPriorityReport().contains("memory:priority:");
         boolean clusterReady = probe.buildMemoryClusterReport().contains("memory:cluster:");
+        boolean biomeAtlasReady = probe.buildMemoryBiomeAtlasReport().contains("memory:biome_atlas:");
+        boolean structureAtlasReady = probe.buildMemoryStructureAtlasReport().contains("memory:structure_atlas:");
+        boolean villageRegistryReady = probe.buildMemoryVillageRegistryReport().contains("memory:village_registry:");
+        boolean mobSpawnReady = probe.buildMemoryMobSpawnMapReport().contains("memory:mob_spawn_map:");
+        boolean deathMapReady = probe.buildMemoryDeathMapReport().contains("memory:death_map:");
+        boolean treasureMapReady = probe.buildMemoryTreasureMapReport().contains("memory:treasure_map:");
+        boolean dungeonMapReady = probe.buildMemoryDungeonMapReport().contains("memory:dungeon_map:");
+        boolean portalMapReady = probe.buildMemoryPortalMapReport().contains("memory:portal_map:");
+        boolean chestCacheReady = probe.buildMemoryChestContentCacheReport().contains("memory:chest_cache:");
+        boolean playerBuildStyleReady = probe.buildMemoryPlayerBuildStyleReport().contains("memory:player_build_style:");
+        boolean craftingHistoryReady = probe.buildMemoryCraftingHistoryReport().contains("memory:crafting_history:");
+        boolean tradeHistoryReady = probe.buildMemoryTradeHistoryReport().contains("memory:trade_history:");
+        boolean farmYieldReady = probe.buildMemoryFarmYieldHistoryReport().contains("memory:farm_yield:");
+        boolean combatHistoryReady = probe.buildMemoryCombatHistoryReport().contains("memory:combat_history:");
+        boolean explorationReady = probe.buildMemoryExplorationLogReport().contains("memory:exploration_log:");
+        boolean weatherReady = probe.buildMemoryWeatherLogReport().contains("memory:weather_log:");
+        boolean timeSpentReady = probe.buildMemoryTimeSpentTrackerReport().contains("memory:time_spent:");
+        boolean favoriteReady = probe.buildMemoryFavoriteLocationReport().contains("memory:favorite_location:");
+        boolean dangerousReady = probe.buildMemoryDangerousLocationReport().contains("memory:dangerous_location:");
+        boolean safeReady = probe.buildMemorySafeLocationReport().contains("memory:safe_location:");
+        boolean hotspotReady = probe.buildMemoryResourceHotspotReport().contains("memory:resource_hotspot:");
+        boolean animalPopulationReady = probe.buildMemoryAnimalPopulationReport().contains("memory:animal_population:");
+        boolean villagerDirectoryReady = probe.buildMemoryVillagerDirectoryReport().contains("memory:villager_directory:");
+        boolean recipeBookReady = probe.buildMemoryRecipeBookReport().contains("memory:recipe_book:");
+        boolean enchantmentReady = probe.buildMemoryEnchantmentLogReport().contains("memory:enchantment_log:");
+        boolean potionReady = probe.buildMemoryPotionLogReport().contains("memory:potion_log:");
+        boolean toolUsageReady = probe.buildMemoryToolUsageLogReport().contains("memory:tool_usage:");
+        boolean blockPlacementReady = probe.buildMemoryBlockPlacementLogReport().contains("memory:block_placement:");
+        boolean playerCommandReady = probe.buildMemoryPlayerCommandLogReport().contains("memory:player_command_log:");
+        boolean diaryReady = probe.buildMemoryCompanionDiaryReport().contains("memory:companion_diary:");
+        boolean milestoneReady = probe.buildMemoryMilestoneLogReport().contains("memory:milestone_log:");
+        boolean statisticsReady = probe.buildMemoryStatisticsEngineReport().contains("memory:statistics_engine:");
+        boolean trendReady = probe.buildMemoryTrendAnalyzerReport().contains("memory:trend_analyzer:");
+        boolean patternReady = probe.buildMemoryPatternMatcherReport().contains("memory:pattern_matcher:");
+        boolean anomalyReady = probe.buildMemoryAnomalyDetectorReport().contains("memory:anomaly_detector:");
+        boolean correlationReady = probe.buildMemoryCorrelationFinderReport().contains("memory:correlation_finder:");
+        boolean summaryReady = probe.buildMemorySummaryWriterReport().contains("memory:summary_writer:");
+        boolean queryEngineReady = probe.buildMemoryQueryEngineReport().contains("memory:query_engine:");
+        boolean indexBuilderReady = probe.buildMemoryIndexBuilderReport().contains("memory:index_builder:");
+        boolean garbageCollectorReady = probe.buildMemoryGarbageCollectorReport().contains("memory:garbage_collector:");
         NbtCompound roundTrip = new NbtCompound();
         probe.writeFullMemoryNbt(roundTrip);
         MemorySystem restored = new MemorySystem();
@@ -3669,7 +3919,15 @@ public final class MemorySystem {
             && weeklyReady && profileReady && locationReady && itemReady && mobReady
             && buildingReady && achievementReady && skillProgressReady && relationshipReady && dangerMapReady
             && resourceMapReady && routineReady && predictionReady && importanceReady && compressionReady
-            && exportImportReady && visualizationReady && conflictReady && priorityReady && clusterReady ? "ok" : "check")
+            && exportImportReady && visualizationReady && conflictReady && priorityReady && clusterReady
+            && biomeAtlasReady && structureAtlasReady && villageRegistryReady && mobSpawnReady && deathMapReady
+            && treasureMapReady && dungeonMapReady && portalMapReady && chestCacheReady && playerBuildStyleReady
+            && craftingHistoryReady && tradeHistoryReady && farmYieldReady && combatHistoryReady && explorationReady
+            && weatherReady && timeSpentReady && favoriteReady && dangerousReady && safeReady && hotspotReady
+            && animalPopulationReady && villagerDirectoryReady && recipeBookReady && enchantmentReady && potionReady
+            && toolUsageReady && blockPlacementReady && playerCommandReady && diaryReady && milestoneReady
+            && statisticsReady && trendReady && patternReady && anomalyReady && correlationReady
+            && summaryReady && queryEngineReady && indexBuilderReady && garbageCollectorReady ? "ok" : "check")
             + ":danger=" + dangerIndexed
             + ":teaching=" + teachingFound
             + ":nearby=" + nearbyFound
@@ -3700,6 +3958,46 @@ public final class MemorySystem {
             + ":conflict=" + conflictReady
             + ":priority=" + priorityReady
             + ":cluster=" + clusterReady
+            + ":biome_atlas=" + biomeAtlasReady
+            + ":structure_atlas=" + structureAtlasReady
+            + ":village_registry=" + villageRegistryReady
+            + ":mob_spawn_map=" + mobSpawnReady
+            + ":death_map=" + deathMapReady
+            + ":treasure_map=" + treasureMapReady
+            + ":dungeon_map=" + dungeonMapReady
+            + ":portal_map=" + portalMapReady
+            + ":chest_cache=" + chestCacheReady
+            + ":player_build_style=" + playerBuildStyleReady
+            + ":crafting_history=" + craftingHistoryReady
+            + ":trade_history=" + tradeHistoryReady
+            + ":farm_yield=" + farmYieldReady
+            + ":combat_history=" + combatHistoryReady
+            + ":exploration_log=" + explorationReady
+            + ":weather_log=" + weatherReady
+            + ":time_spent=" + timeSpentReady
+            + ":favorite_location=" + favoriteReady
+            + ":dangerous_location=" + dangerousReady
+            + ":safe_location=" + safeReady
+            + ":resource_hotspot=" + hotspotReady
+            + ":animal_population=" + animalPopulationReady
+            + ":villager_directory=" + villagerDirectoryReady
+            + ":recipe_book=" + recipeBookReady
+            + ":enchantment_log=" + enchantmentReady
+            + ":potion_log=" + potionReady
+            + ":tool_usage=" + toolUsageReady
+            + ":block_placement=" + blockPlacementReady
+            + ":player_command_log=" + playerCommandReady
+            + ":companion_diary=" + diaryReady
+            + ":milestone_log=" + milestoneReady
+            + ":statistics_engine=" + statisticsReady
+            + ":trend_analyzer=" + trendReady
+            + ":pattern_matcher=" + patternReady
+            + ":anomaly_detector=" + anomalyReady
+            + ":correlation_finder=" + correlationReady
+            + ":summary_writer=" + summaryReady
+            + ":query_engine=" + queryEngineReady
+            + ":index_builder=" + indexBuilderReady
+            + ":garbage_collector=" + garbageCollectorReady
             + ":codegen=" + promoted
             + ":serialized=" + serialized;
     }
@@ -3739,6 +4037,46 @@ public final class MemorySystem {
             + ":conflict=" + buildMemoryConflictReport()
             + ":priority=" + buildMemoryPriorityReport()
             + ":cluster=" + buildMemoryClusterReport()
+            + ":biome_atlas=" + buildMemoryBiomeAtlasReport()
+            + ":structure_atlas=" + buildMemoryStructureAtlasReport()
+            + ":village_registry=" + buildMemoryVillageRegistryReport()
+            + ":mob_spawn_map=" + buildMemoryMobSpawnMapReport()
+            + ":death_map=" + buildMemoryDeathMapReport()
+            + ":treasure_map=" + buildMemoryTreasureMapReport()
+            + ":dungeon_map=" + buildMemoryDungeonMapReport()
+            + ":portal_map=" + buildMemoryPortalMapReport()
+            + ":chest_cache=" + buildMemoryChestContentCacheReport()
+            + ":player_build_style=" + buildMemoryPlayerBuildStyleReport()
+            + ":crafting_history=" + buildMemoryCraftingHistoryReport()
+            + ":trade_history=" + buildMemoryTradeHistoryReport()
+            + ":farm_yield=" + buildMemoryFarmYieldHistoryReport()
+            + ":combat_history=" + buildMemoryCombatHistoryReport()
+            + ":exploration_log=" + buildMemoryExplorationLogReport()
+            + ":weather_log=" + buildMemoryWeatherLogReport()
+            + ":time_spent=" + buildMemoryTimeSpentTrackerReport()
+            + ":favorite_location=" + buildMemoryFavoriteLocationReport()
+            + ":dangerous_location=" + buildMemoryDangerousLocationReport()
+            + ":safe_location=" + buildMemorySafeLocationReport()
+            + ":resource_hotspot=" + buildMemoryResourceHotspotReport()
+            + ":animal_population=" + buildMemoryAnimalPopulationReport()
+            + ":villager_directory=" + buildMemoryVillagerDirectoryReport()
+            + ":recipe_book=" + buildMemoryRecipeBookReport()
+            + ":enchantment_log=" + buildMemoryEnchantmentLogReport()
+            + ":potion_log=" + buildMemoryPotionLogReport()
+            + ":tool_usage=" + buildMemoryToolUsageLogReport()
+            + ":block_placement=" + buildMemoryBlockPlacementLogReport()
+            + ":player_command_log=" + buildMemoryPlayerCommandLogReport()
+            + ":companion_diary=" + buildMemoryCompanionDiaryReport()
+            + ":milestone_log=" + buildMemoryMilestoneLogReport()
+            + ":statistics_engine=" + buildMemoryStatisticsEngineReport()
+            + ":trend_analyzer=" + buildMemoryTrendAnalyzerReport()
+            + ":pattern_matcher=" + buildMemoryPatternMatcherReport()
+            + ":anomaly_detector=" + buildMemoryAnomalyDetectorReport()
+            + ":correlation_finder=" + buildMemoryCorrelationFinderReport()
+            + ":summary_writer=" + buildMemorySummaryWriterReport()
+            + ":query_engine=" + buildMemoryQueryEngineReport()
+            + ":index_builder=" + buildMemoryIndexBuilderReport()
+            + ":garbage_collector=" + buildMemoryGarbageCollectorReport()
             + ":capacity=" + this.memoryCapacityManager.getCapacityStatus(this.events.size(), MAX_MEMORIES)
             + ":backup=" + (this.lastBackupGameTime == Long.MIN_VALUE ? "none" : this.lastBackupGameTime);
     }

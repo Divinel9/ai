@@ -1,0 +1,176 @@
+## CODEX3 라운드2 - 165개 태스크
+담당: observation/*, task/*, dialogue/context/*, build/validation/*
+규칙: RegistryLexicon에만 한국어. 절대경로. 컴파일에러 없게. [x] 체크. 멈추지 말고 끝까지, 질문금지, 종료할 시점은 165 체크 완료시.
+
+### A. 관찰 고급 (55개)
+- [x] 1. observation/BlockChangeDetector.java - 블록 변화 감지
+- [x] 2. observation/EntityMovementTracker.java - 엔티티 이동 추적
+- [x] 3. observation/PlayerActionRecognizer.java - 플레이어 행동 인식
+- [x] 4. observation/SoundSourceLocator.java - 소리 원천 위치 파악
+- [x] 5. observation/SkyConditionObserver.java - 하늘 상태 관찰
+- [x] 6. observation/GroundCompositionAnalyzer.java - 지면 구성 분석
+- [x] 7. observation/VegetationDensityScanner.java - 식생 밀도 스캔
+- [x] 8. observation/WaterFlowAnalyzer.java - 수류 분석
+- [x] 9. observation/LavaFlowAnalyzer.java - 용암류 분석
+- [x] 10. observation/CaveSystemMapper.java - 동굴 시스템 맵핑
+- [x] 11. observation/MineshaftAnalyzer.java - 폐광 분석
+- [x] 12. observation/DungeonAnalyzer.java - 던전 분석
+- [x] 13. observation/StrongholdTracker.java - 요새 추적
+- [x] 14. observation/NetherFortressAnalyzer.java - 네더 요새 분석
+- [x] 15. observation/EndCityAnalyzer.java - 엔드 시티 분석
+- [x] 16. observation/BastionAnalyzer.java - 바스티온 분석
+- [x] 17. observation/OceanMonumentAnalyzer.java - 해저 신전 분석
+- [x] 18. observation/WoodlandMansionAnalyzer.java - 삼림 대저택 분석
+- [x] 19. observation/PillagerOutpostAnalyzer.java - 약탈자 전초기지 분석
+- [x] 20. observation/DesertTempleAnalyzer.java - 사막 사원 분석
+- [x] 21. observation/JungleTempleAnalyzer.java - 정글 사원 분석
+- [x] 22. observation/IglooAnalyzer.java - 이글루 분석
+- [x] 23. observation/ShipwreckAnalyzer.java - 난파선 분석
+- [x] 24. observation/RuinedPortalAnalyzer.java - 파괴된 포탈 분석
+- [x] 25. observation/AncientCityAnalyzer.java - 고대 도시 분석
+- [x] 26. observation/TrailRuinAnalyzer.java - 트레일 유적 분석
+- [x] 27. observation/BiomeTransitionDetector.java - 바이옴 경계 감지
+- [x] 28. observation/HeightMapGenerator.java - 높이맵 생성
+- [x] 29. observation/ChunkActivityHeatmap.java - 청크 활동 히트맵
+- [x] 30. observation/MobDensityHeatmap.java - 몹 밀도 히트맵
+- [x] 31. observation/ResourceDensityHeatmap.java - 자원 밀도 히트맵
+- [x] 32. observation/PlayerActivityHeatmap.java - 플레이어 활동 히트맵
+- [x] 33. observation/DangerZoneHeatmap.java - 위험 구역 히트맵
+- [x] 34. observation/LightDeficiencyMapper.java - 조도 부족 맵핑
+- [x] 35. observation/SpawnableAreaDetector.java - 스폰 가능 영역 감지
+- [x] 36. observation/CropFieldMapper.java - 경작지 맵핑
+- [x] 37. observation/AnimalPenMapper.java - 동물 우리 맵핑
+- [x] 38. observation/BuildingFootprintMapper.java - 건물 평면도 맵핑
+- [x] 39. observation/PathNetworkMapper.java - 경로 네트워크 맵핑
+- [x] 40. observation/WaterSourceMapper.java - 수원 맵핑
+- [x] 41. observation/ElevationProfiler.java - 고도 프로파일러
+- [x] 42. observation/WindDirectionEstimator.java - 풍향 추정기 (파티클 기반)
+- [x] 43. observation/VisibilityRangeEstimator.java - 가시거리 추정기
+- [x] 44. observation/AcousticEnvironmentAnalyzer.java - 음향 환경 분석
+- [x] 45. observation/BiomeFaunaAnalyzer.java - 바이옴 동물상 분석
+- [x] 46. observation/BiomeFloraAnalyzer.java - 바이옴 식물상 분석
+- [x] 47. observation/SeasonalChangeDetector.java - 계절 변화 감지
+- [x] 48. observation/TideSimulator.java - 조수 시뮬레이터
+- [x] 49. observation/StarMapObserver.java - 별자리 관찰
+- [x] 50. observation/AuroraDetector.java - 오로라 감지
+- [x] 51. observation/FogDensityMeasurer.java - 안개 밀도 측정
+- [x] 52. observation/EchoLocator.java - 에코 위치 측정 (동굴 깊이)
+- [x] 53. observation/ThermalScanner.java - 열원 스캔 (용암, 화로)
+- [x] 54. observation/MagneticFieldSimulator.java - 자기장 시뮬레이터 (나침반)
+- [x] 55. observation/GravityAnomalyDetector.java - 중력 이상 감지 (엔드)
+
+### B. 태스크 고급 (55개)
+- [x] 56. task/TaskTemplateLibrary.java - 태스크 템플릿 라이브러리
+- [x] 57. task/TaskCompositeBuilder.java - 복합 태스크 빌더
+- [x] 58. task/TaskConditionChecker.java - 태스크 조건 체커
+- [x] 59. task/TaskRewardEstimator.java - 태스크 보상 추정기
+- [x] 60. task/TaskDifficultyScaler.java - 태스크 난이도 스케일러
+- [x] 61. task/TaskProgressVisualizer.java - 태스크 진행 시각화
+- [x] 62. task/TaskHistoryBrowser.java - 태스크 이력 브라우저
+- [x] 63. task/TaskStatisticsCollector.java - 태스크 통계 수집기
+- [x] 64. task/TaskPerformanceGrader.java - 태스크 성과 평가
+- [x] 65. task/TaskFeedbackCollector.java - 태스크 피드백 수집기
+- [x] 66. task/TaskAbortHandler.java - 태스크 중단 핸들러
+- [x] 67. task/TaskPauseResumeController.java - 태스크 일시정지/재개
+- [x] 68. task/TaskDelegationManager.java - 태스크 위임 관리
+- [x] 69. task/TaskCollaborationPlanner.java - 태스크 협업 계획기
+- [x] 70. task/TaskQueueOptimizer.java - 태스크 큐 최적화
+- [x] 71. task/auto/AutoRepairTask.java - 자동 수리 태스크
+- [x] 72. task/auto/AutoCleanupTask.java - 자동 정리 태스크
+- [x] 73. task/auto/AutoOrganizeTask.java - 자동 정돈 태스크
+- [x] 74. task/auto/AutoPatrolTask.java - 자동 순찰 태스크
+- [x] 75. task/auto/AutoHuntTask.java - 자동 사냥 태스크
+- [x] 76. task/auto/AutoCookTask.java - 자동 요리 태스크
+- [x] 77. task/auto/AutoBrewTask.java - 자동 양조 태스크
+- [x] 78. task/auto/AutoEnchantTask.java - 자동 인챈트 태스크
+- [x] 79. task/auto/AutoSmeltTask.java - 자동 제련 태스크
+- [x] 80. task/auto/AutoTradeTask.java - 자동 거래 태스크
+- [x] 81. task/auto/AutoFishTask.java - 자동 낚시 태스크
+- [x] 82. task/auto/AutoLightTask.java - 자동 조명 태스크
+- [x] 83. task/auto/AutoWaterTask.java - 자동 관개 태스크
+- [x] 84. task/auto/AutoFeedAnimalTask.java - 자동 급이 태스크
+- [x] 85. task/auto/AutoBreedAnimalTask.java - 자동 번식 태스크
+- [x] 86. task/auto/AutoShearTask.java - 자동 양털깎기
+- [x] 87. task/auto/AutoMilkTask.java - 자동 우유짜기
+- [x] 88. task/auto/AutoCollectEggsTask.java - 자동 달걀 수집
+- [x] 89. task/auto/AutoHarvestHoneyTask.java - 자동 꿀 수확
+- [x] 90. task/auto/AutoCompostTask.java - 자동 퇴비
+- [x] 91. task/auto/AutoSortChestTask.java - 자동 상자 정리
+- [x] 92. task/auto/AutoRefuelTask.java - 자동 연료 보충
+- [x] 93. task/auto/AutoTorchPlaceTask.java - 자동 횃불 배치
+- [x] 94. task/auto/AutoBedPlaceTask.java - 자동 침대 배치
+- [x] 95. task/auto/AutoSignPlaceTask.java - 자동 표지판 배치
+- [x] 96. task/command/CommandParser.java - 명령 파서
+- [x] 97. task/command/CommandValidator.java - 명령 유효성 검증
+- [x] 98. task/command/CommandHistory.java - 명령 이력
+- [x] 99. task/command/CommandAlias.java - 명령 별칭
+- [x] 100. task/command/CommandQueue.java - 명령 큐
+- [x] 101. task/command/CommandUndoable.java - 되돌리기 가능 명령
+- [x] 102. task/command/CommandMacro.java - 명령 매크로
+- [x] 103. task/command/CommandScheduler.java - 명령 스케줄러
+- [x] 104. task/command/CommandCondition.java - 조건부 명령
+- [x] 105. task/command/CommandBatch.java - 배치 명령
+- [x] 106. task/skill/SkillEfficiencyBonus.java - 스킬 효율 보너스
+- [x] 107. task/skill/SkillSpeedBonus.java - 스킬 속도 보너스
+- [x] 108. task/skill/SkillQualityBonus.java - 스킬 품질 보너스
+- [x] 109. task/skill/SkillResourceSaving.java - 스킬 자원 절약
+- [x] 110. task/skill/SkillTeachingAbility.java - 스킬 가르치기 능력
+
+### C. 컨텍스트 + 빌드 검증 (55개)
+- [x] 111. dialogue/context/BiomeContextProvider.java - 바이옴 컨텍스트
+- [x] 112. dialogue/context/DimensionContextProvider.java - 차원 컨텍스트
+- [x] 113. dialogue/context/SeasonContextProvider.java - 계절 컨텍스트
+- [x] 114. dialogue/context/MoonPhaseContextProvider.java - 달 위상 컨텍스트
+- [x] 115. dialogue/context/NearbyMobContextProvider.java - 주변 몹 컨텍스트
+- [x] 116. dialogue/context/NearbyPlayerContextProvider.java - 주변 플레이어 컨텍스트
+- [x] 117. dialogue/context/RecentEventContextProvider.java - 최근 이벤트 컨텍스트
+- [x] 118. dialogue/context/CompanionStateContextProvider.java - 동반자 상태 컨텍스트
+- [x] 119. dialogue/context/HistoricalContextProvider.java - 역사적 컨텍스트
+- [x] 120. dialogue/context/GoalContextProvider.java - 목표 컨텍스트
+- [x] 121. build/validation/RoomSizeValidator.java - 방 크기 검증
+- [x] 122. build/validation/DoorAccessValidator.java - 문 접근성 검증
+- [x] 123. build/validation/WindowPlacementValidator.java - 창문 배치 검증
+- [x] 124. build/validation/RoofCoverageValidator.java - 지붕 커버리지 검증
+- [x] 125. build/validation/FloorLevelValidator.java - 바닥 수평 검증
+- [x] 126. build/validation/WallIntegrityValidator.java - 벽 완전성 검증
+- [x] 127. build/validation/FoundationStabilityValidator.java - 기초 안정성 검증
+- [x] 128. build/validation/VentilationValidator.java - 환기 검증
+- [x] 129. build/validation/StorageCapacityValidator.java - 저장 용량 검증
+- [x] 130. build/validation/DefenseRatingValidator.java - 방어 등급 검증
+- [x] 131. build/validation/ComfortScoreValidator.java - 쾌적도 점수 검증
+- [x] 132. build/validation/AestheticBalanceValidator.java - 미적 균형 검증
+- [x] 133. build/validation/BlockVarietyValidator.java - 블록 다양성 검증
+- [x] 134. build/validation/PathConnectivityValidator.java - 경로 연결성 검증
+- [x] 135. build/validation/EmergencyExitValidator.java - 비상구 검증
+- [x] 136. observation/report/ExplorationReport.java - 탐험 보고서
+- [x] 137. observation/report/CombatReport.java - 전투 보고서
+- [x] 138. observation/report/GatheringReport.java - 수집 보고서
+- [x] 139. observation/report/BuildingReport.java - 건축 보고서
+- [x] 140. observation/report/FarmingReport.java - 농사 보고서
+- [x] 141. observation/report/TradingReport.java - 거래 보고서
+- [x] 142. observation/report/DailyReport.java - 일일 보고서
+- [x] 143. observation/report/WeeklyReport.java - 주간 보고서
+- [x] 144. observation/report/IncidentReport.java - 사건 보고서
+- [x] 145. observation/report/PerformanceReport.java - 성과 보고서
+- [x] 146. observation/report/ResourceReport.java - 자원 보고서
+- [x] 147. observation/report/SafetyReport.java - 안전 보고서
+- [x] 148. observation/report/HealthReport.java - 건강 보고서
+- [x] 149. observation/report/RelationshipReport.java - 관계 보고서
+- [x] 150. observation/report/SkillReport.java - 스킬 보고서
+- [x] 151. observation/report/EmotionReport.java - 감정 보고서
+- [x] 152. observation/report/InventoryReport.java - 인벤토리 보고서
+- [x] 153. observation/report/EnvironmentReport.java - 환경 보고서
+- [x] 154. observation/report/ProgressReport.java - 진행 보고서
+- [x] 155. observation/report/SummaryReport.java - 종합 보고서
+- [x] 156. observation/scanner/BlockScanner.java - 블록 스캐너
+- [x] 157. observation/scanner/EntityScanner.java - 엔티티 스캐너
+- [x] 158. observation/scanner/ChunkScanner.java - 청크 스캐너
+- [x] 159. observation/scanner/BiomeScanner.java - 바이옴 스캐너
+- [x] 160. observation/scanner/StructureScanner.java - 구조물 스캐너
+- [x] 161. observation/scanner/LightScanner.java - 조도 스캐너
+- [x] 162. observation/scanner/TemperatureScanner.java - 온도 스캐너
+- [x] 163. observation/scanner/HumidityScanner.java - 습도 스캐너
+- [x] 164. observation/scanner/AltitudeScanner.java - 고도 스캐너
+- [x] 165. observation/scanner/DepthScanner.java - 깊이 스캐너
+
+하나씩 순서대로 구현하세요. 멈추지 말고 165개 전부 완료하세요.
