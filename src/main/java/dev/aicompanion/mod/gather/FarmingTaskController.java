@@ -105,7 +105,9 @@ public final class FarmingTaskController {
     private final InventoryController inventoryController;
     private final AutoFieldExpander autoFieldExpander = new AutoFieldExpander();
     private final CropRotationScheduler cropRotationScheduler = new CropRotationScheduler();
+    private final FarmingCropRotation farmingCropRotation = new FarmingCropRotation();
     private final HarvestCalendar harvestCalendar = new HarvestCalendar();
+    private final FarmingHarvestCalendar farmingHarvestCalendar = new FarmingHarvestCalendar();
     private final FarmEfficiencyDashboard farmEfficiencyDashboard = new FarmEfficiencyDashboard();
     private final CropSelectionAI cropSelectionAI = new CropSelectionAI();
     private final FarmEmergencyHandler farmEmergencyHandler = new FarmEmergencyHandler();
@@ -122,12 +124,22 @@ public final class FarmingTaskController {
     private final HarvestTimingOptimizer harvestTimingOptimizer = new HarvestTimingOptimizer();
     private final FarmingFieldManager farmingFieldManager = new FarmingFieldManager();
     private final FarmingBoneMealController farmingBoneMealController = new FarmingBoneMealController();
+    private final FarmingBoneMealOptimizer farmingBoneMealOptimizer = new FarmingBoneMealOptimizer();
     private final FarmingGrowthPredictor farmingGrowthPredictor = new FarmingGrowthPredictor();
     private final FarmingSeedManager farmingSeedManager = new FarmingSeedManager();
     private final FarmingStatsCollector farmingStatsCollector = new FarmingStatsCollector();
     private final FarmingCropDiversifier farmingCropDiversifier = new FarmingCropDiversifier();
     private final FarmingPathOptimizer farmingPathOptimizer = new FarmingPathOptimizer();
     private final FarmingIrrigationChecker farmingIrrigationChecker = new FarmingIrrigationChecker();
+    private final FarmingWaterSourceOptimizer farmingWaterSourceOptimizer = new FarmingWaterSourceOptimizer();
+    private final FarmingSeedSelector farmingSeedSelector = new FarmingSeedSelector();
+    private final FarmingFieldLayout farmingFieldLayout = new FarmingFieldLayout();
+    private final FarmingIrrigationPlanner farmingIrrigationPlanner = new FarmingIrrigationPlanner();
+    private final FarmingPestControl farmingPestControl = new FarmingPestControl();
+    private final FarmingHarvestEstimator farmingHarvestEstimator = new FarmingHarvestEstimator();
+    private final FarmingSeasonalPlanner farmingSeasonalPlanner = new FarmingSeasonalPlanner();
+    private final FarmingStorageManager farmingStorageManager = new FarmingStorageManager();
+    private final FarmingToolSelector farmingToolSelector = new FarmingToolSelector();
     private final FarmingFenceChecker farmingFenceChecker = new FarmingFenceChecker();
     private final FarmingSeedBank farmingSeedBank = new FarmingSeedBank();
     private final FarmingFertilizer farmingFertilizer = new FarmingFertilizer();
@@ -137,6 +149,7 @@ public final class FarmingTaskController {
     private final FarmingGrowthMonitor farmingGrowthMonitor = new FarmingGrowthMonitor();
     private final FarmingWeedRemover farmingWeedRemover = new FarmingWeedRemover();
     private final FarmingSoilAnalyzer farmingSoilAnalyzer = new FarmingSoilAnalyzer();
+    private final FarmingSoilQualityAnalyzer farmingSoilQualityAnalyzer = new FarmingSoilQualityAnalyzer();
     private final FarmingHarvestSorter farmingHarvestSorter = new FarmingHarvestSorter();
     private final FarmingMaturityMap farmingMaturityMap = new FarmingMaturityMap();
     private final FarmingSeasonAdvisor farmingSeasonAdvisor = new FarmingSeasonAdvisor();
@@ -607,11 +620,12 @@ public final class FarmingTaskController {
             String supplyChainStatus = currentSupplyChainStatus(companion, farmlandPos);
             String protectionStatus = currentProtectionStatus(companion, farmlandPos, farmlandCount);
             String seedReserveStatus = currentSeedReserveStatus(planting.cropType(), seedCount);
-            String soilStatus = currentSoilStatus(companion, farmlandPos);
+            String soilStatus = currentSoilStatus(companion, farmlandPos, planting.cropType());
             String seasonStatus = currentSeasonStatus(companion);
             String damageStatus = currentDamageStatus(companion, farmlandPos);
             String repairStatus = currentRepairStatus(companion, farmlandPos, planting.cropType());
             String seedTradeStatus = currentSeedTradeStatus(planting.cropType(), emptyFarmlandCount, cropInventorySnapshot());
+            String seedSelectionStatus = currentSeedSelectionStatus(companion, farmlandPos, planting.cropType());
             String layoutStatus = currentLayoutStatus(farmlandPos, farmlandCount);
             String cropSpecialistStatus = currentPlantingSpecialistStatus(planting.cropType(), seedCount, emptyFarmlandCount);
             String plantingPatternStatus = currentPlantingPatternStatus(farmlandPos, farmlandCount, planting.cropType());
@@ -621,13 +635,21 @@ public final class FarmingTaskController {
             FieldBounds fieldBounds = companion.getWorld() instanceof ServerWorld fieldWorld
                 ? detectFieldBounds(farmlandPos, fieldWorld)
                 : new FieldBounds(farmlandPos, farmlandPos, farmlandCount);
+            String rotationPlanningStatus = currentRotationPlanningStatus(
+                companion,
+                fieldBounds,
+                planting.cropType(),
+                farmlandPos,
+                companion.getWorld().getTime()
+            );
             String weatherPrepStatus = currentWeatherPrepStatus(companion, fieldBounds);
             String securityStatus = currentSecurityStatus(companion, fieldBounds);
             String animalProofStatus = currentAnimalProofStatus(companion, fieldBounds);
             String areaOptimizationStatus = currentAreaOptimizationStatus();
             this.farmingJournal.record(companion.getWorld().getTime(), "plant", planting.cropType());
             String journalStatus = this.farmingJournal.emitCode();
-            String harvestCalendarStatus = currentHarvestCalendarStatus(planting.cropType(), companion.getWorld().getTime());
+            String harvestCalendarStatus = currentHarvestCalendarStatus(companion, planting.cropType(), companion.getWorld().getTime());
+            String growthForecastStatus = currentGrowthForecastStatus(companion, cropPos, planting.cropType(), companion.getWorld().getTime());
             String fieldComparisonStatus = currentFieldComparisonStatus(companion, fieldBounds, planting.cropType(), 0);
             String retirementStatus = currentRetirementStatus(companion, fieldBounds, planting.cropType(), 0);
             String accelerationStatus = currentAccelerationStatus(companion, fieldBounds);
@@ -649,6 +671,7 @@ public final class FarmingTaskController {
                 fieldComparisonStatus,
                 retirementStatus,
                 specialtyStatus,
+                seedSelectionStatus,
                 healthCheckStatus
             );
             String nextSummary;
@@ -672,6 +695,10 @@ public final class FarmingTaskController {
                 nextSummary = repairStatus;
             } else if (!soilStatus.isBlank()) {
                 nextSummary = soilStatus;
+            } else if (!seedSelectionStatus.isBlank()) {
+                nextSummary = seedSelectionStatus;
+            } else if (!rotationPlanningStatus.isBlank()) {
+                nextSummary = rotationPlanningStatus;
             } else if (!seasonStatus.isBlank()) {
                 nextSummary = seasonStatus;
             } else if (!weatherPrepStatus.isBlank()) {
@@ -682,6 +709,8 @@ public final class FarmingTaskController {
                 nextSummary = animalProofStatus;
             } else if (!specialtyStatus.isBlank()) {
                 nextSummary = specialtyStatus;
+            } else if (!growthForecastStatus.isBlank()) {
+                nextSummary = growthForecastStatus;
             } else if (!harvestCalendarStatus.isBlank()) {
                 nextSummary = harvestCalendarStatus;
             } else if (!layoutStatus.isBlank()) {
@@ -766,9 +795,12 @@ public final class FarmingTaskController {
                             this.farmingGrowthMonitor.getMaxStage(growingCropPos, serverWorld)
                         );
                     }
-                    String harvestCalendarStatus = currentHarvestCalendarStatus(cropType, companion.getWorld().getTime());
+                    String harvestCalendarStatus = currentHarvestCalendarStatus(companion, cropType, companion.getWorld().getTime());
+                    String growthForecastStatus = currentGrowthForecastStatus(companion, growingCropPos, cropType, companion.getWorld().getTime());
                     if (!harvestCalendarStatus.isBlank()) {
                         status = harvestCalendarStatus;
+                    } else if (!growthForecastStatus.isBlank()) {
+                        status = growthForecastStatus;
                     } else if (plantedTick != null && getAverageGrowthTime(cropType) > 0L) {
                         status = this.farmingGrowthPredictor.emitCode(cropType, this.farmingGrowthPredictor.predictHarvestTime(cropType, plantedTick));
                     } else if (estimate > 0L) {
@@ -849,6 +881,7 @@ public final class FarmingTaskController {
         rememberFarmPoi(companion, cropPos.down());
         recordHarvestTick(harvestedType, companion.getWorld().getTime(), companion.getMemorySystem());
         FieldBounds fieldBounds = detectFieldBounds(cropPos.down(), serverWorld);
+        this.farmingCropRotation.recordHarvest(fieldRotationId(fieldBounds), harvestedType);
         this.farmingFieldManager.markHarvest(fieldBounds, companion.getWorld().getTime());
         int harvestedCount = Math.max(1, drops.stream().mapToInt(ItemStack::getCount).sum());
         recordYield(harvestedType, harvestedCount, companion.getMemorySystem());
@@ -882,8 +915,15 @@ public final class FarmingTaskController {
         );
         FarmEfficiencyDashboard.FarmStats stats = this.farmEfficiencyDashboard.getEfficiency();
         String rotationTarget = this.cropRotationScheduler.getNextCrop(harvestedType);
+        String rotationPlanningStatus = currentRotationPlanningStatus(
+            companion,
+            fieldBounds,
+            harvestedType,
+            cropPos.down(),
+            companion.getWorld().getTime()
+        );
         String automationStatus = shouldRotateFarm("harvest_ripe", true)
-            ? farmRotationStatusCode(rotationTarget)
+            ? (!rotationPlanningStatus.isBlank() ? rotationPlanningStatus : farmRotationStatusCode(rotationTarget))
             : this.farmEfficiencyDashboard.toStatusCode(stats);
         int totalHarvest = totalRecordedHarvest();
         String foodSecurityStatus = currentFoodSecurityStatus();
@@ -1541,7 +1581,27 @@ public final class FarmingTaskController {
         if (!(state.getBlock() instanceof CropBlock crop)) {
             return;
         }
-        if (this.farmingBoneMealController.shouldUseBoneMealOnStage(crop.getAge(state), crop.getMaxAge(), boneMealStock, 0)) {
+        Map<BlockPos, String> cropTypeByPos = new LinkedHashMap<>();
+        for (Map.Entry<BlockPos, Integer> entry : ageByPos.entrySet()) {
+            BlockState cropState = companion.getWorld().getBlockState(entry.getKey());
+            cropTypeByPos.put(entry.getKey(), cropTypeFor(cropState));
+        }
+        FarmingBoneMealOptimizer.BoneMealPlan boneMealPlan = this.farmingBoneMealOptimizer.plan(
+            ageByPos,
+            maxAgeByPos,
+            cropTypeByPos,
+            boneMealStock,
+            this.farmingGrowthPredictor
+        );
+        target = boneMealPlan.useNow() ? boneMealPlan.targetPos() : null;
+        if (target == null) {
+            return;
+        }
+        state = companion.getWorld().getBlockState(target);
+        if (!(state.getBlock() instanceof CropBlock targetCrop)) {
+            return;
+        }
+        if (boneMealPlan.useNow() && this.farmingBoneMealController.shouldUseBoneMealOnStage(targetCrop.getAge(state), targetCrop.getMaxAge(), boneMealStock, 0)) {
             if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
                 return;
             }
@@ -1552,11 +1612,11 @@ public final class FarmingTaskController {
             }
             // Apply bone meal growth: advance crop age by random 2-5 stages (vanilla behavior)
             try {
-                int currentAge = crop.getAge(state);
-                int maxAge = crop.getMaxAge();
+                int currentAge = targetCrop.getAge(state);
+                int maxAge = targetCrop.getMaxAge();
                 int growth = Math.min(maxAge - currentAge, 2 + serverWorld.getRandom().nextInt(4));
                 if (growth > 0) {
-                    BlockState grownState = crop.withAge(currentAge + growth);
+                    BlockState grownState = targetCrop.withAge(currentAge + growth);
                     serverWorld.setBlockState(target, grownState);
                 }
                 // Play bone meal particle and sound effects
@@ -1566,7 +1626,7 @@ public final class FarmingTaskController {
                 AiCompanionMod.LOGGER.warn("Failed to apply bone meal at {}: {}", target, e.getMessage());
             }
             this.lastBoneMealTick = gameTime;
-            companion.getBehaviorSettings().setLastWorkCycleSummary(this.farmingBoneMealController.emitCode(cropTypeFor(state), target.toImmutable()));
+            companion.getBehaviorSettings().setLastWorkCycleSummary(this.farmingBoneMealOptimizer.emitCode(boneMealPlan));
         }
     }
 
@@ -1596,7 +1656,7 @@ public final class FarmingTaskController {
             ? currentFieldCreationStatus(companion, companion.getBlockPos(), companion.getBehaviorSettings().getRequestedFarmingTarget())
             : "";
         String harvestCalendarStatus = managedFieldCount() > 0
-            ? currentHarvestCalendarStatus(companion.getBehaviorSettings().getRequestedFarmingTarget(), companion.getWorld().getTime())
+            ? currentHarvestCalendarStatus(companion, companion.getBehaviorSettings().getRequestedFarmingTarget(), companion.getWorld().getTime())
             : "";
         String animalStatus = notifyAnimalController();
         String tradeStatus = notifyTradeController();
@@ -1721,7 +1781,12 @@ public final class FarmingTaskController {
     }
 
     String emitIntegrationStatus() {
-        return "farm:system:fields=" + managedFieldCount() + ":food=" + trackedCropFoodStock();
+        FarmingFieldLayout.LayoutPlan layoutPlan = this.farmingFieldLayout.plan(Math.max(1, managedFieldCount() * 9));
+        FarmingSeasonalPlanner.SeasonalPlan seasonalPlan = this.farmingSeasonalPlanner.plan(0L, preferredCropType(null), trackedCropFoodStock() < TARGET_STOCKPILE, trackedCropFoodStock() >= TRADE_CROP_RESERVE);
+        return "farm:system:fields=" + managedFieldCount()
+            + ":food=" + trackedCropFoodStock()
+            + ":layout_water=" + layoutPlan.waterSources()
+            + ":season=" + seasonalPlan.season();
     }
 
     private String firstNonBlank(String... statuses) {
@@ -2288,7 +2353,7 @@ public final class FarmingTaskController {
         return this.farmingFieldCreator.planField(width, depth, resolvedCropType);
     }
 
-    private String currentHarvestCalendarStatus(String cropType, long currentTick) {
+    private String currentHarvestCalendarStatus(CompanionEntity companion, String cropType, long currentTick) {
         String normalizedCropType = normalizeCropType(cropType);
         Long plantedTick = this.plantedTickByCropType.get(normalizedCropType);
         if (plantedTick == null) {
@@ -2297,16 +2362,39 @@ public final class FarmingTaskController {
         if (plantedTick == null) {
             return "";
         }
-        long baseGrowTime = this.harvestCalendar.getBaseGrowTime(normalizedCropType);
-        long observedGrowTime = getAverageGrowthTime(normalizedCropType);
-        double growthMultiplier = observedGrowTime > 0L
-            ? Math.max(0.25D, (double) baseGrowTime / (double) observedGrowTime)
-            : 1.0D;
-        long predictedTick = this.harvestCalendar.predictHarvest(normalizedCropType, plantedTick, growthMultiplier);
+        if (companion == null || !(companion.getWorld() instanceof ServerWorld serverWorld)) {
+            long predictedTick = this.harvestCalendar.predictHarvest(normalizedCropType, plantedTick, 1.0D);
+            if (predictedTick <= currentTick) {
+                return "";
+            }
+            return this.farmingHarvestCalendar.emitCode(
+                normalizedCropType,
+                this.farmingHarvestCalendar.plan(normalizedCropType, plantedTick, predictedTick, true, hasBoneMeal(this.inventoryController))
+            );
+        }
+        FieldBounds fieldBounds = this.farmingFieldManager.getManagedFields().stream()
+            .filter(field -> normalizeCropType(field.cropType()).equals(normalizedCropType))
+            .findFirst()
+            .map(FarmingFieldManager.ManagedField::bounds)
+            .orElseGet(() -> detectFieldBounds(companion.getBlockPos(), serverWorld));
+        BlockPos soilPos = fieldBounds.min();
+        FarmingSoilQualityAnalyzer.SoilQualityReport soilReport = this.farmingSoilQualityAnalyzer.analyze(serverWorld, soilPos, normalizedCropType);
+        boolean irrigated = inspectIrrigation(companion, fieldBounds).dryBlocks() == 0;
+        boolean accelerated = hasBoneMeal(this.inventoryController);
+        long predictedTick = this.farmingGrowthPredictor.predictHarvestTime(
+            normalizedCropType,
+            plantedTick,
+            Math.max(0, serverWorld.getLightLevel(soilPos.up())),
+            irrigated || soilReport.hydrated(),
+            soilReport.growthModifier()
+        );
         if (predictedTick <= currentTick) {
             return "";
         }
-        return this.harvestCalendar.harvestEtaStatusCode(normalizedCropType, predictedTick);
+        return this.farmingHarvestCalendar.emitCode(
+            normalizedCropType,
+            this.farmingHarvestCalendar.plan(normalizedCropType, plantedTick, predictedTick, irrigated, accelerated)
+        );
     }
 
     private int countNearbyFarmland(CompanionEntity companion, BlockPos center) {
@@ -2414,12 +2502,89 @@ public final class FarmingTaskController {
         return plan.isEmpty() ? "" : this.cropProtectionManager.emitCode(plan);
     }
 
-    private String currentSoilStatus(CompanionEntity companion, BlockPos farmlandPos) {
+    private String currentSoilStatus(CompanionEntity companion, BlockPos farmlandPos, String cropType) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld) || farmlandPos == null) {
             return "";
         }
-        int soilScore = this.farmingSoilAnalyzer.analyzeSoil(farmlandPos, serverWorld);
-        return soilScore < 50 ? this.farmingSoilAnalyzer.emitCode(soilScore) : "";
+        FarmingSoilQualityAnalyzer.SoilQualityReport report = this.farmingSoilQualityAnalyzer.analyze(serverWorld, farmlandPos, cropType);
+        if (report.score() >= FarmingSoilQualityAnalyzer.STABLE_THRESHOLD) {
+            return "";
+        }
+        return this.farmingSoilQualityAnalyzer.emitCode(cropType, report);
+    }
+
+    private String currentRotationPlanningStatus(CompanionEntity companion, FieldBounds fieldBounds, String cropType, BlockPos farmlandPos, long currentTick) {
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld) || fieldBounds == null || farmlandPos == null) {
+            return "";
+        }
+        FarmingSoilQualityAnalyzer.SoilQualityReport soilReport = this.farmingSoilQualityAnalyzer.analyze(serverWorld, farmlandPos, cropType);
+        FarmingCropRotation.RotationPlan plan = this.farmingCropRotation.plan(
+            fieldRotationId(fieldBounds),
+            cropType,
+            soilReport,
+            projectedHarvestTicks(serverWorld, farmlandPos, currentTick, soilReport),
+            currentTick
+        );
+        return normalizeCropType(plan.cropType()).equals(normalizeCropType(cropType)) ? "" : this.farmingCropRotation.emitCode(plan);
+    }
+
+    private String currentGrowthForecastStatus(CompanionEntity companion, BlockPos cropPos, String cropType, long currentTick) {
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld) || cropPos == null) {
+            return "";
+        }
+        BlockState state = serverWorld.getBlockState(cropPos);
+        if (!(state.getBlock() instanceof CropBlock crop)) {
+            return "";
+        }
+        BlockPos farmlandPos = cropPos.down();
+        FarmingSoilQualityAnalyzer.SoilQualityReport soilReport = this.farmingSoilQualityAnalyzer.analyze(serverWorld, farmlandPos, cropType);
+        Long plantedTick = this.plantedTickByCropType.get(normalizeCropType(cropType));
+        FarmingGrowthPredictor.GrowthForecast forecast = this.farmingGrowthPredictor.forecast(
+            cropType,
+            plantedTick == null ? currentTick : plantedTick,
+            currentTick,
+            crop.getAge(state),
+            crop.getMaxAge(),
+            Math.max(0, serverWorld.getLightLevel(cropPos)),
+            soilReport.hydrated(),
+            soilReport.growthModifier()
+        );
+        return forecast.remainingTicks() <= 0L ? "" : this.farmingGrowthPredictor.emitForecast(cropType, forecast);
+    }
+
+    private Map<String, Long> projectedHarvestTicks(
+        ServerWorld serverWorld,
+        BlockPos farmlandPos,
+        long currentTick,
+        FarmingSoilQualityAnalyzer.SoilQualityReport soilReport
+    ) {
+        Map<String, Long> projectedTicks = new LinkedHashMap<>();
+        int lightLevel = Math.max(0, serverWorld.getLightLevel(farmlandPos.up()));
+        for (String candidateCrop : CROP_ROTATION_ORDER) {
+            projectedTicks.put(
+                candidateCrop,
+                currentTick + this.farmingGrowthPredictor.predictRemainingTicks(
+                    candidateCrop,
+                    0,
+                    maxAgeForCrop(candidateCrop),
+                    lightLevel,
+                    soilReport != null && soilReport.hydrated(),
+                    soilReport == null ? 1.0D : soilReport.growthModifier()
+                )
+            );
+        }
+        return Map.copyOf(projectedTicks);
+    }
+
+    private int maxAgeForCrop(String cropType) {
+        return "beetroot".equals(normalizeCropType(cropType)) ? 3 : 7;
+    }
+
+    private String fieldRotationId(FieldBounds fieldBounds) {
+        if (fieldBounds == null) {
+            return "field:unknown";
+        }
+        return "field:" + formatPos(fieldBounds.min()) + ":" + formatPos(fieldBounds.max());
     }
 
     private String currentSeasonStatus(CompanionEntity companion) {
@@ -2439,9 +2604,7 @@ public final class FarmingTaskController {
         if (farmlandPos == null || farmlandCount <= 0) {
             return "";
         }
-        int width = farmSizeWidth(farmlandCount);
-        int depth = Math.max(1, (int) Math.ceil((double) farmlandCount / Math.max(1, width)));
-        return this.farmingLayoutOptimizer.emitCode(this.farmingLayoutOptimizer.calculateOptimalLayout(width, depth));
+        return this.farmingFieldLayout.emitCode(this.farmingFieldLayout.plan(farmlandCount));
     }
 
     private String currentPlantingPatternStatus(BlockPos farmlandPos, int farmlandCount, String cropType) {
@@ -2452,6 +2615,24 @@ public final class FarmingTaskController {
         int depth = Math.max(1, (int) Math.ceil((double) farmlandCount / Math.max(1, width)));
         FarmingPlantingPattern pattern = this.farmingPlantingPattern;
         return pattern.emitCode(cropType, pattern.getPattern(cropType, new FieldBounds(farmlandPos, farmlandPos.add(width - 1, 0, depth - 1), farmlandCount)).size());
+    }
+
+    private String currentSeedSelectionStatus(CompanionEntity companion, BlockPos farmlandPos, String cropType) {
+        if (companion == null || farmlandPos == null) {
+            return "";
+        }
+        BlockState farmland = companion.getWorld().getBlockState(farmlandPos);
+        int moisture = farmland.contains(Properties.MOISTURE) ? farmland.get(Properties.MOISTURE) : 0;
+        int lightLevel = Math.max(0, companion.getWorld().getLightLevel(farmlandPos.up()));
+        FarmingSeedSelector.SeedPlan plan = this.farmingSeedSelector.select(
+            cropInventorySnapshot(),
+            currentFoodInventory(),
+            cropType,
+            lightLevel,
+            moisture,
+            moisture > 0
+        );
+        return this.farmingSeedSelector.emitCode(plan);
     }
 
     private String currentDamageStatus(CompanionEntity companion, BlockPos farmlandPos) {
@@ -2902,16 +3083,22 @@ public final class FarmingTaskController {
     }
 
     private BlockPos chooseIrrigationWaterPlacement(CompanionEntity companion, FieldBounds fieldBounds) {
-        for (BlockPos farmland : BlockPos.iterate(fieldBounds.min(), fieldBounds.max())) {
-            if (!companion.getWorld().getBlockState(farmland).isOf(Blocks.FARMLAND)) {
-                continue;
+        if (companion == null || fieldBounds == null || fieldBounds.area() <= 0) {
+            return null;
+        }
+        Set<BlockPos> farmland = collectFieldFarmland(companion, fieldBounds);
+        Set<BlockPos> water = collectFieldWaterSources(companion, fieldBounds);
+        FarmingWaterSourceOptimizer.WaterPlan plan = this.farmingWaterSourceOptimizer.plan(farmland, water);
+        for (BlockPos anchor : plan.sources()) {
+            BlockPos placement = resolveWaterPlacement(companion, anchor);
+            if (placement != null) {
+                return placement;
             }
-            for (BlockPos candidate : List.of(farmland.north(), farmland.south(), farmland.east(), farmland.west())) {
-                BlockState candidateState = companion.getWorld().getBlockState(candidate);
-                if (!candidateState.isAir() || companion.getWorld().getBlockState(candidate.down()).isOf(Blocks.FARMLAND)) {
-                    continue;
-                }
-                return candidate.toImmutable();
+        }
+        for (BlockPos farmlandPos : farmland) {
+            BlockPos placement = resolveWaterPlacement(companion, farmlandPos);
+            if (placement != null) {
+                return placement;
             }
         }
         return null;
@@ -3456,7 +3643,17 @@ public final class FarmingTaskController {
             return "";
         }
         FarmingIrrigationChecker.IrrigationReport report = inspectIrrigation(companion, fieldBounds);
-        return report.dryBlocks() > 0 ? this.farmingIrrigationChecker.emitCode(report) : "";
+        if (report.dryBlocks() <= 0) {
+            return "";
+        }
+        Set<BlockPos> farmland = collectFieldFarmland(companion, fieldBounds);
+        Set<BlockPos> water = collectFieldWaterSources(companion, fieldBounds);
+        FarmingIrrigationPlanner.IrrigationPlan plan = this.farmingIrrigationPlanner.plan(farmland, water);
+        if (plan.placements() > 0) {
+            return this.farmingIrrigationPlanner.emitCode(plan);
+        }
+        FarmingWaterSourceOptimizer.WaterPlan fallbackPlan = this.farmingWaterSourceOptimizer.plan(farmland, water);
+        return !fallbackPlan.sources().isEmpty() ? this.farmingWaterSourceOptimizer.emitCode(fallbackPlan) : this.farmingIrrigationPlanner.fallbackCode(report);
     }
 
     private String currentFenceStatus(CompanionEntity companion, FieldBounds fieldBounds) {
@@ -3554,20 +3751,62 @@ public final class FarmingTaskController {
         if (companion == null || fieldBounds == null || fieldBounds.area() <= 0) {
             return new FarmingIrrigationChecker.IrrigationReport(0, 0);
         }
+        Set<BlockPos> farmland = collectFieldFarmland(companion, fieldBounds);
+        Set<BlockPos> water = collectFieldWaterSources(companion, fieldBounds);
+        return this.farmingIrrigationChecker.inspect(farmland, water);
+    }
+
+    private Set<BlockPos> collectFieldFarmland(CompanionEntity companion, FieldBounds fieldBounds) {
         Set<BlockPos> farmland = new HashSet<>();
+        if (companion == null || fieldBounds == null || fieldBounds.area() <= 0) {
+            return farmland;
+        }
+        for (BlockPos pos : BlockPos.iterate(fieldBounds.min(), fieldBounds.max())) {
+            if (companion.getWorld().getBlockState(pos).isOf(Blocks.FARMLAND)) {
+                farmland.add(pos.toImmutable());
+            }
+        }
+        return farmland;
+    }
+
+    private Set<BlockPos> collectFieldWaterSources(CompanionEntity companion, FieldBounds fieldBounds) {
         Set<BlockPos> water = new HashSet<>();
+        if (companion == null || fieldBounds == null || fieldBounds.area() <= 0) {
+            return water;
+        }
         for (BlockPos pos : BlockPos.iterate(
             fieldBounds.min().add(-FarmingIrrigationChecker.WATER_RANGE, -1, -FarmingIrrigationChecker.WATER_RANGE),
             fieldBounds.max().add(FarmingIrrigationChecker.WATER_RANGE, 1, FarmingIrrigationChecker.WATER_RANGE)
         )) {
-            if (companion.getWorld().getBlockState(pos).isOf(Blocks.FARMLAND)) {
-                farmland.add(pos.toImmutable());
-            }
             if (companion.getWorld().getBlockState(pos).isOf(Blocks.WATER)) {
                 water.add(pos.toImmutable());
             }
         }
-        return this.farmingIrrigationChecker.inspect(farmland, water);
+        return water;
+    }
+
+    private BlockPos resolveWaterPlacement(CompanionEntity companion, BlockPos anchor) {
+        if (companion == null || anchor == null) {
+            return null;
+        }
+        for (BlockPos candidate : List.of(
+            anchor,
+            anchor.north(),
+            anchor.south(),
+            anchor.east(),
+            anchor.west(),
+            anchor.north().east(),
+            anchor.north().west(),
+            anchor.south().east(),
+            anchor.south().west()
+        )) {
+            BlockState candidateState = companion.getWorld().getBlockState(candidate);
+            if (!candidateState.isAir() || companion.getWorld().getBlockState(candidate.down()).isOf(Blocks.FARMLAND)) {
+                continue;
+            }
+            return candidate.toImmutable();
+        }
+        return null;
     }
 
     private FarmingLightManager.LightingReport inspectLighting(ServerWorld serverWorld, FieldBounds fieldBounds) {

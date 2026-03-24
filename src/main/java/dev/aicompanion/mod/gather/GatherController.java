@@ -200,6 +200,56 @@ public final class GatherController {
     private Map<String, Object> cachedResourceDashboard = Map.of();
     private final GatherLearningOrchestrator gatherLearningOrchestrator = new GatherLearningOrchestrator();
     private final AutoRestockController autoRestockController = new AutoRestockController();
+    private final MiningVeinFollower miningVeinFollower = new MiningVeinFollower();
+    private final MiningDepthController miningDepthController = new MiningDepthController();
+    private final MiningTorchPlacer miningTorchPlacer = new MiningTorchPlacer();
+    private final MiningSafetyChecker miningSafetyChecker = new MiningSafetyChecker();
+    private final MiningToolDurabilityTracker miningToolDurabilityTracker = new MiningToolDurabilityTracker();
+    private final MiningOreDetector miningOreDetector = new MiningOreDetector();
+    private final MiningStripMineController miningStripMineController = new MiningStripMineController();
+    private final MiningBranchMineController miningBranchMineController = new MiningBranchMineController();
+    private final MiningCaveExplorer miningCaveExplorer = new MiningCaveExplorer();
+    private final MiningReturnPathTracker miningReturnPathTracker = new MiningReturnPathTracker();
+    private final MiningInventoryManager miningInventoryManager = new MiningInventoryManager();
+    private final MiningLavaAvoidance miningLavaAvoidance = new MiningLavaAvoidance();
+    private final MiningGravelHandler miningGravelHandler = new MiningGravelHandler();
+    private final MiningWaterHandler miningWaterHandler = new MiningWaterHandler();
+    private final MiningXpTracker miningXpTracker = new MiningXpTracker();
+    private final MiningEfficiencyAnalyzer miningEfficiencyAnalyzer = new MiningEfficiencyAnalyzer();
+    private final MiningFortuneOptimizer miningFortuneOptimizer = new MiningFortuneOptimizer();
+    private final MiningSilkTouchDecider miningSilkTouchDecider = new MiningSilkTouchDecider();
+    private final MiningResourceEstimator miningResourceEstimator = new MiningResourceEstimator();
+    private final MiningDangerZoneMapper miningDangerZoneMapper = new MiningDangerZoneMapper();
+    private final MiningChunkScanner miningChunkScanner = new MiningChunkScanner();
+    private final MiningProgressReporter miningProgressReporter = new MiningProgressReporter();
+    private final MiningAutoSmeltController miningAutoSmeltController = new MiningAutoSmeltController();
+    private final MiningNetheriteExtractor miningNetheriteExtractor = new MiningNetheriteExtractor();
+    private final MiningDiamondOptimizer miningDiamondOptimizer = new MiningDiamondOptimizer();
+    private String lastMiningVeinStatus = "gather:mining:vein:connected=0:steps=0:pass=false";
+    private String lastMiningDepthStatus = "gather:mining:depth:resource=coal:target_y=96:nether=false";
+    private String lastMiningTorchStatus = "gather:mining:torch:interval=10:required=0:stock=0:shortage=0";
+    private String lastMiningSafetyStatus = "gather:mining:safety:level=low:lava=false:gravel=false:water=false:hazards=0";
+    private String lastMiningToolStatus = "gather:mining:tool:item=none:remaining=0:replace=true:reserve=0";
+    private String lastMiningOreStatus = "gather:mining:ore:matches=0:exposed=0:nearest=-:query=none";
+    private String lastMiningStripMineStatus = "gather:mining:strip:resource=coal:spacing=3:lanes=1:heading=steady";
+    private String lastMiningBranchStatus = "gather:mining:branch:resource=coal:spacing=4:length=4:count=1:mode=survey";
+    private String lastMiningCaveStatus = "gather:mining:cave:mode=tunnel:biome=overworld:checkpoints=1:exposed=0";
+    private String lastMiningReturnStatus = "gather:mining:return:anchor=-:steps=0:urgent=false";
+    private String lastMiningInventoryStatus = "gather:mining:inventory:free=0:junk=0:rare=0:action=keep_mining";
+    private String lastMiningLavaStatus = "gather:mining:lava:detected=false:nether=false:action=clear";
+    private String lastMiningGravelStatus = "gather:mining:gravel:detected=false:shovel=false:support=false:action=clear";
+    private String lastMiningWaterStatus = "gather:mining:water:detected=false:bucket=false:blocks=false:action=clear";
+    private String lastMiningXpStatus = "gather:mining:xp:orbs=0:bottles=0:owner_level=0:action=idle";
+    private String lastMiningEfficiencyStatus = "gather:mining:efficiency:score=0:grade=low:replace=false:inventory=false";
+    private String lastMiningFortuneStatus = "gather:mining:fortune:resource=coal:prefer=false:yield=low";
+    private String lastMiningSilkTouchStatus = "gather:mining:silk_touch:resource=coal:prefer=false:reason=direct_yield";
+    private String lastMiningResourceEstimateStatus = "gather:mining:estimate:resource=coal:reserve=0:band=low";
+    private String lastMiningDangerZoneStatus = "gather:mining:danger:zones=0:level=low:cave=false";
+    private String lastMiningChunkStatus = "gather:mining:chunk:matches=0:chunks=0:query=none";
+    private String lastMiningProgressStatus = "gather:mining:progress:resource=coal:percent=0:pace=approaching:danger=low";
+    private String lastMiningAutoSmeltStatus = "gather:mining:smelt:resource=coal:raw=0:fuel=0:action=skip";
+    private String lastMiningNetheriteStatus = "gather:mining:netherite:active=false:target_y=15:mode=standby:danger=low";
+    private String lastMiningDiamondStatus = "gather:mining:diamond:active=false:target_y=-59:mode=standby:cave=false";
 
     public GatherController(InventoryController inventoryController) {
         this.inventoryController = inventoryController;
@@ -2655,6 +2705,7 @@ public final class GatherController {
         this.miningTargetPos = pos;
         this.miningProgress = 0.0F;
         this.miningQuery = query;
+        refreshMiningSurfaceStatus(companion);
     }
 
     private void cancelProgressiveMining(CompanionEntity companion) {
@@ -2664,6 +2715,7 @@ public final class GatherController {
         this.miningTargetPos = null;
         this.miningProgress = 0.0F;
         this.miningQuery = "";
+        refreshMiningSurfaceStatus(companion);
     }
 
     public boolean isProgressiveMining() {
@@ -2736,10 +2788,486 @@ public final class GatherController {
             this.miningTargetPos = null;
             this.miningProgress = 0.0F;
             this.miningQuery = "";
+            refreshMiningSurfaceStatus(companion);
             reportOwner(companion, "gather.picked_up", "주웠어: {item}", Map.of("item", query));
         }
         return true;
     }
+
+    private void refreshMiningSurfaceStatus(CompanionEntity companion) {
+        String query = resolveMiningSurfaceQuery(companion);
+        int reservePickaxes = Math.max(0, this.inventoryController.countMatchingTarget("pickaxe") - (holdsMiningTool(companion) ? 1 : 0));
+        this.lastMiningToolStatus = this.miningToolDurabilityTracker.plan(
+            companion == null ? ItemStack.EMPTY : companion.getMainHandStack(),
+            query,
+            reservePickaxes
+        ).statusCode();
+        boolean inNether = companion != null
+            && companion.getWorld() != null
+            && "the_nether".equals(companion.getWorld().getRegistryKey().getValue().getPath());
+        MiningDepthController.DepthPlan depthPlan = this.miningDepthController.plan(query, inNether);
+        this.lastMiningDepthStatus = depthPlan.statusCode();
+
+        BlockPos focus = resolveMiningSurfaceFocus(companion, query);
+        int torchStock = this.inventoryController.countMatchingTarget("torch") + this.inventoryController.countMatchingTarget("lantern");
+        ServerWorld serverWorld = companion != null && companion.getWorld() instanceof ServerWorld world ? world : null;
+        if (focus == null || serverWorld == null) {
+            this.lastMiningVeinStatus = this.miningVeinFollower.analyze(null, List.of()).statusCode();
+            this.lastMiningTorchStatus = this.miningTorchPlacer.plan(0, torchStock, shouldUseDeepMiningSpacing(depthPlan, null)).statusCode();
+            this.lastMiningSafetyStatus = this.miningSafetyChecker.assess(false, false, false, 0).statusCode();
+            this.lastMiningOreStatus = "gather:mining:ore:matches=0:exposed=0:nearest=-:query=none";
+            this.lastMiningStripMineStatus = this.miningStripMineController.plan(query, depthPlan.targetY(), depthPlan.targetY(), 0).statusCode();
+            this.lastMiningBranchStatus = this.miningBranchMineController.plan(query, 0, 0, this.inventoryController.isInventoryPressured()).statusCode();
+            this.lastMiningCaveStatus = this.miningCaveExplorer.plan(0, false, false, inNether).statusCode();
+            this.lastMiningReturnStatus = this.miningReturnPathTracker.plan(
+                companion == null ? null : companion.getBlockPos(),
+                resolveMiningReturnAnchor(companion),
+                this.inventoryController.isInventoryPressured(),
+                false
+            ).statusCode();
+            this.lastMiningInventoryStatus = this.miningInventoryManager.plan(
+                this.inventoryController.estimatedFreeCapacity(),
+                this.inventoryController.countMatchingTarget("cobblestone"),
+                this.inventoryController.countMatchingTarget("dirt"),
+                this.inventoryController.countMatchingTarget("gravel"),
+                this.inventoryController.rareMaterialCount(),
+                this.inventoryController.isInventoryPressured()
+            ).statusCode();
+            this.lastMiningLavaStatus = this.miningLavaAvoidance.plan(
+                false,
+                this.inventoryController.countMatchingTarget("water_bucket") > 0,
+                hasMiningSupportBlocks(),
+                inNether
+            ).statusCode();
+            this.lastMiningGravelStatus = this.miningGravelHandler.plan(
+                false,
+                this.inventoryController.countMatchingTarget("shovel") > 0,
+                hasMiningSupportBlocks()
+            ).statusCode();
+            this.lastMiningWaterStatus = this.miningWaterHandler.plan(
+                false,
+                this.inventoryController.countMatchingTarget("bucket") + this.inventoryController.countMatchingTarget("water_bucket") > 0,
+                hasMiningSupportBlocks()
+            ).statusCode();
+            this.lastMiningXpStatus = this.miningXpTracker.plan(
+                0,
+                this.inventoryController.countMatchingTarget("experience_bottle"),
+                companion != null && companion.getOwnerPlayer() != null ? companion.getOwnerPlayer().experienceLevel : 0,
+                this.inventoryController.isInventoryPressured()
+            ).statusCode();
+            this.lastMiningEfficiencyStatus = this.miningEfficiencyAnalyzer.analyze(
+                0,
+                0,
+                this.lastMiningToolStatus.contains(":replace=true"),
+                this.inventoryController.isInventoryPressured()
+            ).statusCode();
+            this.lastMiningFortuneStatus = this.miningFortuneOptimizer.plan(query, 0, 0).statusCode();
+            this.lastMiningSilkTouchStatus = this.miningSilkTouchDecider.decide(
+                query,
+                this.inventoryController.isInventoryPressured(),
+                this.inventoryController.rareMaterialCount()
+            ).statusCode();
+            this.lastMiningResourceEstimateStatus = this.miningResourceEstimator.estimate(query, 0, 0, 0).statusCode();
+            this.lastMiningDangerZoneStatus = this.miningDangerZoneMapper.map(0, false, false, false, false).statusCode();
+            this.lastMiningChunkStatus = this.miningChunkScanner.scan(null, null, query).statusCode();
+            this.lastMiningProgressStatus = this.miningProgressReporter.report(query, this.miningProgress, 0, "low").statusCode();
+            this.lastMiningAutoSmeltStatus = this.miningAutoSmeltController.plan(
+                query,
+                estimateRawOreInventory(query),
+                estimateFuelInventory(),
+                this.inventoryController.isInventoryPressured()
+            ).statusCode();
+            this.lastMiningNetheriteStatus = this.miningNetheriteExtractor.plan(query, inNether, depthPlan.targetY(), 0, "low").statusCode();
+            this.lastMiningDiamondStatus = this.miningDiamondOptimizer.plan(query, depthPlan.targetY(), 0, false, false).statusCode();
+            return;
+        }
+
+        List<BlockPos> veinCandidates = collectMiningVeinCandidates(serverWorld, focus, query);
+        this.lastMiningVeinStatus = this.miningVeinFollower.analyze(focus, veinCandidates).statusCode();
+        int corridorLength = estimateMiningCorridorLength(companion, focus, depthPlan.targetY());
+        this.lastMiningTorchStatus = this.miningTorchPlacer.plan(
+            corridorLength,
+            torchStock,
+            shouldUseDeepMiningSpacing(depthPlan, focus)
+        ).statusCode();
+        MiningHazardSnapshot hazardSnapshot = scanMiningHazards(serverWorld, focus);
+        boolean caveOpen = hasNearbyCaveOpening(serverWorld, focus);
+        this.lastMiningSafetyStatus = this.miningSafetyChecker.assess(
+            hazardSnapshot.lavaRisk(),
+            hazardSnapshot.gravelRisk(),
+            hazardSnapshot.waterRisk(),
+            hazardSnapshot.nearbyHazards()
+        ).statusCode();
+        MiningOreDetector.OreScan oreScan = this.miningOreDetector.scan(serverWorld, focus, query, 4);
+        this.lastMiningOreStatus = oreScan.statusCode();
+        this.lastMiningStripMineStatus = this.miningStripMineController.plan(
+            query,
+            focus.getY(),
+            depthPlan.targetY(),
+            oreScan.matches()
+        ).statusCode();
+        this.lastMiningBranchStatus = this.miningBranchMineController.plan(
+            query,
+            corridorLength,
+            oreScan.matches(),
+            this.inventoryController.isInventoryPressured()
+        ).statusCode();
+        this.lastMiningCaveStatus = this.miningCaveExplorer.plan(
+            oreScan.exposedMatches(),
+            caveOpen,
+            containsRiskToken(this.lastMiningSafetyStatus),
+            inNether
+        ).statusCode();
+        this.lastMiningReturnStatus = this.miningReturnPathTracker.plan(
+            companion.getBlockPos(),
+            resolveMiningReturnAnchor(companion),
+            this.inventoryController.isInventoryPressured(),
+            containsRiskToken(this.lastMiningSafetyStatus)
+        ).statusCode();
+        this.lastMiningInventoryStatus = this.miningInventoryManager.plan(
+            this.inventoryController.estimatedFreeCapacity(),
+            this.inventoryController.countMatchingTarget("cobblestone"),
+            this.inventoryController.countMatchingTarget("dirt"),
+            this.inventoryController.countMatchingTarget("gravel"),
+            this.inventoryController.rareMaterialCount(),
+            this.inventoryController.isInventoryPressured()
+        ).statusCode();
+        this.lastMiningLavaStatus = this.miningLavaAvoidance.plan(
+            hazardSnapshot.lavaRisk(),
+            this.inventoryController.countMatchingTarget("water_bucket") > 0,
+            hasMiningSupportBlocks(),
+            inNether
+        ).statusCode();
+        this.lastMiningGravelStatus = this.miningGravelHandler.plan(
+            hazardSnapshot.gravelRisk(),
+            this.inventoryController.countMatchingTarget("shovel") > 0,
+            hasMiningSupportBlocks()
+        ).statusCode();
+        this.lastMiningWaterStatus = this.miningWaterHandler.plan(
+            hazardSnapshot.waterRisk(),
+            this.inventoryController.countMatchingTarget("bucket") + this.inventoryController.countMatchingTarget("water_bucket") > 0,
+            hasMiningSupportBlocks()
+        ).statusCode();
+        this.lastMiningXpStatus = this.miningXpTracker.plan(
+            countNearbyExperienceOrbs(companion, serverWorld),
+            this.inventoryController.countMatchingTarget("experience_bottle"),
+            companion.getOwnerPlayer() == null ? 0 : companion.getOwnerPlayer().experienceLevel,
+            this.inventoryController.isInventoryPressured()
+        ).statusCode();
+        this.lastMiningEfficiencyStatus = this.miningEfficiencyAnalyzer.analyze(
+            corridorLength,
+            oreScan.matches(),
+            this.lastMiningToolStatus.contains(":replace=true"),
+            this.inventoryController.isInventoryPressured()
+        ).statusCode();
+        this.lastMiningFortuneStatus = this.miningFortuneOptimizer.plan(query, oreScan.matches(), oreScan.exposedMatches()).statusCode();
+        this.lastMiningSilkTouchStatus = this.miningSilkTouchDecider.decide(
+            query,
+            this.inventoryController.isInventoryPressured(),
+            this.inventoryController.rareMaterialCount()
+        ).statusCode();
+        this.lastMiningResourceEstimateStatus = this.miningResourceEstimator.estimate(query, oreScan.matches(), oreScan.exposedMatches(), corridorLength).statusCode();
+        this.lastMiningDangerZoneStatus = this.miningDangerZoneMapper.map(
+            hazardSnapshot.nearbyHazards(),
+            hazardSnapshot.lavaRisk(),
+            hazardSnapshot.waterRisk(),
+            hazardSnapshot.gravelRisk(),
+            caveOpen
+        ).statusCode();
+        String dangerLevel = statusFragmentValue(this.lastMiningDangerZoneStatus, "level", "low");
+        this.lastMiningChunkStatus = this.miningChunkScanner.scan(serverWorld, focus, query).statusCode();
+        this.lastMiningProgressStatus = this.miningProgressReporter.report(query, this.miningProgress, oreScan.matches(), dangerLevel).statusCode();
+        this.lastMiningAutoSmeltStatus = this.miningAutoSmeltController.plan(
+            query,
+            estimateRawOreInventory(query),
+            estimateFuelInventory(),
+            this.inventoryController.isInventoryPressured()
+        ).statusCode();
+        this.lastMiningNetheriteStatus = this.miningNetheriteExtractor.plan(query, inNether, depthPlan.targetY(), oreScan.matches(), dangerLevel).statusCode();
+        this.lastMiningDiamondStatus = this.miningDiamondOptimizer.plan(
+            query,
+            depthPlan.targetY(),
+            oreScan.matches(),
+            caveOpen,
+            hazardSnapshot.lavaRisk()
+        ).statusCode();
+    }
+
+    private String resolveMiningSurfaceQuery(CompanionEntity companion) {
+        String taskQuery = this.currentTask == null ? "" : normalizeResourceQuery(this.currentTask.resourceQuery());
+        String requestedQuery = companion == null ? "" : normalizeResourceQuery(companion.getBehaviorSettings().getRequestedResource());
+        String activeQuery = normalizeResourceQuery(this.miningQuery);
+        if (isMiningQuery(activeQuery)) {
+            return activeQuery;
+        }
+        if (isMiningQuery(taskQuery)) {
+            return taskQuery;
+        }
+        if (isMiningQuery(requestedQuery)) {
+            return requestedQuery;
+        }
+        return "";
+    }
+
+    private BlockPos resolveMiningSurfaceFocus(CompanionEntity companion, String query) {
+        if (this.miningTargetPos != null) {
+            return this.miningTargetPos.toImmutable();
+        }
+        if (this.currentTarget != null && isMiningQuery(query)) {
+            return this.currentTarget.toImmutable();
+        }
+        if (companion == null || companion.getWorld() == null || !isMiningQuery(query)) {
+            return null;
+        }
+        return companion.getBlockPos().toImmutable();
+    }
+
+    private List<BlockPos> collectMiningVeinCandidates(ServerWorld serverWorld, BlockPos focus, String query) {
+        if (serverWorld == null || focus == null) {
+            return List.of();
+        }
+        List<BlockPos> candidates = new ArrayList<>();
+        BlockState focusState = serverWorld.getBlockState(focus);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) {
+                        continue;
+                    }
+                    BlockPos candidatePos = focus.add(dx, dy, dz);
+                    BlockState candidateState = serverWorld.getBlockState(candidatePos);
+                    if (candidateState.isAir()) {
+                        continue;
+                    }
+                    if (!focusState.isAir() && candidateState.isOf(focusState.getBlock())) {
+                        candidates.add(candidatePos.toImmutable());
+                        continue;
+                    }
+                    if (matchesMiningQuery(candidateState, query)) {
+                        candidates.add(candidatePos.toImmutable());
+                    }
+                }
+            }
+        }
+        return List.copyOf(candidates);
+    }
+
+    private int estimateMiningCorridorLength(CompanionEntity companion, BlockPos focus, int targetY) {
+        if (focus == null) {
+            return 0;
+        }
+        int distanceToFocus = companion == null ? 0 : manhattanDistance(companion.getBlockPos(), focus);
+        int targetDepthGap = Math.abs(focus.getY() - targetY);
+        return Math.min(96, Math.max(0, distanceToFocus + targetDepthGap));
+    }
+
+    private boolean shouldUseDeepMiningSpacing(MiningDepthController.DepthPlan depthPlan, BlockPos focus) {
+        if (depthPlan == null) {
+            return false;
+        }
+        if ("diamond".equals(depthPlan.resource()) || "netherite".equals(depthPlan.resource()) || "redstone".equals(depthPlan.resource())) {
+            return true;
+        }
+        return focus != null && focus.getY() <= 0;
+    }
+
+    private MiningHazardSnapshot scanMiningHazards(ServerWorld serverWorld, BlockPos focus) {
+        if (serverWorld == null || focus == null) {
+            return new MiningHazardSnapshot(false, false, false, 0);
+        }
+        boolean lavaRisk = false;
+        boolean gravelRisk = false;
+        boolean waterRisk = false;
+        int nearbyHazards = 0;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -1; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos samplePos = focus.add(dx, dy, dz);
+                    BlockState sampleState = serverWorld.getBlockState(samplePos);
+                    if (sampleState.isAir()) {
+                        continue;
+                    }
+                    if (sampleState.isOf(Blocks.LAVA) || sampleState.isOf(Blocks.MAGMA_BLOCK)) {
+                        lavaRisk = true;
+                        nearbyHazards++;
+                        continue;
+                    }
+                    if (sampleState.isOf(Blocks.WATER)) {
+                        waterRisk = true;
+                        nearbyHazards++;
+                        continue;
+                    }
+                    if (sampleState.isOf(Blocks.GRAVEL)
+                        || sampleState.isOf(Blocks.SAND)
+                        || sampleState.isOf(Blocks.RED_SAND)) {
+                        if (samplePos.getY() >= focus.getY()) {
+                            gravelRisk = true;
+                            nearbyHazards++;
+                        }
+                    }
+                }
+            }
+        }
+        return new MiningHazardSnapshot(lavaRisk, gravelRisk, waterRisk, nearbyHazards);
+    }
+
+    private boolean hasNearbyCaveOpening(ServerWorld serverWorld, BlockPos focus) {
+        if (serverWorld == null || focus == null) {
+            return false;
+        }
+        int exposedAir = 0;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (serverWorld.getBlockState(focus.add(dx, dy, dz)).isAir()) {
+                        exposedAir++;
+                        if (exposedAir >= 8) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private BlockPos resolveMiningReturnAnchor(CompanionEntity companion) {
+        if (this.currentSearchAnchor != null) {
+            return this.currentSearchAnchor.toImmutable();
+        }
+        if (this.lastVerifiedGatherOrigin != null) {
+            return this.lastVerifiedGatherOrigin.toImmutable();
+        }
+        if (companion != null && companion.getOwnerPlayer() != null) {
+            return companion.getOwnerPlayer().getBlockPos().toImmutable();
+        }
+        return companion == null ? null : companion.getBlockPos().toImmutable();
+    }
+
+    private boolean hasMiningSupportBlocks() {
+        return this.inventoryController.countMatchingTarget("cobblestone")
+            + this.inventoryController.countMatchingTarget("stone")
+            + this.inventoryController.countMatchingTarget("netherrack") > 0;
+    }
+
+    private int countNearbyExperienceOrbs(CompanionEntity companion, ServerWorld serverWorld) {
+        if (companion == null || serverWorld == null) {
+            return 0;
+        }
+        ServerPlayerEntity owner = companion.getOwnerPlayer();
+        return serverWorld.getEntitiesByClass(
+            ExperienceOrbEntity.class,
+            companion.getBoundingBox().expand(XP_ORB_RADIUS),
+            ExperienceOrbEntity::isAlive
+        ).stream()
+            .filter(entity -> owner == null || owner.squaredDistanceTo(entity) > PLAYER_XP_PRIORITY_DIST * PLAYER_XP_PRIORITY_DIST)
+            .toList()
+            .size();
+    }
+
+    private int estimateRawOreInventory(String query) {
+        String normalized = normalizeResourceQuery(query);
+        return switch (normalized) {
+            case "iron" -> this.inventoryController.countMatchingTarget("raw_iron");
+            case "gold" -> this.inventoryController.countMatchingTarget("raw_gold");
+            case "copper" -> this.inventoryController.countMatchingTarget("raw_copper");
+            default -> 0;
+        };
+    }
+
+    private int estimateFuelInventory() {
+        return this.inventoryController.countMatchingTarget("coal")
+            + this.inventoryController.countMatchingTarget("charcoal")
+            + this.inventoryController.countMatchingTarget("lava_bucket");
+    }
+
+    private String statusFragmentValue(String status, String key, String fallback) {
+        if (status == null || status.isBlank() || key == null || key.isBlank()) {
+            return fallback;
+        }
+        String[] segments = status.split(":");
+        for (String segment : segments) {
+            int separator = segment.indexOf('=');
+            if (separator <= 0) {
+                continue;
+            }
+            String segmentKey = segment.substring(0, separator);
+            if (segmentKey.equals(key)) {
+                String value = segment.substring(separator + 1);
+                return value.isBlank() ? fallback : value;
+            }
+        }
+        return fallback;
+    }
+
+    private boolean matchesMiningQuery(BlockState state, String query) {
+        if (state == null || state.isAir()) {
+            return false;
+        }
+        String blockId = Registries.BLOCK.getId(state.getBlock()).getPath();
+        String normalized = normalizeResourceQuery(query);
+        if (normalized.isBlank()) {
+            return blockId.contains("ore") || blockId.contains("debris");
+        }
+        return switch (normalized) {
+            case "diamond" -> blockId.contains("diamond_ore");
+            case "netherite" -> blockId.contains("ancient_debris");
+            case "redstone" -> blockId.contains("redstone_ore");
+            case "iron" -> blockId.contains("iron_ore");
+            case "gold" -> blockId.contains("gold_ore");
+            case "coal" -> blockId.contains("coal_ore");
+            case "lapis" -> blockId.contains("lapis_ore");
+            case "emerald" -> blockId.contains("emerald_ore");
+            case "copper" -> blockId.contains("copper_ore");
+            case "quartz" -> blockId.contains("quartz_ore");
+            case "stone" -> blockId.contains("stone") || blockId.contains("deepslate");
+            case "ore" -> blockId.contains("ore") || blockId.contains("debris");
+            default -> blockId.contains(normalized);
+        };
+    }
+
+    private boolean holdsMiningTool(CompanionEntity companion) {
+        if (companion == null) {
+            return false;
+        }
+        ItemStack mainHand = companion.getMainHandStack();
+        if (mainHand.isEmpty()) {
+            return false;
+        }
+        String itemId = Registries.ITEM.getId(mainHand.getItem()).getPath();
+        return itemId.contains("pickaxe");
+    }
+
+    private boolean isMiningQuery(String query) {
+        String normalized = normalizeResourceQuery(query);
+        if (normalized.isBlank()) {
+            return false;
+        }
+        return normalized.contains("ore")
+            || normalized.contains("diamond")
+            || normalized.contains("netherite")
+            || normalized.contains("ancient_debris")
+            || normalized.contains("coal")
+            || normalized.contains("iron")
+            || normalized.contains("gold")
+            || normalized.contains("copper")
+            || normalized.contains("lapis")
+            || normalized.contains("emerald")
+            || normalized.contains("redstone")
+            || normalized.contains("quartz")
+            || normalized.contains("stone");
+    }
+
+    private static int manhattanDistance(BlockPos first, BlockPos second) {
+        if (first == null || second == null) {
+            return 0;
+        }
+        return Math.abs(first.getX() - second.getX())
+            + Math.abs(first.getY() - second.getY())
+            + Math.abs(first.getZ() - second.getZ());
+    }
+
+    private record MiningHazardSnapshot(boolean lavaRisk, boolean gravelRisk, boolean waterRisk, int nearbyHazards) {}
 
     // ── Harvest entry point ────────────────────────────────────────────
 
@@ -4362,6 +4890,7 @@ public final class GatherController {
             return;
         }
         this.lastIntegrationTick = currentTick;
+        refreshMiningSurfaceStatus(companion);
 
         String farmAnimalStatus = linkFarmToAnimal(currentTick);
         String farmTradeStatus = linkFarmToTrade(currentTick);
@@ -4606,6 +5135,31 @@ public final class GatherController {
         dashboard.put("event", this.lastIntegratedEvent);
         dashboard.put("emotion", this.lastIntegratedEmotion);
         dashboard.put("health", this.lastSystemHealthStatus);
+        dashboard.put("mining_vein", this.lastMiningVeinStatus);
+        dashboard.put("mining_depth", this.lastMiningDepthStatus);
+        dashboard.put("mining_torch", this.lastMiningTorchStatus);
+        dashboard.put("mining_safety", this.lastMiningSafetyStatus);
+        dashboard.put("mining_tool", this.lastMiningToolStatus);
+        dashboard.put("mining_ore", this.lastMiningOreStatus);
+        dashboard.put("mining_strip", this.lastMiningStripMineStatus);
+        dashboard.put("mining_branch", this.lastMiningBranchStatus);
+        dashboard.put("mining_cave", this.lastMiningCaveStatus);
+        dashboard.put("mining_return", this.lastMiningReturnStatus);
+        dashboard.put("mining_inventory", this.lastMiningInventoryStatus);
+        dashboard.put("mining_lava", this.lastMiningLavaStatus);
+        dashboard.put("mining_gravel", this.lastMiningGravelStatus);
+        dashboard.put("mining_water", this.lastMiningWaterStatus);
+        dashboard.put("mining_xp", this.lastMiningXpStatus);
+        dashboard.put("mining_efficiency", this.lastMiningEfficiencyStatus);
+        dashboard.put("mining_fortune", this.lastMiningFortuneStatus);
+        dashboard.put("mining_silk_touch", this.lastMiningSilkTouchStatus);
+        dashboard.put("mining_estimate", this.lastMiningResourceEstimateStatus);
+        dashboard.put("mining_danger", this.lastMiningDangerZoneStatus);
+        dashboard.put("mining_chunk", this.lastMiningChunkStatus);
+        dashboard.put("mining_progress", this.lastMiningProgressStatus);
+        dashboard.put("mining_smelt", this.lastMiningAutoSmeltStatus);
+        dashboard.put("mining_netherite", this.lastMiningNetheriteStatus);
+        dashboard.put("mining_diamond", this.lastMiningDiamondStatus);
         return Map.copyOf(dashboard);
     }
 
@@ -4772,6 +5326,31 @@ public final class GatherController {
         context.put("learning_codegen", this.lastCodegenStatus);
         context.put("learning_crossdomain", this.lastCrossDomainStatus);
         context.put("learning_adaptation", this.lastAdaptationStatus);
+        context.put("mining_vein", this.lastMiningVeinStatus);
+        context.put("mining_depth", this.lastMiningDepthStatus);
+        context.put("mining_torch", this.lastMiningTorchStatus);
+        context.put("mining_safety", this.lastMiningSafetyStatus);
+        context.put("mining_tool", this.lastMiningToolStatus);
+        context.put("mining_ore", this.lastMiningOreStatus);
+        context.put("mining_strip", this.lastMiningStripMineStatus);
+        context.put("mining_branch", this.lastMiningBranchStatus);
+        context.put("mining_cave", this.lastMiningCaveStatus);
+        context.put("mining_return", this.lastMiningReturnStatus);
+        context.put("mining_inventory", this.lastMiningInventoryStatus);
+        context.put("mining_lava", this.lastMiningLavaStatus);
+        context.put("mining_gravel", this.lastMiningGravelStatus);
+        context.put("mining_water", this.lastMiningWaterStatus);
+        context.put("mining_xp", this.lastMiningXpStatus);
+        context.put("mining_efficiency", this.lastMiningEfficiencyStatus);
+        context.put("mining_fortune", this.lastMiningFortuneStatus);
+        context.put("mining_silk_touch", this.lastMiningSilkTouchStatus);
+        context.put("mining_estimate", this.lastMiningResourceEstimateStatus);
+        context.put("mining_danger", this.lastMiningDangerZoneStatus);
+        context.put("mining_chunk", this.lastMiningChunkStatus);
+        context.put("mining_progress", this.lastMiningProgressStatus);
+        context.put("mining_smelt", this.lastMiningAutoSmeltStatus);
+        context.put("mining_netherite", this.lastMiningNetheriteStatus);
+        context.put("mining_diamond", this.lastMiningDiamondStatus);
         return Map.copyOf(context);
     }
 
@@ -4988,6 +5567,31 @@ public final class GatherController {
             + ";codegen=" + this.lastCodegenStatus
             + ";crossdomain=" + this.lastCrossDomainStatus
             + ";adaptation=" + this.lastAdaptationStatus
+            + ";mining_vein=" + this.lastMiningVeinStatus
+            + ";mining_depth=" + this.lastMiningDepthStatus
+            + ";mining_torch=" + this.lastMiningTorchStatus
+            + ";mining_safety=" + this.lastMiningSafetyStatus
+            + ";mining_tool=" + this.lastMiningToolStatus
+            + ";mining_ore=" + this.lastMiningOreStatus
+            + ";mining_strip=" + this.lastMiningStripMineStatus
+            + ";mining_branch=" + this.lastMiningBranchStatus
+            + ";mining_cave=" + this.lastMiningCaveStatus
+            + ";mining_return=" + this.lastMiningReturnStatus
+            + ";mining_inventory=" + this.lastMiningInventoryStatus
+            + ";mining_lava=" + this.lastMiningLavaStatus
+            + ";mining_gravel=" + this.lastMiningGravelStatus
+            + ";mining_water=" + this.lastMiningWaterStatus
+            + ";mining_xp=" + this.lastMiningXpStatus
+            + ";mining_efficiency=" + this.lastMiningEfficiencyStatus
+            + ";mining_fortune=" + this.lastMiningFortuneStatus
+            + ";mining_silk_touch=" + this.lastMiningSilkTouchStatus
+            + ";mining_estimate=" + this.lastMiningResourceEstimateStatus
+            + ";mining_danger=" + this.lastMiningDangerZoneStatus
+            + ";mining_chunk=" + this.lastMiningChunkStatus
+            + ";mining_progress=" + this.lastMiningProgressStatus
+            + ";mining_smelt=" + this.lastMiningAutoSmeltStatus
+            + ";mining_netherite=" + this.lastMiningNetheriteStatus
+            + ";mining_diamond=" + this.lastMiningDiamondStatus
             + ";integrated=" + this.lastIntegratedReport
             + ";storage_decision=" + storageDecisionSummary()
             + ";storage_category=" + preferredChestCategoryForCarriedItems()
@@ -5015,6 +5619,31 @@ public final class GatherController {
             + ", codegen=" + this.lastCodegenStatus
             + ", crossdomain=" + this.lastCrossDomainStatus
             + ", adaptation=" + this.lastAdaptationStatus
+            + ", mining_vein=" + this.lastMiningVeinStatus
+            + ", mining_depth=" + this.lastMiningDepthStatus
+            + ", mining_torch=" + this.lastMiningTorchStatus
+            + ", mining_safety=" + this.lastMiningSafetyStatus
+            + ", mining_tool=" + this.lastMiningToolStatus
+            + ", mining_ore=" + this.lastMiningOreStatus
+            + ", mining_strip=" + this.lastMiningStripMineStatus
+            + ", mining_branch=" + this.lastMiningBranchStatus
+            + ", mining_cave=" + this.lastMiningCaveStatus
+            + ", mining_return=" + this.lastMiningReturnStatus
+            + ", mining_inventory=" + this.lastMiningInventoryStatus
+            + ", mining_lava=" + this.lastMiningLavaStatus
+            + ", mining_gravel=" + this.lastMiningGravelStatus
+            + ", mining_water=" + this.lastMiningWaterStatus
+            + ", mining_xp=" + this.lastMiningXpStatus
+            + ", mining_efficiency=" + this.lastMiningEfficiencyStatus
+            + ", mining_fortune=" + this.lastMiningFortuneStatus
+            + ", mining_silk_touch=" + this.lastMiningSilkTouchStatus
+            + ", mining_estimate=" + this.lastMiningResourceEstimateStatus
+            + ", mining_danger=" + this.lastMiningDangerZoneStatus
+            + ", mining_chunk=" + this.lastMiningChunkStatus
+            + ", mining_progress=" + this.lastMiningProgressStatus
+            + ", mining_smelt=" + this.lastMiningAutoSmeltStatus
+            + ", mining_netherite=" + this.lastMiningNetheriteStatus
+            + ", mining_diamond=" + this.lastMiningDiamondStatus
             + ", integrated=" + this.lastIntegratedReport
             + ", storage_decision=" + storageDecisionSummary()
             + ", storage_category=" + preferredChestCategoryForCarriedItems()
@@ -5054,6 +5683,31 @@ public final class GatherController {
             + ",codegen=" + this.lastCodegenStatus
             + ",crossdomain=" + this.lastCrossDomainStatus
             + ",adaptation=" + this.lastAdaptationStatus
+            + ",mining_vein=" + this.lastMiningVeinStatus
+            + ",mining_depth=" + this.lastMiningDepthStatus
+            + ",mining_torch=" + this.lastMiningTorchStatus
+            + ",mining_safety=" + this.lastMiningSafetyStatus
+            + ",mining_tool=" + this.lastMiningToolStatus
+            + ",mining_ore=" + this.lastMiningOreStatus
+            + ",mining_strip=" + this.lastMiningStripMineStatus
+            + ",mining_branch=" + this.lastMiningBranchStatus
+            + ",mining_cave=" + this.lastMiningCaveStatus
+            + ",mining_return=" + this.lastMiningReturnStatus
+            + ",mining_inventory=" + this.lastMiningInventoryStatus
+            + ",mining_lava=" + this.lastMiningLavaStatus
+            + ",mining_gravel=" + this.lastMiningGravelStatus
+            + ",mining_water=" + this.lastMiningWaterStatus
+            + ",mining_xp=" + this.lastMiningXpStatus
+            + ",mining_efficiency=" + this.lastMiningEfficiencyStatus
+            + ",mining_fortune=" + this.lastMiningFortuneStatus
+            + ",mining_silk_touch=" + this.lastMiningSilkTouchStatus
+            + ",mining_estimate=" + this.lastMiningResourceEstimateStatus
+            + ",mining_danger=" + this.lastMiningDangerZoneStatus
+            + ",mining_chunk=" + this.lastMiningChunkStatus
+            + ",mining_progress=" + this.lastMiningProgressStatus
+            + ",mining_smelt=" + this.lastMiningAutoSmeltStatus
+            + ",mining_netherite=" + this.lastMiningNetheriteStatus
+            + ",mining_diamond=" + this.lastMiningDiamondStatus
             + ",cross_errors=" + this.crossSystemErrorCounts
             + ",target=" + formatPos(this.currentTarget)
             + ",last_pickup_tick=" + this.lastPickupTick
@@ -5096,6 +5750,31 @@ public final class GatherController {
         probe.lastCodegenStatus = "memory:codegen:count=1";
         probe.lastCrossDomainStatus = "gather:crossdomain:discovered=1";
         probe.lastAdaptationStatus = "gather:adaptation:inventory:food_priority";
+        probe.lastMiningVeinStatus = "gather:mining:vein:connected=3:steps=2:pass=true";
+        probe.lastMiningDepthStatus = "gather:mining:depth:resource=diamond:target_y=-59:nether=false";
+        probe.lastMiningTorchStatus = "gather:mining:torch:interval=8:required=3:stock=8:shortage=0";
+        probe.lastMiningSafetyStatus = "gather:mining:safety:level=medium:lava=false:gravel=true:water=false:hazards=2";
+        probe.lastMiningToolStatus = "gather:mining:tool:item=iron_pickaxe:remaining=120:replace=false:reserve=1:query=diamond";
+        probe.lastMiningOreStatus = "gather:mining:ore:matches=4:exposed=2:nearest=1,12,1:query=diamond";
+        probe.lastMiningStripMineStatus = "gather:mining:strip:resource=diamond:spacing=2:lanes=2:heading=deeper";
+        probe.lastMiningBranchStatus = "gather:mining:branch:resource=diamond:spacing=3:length=8:count=4:mode=target_lock";
+        probe.lastMiningCaveStatus = "gather:mining:cave:mode=explore:biome=overworld:checkpoints=3:exposed=2";
+        probe.lastMiningReturnStatus = "gather:mining:return:anchor=0,64,0:steps=18:urgent=false";
+        probe.lastMiningInventoryStatus = "gather:mining:inventory:free=5:junk=96:rare=3:action=protect_rare";
+        probe.lastMiningLavaStatus = "gather:mining:lava:detected=true:nether=false:action=bucket_cool";
+        probe.lastMiningGravelStatus = "gather:mining:gravel:detected=true:shovel=true:support=true:action=support_then_clear";
+        probe.lastMiningWaterStatus = "gather:mining:water:detected=true:bucket=true:blocks=true:action=bucket_source";
+        probe.lastMiningXpStatus = "gather:mining:xp:orbs=4:bottles=1:owner_level=12:action=collect";
+        probe.lastMiningEfficiencyStatus = "gather:mining:efficiency:score=82:grade=high:replace=false:inventory=false";
+        probe.lastMiningFortuneStatus = "gather:mining:fortune:resource=diamond:prefer=true:yield=high";
+        probe.lastMiningSilkTouchStatus = "gather:mining:silk_touch:resource=diamond:prefer=false:reason=direct_yield";
+        probe.lastMiningResourceEstimateStatus = "gather:mining:estimate:resource=diamond:reserve=18:band=high";
+        probe.lastMiningDangerZoneStatus = "gather:mining:danger:zones=4:level=high:cave=true";
+        probe.lastMiningChunkStatus = "gather:mining:chunk:matches=7:chunks=9:query=diamond";
+        probe.lastMiningProgressStatus = "gather:mining:progress:resource=diamond:percent=65:pace=locked:danger=high";
+        probe.lastMiningAutoSmeltStatus = "gather:mining:smelt:resource=iron:raw=6:fuel=8:action=queue";
+        probe.lastMiningNetheriteStatus = "gather:mining:netherite:active=false:target_y=15:mode=standby:danger=low";
+        probe.lastMiningDiamondStatus = "gather:mining:diamond:active=true:target_y=-59:mode=extract:cave=true";
         probe.chestMemories.put(
             new BlockPos(1, 64, 1).asLong(),
             new ChestMemory(new BlockPos(1, 64, 1), "food", List.of(new ChestStackMemory("bread", 4)), 18, 12L)
@@ -5124,7 +5803,32 @@ public final class GatherController {
             && restored.lastVerificationStatus.equals(probe.lastVerificationStatus)
             && restored.lastCodegenStatus.equals(probe.lastCodegenStatus)
             && restored.lastCrossDomainStatus.equals(probe.lastCrossDomainStatus)
-            && restored.lastAdaptationStatus.equals(probe.lastAdaptationStatus);
+            && restored.lastAdaptationStatus.equals(probe.lastAdaptationStatus)
+            && restored.lastMiningVeinStatus.equals(probe.lastMiningVeinStatus)
+            && restored.lastMiningDepthStatus.equals(probe.lastMiningDepthStatus)
+            && restored.lastMiningTorchStatus.equals(probe.lastMiningTorchStatus)
+            && restored.lastMiningSafetyStatus.equals(probe.lastMiningSafetyStatus)
+            && restored.lastMiningToolStatus.equals(probe.lastMiningToolStatus)
+            && restored.lastMiningOreStatus.equals(probe.lastMiningOreStatus)
+            && restored.lastMiningStripMineStatus.equals(probe.lastMiningStripMineStatus)
+            && restored.lastMiningBranchStatus.equals(probe.lastMiningBranchStatus)
+            && restored.lastMiningCaveStatus.equals(probe.lastMiningCaveStatus)
+            && restored.lastMiningReturnStatus.equals(probe.lastMiningReturnStatus)
+            && restored.lastMiningInventoryStatus.equals(probe.lastMiningInventoryStatus)
+            && restored.lastMiningLavaStatus.equals(probe.lastMiningLavaStatus)
+            && restored.lastMiningGravelStatus.equals(probe.lastMiningGravelStatus)
+            && restored.lastMiningWaterStatus.equals(probe.lastMiningWaterStatus)
+            && restored.lastMiningXpStatus.equals(probe.lastMiningXpStatus)
+            && restored.lastMiningEfficiencyStatus.equals(probe.lastMiningEfficiencyStatus)
+            && restored.lastMiningFortuneStatus.equals(probe.lastMiningFortuneStatus)
+            && restored.lastMiningSilkTouchStatus.equals(probe.lastMiningSilkTouchStatus)
+            && restored.lastMiningResourceEstimateStatus.equals(probe.lastMiningResourceEstimateStatus)
+            && restored.lastMiningDangerZoneStatus.equals(probe.lastMiningDangerZoneStatus)
+            && restored.lastMiningChunkStatus.equals(probe.lastMiningChunkStatus)
+            && restored.lastMiningProgressStatus.equals(probe.lastMiningProgressStatus)
+            && restored.lastMiningAutoSmeltStatus.equals(probe.lastMiningAutoSmeltStatus)
+            && restored.lastMiningNetheriteStatus.equals(probe.lastMiningNetheriteStatus)
+            && restored.lastMiningDiamondStatus.equals(probe.lastMiningDiamondStatus);
         boolean foodReady = probe.inventoryController.hasFoodItems();
         return "gather:self_test:"
             + (organized ? "organized" : "stable")
@@ -5461,6 +6165,31 @@ public final class GatherController {
         gatherNbt.putString("LastCodegenStatus", this.lastCodegenStatus);
         gatherNbt.putString("LastCrossDomainStatus", this.lastCrossDomainStatus);
         gatherNbt.putString("LastAdaptationStatus", this.lastAdaptationStatus);
+        gatherNbt.putString("LastMiningVeinStatus", this.lastMiningVeinStatus);
+        gatherNbt.putString("LastMiningDepthStatus", this.lastMiningDepthStatus);
+        gatherNbt.putString("LastMiningTorchStatus", this.lastMiningTorchStatus);
+        gatherNbt.putString("LastMiningSafetyStatus", this.lastMiningSafetyStatus);
+        gatherNbt.putString("LastMiningToolStatus", this.lastMiningToolStatus);
+        gatherNbt.putString("LastMiningOreStatus", this.lastMiningOreStatus);
+        gatherNbt.putString("LastMiningStripMineStatus", this.lastMiningStripMineStatus);
+        gatherNbt.putString("LastMiningBranchStatus", this.lastMiningBranchStatus);
+        gatherNbt.putString("LastMiningCaveStatus", this.lastMiningCaveStatus);
+        gatherNbt.putString("LastMiningReturnStatus", this.lastMiningReturnStatus);
+        gatherNbt.putString("LastMiningInventoryStatus", this.lastMiningInventoryStatus);
+        gatherNbt.putString("LastMiningLavaStatus", this.lastMiningLavaStatus);
+        gatherNbt.putString("LastMiningGravelStatus", this.lastMiningGravelStatus);
+        gatherNbt.putString("LastMiningWaterStatus", this.lastMiningWaterStatus);
+        gatherNbt.putString("LastMiningXpStatus", this.lastMiningXpStatus);
+        gatherNbt.putString("LastMiningEfficiencyStatus", this.lastMiningEfficiencyStatus);
+        gatherNbt.putString("LastMiningFortuneStatus", this.lastMiningFortuneStatus);
+        gatherNbt.putString("LastMiningSilkTouchStatus", this.lastMiningSilkTouchStatus);
+        gatherNbt.putString("LastMiningResourceEstimateStatus", this.lastMiningResourceEstimateStatus);
+        gatherNbt.putString("LastMiningDangerZoneStatus", this.lastMiningDangerZoneStatus);
+        gatherNbt.putString("LastMiningChunkStatus", this.lastMiningChunkStatus);
+        gatherNbt.putString("LastMiningProgressStatus", this.lastMiningProgressStatus);
+        gatherNbt.putString("LastMiningAutoSmeltStatus", this.lastMiningAutoSmeltStatus);
+        gatherNbt.putString("LastMiningNetheriteStatus", this.lastMiningNetheriteStatus);
+        gatherNbt.putString("LastMiningDiamondStatus", this.lastMiningDiamondStatus);
         NbtCompound crossSystemErrors = new NbtCompound();
         for (Map.Entry<String, Integer> entry : this.crossSystemErrorCounts.entrySet()) {
             crossSystemErrors.putInt(entry.getKey(), Math.max(0, entry.getValue()));
@@ -5525,6 +6254,31 @@ public final class GatherController {
         this.lastCodegenStatus = "memory:codegen:count=0";
         this.lastCrossDomainStatus = "gather:crossdomain:idle";
         this.lastAdaptationStatus = "gather:adaptation:idle";
+        this.lastMiningVeinStatus = "gather:mining:vein:connected=0:steps=0:pass=false";
+        this.lastMiningDepthStatus = "gather:mining:depth:resource=coal:target_y=96:nether=false";
+        this.lastMiningTorchStatus = "gather:mining:torch:interval=10:required=0:stock=0:shortage=0";
+        this.lastMiningSafetyStatus = "gather:mining:safety:level=low:lava=false:gravel=false:water=false:hazards=0";
+        this.lastMiningToolStatus = "gather:mining:tool:item=none:remaining=0:replace=true:reserve=0";
+        this.lastMiningOreStatus = "gather:mining:ore:matches=0:exposed=0:nearest=-:query=none";
+        this.lastMiningStripMineStatus = "gather:mining:strip:resource=coal:spacing=3:lanes=1:heading=steady";
+        this.lastMiningBranchStatus = "gather:mining:branch:resource=coal:spacing=4:length=4:count=1:mode=survey";
+        this.lastMiningCaveStatus = "gather:mining:cave:mode=tunnel:biome=overworld:checkpoints=1:exposed=0";
+        this.lastMiningReturnStatus = "gather:mining:return:anchor=-:steps=0:urgent=false";
+        this.lastMiningInventoryStatus = "gather:mining:inventory:free=0:junk=0:rare=0:action=keep_mining";
+        this.lastMiningLavaStatus = "gather:mining:lava:detected=false:nether=false:action=clear";
+        this.lastMiningGravelStatus = "gather:mining:gravel:detected=false:shovel=false:support=false:action=clear";
+        this.lastMiningWaterStatus = "gather:mining:water:detected=false:bucket=false:blocks=false:action=clear";
+        this.lastMiningXpStatus = "gather:mining:xp:orbs=0:bottles=0:owner_level=0:action=idle";
+        this.lastMiningEfficiencyStatus = "gather:mining:efficiency:score=0:grade=low:replace=false:inventory=false";
+        this.lastMiningFortuneStatus = "gather:mining:fortune:resource=coal:prefer=false:yield=low";
+        this.lastMiningSilkTouchStatus = "gather:mining:silk_touch:resource=coal:prefer=false:reason=direct_yield";
+        this.lastMiningResourceEstimateStatus = "gather:mining:estimate:resource=coal:reserve=0:band=low";
+        this.lastMiningDangerZoneStatus = "gather:mining:danger:zones=0:level=low:cave=false";
+        this.lastMiningChunkStatus = "gather:mining:chunk:matches=0:chunks=0:query=none";
+        this.lastMiningProgressStatus = "gather:mining:progress:resource=coal:percent=0:pace=approaching:danger=low";
+        this.lastMiningAutoSmeltStatus = "gather:mining:smelt:resource=coal:raw=0:fuel=0:action=skip";
+        this.lastMiningNetheriteStatus = "gather:mining:netherite:active=false:target_y=15:mode=standby:danger=low";
+        this.lastMiningDiamondStatus = "gather:mining:diamond:active=false:target_y=-59:mode=standby:cave=false";
         this.crossSystemErrorCounts.clear();
         this.cachedResourceDashboard = Map.of();
         if (nbt == null || !nbt.contains("GatherRuntime")) {
@@ -5586,6 +6340,31 @@ public final class GatherController {
         this.lastCodegenStatus = gatherNbt.getString("LastCodegenStatus");
         this.lastCrossDomainStatus = gatherNbt.getString("LastCrossDomainStatus");
         this.lastAdaptationStatus = gatherNbt.getString("LastAdaptationStatus");
+        this.lastMiningVeinStatus = gatherNbt.getString("LastMiningVeinStatus");
+        this.lastMiningDepthStatus = gatherNbt.getString("LastMiningDepthStatus");
+        this.lastMiningTorchStatus = gatherNbt.getString("LastMiningTorchStatus");
+        this.lastMiningSafetyStatus = gatherNbt.getString("LastMiningSafetyStatus");
+        this.lastMiningToolStatus = firstNonBlank(gatherNbt.getString("LastMiningToolStatus"), this.lastMiningToolStatus);
+        this.lastMiningOreStatus = firstNonBlank(gatherNbt.getString("LastMiningOreStatus"), this.lastMiningOreStatus);
+        this.lastMiningStripMineStatus = firstNonBlank(gatherNbt.getString("LastMiningStripMineStatus"), this.lastMiningStripMineStatus);
+        this.lastMiningBranchStatus = firstNonBlank(gatherNbt.getString("LastMiningBranchStatus"), this.lastMiningBranchStatus);
+        this.lastMiningCaveStatus = firstNonBlank(gatherNbt.getString("LastMiningCaveStatus"), this.lastMiningCaveStatus);
+        this.lastMiningReturnStatus = firstNonBlank(gatherNbt.getString("LastMiningReturnStatus"), this.lastMiningReturnStatus);
+        this.lastMiningInventoryStatus = firstNonBlank(gatherNbt.getString("LastMiningInventoryStatus"), this.lastMiningInventoryStatus);
+        this.lastMiningLavaStatus = firstNonBlank(gatherNbt.getString("LastMiningLavaStatus"), this.lastMiningLavaStatus);
+        this.lastMiningGravelStatus = firstNonBlank(gatherNbt.getString("LastMiningGravelStatus"), this.lastMiningGravelStatus);
+        this.lastMiningWaterStatus = firstNonBlank(gatherNbt.getString("LastMiningWaterStatus"), this.lastMiningWaterStatus);
+        this.lastMiningXpStatus = firstNonBlank(gatherNbt.getString("LastMiningXpStatus"), this.lastMiningXpStatus);
+        this.lastMiningEfficiencyStatus = firstNonBlank(gatherNbt.getString("LastMiningEfficiencyStatus"), this.lastMiningEfficiencyStatus);
+        this.lastMiningFortuneStatus = firstNonBlank(gatherNbt.getString("LastMiningFortuneStatus"), this.lastMiningFortuneStatus);
+        this.lastMiningSilkTouchStatus = firstNonBlank(gatherNbt.getString("LastMiningSilkTouchStatus"), this.lastMiningSilkTouchStatus);
+        this.lastMiningResourceEstimateStatus = firstNonBlank(gatherNbt.getString("LastMiningResourceEstimateStatus"), this.lastMiningResourceEstimateStatus);
+        this.lastMiningDangerZoneStatus = firstNonBlank(gatherNbt.getString("LastMiningDangerZoneStatus"), this.lastMiningDangerZoneStatus);
+        this.lastMiningChunkStatus = firstNonBlank(gatherNbt.getString("LastMiningChunkStatus"), this.lastMiningChunkStatus);
+        this.lastMiningProgressStatus = firstNonBlank(gatherNbt.getString("LastMiningProgressStatus"), this.lastMiningProgressStatus);
+        this.lastMiningAutoSmeltStatus = firstNonBlank(gatherNbt.getString("LastMiningAutoSmeltStatus"), this.lastMiningAutoSmeltStatus);
+        this.lastMiningNetheriteStatus = firstNonBlank(gatherNbt.getString("LastMiningNetheriteStatus"), this.lastMiningNetheriteStatus);
+        this.lastMiningDiamondStatus = firstNonBlank(gatherNbt.getString("LastMiningDiamondStatus"), this.lastMiningDiamondStatus);
         NbtCompound crossSystemErrors = gatherNbt.getCompound("CrossSystemErrors");
         for (String key : crossSystemErrors.getKeys()) {
             this.crossSystemErrorCounts.put(key, Math.max(0, crossSystemErrors.getInt(key)));

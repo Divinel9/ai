@@ -30,6 +30,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -57,6 +59,7 @@ public final class AgentLoop {
     private static final String ANTHROPIC_VERSION = "2023-06-01";
     private static final int MAX_TOKENS = 512;
     private static final int STREAM_PREVIEW_MAX_LENGTH = 72;
+    private static final long LLM_TIMEOUT_SECONDS = 30L;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5))
@@ -64,19 +67,14 @@ public final class AgentLoop {
 
     private final ToolRegistry toolRegistry = ToolRegistry.createDefault();
 
-    /** 동료별 세션 (UUID → AgentSession) */
-    private final ConcurrentHashMap<UUID, AgentSession> sessions = new ConcurrentHashMap<>();
+    /** Thread-safe session manager for all companion sessions */
+    private final AgentSessionManager sessionManager = new AgentSessionManager();
 
-    /** 동료별 진행 중인 LLM 비동기 요청 */
-    private final ConcurrentHashMap<UUID, CompletableFuture<Void>> inFlight = new ConcurrentHashMap<>();
+    /** Lock object for tick-level state mutations */
+    private final Object tickLock = new Object();
 
-    /** 동료별 마지막 완료된 작업 결과 (다음 컨텍스트에 포함) */
-    private final ConcurrentHashMap<UUID, String> lastTaskResults = new ConcurrentHashMap<>();
-
-    /** 세션 정리용: 마지막 활동 시간 */
-    private final ConcurrentHashMap<UUID, Long> lastActivityTime = new ConcurrentHashMap<>();
     private static final long SESSION_TIMEOUT_MS = 60_000L; // 1분
-    private long lastCleanupTick = 0L;
+    private volatile long lastCleanupTick = 0L;
 
     // -----------------------------------------------------------------------
     // 진입점: 플레이어가 말을 걸었을 때
@@ -90,19 +88,19 @@ public final class AgentLoop {
         UUID id = companion.getUuid();
 
         // 이미 진행 중인 요청이 있으면 이전 것 취소
-        CompletableFuture<Void> existing = this.inFlight.get(id);
-        if (existing != null && !existing.isDone()) {
-            existing.cancel(true);
+        this.sessionManager.cancelInFlight(id);
+
+        AgentSession session = this.sessionManager.getOrCreate(id);
+        synchronized (session) {
+            session.reset();
+            session.setStatus(AgentSession.Status.WAITING_LLM);
         }
 
-        AgentSession session = this.sessions.computeIfAbsent(id, k -> new AgentSession());
-        session.reset();
-        session.setStatus(AgentSession.Status.WAITING_LLM);
-        this.lastActivityTime.put(id, System.currentTimeMillis());
-
-        String lastResult = this.lastTaskResults.getOrDefault(id, null);
+        String lastResult = this.sessionManager.getLastTaskResult(id);
         String context = AgentContextBuilder.build(companion, player, message, lastResult);
-        session.addUserMessage(context);
+        synchronized (session) {
+            session.addUserMessage(context);
+        }
         sendImmediateAcknowledgement(companion, player);
 
         launchLlmRequest(companion, player, session, id);
@@ -118,59 +116,82 @@ public final class AgentLoop {
      */
     public void tick(CompanionEntity companion) {
         UUID id = companion.getUuid();
-        this.lastActivityTime.put(id, System.currentTimeMillis());
+        this.sessionManager.touchActivity(id);
 
-        // 5분마다 비활성 세션 정리 (메모리 누수 방지)
+        // 주기적으로 비활성 세션 정리 (메모리 누수 방지)
         long now = System.currentTimeMillis();
         if (now - this.lastCleanupTick > SESSION_TIMEOUT_MS) {
-            this.lastCleanupTick = now;
-            cleanupStaleSessions();
+            synchronized (this.tickLock) {
+                if (now - this.lastCleanupTick > SESSION_TIMEOUT_MS) {
+                    this.lastCleanupTick = now;
+                    this.sessionManager.cleanupStaleSessions();
+                }
+            }
         }
 
-        AgentSession session = this.sessions.get(id);
-        if (session == null || !session.isExecuting()) {
+        AgentSession session = this.sessionManager.get(id);
+        if (session == null) {
             return;
+        }
+        synchronized (session) {
+            if (!session.isExecuting()) {
+                return;
+            }
         }
 
         ServerPlayerEntity player = companion.getOwnerPlayer();
         if (player == null) {
-            session.setStatus(AgentSession.Status.DONE);
+            synchronized (session) {
+                session.setStatus(AgentSession.Status.DONE);
+            }
             return;
         }
-        List<ToolCall> pending = new ArrayList<>(session.pendingCalls());
+
+        List<ToolCall> pending;
+        synchronized (session) {
+            pending = new ArrayList<>(session.pendingCalls());
+        }
 
         for (ToolCall call : pending) {
             this.toolRegistry.find(call.toolName()).ifPresentOrElse(
                 tool -> {
                     ToolResult result = tool.executor().execute(companion, player, call.params());
-                    session.addCompletedResult(result);
-                    AiCompanionMod.LOGGER.debug("Tool [{}] → {}", call.toolName(), result.output());
+                    synchronized (session) {
+                        session.addCompletedResult(result);
+                    }
+                    AiCompanionMod.LOGGER.debug("Tool [{}] -> {}", call.toolName(), result.output());
                 },
-                () -> session.addCompletedResult(ToolResult.fail(call, "알 수 없는 도구: " + call.toolName()))
+                () -> {
+                    synchronized (session) {
+                        session.addCompletedResult(ToolResult.fail(call, "알 수 없는 도구: " + call.toolName()));
+                    }
+                }
             );
         }
 
-        if (!session.allCallsCompleted()) {
-            return;
-        }
+        synchronized (session) {
+            if (!session.allCallsCompleted()) {
+                return;
+            }
 
-        // 모든 도구 실행 완료 → 결과를 LLM에 피드백 (provider별 형식)
-        List<ToolResult> results = new ArrayList<>(session.completedResults());
-        if (LlmProviderConfig.load().isClaude()) {
-            session.addClaudeToolResultsMessage(results);
-        } else {
-            session.addOpenAiToolResultsMessages(results);
-        }
-        session.clearCompletedResults();
-        session.incrementTurn();
+            // 모든 도구 실행 완료 -> 결과를 LLM에 피드백 (provider별 형식)
+            List<ToolResult> results = new ArrayList<>(session.completedResults());
+            if (LlmProviderConfig.load().isClaude()) {
+                session.addClaudeToolResultsMessage(results);
+            } else {
+                session.addOpenAiToolResultsMessages(results);
+            }
+            session.clearCompletedResults();
+            session.incrementTurn();
 
-        if (session.hasExceededMaxTurns()) {
-            AiCompanionMod.LOGGER.warn("AgentLoop: 최대 턴 초과 (companion={})", companion.getUuid());
-            session.setStatus(AgentSession.Status.DONE);
-            return;
-        }
+            if (session.hasExceededMaxTurns()) {
+                AiCompanionMod.LOGGER.warn("AgentLoop: 최대 턴 초과 (companion={})", companion.getUuid());
+                session.setStatus(AgentSession.Status.DONE);
+                return;
+            }
 
-        session.setStatus(AgentSession.Status.WAITING_LLM);
+            session.setStatus(AgentSession.Status.WAITING_LLM);
+        }
         launchLlmRequest(companion, player, session, id);
     }
 
@@ -180,14 +201,20 @@ public final class AgentLoop {
 
     private void launchLlmRequest(CompanionEntity companion, ServerPlayerEntity player,
                                    AgentSession session, UUID companionId) {
-        HttpRequest request = buildLlmRequest(session);
+        HttpRequest request;
+        synchronized (session) {
+            request = buildLlmRequest(session);
+        }
         if (request == null) {
-            session.setStatus(AgentSession.Status.DONE);
+            synchronized (session) {
+                session.setStatus(AgentSession.Status.DONE);
+            }
             return;
         }
 
         CompletableFuture<Void> future = this.httpClient
             .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+            .orTimeout(LLM_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .thenAcceptAsync(response -> {
                 if (companion.getWorld() instanceof ServerWorld serverWorld) {
                     serverWorld.getServer().execute(() ->
@@ -195,13 +222,22 @@ public final class AgentLoop {
                 }
             }, LLM_EXECUTOR)
             .exceptionally(ex -> {
-                AiCompanionMod.LOGGER.warn("AgentLoop: LLM 요청 실패", ex);
-                session.setStatus(AgentSession.Status.DONE);
+                Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                if (cause instanceof TimeoutException) {
+                    AiCompanionMod.LOGGER.warn("AgentLoop: LLM request timed out after {}s (companion={})",
+                        LLM_TIMEOUT_SECONDS, companionId);
+                } else if (cause instanceof java.util.concurrent.CancellationException) {
+                    AiCompanionMod.LOGGER.debug("AgentLoop: LLM request cancelled (companion={})", companionId);
+                } else {
+                    AiCompanionMod.LOGGER.warn("AgentLoop: LLM 요청 실패 (companion={})", companionId, ex);
+                }
+                synchronized (session) {
+                    session.setStatus(AgentSession.Status.DONE);
+                }
                 return null;
             });
 
-        this.inFlight.put(companionId, future);
-        future.whenComplete((v, t) -> this.inFlight.remove(companionId, future));
+        this.sessionManager.registerInFlight(companionId, future);
     }
 
     // -----------------------------------------------------------------------
@@ -212,7 +248,9 @@ public final class AgentLoop {
                                     AgentSession session, HttpResponse<String> response) {
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             AiCompanionMod.LOGGER.warn("AgentLoop: LLM 응답 오류 status={}", response.statusCode());
-            session.setStatus(AgentSession.Status.DONE);
+            synchronized (session) {
+                session.setStatus(AgentSession.Status.DONE);
+            }
             return;
         }
 
@@ -220,29 +258,37 @@ public final class AgentLoop {
             JsonObject body = JsonParser.parseString(response.body()).getAsJsonObject();
             boolean isClaude = LlmProviderConfig.load().isClaude();
 
-            List<ToolCall> toolCalls = isClaude
-                ? parseClaudeToolCalls(body, session)
-                : parseOpenAiToolCalls(body, session);
+            List<ToolCall> toolCalls;
+            synchronized (session) {
+                toolCalls = isClaude
+                    ? parseClaudeToolCalls(body, session)
+                    : parseOpenAiToolCalls(body, session);
+            }
 
             if (toolCalls.isEmpty()) {
-                // 도구 없음 = 최종 텍스트 응답 → 플레이어에게 전달
+                // 도구 없음 = 최종 텍스트 응답 -> 플레이어에게 전달
                 String text = isClaude
                     ? extractClaudeText(body)
                     : extractOpenAiText(body);
                 if (text != null && !text.isBlank() && player != null) {
                     sendDetailedResponse(companion, player, text);
-                    // 마지막 발화를 다음 세션 컨텍스트에 포함
-                    this.lastTaskResults.put(companion.getUuid(), "[이전 응답] " + text);
+                    this.sessionManager.setLastTaskResult(companion.getUuid(), "[이전 응답] " + text);
                 }
-                session.setStatus(AgentSession.Status.DONE);
+                synchronized (session) {
+                    session.setStatus(AgentSession.Status.DONE);
+                }
             } else {
-                // 도구 호출 있음 → EXECUTING 상태로 전환
-                session.setPendingCalls(toolCalls);
-                session.setStatus(AgentSession.Status.EXECUTING);
+                // 도구 호출 있음 -> EXECUTING 상태로 전환
+                synchronized (session) {
+                    session.setPendingCalls(toolCalls);
+                    session.setStatus(AgentSession.Status.EXECUTING);
+                }
             }
         } catch (Exception e) {
             AiCompanionMod.LOGGER.warn("AgentLoop: 응답 파싱 실패", e);
-            session.setStatus(AgentSession.Status.DONE);
+            synchronized (session) {
+                session.setStatus(AgentSession.Status.DONE);
+            }
         }
     }
 
@@ -250,21 +296,9 @@ public final class AgentLoop {
     // 세션 정리 (메모리 누수 방지)
     // -----------------------------------------------------------------------
 
-    private void cleanupStaleSessions() {
-        long now = System.currentTimeMillis();
-        List<UUID> stale = new ArrayList<>();
-        this.lastActivityTime.forEach((id, lastActive) -> {
-            if (now - lastActive > SESSION_TIMEOUT_MS) {
-                stale.add(id);
-            }
-        });
-        for (UUID id : stale) {
-            this.sessions.remove(id);
-            this.lastTaskResults.remove(id);
-            this.lastActivityTime.remove(id);
-            this.inFlight.remove(id);
-            AiCompanionMod.LOGGER.debug("AgentLoop: 비활성 세션 정리 ({})", id);
-        }
+    /** Returns the session manager for external access. */
+    public AgentSessionManager sessionManager() {
+        return this.sessionManager;
     }
 
     private void sendImmediateAcknowledgement(CompanionEntity companion, ServerPlayerEntity player) {

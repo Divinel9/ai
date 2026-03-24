@@ -1,0 +1,102 @@
+## CODEX1 작업 지시서 - 2026-03-24 이어서
+
+당신은 AI 컴패니언 Minecraft Fabric 모드 프로젝트의 CODEX1입니다.
+담당: combat/*, dialogue/*, voice/*, relationship/*, ai/emotion/*, ai/personality/*
+
+### 규칙
+- RegistryLexicon에만 한국어 키워드 등록. 코드에 직접 한국어 금지
+- 새 파일 생성 시 절대 경로 명시
+- 빌드는 팀장이 별도로 함. 컴파일 에러 없게 작성
+- 각 태스크 완료 후 [x]로 체크
+
+### 태스크 목록 (각각 독립 클래스/메서드 1개)
+
+#### A. 전투 시스템 보스 전략 (20개)
+- [x] 1. CombatController에 Wither 보스 전략 추가 - WitherBossStrategy.java (위더 스컬 회피, phase2 감지, 근접 전환)
+- [x] 2. CombatController에 Ender Dragon 전략 추가 - EnderDragonStrategy.java (착지 타이밍 공격, 크리스탈 파괴 우선)
+- [x] 3. CombatController에 Warden 전략 추가 - WardenStrategy.java (소음 관리, 어둠 효과 대응, 소닉 공격 회피)
+- [x] 4. CombatController에 Elder Guardian 전략 추가 - ElderGuardianStrategy.java (채굴 피로 대응, 수중 전투)
+- [x] 5. combat/strategy/BossPhaseTracker.java - 보스 페이즈 전환 감지 및 추적
+- [x] 6. combat/strategy/BossLootPredictor.java - 보스 전리품 예측 및 보고
+- [x] 7. combat/CombatRewardCalculator.java - 전투 보상 계산 (XP, 아이템)
+- [x] 8. combat/CombatFormationController.java - 팀 전투 시 포메이션 관리
+- [x] 9. combat/CombatDodgeController.java - 투사체 회피 (화살, 화염구, 소닉 공격)
+- [x] 10. combat/CombatHealingController.java - 전투 중 자동 힐링 (음식, 포션)
+- [x] 11. combat/CombatWeaponSwapController.java - 상황별 무기 교체 (근접↔원거리)
+- [x] 12. combat/CombatShieldController.java - 방패 타이밍 관리 (차단, 해제)
+- [x] 13. combat/CombatPotionController.java - 전투 포션 사용 관리
+- [x] 14. combat/CombatTrapController.java - 함정 설치/회피
+- [x] 15. combat/CombatAmbushDetector.java - 매복 감지 및 경고
+- [x] 16. combat/CombatTerrainExploiter.java - 지형 이용 전투 (높은 곳, 물, 좁은 길)
+- [x] 17. combat/CombatEscortController.java - 플레이어 호위 모드
+- [x] 18. combat/CombatAllyCoordinator.java - 아군 몹(늑대, 골렘) 조율
+- [x] 19. combat/CombatItemPickupController.java - 전투 중 아이템 줍기 관리
+- [x] 20. combat/CombatPostAnalyzer.java - 전투 후 분석 리포트
+
+#### B. 대화 시스템 강화 (30개)
+- [x] 21. dialogue/SmallTalkGenerator.java - 일상 대화 생성 (날씨, 시간, 바이옴 관련)
+- [x] 22. dialogue/JokeGenerator.java - 마인크래프트 관련 유머 생성
+- [x] 23. dialogue/StoryTellerEngine.java - 모험 이야기 생성 (메모리 기반)
+- [x] 24. dialogue/EmotionExpressiveDialogue.java - 감정별 대화 톤 변환
+- [x] 25. dialogue/PlayerMoodDetector.java - 플레이어 기분 감지 (입력 패턴 분석)
+- [x] 26. dialogue/DialogueMemoryReference.java - 과거 대화 참조 ("지난번에 말했잖아")
+- [x] 27. dialogue/SarcasmDetector.java - 비꼼/반어법 감지
+- [x] 28. dialogue/ComplimentGenerator.java - 플레이어 칭찬 생성 (상황별)
+- [x] 29. dialogue/ApologyGenerator.java - 사과 생성 (실수 시)
+- [x] 30. dialogue/AdviceGenerator.java - 상황별 조언 생성
+- [x] 31. dialogue/RumorGenerator.java - 게임 내 소문/팁 생성
+- [x] 32. dialogue/NicknameEvolution.java - 호감도별 닉네임 진화
+- [x] 33. dialogue/DialogueInterruptRecovery.java - 대화 중단 후 복구
+- [x] 34. dialogue/EmergencyDialogue.java - 긴급상황 대화 (체력 낮음, 크리퍼 접근)
+- [x] 35. dialogue/CelebrationDialogue.java - 축하 대화 (보스 처치, 다이아 발견)
+- [x] 36. dialogue/TeachingFeedback.java - 가르침 적용 결과 피드백
+- [x] 37. dialogue/QuestionAnswerEngine.java - 플레이어 질문에 정확한 답변
+- [x] 38. dialogue/DialogueVarietyTracker.java - 대화 다양성 추적 (반복 방지)
+- [x] 39. dialogue/SituationalGreeting.java - 상황별 인사 (전투 후, 탐험 중, 건설 중)
+- [x] 40. dialogue/MoodBasedResponse.java - 기분에 따른 응답 톤 조절
+- [x] 41. dialogue/DialogueQueuePriority.java - 대화 우선순위 큐 관리
+- [x] 42. dialogue/PlayerNameMemory.java - 플레이어 이름 기억/호칭
+- [x] 43. dialogue/CombatNarratorDialogue.java - 전투 실황 중계 대화
+- [x] 44. dialogue/ExplorationCommentary.java - 탐험 중 코멘터리
+- [x] 45. dialogue/BuildingFeedback.java - 건설 평가 코멘트
+- [x] 46. dialogue/FarmingStatusReport.java - 농사 상태 보고
+- [x] 47. dialogue/WeatherCommentary.java - 날씨 관련 코멘트
+- [x] 48. dialogue/NightTimeDialogue.java - 밤시간 대화 (두려움, 안전 확인)
+- [x] 49. dialogue/VillagerInteractionDialogue.java - 주민 거래 관련 대화
+- [x] 50. dialogue/DeathReactionDialogue.java - 플레이어/컴패니언 사망 반응
+
+#### C. 음성 시스템 강화 (10개)
+- [x] 51. voice/VoiceEmotionModulator.java - 감정별 음성 속도/톤 조절
+- [x] 52. voice/VoicePrioritySorter.java - 음성 출력 우선순위 정렬
+- [x] 53. voice/VoiceQueueOverflowHandler.java - 음성 큐 오버플로우 처리
+- [x] 54. voice/VoiceSilenceDetector.java - 침묵 감지 (자동 대화 트리거)
+- [x] 55. voice/VoiceFeedbackLoop.java - 음성 피드백 루프 (에코 방지)
+- [x] 56. voice/VoiceLanguageDetector.java - 입력 언어 자동 감지
+- [x] 57. voice/VoiceContextualSpeed.java - 상황별 음성 속도 조절 (전투=빠르게, 평화=느리게)
+- [x] 58. voice/VoiceInterruptHandler.java - 음성 중 플레이어 인터럽트 처리
+- [x] 59. voice/VoiceRepeatPreventer.java - 동일 음성 반복 방지
+- [x] 60. voice/VoiceBatchProcessor.java - 여러 문장 배치 음성 처리
+
+#### D. 감정/성격/관계 시스템 (20개)
+- [x] 61. ai/emotion/EmotionTransitionRule.java - 감정 전환 규칙 (CALM→ALERT 조건)
+- [x] 62. ai/emotion/EmotionDecayManager.java - 감정 자연 감쇠 관리
+- [x] 63. ai/emotion/EmotionInfluenceMap.java - 환경이 감정에 미치는 영향 맵
+- [x] 64. ai/emotion/EmotionMemoryLink.java - 감정-메모리 연결 (장소+감정 기억)
+- [x] 65. ai/emotion/EmotionConflictResolver.java - 감정 충돌 해결 (동시 행복+두려움)
+- [x] 66. ai/emotion/EmotionExpression.java - 감정 표현 (파티클, 사운드, 행동)
+- [x] 67. ai/emotion/EmotionTriggerHistory.java - 감정 트리거 기록
+- [x] 68. ai/emotion/EmotionSocialInfluence.java - 주변 엔티티가 감정에 미치는 영향
+- [x] 69. ai/personality/PersonalityEvolution.java - 경험에 따른 성격 변화
+- [x] 70. ai/personality/PersonalityDialogueFilter.java - 성격별 대화 필터
+- [x] 71. ai/personality/PersonalityDecisionWeight.java - 성격별 의사결정 가중치
+- [x] 72. ai/personality/PersonalityTraitScorer.java - 성격 특성 점수화
+- [x] 73. ai/personality/PersonalityCompatibility.java - 플레이어-컴패니언 성격 궁합
+- [x] 74. relationship/TrustEventTracker.java - 신뢰 이벤트 추적
+- [x] 75. relationship/RelationshipMilestone.java - 관계 마일스톤 (첫만남, 100번째 대화)
+- [x] 76. relationship/RelationshipDecayPreventer.java - 관계 감쇠 방지 (정기 상호작용)
+- [x] 77. relationship/GiftAppreciator.java - 선물 감사 시스템
+- [x] 78. relationship/SharedMemoryBond.java - 공유 기억 유대 (함께한 모험)
+- [x] 79. relationship/RelationshipDialogueAdapter.java - 관계 수준별 대화 어댑터
+- [x] 80. relationship/LoyaltyRewardSystem.java - 충성도 보상 시스템
+
+하나씩 순서대로 구현하세요. 각 클래스는 독립적으로 동작하며, CompanionBrain이나 CombatController 등 기존 시스템에서 호출할 수 있도록 public 메서드를 제공해야 합니다.

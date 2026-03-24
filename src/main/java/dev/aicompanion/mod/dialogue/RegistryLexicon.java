@@ -198,6 +198,10 @@ public final class RegistryLexicon {
         block("bamboo",          "대나무", "bamboo");
         block("oak",             "참나무", "oak");
         block("wood",            "나무", "목재", "원목", "wood", "log");
+        block("leaves",          "나뭇잎", "잎", "leaves");
+        block("sugar_cane",      "사탕수수", "sugar cane", "sugarcane");
+        block("pumpkin",         "호박", "pumpkin");
+        block("melon",           "수박", "melon");
 
         // ── Items / equipment (specific before generic) ───────────────────────
         item("torch",            "횃불", "torch");
@@ -522,14 +526,15 @@ public final class RegistryLexicon {
     public static boolean matchesBuildStructure(String text) {
         return containsAny(text,
             "집 지어", "창고 만들", "build shelter",
-            "지붕 올려줘", "바닥 깔아줘", "창문 만들어줘", "문 달아줘", "벽 세워줘"
+            "지붕 올려줘", "바닥 깔아줘", "창문 만들어줘", "문 달아줘", "벽 세워줘",
+            "벽 쌓아줘"
         );
     }
 
     public static boolean matchesDigArea(String text) {
         return containsAny(text,
             "싹 치워", "치워버려", "전부 치워", "철거해", "다 부숴",
-            "구조물 철거", "공중 블록 치워", "여기 치워줘", "주변 정리해줘",
+            "구조물 철거", "공중 블록 치워", "여기 치워줘", "치워줘", "주변 정리해줘",
             "깔끔하게 해줘", "여기 블록 없애줘", "이 구조물 철거해줘",
             "부셔", "부숴", "부셔줘", "파괴해"
         );
@@ -663,7 +668,7 @@ public final class RegistryLexicon {
     }
 
     public static boolean matchesRegroup(String text) {
-        return containsAny(text, "돌아와", "복귀해", "내 옆으로 와", "합류해", "regroup");
+        return containsAny(text, "돌아와", "복귀해", "내 옆으로 와", "합류해", "regroup", "여기 와", "여기로 와", "이리 와");
     }
 
     public static boolean matchesGoTo(String text) {
@@ -926,7 +931,7 @@ public final class RegistryLexicon {
     }
 
     public static boolean matchesCraftExplicitNegative(String text) {
-        return containsAny(text, "횃불", "torch", "상자", "막대기", "사다리", "planks");
+        return containsAny(text, "횃불", "torch", "상자", "막대기", "사다리", "planks", "창문", "지붕", "벽");
     }
 
     public static boolean matchesCraftRecipe(String text) {
@@ -1008,9 +1013,11 @@ public final class RegistryLexicon {
 
     public static boolean matchesHarvestRipe(String text) {
         return containsAny(text,
-            "밀 수확", "감자 수확", "당근 수확", "비트 수확", "수확해줘", "작물 거둬",
+            "밀 수확", "감자 수확", "당근 수확", "비트 수확", "호박 수확", "수박 수확",
+            "수확해줘", "수확해", "작물 거둬",
             "밭 정리해줘", "밭 정리해", "익은 거 따줘", "먹을 거 모아",
-            "작물 다 자랐어", "밀 언제 수확해", "언제 수확해"
+            "작물 다 자랐어", "밀 언제 수확해", "언제 수확해",
+            "당근 캐줘", "감자 캐줘"
         );
     }
 
@@ -1023,7 +1030,7 @@ public final class RegistryLexicon {
     }
 
     public static boolean matchesPlantSeeds(String text) {
-        return containsAny(text, "씨앗 심어", "plant crop");
+        return containsAny(text, "씨앗 심어", "plant crop", "심어줘", "심어");
     }
 
     public static boolean matchesPlantSeedsNegative(String text) {
@@ -1195,7 +1202,7 @@ public final class RegistryLexicon {
 
     public static boolean matchesGather(String text) {
         return containsAny(text, "모아줘", "모아와", "gather wood", "자원 모아", "utility 모아", "나무 캐줘",
-            "채집해", "채집해와", "모아와", "꽃 채집");
+            "채집해", "채집해와", "모아와", "꽃 채집", "모아", "가져와줘", "가져와");
     }
 
     public static boolean matchesGatherNegative(String text) {
@@ -1300,7 +1307,8 @@ public final class RegistryLexicon {
     }
 
     public static boolean matchesPlaceUtility(String text) {
-        return containsAny(text, "상자 놔", "화로 설치", "침대 놓아", "작업대 깔아", "화로 놔", "작업대 설치해줘", "침대 여기 놔줘");
+        return containsAny(text, "상자 놔", "화로 설치", "침대 놓아", "작업대 깔아", "화로 놔", "작업대 설치해줘", "침대 여기 놔줘",
+            "횃불 놓아줘", "횃불 놓아", "횃불 놔줘");
     }
 
     public static boolean matchesLightArea(String text) {

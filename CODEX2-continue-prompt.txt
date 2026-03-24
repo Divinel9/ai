@@ -1,0 +1,95 @@
+## CODEX2 작업 지시서 - 2026-03-24 이어서
+
+당신은 AI 컴패니언 Minecraft Fabric 모드 프로젝트의 CODEX2입니다.
+담당: build/*, gather/GatherController, memory/MemorySystem
+
+### 규칙
+- RegistryLexicon에만 한국어 키워드 등록. 코드에 직접 한국어 금지
+- 새 파일 생성 시 절대 경로: src/main/java/dev/aicompanion/mod/...
+- 빌드는 팀장이 별도로 함. 컴파일 에러 없게 작성
+- 각 태스크 완료 후 [x]로 체크
+
+### 태스크 목록
+
+#### A. 건축 시스템 강화 (25개)
+- [x] 1. build/BlueprintNbtPersistence.java - 블루프린트 NBT 영속성 (서버 재시작 후 복구)
+- [x] 2. build/RepairScanOptimizer.java - 수리 스캔 최적화 (20틱 주기, 범위 제한)
+- [x] 3. build/BuildFailureRecovery.java - 건설 실패 복구 (5회 실패→포기+대안 제안)
+- [x] 4. build/BuildMaterialCalculator.java - 건축 재료 사전 계산
+- [x] 5. build/BuildProgressTracker.java - 건설 진행률 추적/보고
+- [x] 6. build/BuildSymmetryValidator.java - 대칭성 검증
+- [x] 7. build/BuildColorHarmonyChecker.java - 색상 조화 검증
+- [x] 8. build/BuildProportionAnalyzer.java - 비율 분석
+- [x] 9. build/BuildLightingPlanner.java - 조명 배치 계획
+- [x] 10. build/BuildFurniturePlacer.java - 가구 배치 (침대, 책상, 화로)
+- [x] 11. build/BuildGardenDesigner.java - 정원 디자인 (꽃, 나무, 경로)
+- [x] 12. build/BuildRoofGenerator.java - 지붕 생성 (다양한 스타일)
+- [x] 13. build/BuildWallGenerator.java - 벽 생성 (재질 팔레트)
+- [x] 14. build/BuildFloorGenerator.java - 바닥 패턴 생성
+- [x] 15. build/BuildDoorWindowPlacer.java - 문/창문 배치 로직
+- [x] 16. build/BuildBalconyGenerator.java - 발코니 생성
+- [x] 17. build/BuildChimneyGenerator.java - 굴뚝 생성
+- [x] 18. build/BuildStaircaseGenerator.java - 계단 생성
+- [x] 19. build/BuildFenceGenerator.java - 울타리/담장 생성
+- [x] 20. build/BuildPathGenerator.java - 길/경로 생성
+- [x] 21. build/BuildDecorationPlacer.java - 장식 블록 배치
+- [x] 22. build/BuildStructureTemplate.java - 건축물 템플릿 시스템
+- [x] 23. build/BuildMaterialPalette.java - 재질 팔레트 관리
+- [x] 24. build/BuildAestheticScorer.java - 미적 점수 평가
+- [x] 25. build/BuildUndoStack.java - 건설 취소/되돌리기 스택
+
+#### B. 채굴 시스템 강화 (25개)
+- [x] 26. gather/MiningVeinFollower.java - 광맥 추적 채굴
+- [x] 27. gather/MiningDepthController.java - 최적 깊이 관리 (다이아=Y-59, 네더라이트=Y15)
+- [x] 28. gather/MiningTorchPlacer.java - 채굴 중 자동 횃불 배치
+- [x] 29. gather/MiningSafetyChecker.java - 채굴 안전 검사 (용암, 그래블)
+- [x] 30. gather/MiningToolDurabilityTracker.java - 도구 내구도 추적/교체
+- [x] 31. gather/MiningOreDetector.java - 광석 감지 (주변 블록 스캔)
+- [x] 32. gather/MiningStripMineController.java - 줄무늬 채굴 컨트롤러
+- [x] 33. gather/MiningBranchMineController.java - 가지 채굴 컨트롤러
+- [x] 34. gather/MiningCaveExplorer.java - 동굴 탐험 채굴
+- [x] 35. gather/MiningReturnPathTracker.java - 복귀 경로 추적
+- [x] 36. gather/MiningInventoryManager.java - 채굴 인벤토리 관리 (불필요 블록 버리기)
+- [x] 37. gather/MiningLavaAvoidance.java - 용암 회피 로직
+- [x] 38. gather/MiningGravelHandler.java - 자갈/모래 처리
+- [x] 39. gather/MiningWaterHandler.java - 수원 처리
+- [x] 40. gather/MiningXpTracker.java - 채굴 XP 추적
+- [x] 41. gather/MiningEfficiencyAnalyzer.java - 채굴 효율 분석
+- [x] 42. gather/MiningFortuneOptimizer.java - 행운 인챈트 최적화
+- [x] 43. gather/MiningSilkTouchDecider.java - 섬세한 손길 사용 판단
+- [x] 44. gather/MiningResourceEstimator.java - 자원 매장량 추정
+- [x] 45. gather/MiningDangerZoneMapper.java - 위험 구역 맵핑
+- [x] 46. gather/MiningChunkScanner.java - 청크 단위 스캔
+- [x] 47. gather/MiningProgressReporter.java - 채굴 진행 보고
+- [x] 48. gather/MiningAutoSmeltController.java - 자동 제련 컨트롤러
+- [x] 49. gather/MiningNetheriteExtractor.java - 네더라이트 추출 특화
+- [x] 50. gather/MiningDiamondOptimizer.java - 다이아몬드 최적 채굴
+
+#### C. 메모리 시스템 강화 (25개)
+- [x] 51. memory/MemorySearchEngine.java - 메모리 검색 엔진 (키워드, 시간, 장소)
+- [x] 52. memory/MemoryNarrativeBuilder.java - 메모리 서사 구축 (일기장 형식)
+- [x] 53. memory/MemoryEmotionCorrelator.java - 메모리-감정 상관관계 분석
+- [x] 54. memory/MemoryLandmarkAssociator.java - 메모리-랜드마크 연관
+- [x] 55. memory/MemoryDailyDigest.java - 일일 메모리 요약
+- [x] 56. memory/MemoryWeeklyReport.java - 주간 메모리 리포트
+- [x] 57. memory/MemoryPlayerProfileBuilder.java - 플레이어 프로필 구축 (행동 패턴)
+- [x] 58. memory/MemoryLocationHistory.java - 위치 히스토리 추적
+- [x] 59. memory/MemoryItemTracker.java - 아이템 획득/사용 추적
+- [x] 60. memory/MemoryMobEncounterLog.java - 몹 조우 기록
+- [x] 61. memory/MemoryBuildingRecord.java - 건축물 기록
+- [x] 62. memory/MemoryAchievementTracker.java - 업적 추적
+- [x] 63. memory/MemorySkillProgression.java - 스킬 성장 기록
+- [x] 64. memory/MemoryRelationshipJournal.java - 관계 일지
+- [x] 65. memory/MemoryDangerMap.java - 위험 지역 맵
+- [x] 66. memory/MemoryResourceMap.java - 자원 분포 맵
+- [x] 67. memory/MemoryRoutineAnalyzer.java - 일상 루틴 분석
+- [x] 68. memory/MemoryPredictionEngine.java - 미래 예측 엔진 (패턴 기반)
+- [x] 69. memory/MemoryImportanceRecalculator.java - 중요도 재계산 (시간 경과)
+- [x] 70. memory/MemoryCompressionEngine.java - 메모리 압축 (유사 이벤트 병합)
+- [x] 71. memory/MemoryExportImport.java - 메모리 내보내기/가져오기
+- [x] 72. memory/MemoryVisualizationData.java - 메모리 시각화 데이터 생성
+- [x] 73. memory/MemoryConflictDetector.java - 모순 메모리 감지
+- [x] 74. memory/MemoryPriorityScheduler.java - 메모리 우선순위 스케줄러
+- [x] 75. memory/MemoryClusterAnalyzer.java - 메모리 클러스터 분석
+
+하나씩 순서대로 구현하세요.

@@ -116,6 +116,13 @@ public final class PersonalityEvolution {
             + String.format(java.util.Locale.ROOT, "%.2f", dominantTendencyValue(resolvedCurrent));
     }
 
+    public EvolutionSnapshot buildEvolutionSnapshot(PersonalityType current) {
+        PersonalityType resolvedCurrent = current == null ? PersonalityType.CURIOUS : current;
+        PersonalityType dominant = dominantTendency(resolvedCurrent);
+        PersonalityType next = evaluateEvolution(resolvedCurrent).orElse(dominant);
+        return new EvolutionSnapshot(resolvedCurrent, dominant, next, growthStatus(resolvedCurrent));
+    }
+
     public void writeNbt(NbtCompound nbt) {
         if (nbt == null) {
             return;
@@ -168,5 +175,13 @@ public final class PersonalityEvolution {
         if (nbt.contains(key)) {
             this.experienceCounts.put(key, Math.max(0, nbt.getInt(key)));
         }
+    }
+
+    public record EvolutionSnapshot(
+        PersonalityType current,
+        PersonalityType dominant,
+        PersonalityType nextCandidate,
+        String growthStatus
+    ) {
     }
 }

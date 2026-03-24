@@ -1,3 +1,1247 @@
+## 2026-03-24 cycle 75
+- feature family: `desktop.codex2.memory_cluster_surface`
+- player-visible changes:
+  - `메모리 클러스터가 어떻게 나뉘어`, `연관 묶음이 얼마나 있어`, `타입 군집이 몇 개야` now improve together because `MemorySystem` now exposes one cluster-analysis surface instead of raw type distribution and association lookups only.
+  - `type families`, `association families`, `cluster diagnostics` now improve together because the same wrapper now turns distribution and association signals into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:cluster` fragment rather than rebuilding cluster summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that memory type distribution and association data already existed, but there was no dedicated top-level cluster analyzer to expose them consistently. This cycle fixes that by introducing [MemoryClusterAnalyzer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryClusterAnalyzer.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable cluster report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryClusterAnalyzer.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 74
+- feature family: `desktop.codex2.memory_priority_surface`
+- player-visible changes:
+  - `어떤 기억을 먼저 봐야 해`, `최상위 우선 기억이 뭐야`, `우선순위 큐 상태가 어때` now improve together because `MemorySystem` now exposes one priority-scheduler surface instead of raw importance ranking only.
+  - `ranked count`, `top memory id`, `priority diagnostics` now improve together because the same wrapper now turns ranked memories into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:priority` fragment rather than rebuilding priority summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that memory ranking already existed, but there was no dedicated top-level priority scheduler to expose it consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryPriorityScheduler.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryPriorityScheduler.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable priority report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryPriorityScheduler.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 73
+- feature family: `desktop.codex2.memory_conflict_surface`
+- player-visible changes:
+  - `기억이 서로 충돌해`, `같은 시점 다른 내용이 있어`, `최근 충돌 키가 뭐야` now improve together because `MemorySystem` now exposes one conflict-detection surface instead of raw event inspection only.
+  - `conflict count`, `latest conflict key`, `conflict diagnostics` now improve together because the same wrapper now turns duplicate time/place collisions into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:conflict` fragment rather than rebuilding conflict summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that memory snapshots already contained the information needed to detect contradictions, but there was no dedicated top-level conflict detector to expose them consistently. This cycle fixes that by introducing [MemoryConflictDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryConflictDetector.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable conflict report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryConflictDetector.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 72
+- feature family: `desktop.codex2.memory_visualization_surface`
+- player-visible changes:
+  - `메모리를 시각화할 데이터가 있어`, `타입 분포를 보여줘`, `통계 항목 수를 보여줘` now improve together because `MemorySystem` now exposes one visualization-data surface instead of raw stats and type maps only.
+  - `type count`, `stat count`, `visualization diagnostics` now improve together because the same wrapper now turns memory stats into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:visualization` fragment rather than rebuilding visualization summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that visualization-friendly stats already existed, but there was no dedicated top-level visualization surface to expose them consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryVisualizationData.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryVisualizationData.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable visualization report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryVisualizationData.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 71
+- feature family: `desktop.codex2.memory_export_surface`
+- player-visible changes:
+  - `메모리 내보내기 상태가 어때`, `저장 키 수가 얼마나 돼`, `전체 메모리 수가 몇 개야` now improve together because `MemorySystem` now exposes one export/import surface instead of raw serialization only.
+  - `export key count`, `total memory count`, `export diagnostics` now improve together because the same wrapper now turns serialized memory data into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:export_import` fragment rather than rebuilding export summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that serialization already existed, but there was no dedicated top-level export/import surface to expose it consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryExportImport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryExportImport.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable export/import report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryExportImport.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 70
+- feature family: `desktop.codex2.memory_compression_surface`
+- player-visible changes:
+  - `압축된 기억이 얼마나 있어`, `최근 압축 기억이 뭐야`, `메모리 정리 상태가 어때` now improve together because `MemorySystem` now exposes one compression surface instead of raw compression access only.
+  - `compressed count`, `latest compressed id`, `compression diagnostics` now improve together because the same wrapper now turns compressed memory preview into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:compression` fragment rather than rebuilding compression summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that compressed-memory preview already existed, but there was no dedicated top-level surface to expose it consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryCompressionEngine.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryCompressionEngine.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable compression report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryCompressionEngine.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 69
+- feature family: `desktop.codex2.memory_importance_surface`
+- player-visible changes:
+  - `중요한 기억이 뭐야`, `상위 중요도는 몇 점이야`, `중요도 재정렬이 됐어` now improve together because `MemorySystem` now exposes one importance surface instead of raw ranking access only.
+  - `ranked count`, `top importance`, `importance diagnostics` now improve together because the same wrapper now turns ranked memories into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:importance` fragment rather than rebuilding importance summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that importance ranking already existed, but there was no dedicated top-level surface to expose it consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryImportanceRecalculator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryImportanceRecalculator.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable importance report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryImportanceRecalculator.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 68
+- feature family: `desktop.codex2.memory_prediction_surface`
+- player-visible changes:
+  - `다음 행동이 뭐일까`, `준비 행동이 뭐야`, `다음 요청을 예측해` now improve together because `MemorySystem` now exposes one prediction surface instead of separate prediction helpers only.
+  - `next action`, `preparation action`, `request prediction` now improve together because the same engine now turns multiple predictive signals into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:prediction` fragment rather than rebuilding prediction summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that prediction helpers already existed across `MemorySystem`, but there was no dedicated top-level engine to expose them consistently through one runtime surface. This cycle fixes that by introducing [MemoryPredictionEngine.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryPredictionEngine.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable prediction report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryPredictionEngine.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 67
+- feature family: `desktop.codex2.memory_routine_surface`
+- player-visible changes:
+  - `평소 루틴이 뭐야`, `다음 행동 루틴은 뭐야`, `인벤토리 상태까지 루틴에 반영해` now improve together because `MemorySystem` now exposes one routine-analysis surface instead of separate activity/action/profile fragments only.
+  - `predicted activity`, `next memory action`, `profile inventory context` now improve together because the same analyzer now turns those routine signals into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:routine` fragment rather than rebuilding routine summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that routine-related signals already existed, but there was no dedicated top-level analyzer to expose them consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryRoutineAnalyzer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryRoutineAnalyzer.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable routine report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryRoutineAnalyzer.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 66
+- feature family: `desktop.codex2.memory_resource_map_surface`
+- player-visible changes:
+  - `다이아는 어디서 찾았어`, `철 기억은 어디가 좋아`, `석탄 위치 추천해` now improve together because `MemorySystem` now exposes one resource-map surface instead of separate resource recommendation calls only.
+  - `diamond/iron/coal recommendation` now improve together because the same wrapper now turns resource-location recommendations into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:resource_map` fragment rather than rebuilding resource summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that resource recommendation already existed, but there was no dedicated top-level resource map to expose it consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryResourceMap.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryResourceMap.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable resource map report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryResourceMap.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 65
+- feature family: `desktop.codex2.memory_danger_map_surface`
+- player-visible changes:
+  - `이 위치가 위험해`, `근처 위험 기억이 많아`, `위험 점수가 얼마나 돼` now improve together because `MemorySystem` now exposes one danger-map surface instead of separate danger prediction and nearby hazard queries only.
+  - `danger score`, `hazard event 수`, `anchor 좌표` now improve together because the same wrapper now turns local danger prediction into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:danger_map` fragment rather than rebuilding local danger summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that `MemorySystem` already had danger prediction and nearby hazard retrieval, but there was no dedicated top-level danger-map surface to expose them consistently. This cycle fixes that by introducing [MemoryDangerMap.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryDangerMap.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable danger map report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryDangerMap.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 64
+- feature family: `desktop.codex2.memory_relationship_surface`
+- player-visible changes:
+  - `관계 변화가 있었어`, `최근 관계 기억이 뭐야`, `지금 mood랑 관계가 어때` now improve together because `MemorySystem` now exposes one relationship-journal surface instead of raw relationship-change events only.
+  - `relationship change 수`, `current mood`, `latest relationship summary` now improve together because the same journal wrapper now turns relation events into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:relationship` fragment rather than rebuilding relationship summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that relationship-change memories and current mood already existed, but there was no dedicated top-level relationship journal to expose them consistently. This cycle fixes that by introducing [MemoryRelationshipJournal.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryRelationshipJournal.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable relationship report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryRelationshipJournal.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 63
+- feature family: `desktop.codex2.memory_skill_progress_surface`
+- player-visible changes:
+  - `스킬이 얼마나 늘었어`, `커리큘럼 상태가 뭐야`, `코드 생성 상태도 같이 보여줘` now improve together because `MemorySystem` now exposes one skill-progression surface instead of separate library/curriculum/codegen strings only.
+  - `skill library`, `curriculum`, `codegen` now improve together because the same wrapper now turns those three growth signals into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:skill_progress` fragment rather than rebuilding skill growth summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that skill growth signals already existed across multiple `MemorySystem` reports, but there was no dedicated top-level progression surface to expose them consistently. This cycle fixes that by introducing [MemorySkillProgression.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySkillProgression.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable skill progression report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemorySkillProgression.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 62
+- feature family: `desktop.codex2.memory_achievement_surface`
+- player-visible changes:
+  - `업적이 뭐가 열렸어`, `최근 업적이 뭐야`, `업적 개수가 얼마나 돼` now improve together because `MemorySystem` now exposes one achievement surface instead of raw list access only.
+  - `achievement count`, `latest achievement`, `achievement diagnostics` now improve together because the same wrapper now turns `checkAchievements()` into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:achievement` fragment rather than rebuilding achievement summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that achievement computation already existed, but there was no dedicated top-level surface to expose it consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryAchievementTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryAchievementTracker.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable achievement report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryAchievementTracker.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 61
+- feature family: `desktop.codex2.memory_building_surface`
+- player-visible changes:
+  - `무슨 건축을 했어`, `건축 기억이 얼마나 쌓였어`, `가장 많이 나온 구조가 뭐야` now improve together because `MemorySystem` now exposes one building-record surface instead of raw build-related event inspection only.
+  - `building event 수`, `building stat 수`, `top structure token` now improve together because the same wrapper now turns build memories and stats into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:building` fragment rather than rebuilding building summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that build-related memory signals already existed across events and stats, but there was no dedicated top-level building record surface to expose them consistently. This cycle fixes that by introducing [MemoryBuildingRecord.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryBuildingRecord.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable building record report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryBuildingRecord.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 60
+- feature family: `desktop.codex2.memory_mob_log_surface`
+- player-visible changes:
+  - `어떤 몹을 많이 만났어`, `전투 기억이 많아`, `가장 자주 본 몹이 뭐야` now improve together because `MemorySystem` now exposes one mob-encounter surface instead of raw event inspection only.
+  - `combat 이벤트 수`, `hazard 수`, `top mob` now improve together because the same wrapper now turns combat and hazard memories into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:mob` fragment rather than rebuilding mob encounter summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that combat and hazard memories already existed, but there was no dedicated top-level mob encounter log to summarize them consistently. This cycle fixes that by introducing [MemoryMobEncounterLog.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryMobEncounterLog.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable mob encounter report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryMobEncounterLog.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 59
+- feature family: `desktop.codex2.memory_item_surface`
+- player-visible changes:
+  - `어떤 아이템을 많이 다뤘어`, `줍거나 채집한 아이템이 뭐야`, `상위 아이템이 뭐야` now improve together because `MemorySystem` now exposes one item-tracker surface instead of raw summary parsing only.
+  - `item mention 수`, `gather mention 수`, `top item token` now improve together because the same tracker now turns memory summaries into one compact item report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:item` fragment rather than rebuilding item mentions separately.
+- common bottleneck:
+  - the shared bottleneck was that item-related memory clues already existed inside event summaries, but there was no dedicated top-level item tracker to surface them consistently. This cycle fixes that by introducing [MemoryItemTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryItemTracker.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable item report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryItemTracker.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 58
+- feature family: `desktop.codex2.memory_location_surface`
+- player-visible changes:
+  - `어디를 많이 다녔어`, `최근 위치가 어디야`, `위치 다양성이 얼마나 돼` now improve together because `MemorySystem` now exposes one location-history surface instead of raw event-position iteration only.
+  - `location event 수`, `unique 좌표 수`, `latest 좌표` now improve together because the same history wrapper now turns positional memories into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:location` fragment rather than rebuilding location summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that positional memories already existed in events, but there was no dedicated top-level location-history surface to summarize them consistently. This cycle fixes that by introducing [MemoryLocationHistory.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryLocationHistory.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable location report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryLocationHistory.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 57
+- feature family: `desktop.codex2.memory_profile_surface`
+- player-visible changes:
+  - `플레이어 행동 패턴이 뭐야`, `지금 추천 행동은 뭐야`, `최근 전략 성향은 뭐야` now improve together because `MemorySystem` now exposes one player-profile surface instead of separate predicted activity and strategy fields only.
+  - `predicted activity`, `suggested action`, `selected strategy` now improve together because the same builder now turns those profile signals into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:profile` fragment rather than rebuilding profile summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that behavior-profile signals already existed inside `MemorySystem`, but there was no dedicated top-level builder to package them into one reusable player profile surface. This cycle fixes that by introducing [MemoryPlayerProfileBuilder.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryPlayerProfileBuilder.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable profile report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryPlayerProfileBuilder.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 56
+- feature family: `desktop.codex2.memory_weekly_surface`
+- player-visible changes:
+  - `이번 주 기억을 요약해`, `주간 위험 추세가 어때`, `주간 상위 기억이 뭐야` now improve together because `MemorySystem` now exposes one weekly report surface instead of raw weekly maps only.
+  - `week day 수`, `top memories 수`, `hazard 수` now improve together because the same wrapper now turns `summarizeRecentWeekExperience(...)` into one compact report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:weekly` fragment rather than rebuilding weekly summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that week-level summary data already existed, but there was no dedicated top-level weekly report surface to expose it consistently for runtime status and diagnostics. This cycle fixes that by introducing [MemoryWeeklyReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryWeeklyReport.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable weekly report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryWeeklyReport.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 55
+- feature family: `desktop.codex2.memory_daily_digest_surface`
+- player-visible changes:
+  - `오늘 뭐 있었어`, `오늘 위험했던 일 많았어`, `중요 기억 몇 개야` now improve together because `MemorySystem` now exposes one daily digest surface instead of leaving day summaries buried in raw maps.
+  - `오늘 이벤트 수`, `상위 기억 수`, `위험 이벤트 수` now improve together because the same digest wrapper now turns `summarizeCurrentDayExperience(...)` into one compact status string.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:daily` fragment rather than rebuilding the day summary ad hoc.
+- common bottleneck:
+  - the shared bottleneck was that day-level summary data already existed inside `MemorySystem`, but there was no dedicated top-level surface to expose it consistently for runtime status and diagnostics. This cycle fixes that by introducing [MemoryDailyDigest.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryDailyDigest.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable daily digest report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryDailyDigest.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 54
+- feature family: `desktop.codex2.memory_landmark_surface`
+- player-visible changes:
+  - `이 장소 주변에 기억이 많아`, `랜드마크랑 같이 묶어`, `POI랑 이벤트를 같이 봐` now improve together because `MemorySystem` now exposes one landmark association surface instead of separate POI and event queries only.
+  - `근처 POI 수`, `근처 이벤트 수`, `앵커 좌표` now improve together because the same associator now turns nearby POIs and area events into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:landmark` fragment rather than rebuilding spatial summaries separately.
+- common bottleneck:
+  - the shared bottleneck was that POI memories and nearby event queries already existed, but there was no dedicated top-level surface to associate them around one landmark anchor. This cycle fixes that by introducing [MemoryLandmarkAssociator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryLandmarkAssociator.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable landmark association report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryLandmarkAssociator.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 53
+- feature family: `desktop.codex2.memory_emotion_surface`
+- player-visible changes:
+  - `기억이 기분이랑 어떻게 엮여`, `위험 기억이 많으면 기분이 내려가`, `좋은 기억이 더 많아` now improve together because `MemorySystem` now exposes one emotion-correlation surface instead of separate mood and memory lists only.
+  - `현재 mood`, `hazard 기억 수`, `positive 기억 수` now improve together because the same correlator now turns those signals into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:emotion` fragment rather than reconstructing mood context separately.
+- common bottleneck:
+  - the shared bottleneck was that mood state and event history already existed, but the runtime had no dedicated surface to summarize their correlation for diagnostics and dialogue. This cycle fixes that by introducing [MemoryEmotionCorrelator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryEmotionCorrelator.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable emotion correlation report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryEmotionCorrelator.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 52
+- feature family: `desktop.codex2.memory_narrative_surface`
+- player-visible changes:
+  - `오늘 일기처럼 정리해`, `최근 모험을 이야기해`, `현재 기분까지 붙여` now improve together because `MemorySystem` now exposes one narrative surface instead of separate diary and adventure summarizers only.
+  - `일기 길이`, `모험 요약 길이`, `현재 mood` now improve together because the same builder now turns diary generation and adventure summary into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:narrative` fragment rather than rebuilding diary/adventure context separately.
+- common bottleneck:
+  - the shared bottleneck was that diary generation and adventure summarization already existed, but there was no dedicated top-level narrative builder to expose them consistently through `MemorySystem`. This cycle fixes that by introducing [MemoryNarrativeBuilder.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemoryNarrativeBuilder.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable narrative report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemoryNarrativeBuilder.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 51
+- feature family: `desktop.codex2.memory_search_surface`
+- player-visible changes:
+  - `키워드로 찾아`, `시간대로 찾아`, `장소 기준으로 찾아` now improve together because `MemorySystem` now exposes one search surface instead of separate keyword/time/area APIs only.
+  - `검색 매치 수`, `시간 범위 매치 수`, `장소 매치 수` now improve together because the same engine now turns those three search axes into one report.
+  - `memory self test`, `memory debug`, future memory callers now improve together because all three paths can reuse the same `memory:search` fragment rather than rebuilding search diagnostics separately.
+- common bottleneck:
+  - the shared bottleneck was that `MemorySystem` already had keyword search plus time/area queries, but there was no dedicated top-level search surface to combine them into one reusable report. This cycle fixes that by introducing [MemorySearchEngine.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySearchEngine.java) and wiring [MemorySystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/memory/MemorySystem.java) to publish a reusable search report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/memory/MemorySystem.java src/main/java/dev/aicompanion/mod/memory/MemorySearchEngine.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 50
+- feature family: `desktop.codex2.mining_diamond_strategy_surface`
+- player-visible changes:
+  - `다이아 최적화 모드로 가`, `용암 있으면 guarded로`, `광석 잡히면 extract로` now improve together because mining runtime now exposes one diamond-specific strategy surface instead of generic mining only.
+  - `다이아층 목표가 맞는지`, `동굴 열린 상태인지`, `지금 probe인지 extract인지` now improve together because the same optimizer now ties target Y, ore hits, cave openness, and lava risk into one decision.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:diamond` fragment rather than no shared diamond strategy.
+- common bottleneck:
+  - the shared bottleneck was that diamond mining used the same generic surfaces as every other resource, so the runtime had no dedicated decision plane for high-value diamond extraction. This cycle fixes that by introducing [MiningDiamondOptimizer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningDiamondOptimizer.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a diamond strategy surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningDiamondOptimizer.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 49
+- feature family: `desktop.codex2.mining_netherite_strategy_surface`
+- player-visible changes:
+  - `네더라이트 모드로 가`, `고대 잔해면 extract로`, `못 찾으면 survey로` now improve together because mining runtime now exposes one netherite-specific extraction surface instead of treating netherite like a generic ore.
+  - `네더에서만 활성화돼`, `목표 Y 15를 유지해`, `위험도와 함께 전략을 보여줘` now improve together because the same extractor now ties dimension, target depth, ore hits, and danger level into one status.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:netherite` fragment rather than no shared netherite strategy.
+- common bottleneck:
+  - the shared bottleneck was that the runtime had depth guidance for netherite but no dedicated extractor surface to tell the player whether the companion is surveying or actively extracting. This cycle fixes that by introducing [MiningNetheriteExtractor.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningNetheriteExtractor.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a netherite strategy surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningNetheriteExtractor.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 48
+- feature family: `desktop.codex2.mining_auto_smelt_surface`
+- player-visible changes:
+  - `철은 바로 제련할까`, `연료 있으면 queue로 잡아`, `가방 압박이면 smelt now로` now improve together because mining runtime now exposes one auto-smelt decision surface instead of leaving ore-processing detached from mining.
+  - `철/금/구리는 제련 후보`, `연료 없으면 raw로 모아`, `가방 차면 즉시 제련으로 돌려` now improve together because the same controller now ties raw ore count, fuel stock, and inventory pressure into one action.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:smelt` fragment rather than no shared ore-processing status.
+- common bottleneck:
+  - the shared bottleneck was that mining inventory already knew raw ore and fuel stock, but the runtime never turned them into one reusable auto-smelt plan. This cycle fixes that by introducing [MiningAutoSmeltController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningAutoSmeltController.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a smelt decision surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningAutoSmeltController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 47
+- feature family: `desktop.codex2.mining_progress_surface`
+- player-visible changes:
+  - `지금 얼마나 팠어`, `접근 중이야 아니면 부수는 중이야`, `위험한데도 진행 중이야` now improve together because mining runtime now exposes one explicit progress surface instead of only showing crack animation internally.
+  - `광맥을 잡아서 locked pace야`, `반쯤 캤어`, `위험도가 progress에 같이 붙어` now improve together because the same reporter now combines mining progress, ore lock state, and danger level into one status.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:progress` fragment rather than no shared mining-progress report.
+- common bottleneck:
+  - the shared bottleneck was that progressive mining tracked fractional break progress internally, but the runtime never turned it into one reusable mining-progress report for player-facing status. This cycle fixes that by introducing [MiningProgressReporter.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningProgressReporter.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a mining progress surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningProgressReporter.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 46
+- feature family: `desktop.codex2.mining_chunk_scan_surface`
+- player-visible changes:
+  - `이 주변 청크에 광석 얼마나 있어`, `청크 단위로 보면 매장량이 보여`, `지금 청크 범위가 어떤가` now improve together because mining runtime now exposes one chunk-scan surface instead of only local one-block scans.
+  - `현재 청크만이 아니라 주변 9청크를 본다`, `질의 광석 기준으로 세준다`, `청크 매칭 수를 직접 보여준다` now improve together because the same scanner now rolls a wider scan into one summary.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:chunk` fragment rather than no shared chunk scan.
+- common bottleneck:
+  - the shared bottleneck was that the runtime only had point-focused mining scans, so it could not expose a wider chunk-level view of resource density. This cycle fixes that by introducing [MiningChunkScanner.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningChunkScanner.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a chunk scan surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningChunkScanner.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 45
+- feature family: `desktop.codex2.mining_danger_zone_surface`
+- player-visible changes:
+  - `이 구역 자체가 위험해`, `몇 개 위험 존이 겹쳐`, `동굴까지 열려서 더 위험해` now improve together because mining runtime now summarizes one danger-zone map instead of only listing raw hazard flags.
+  - `용암이면 critical`, `물이랑 동굴이 겹치면 high`, `조심해서 파야 해` now improve together because the same mapper now combines hazard count and cave openness into one zone level.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:danger` fragment rather than no shared zone-level risk map.
+- common bottleneck:
+  - the shared bottleneck was that mining hazard scans existed, but the runtime never turned those signals into one reusable danger-zone surface for player queries and mining planning. This cycle fixes that by introducing [MiningDangerZoneMapper.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningDangerZoneMapper.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a danger-zone summary.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningDangerZoneMapper.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 44
+- feature family: `desktop.codex2.mining_resource_estimate_surface`
+- player-visible changes:
+  - `이 근처 매장량 어느 정도야`, `더 팔 가치가 있어`, `예상 잔량이 높아` now improve together because mining runtime now publishes one reserve estimate from ore hits, exposure, and corridor reach instead of no shared reserve guess.
+  - `다이아 매장량 높아`, `노출 광석이 많아서 더 기대돼`, `통로 길이가 길어져서 조사 범위가 넓어` now improve together because the same estimator now rolls those signals into one reserve band.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:estimate` fragment rather than no shared reserve estimate.
+- common bottleneck:
+  - the shared bottleneck was that ore-scan and corridor data existed, but the runtime never turned them into one reusable mining reserve estimate for player-facing status. This cycle fixes that by introducing [MiningResourceEstimator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningResourceEstimator.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a reserve estimate surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningResourceEstimator.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 43
+- feature family: `desktop.codex2.mining_silk_touch_surface`
+- player-visible changes:
+  - `섬손 쓸까`, `블록 보존이 나아`, `지금은 바로 캐는 게 나아` now improve together because mining runtime now publishes one silk-touch decision surface instead of leaving the choice implicit.
+  - `돌은 보존 쪽`, `다이아는 직접 수확 쪽`, `가방이 차면 섬손보다 즉시 수확이 낫다` now improve together because the same decider now folds resource type and inventory pressure into one recommendation.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:silk_touch` fragment rather than no shared silk-touch guidance.
+- common bottleneck:
+  - the shared bottleneck was that the runtime tracked mining resource and inventory state, but never turned them into one reusable silk-touch recommendation. This cycle fixes that by introducing [MiningSilkTouchDecider.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningSilkTouchDecider.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a silk-touch decision surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningSilkTouchDecider.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 42
+- feature family: `desktop.codex2.mining_fortune_surface`
+- player-visible changes:
+  - `행운 붙은 곡괭이가 좋겠어`, `이 광석은 행운 효율이 커`, `수율 밴드가 높아` now improve together because mining runtime now exposes one fortune-preference surface instead of leaving enchant strategy unstated.
+  - `다이아는 행운 우선`, `석탄/레드스톤도 행운 가치가 커`, `수율 낮으면 굳이 행운이 아니어도 돼` now improve together because the same optimizer now ties resource type and ore density to one yield band.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:fortune` fragment rather than no shared fortune guidance.
+- common bottleneck:
+  - the shared bottleneck was that ore type and local density were available, but the runtime never turned them into one reusable fortune recommendation. This cycle fixes that by introducing [MiningFortuneOptimizer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningFortuneOptimizer.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a fortune surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningFortuneOptimizer.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 41
+- feature family: `desktop.codex2.mining_efficiency_surface`
+- player-visible changes:
+  - `지금 채굴 효율이 어때`, `도구 상태 때문에 비효율적이야`, `가방 때문에 속도 떨어져` now improve together because mining runtime now scores overall mining efficiency instead of exposing unrelated fragments only.
+  - `광석이 많아서 효율 높아`, `복도는 길지만 도구가 위험해`, `가방 압박 때문에 효율이 떨어져` now improve together because the same analyzer now combines ore density, corridor length, tool replacement risk, and inventory pressure into one score.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:efficiency` fragment rather than no shared efficiency score.
+- common bottleneck:
+  - the shared bottleneck was that mining runtime already knew ore density, path length, tool durability, and inventory pressure, but never turned them into one reusable mining-efficiency surface. This cycle fixes that by introducing [MiningEfficiencyAnalyzer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningEfficiencyAnalyzer.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish an efficiency score.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningEfficiencyAnalyzer.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 40
+- feature family: `desktop.codex2.mining_xp_surface`
+- player-visible changes:
+  - `근처 XP 먹어`, `병 경험치 남겨`, `지금 XP 회수할 타이밍이야` now improve together because mining runtime now tracks nearby orb pressure and bottle reserve instead of leaving XP collection invisible.
+  - `가방 안 차면 XP 먼저 줍자`, `급하면 XP 먹고 복귀하자`, `주인 레벨도 같이 봐` now improve together because the same surface now combines nearby orb count, bottle stock, owner level, and inventory pressure.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:xp` fragment rather than no shared XP telemetry.
+- common bottleneck:
+  - the shared bottleneck was that nearby XP orbs already existed in gather runtime, but the mining layer never turned them into one reusable decision surface for whether to collect or defer XP. This cycle fixes that by introducing [MiningXpTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningXpTracker.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a mining XP plan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningXpTracker.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 39
+- feature family: `desktop.codex2.mining_water_response_surface`
+- player-visible changes:
+  - `물길 막아`, `양동이로 걷어`, `우회해야 해` now improve together because mining runtime now turns water-risk detection into one explicit response surface instead of leaving water handling implicit.
+  - `버킷 있으면 바로 퍼`, `블록 있으면 수로 막아`, `없으면 경로 바꿔` now improve together because the same water handler now chooses action from equipment and support blocks.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:water` fragment rather than no shared water-response plan.
+- common bottleneck:
+  - the shared bottleneck was that mining safety could detect water risk, but the runtime never translated that into one actionable water-response surface. This cycle fixes that by introducing [MiningWaterHandler.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningWaterHandler.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a water plan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningWaterHandler.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 38
+- feature family: `desktop.codex2.mining_gravel_response_surface`
+- player-visible changes:
+  - `그래블 조심`, `받침 놓고 파`, `삽 있으면 빨리 정리해` now improve together because mining runtime now turns falling-block risk into one explicit gravel-handling surface instead of only reporting generic safety.
+  - `지지 블록 있으면 버텨`, `삽 없으면 피하자`, `그래블 처리 모드가 뭐야` now improve together because the same gravel handler now chooses support, clear, or avoid from one decision path.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:gravel` fragment rather than no shared falling-block response.
+- common bottleneck:
+  - the shared bottleneck was that gravel risk was detected inside mining safety, but the runtime never turned that single signal into one reusable handling plan for the player. This cycle fixes that by introducing [MiningGravelHandler.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningGravelHandler.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a gravel-response surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningGravelHandler.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 37
+- feature family: `desktop.codex2.mining_lava_response_surface`
+- player-visible changes:
+  - `용암이면 막아`, `물통 있으면 식혀`, `네더에서는 후퇴해` now improve together because mining runtime now turns lava-risk detection into one explicit avoidance surface instead of only exposing generic hazard level.
+  - `블록으로 막을지`, `우회할지`, `지금은 안전한지` now improve together because the same lava planner now chooses one action from dimension, water-bucket availability, and support blocks.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:lava` fragment rather than no shared lava-response plan.
+- common bottleneck:
+  - the shared bottleneck was that mining safety could detect lava, but the runtime never converted that signal into one reusable avoidance decision for player-facing mining status. This cycle fixes that by introducing [MiningLavaAvoidance.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningLavaAvoidance.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a lava-response surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningLavaAvoidance.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 36
+- feature family: `desktop.codex2.mining_inventory_surface`
+- player-visible changes:
+  - `가방 얼마나 찼어`, `잡블록 버려도 돼`, `희귀 재료 보호해` now improve together because mining runtime now publishes one inventory-pressure surface instead of leaving mining carry state implicit.
+  - `조약돌이 너무 많아`, `흙/그래블 정리할까`, `귀한 광물 있으니 보존해` now improve together because the same inventory manager now rolls junk load, free slots, and rare material count into one action code.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:inventory` fragment rather than no shared mining-inventory guidance.
+- common bottleneck:
+  - the shared bottleneck was that inventory capacity and carried item counts already existed, but the mining runtime never turned them into one reusable surface for discard-vs-return-vs-continue decisions. This cycle fixes that by introducing [MiningInventoryManager.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningInventoryManager.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a mining inventory plan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningInventoryManager.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 40
+- feature family: `desktop.codex1.personality_relationship_surface`
+- player-visible changes:
+  - `성격이 어떻게 변했어`, `이 성격이면 어떻게 말해`, `지금 선택 가중치가 뭐야`, `우리 궁합 어때` now improve together because personality evolution, dialogue filtering, decision weights, trait scoring, and compatibility now expose one shared structured personality surface instead of isolated internals.
+  - `신뢰가 왜 올랐어`, `첫 대화 마일스톤이야`, `오랫동안 안 보면 어떻게 막아`, `선물 반응이 어때` now improve together because trust-event tracking, milestone resolution, decay prevention, and gift appreciation now share one explicit relationship state adapter.
+  - `같이한 기억이 얼마나 쌓였어`, `관계 수준에 맞게 말해`, `충성도 보상 뭐 열렸어` now improve together because shared-memory bonding, relationship dialogue adaptation, and loyalty reward planning now all publish directly consumable runtime results.
+- common bottleneck:
+  - the shared bottleneck was that personality growth and relationship systems already had rich low-level state, but there was no thin public surface exposing their outcomes as reusable runtime decisions for dialogue and behavior. This cycle fixes that by extending [PersonalityEvolution.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/personality/PersonalityEvolution.java) and adding [PersonalityDialogueFilter.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/personality/PersonalityDialogueFilter.java), [PersonalityDecisionWeight.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/personality/PersonalityDecisionWeight.java), [PersonalityTraitScorer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/personality/PersonalityTraitScorer.java), [PersonalityCompatibility.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/personality/PersonalityCompatibility.java), [TrustEventTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/TrustEventTracker.java), [RelationshipMilestone.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/RelationshipMilestone.java), [RelationshipDecayPreventer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/RelationshipDecayPreventer.java), [GiftAppreciator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/GiftAppreciator.java), [SharedMemoryBond.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/SharedMemoryBond.java), [RelationshipDialogueAdapter.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/RelationshipDialogueAdapter.java), and [LoyaltyRewardSystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/LoyaltyRewardSystem.java).
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/ai/personality/PersonalityEvolution.java src/main/java/dev/aicompanion/mod/ai/personality/PersonalityDialogueFilter.java src/main/java/dev/aicompanion/mod/ai/personality/PersonalityDecisionWeight.java src/main/java/dev/aicompanion/mod/ai/personality/PersonalityTraitScorer.java src/main/java/dev/aicompanion/mod/ai/personality/PersonalityCompatibility.java src/main/java/dev/aicompanion/mod/relationship/TrustEventTracker.java src/main/java/dev/aicompanion/mod/relationship/RelationshipMilestone.java src/main/java/dev/aicompanion/mod/relationship/RelationshipDecayPreventer.java src/main/java/dev/aicompanion/mod/relationship/GiftAppreciator.java src/main/java/dev/aicompanion/mod/relationship/SharedMemoryBond.java src/main/java/dev/aicompanion/mod/relationship/RelationshipDialogueAdapter.java src/main/java/dev/aicompanion/mod/relationship/LoyaltyRewardSystem.java src/test/java/dev/aicompanion/mod/ai/personality/PersonalityEvolutionTest.java src/test/java/dev/aicompanion/mod/ai/personality/PersonalityDialogueFilterTest.java src/test/java/dev/aicompanion/mod/ai/personality/PersonalityDecisionWeightTest.java src/test/java/dev/aicompanion/mod/ai/personality/PersonalityTraitScorerTest.java src/test/java/dev/aicompanion/mod/ai/personality/PersonalityCompatibilityTest.java src/test/java/dev/aicompanion/mod/relationship/TrustEventTrackerTest.java src/test/java/dev/aicompanion/mod/relationship/RelationshipMilestoneTest.java src/test/java/dev/aicompanion/mod/relationship/RelationshipDecayPreventerTest.java src/test/java/dev/aicompanion/mod/relationship/GiftAppreciatorTest.java src/test/java/dev/aicompanion/mod/relationship/SharedMemoryBondTest.java src/test/java/dev/aicompanion/mod/relationship/RelationshipDialogueAdapterTest.java src/test/java/dev/aicompanion/mod/relationship/LoyaltyRewardSystemTest.java` passed
+  - `git diff --unified=0 -- ... | rg '^\+.*[가-힣]'` returned no matches for the newly added lines in this cycle
+  - Gradle test/build was not run because the current CODEX1 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 39
+- feature family: `desktop.codex1.emotion_runtime_surface`
+- player-visible changes:
+  - `왜 경계 상태가 됐어`, `시간 지나면 진정해`, `환경 때문에 기분이 바뀌어` now improve together because emotion runtime now exposes one transition, decay, and environment-influence surface instead of leaving state changes implicit.
+  - `여기 오면 무서워했지`, `행복하면서도 불안해`, `지금 감정 표현해` now improve together because memory-link, conflict resolution, and expression planning now publish explicit structured results for place association and blended emotion handling.
+  - `무슨 계기로 바뀌었어`, `주변 엔티티 때문에 영향받아`, `플레이어 행동이 전염돼` now improve together because trigger history and social influence are now first-class helpers instead of buried inside unrelated emotion systems.
+- common bottleneck:
+  - the shared bottleneck was that the emotion subsystem had many low-level components, but no lightweight public surface for transition rules, decay policy, world influence, place memory, conflict resolution, expression planning, trigger history, and social contagion. This cycle fixes that by adding [EmotionTransitionRule.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/emotion/EmotionTransitionRule.java), [EmotionDecayManager.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/emotion/EmotionDecayManager.java), [EmotionInfluenceMap.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/emotion/EmotionInfluenceMap.java), [EmotionMemoryLink.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/emotion/EmotionMemoryLink.java), [EmotionConflictResolver.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/emotion/EmotionConflictResolver.java), [EmotionExpression.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/emotion/EmotionExpression.java), [EmotionTriggerHistory.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/emotion/EmotionTriggerHistory.java), and [EmotionSocialInfluence.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/emotion/EmotionSocialInfluence.java).
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/ai/emotion/EmotionTransitionRule.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionDecayManager.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionInfluenceMap.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionMemoryLink.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionConflictResolver.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionExpression.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionTriggerHistory.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionSocialInfluence.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionTransitionRuleTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionDecayManagerTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionInfluenceMapTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionMemoryLinkTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionConflictResolverTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionExpressionTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionTriggerHistoryTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionSocialInfluenceTest.java` passed
+  - `git diff --unified=0 -- ... | rg '^\+.*[가-힣]'` returned no matches for the newly added lines in this cycle
+  - Gradle test/build was not run because the current CODEX1 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 38
+- feature family: `desktop.codex1.voice_control_surface`
+- player-visible changes:
+  - `지금 감정에 맞게 말해`, `위험하면 빨리 말해`, `평소엔 천천히 말해` now improve together because voice runtime now exposes one modulation and contextual-speed surface instead of scattering tone and speed decisions across low-level helpers.
+  - `먼저 말할 음성부터 정리해`, `큐 넘치면 뭐 버릴지 정해`, `같은 말 반복하지 마` now improve together because priority sorting, overflow trimming, and repeat prevention now share one explicit control layer for queued voice output.
+  - `오래 조용하면 먼저 말 걸어`, `에코 생기면 마이크 막아`, `플레이어가 끊으면 멈춰`, `여러 문장은 묶어서 말해` now improve together because silence detection, feedback-loop detection, interrupt handling, language detection, and batching now expose structured results instead of isolated utilities.
+- common bottleneck:
+  - the shared bottleneck was that the voice stack already had low-level primitives for emotion, queueing, speed, interrupt, and feedback, but no single control surface turned them into reusable runtime decisions for orchestration. This cycle fixes that by adding [VoiceEmotionModulator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceEmotionModulator.java), [VoicePrioritySorter.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoicePrioritySorter.java), [VoiceQueueOverflowHandler.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceQueueOverflowHandler.java), [VoiceSilenceDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceSilenceDetector.java), [VoiceFeedbackLoop.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceFeedbackLoop.java), [VoiceLanguageDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceLanguageDetector.java), [VoiceContextualSpeed.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceContextualSpeed.java), [VoiceInterruptHandler.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceInterruptHandler.java), [VoiceRepeatPreventer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceRepeatPreventer.java), and [VoiceBatchProcessor.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceBatchProcessor.java).
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/voice/VoiceEmotionModulator.java src/main/java/dev/aicompanion/mod/voice/VoicePrioritySorter.java src/main/java/dev/aicompanion/mod/voice/VoiceQueueOverflowHandler.java src/main/java/dev/aicompanion/mod/voice/VoiceSilenceDetector.java src/main/java/dev/aicompanion/mod/voice/VoiceFeedbackLoop.java src/main/java/dev/aicompanion/mod/voice/VoiceLanguageDetector.java src/main/java/dev/aicompanion/mod/voice/VoiceContextualSpeed.java src/main/java/dev/aicompanion/mod/voice/VoiceInterruptHandler.java src/main/java/dev/aicompanion/mod/voice/VoiceRepeatPreventer.java src/main/java/dev/aicompanion/mod/voice/VoiceBatchProcessor.java src/test/java/dev/aicompanion/mod/voice/VoiceEmotionModulatorTest.java src/test/java/dev/aicompanion/mod/voice/VoicePrioritySorterTest.java src/test/java/dev/aicompanion/mod/voice/VoiceQueueOverflowHandlerTest.java src/test/java/dev/aicompanion/mod/voice/VoiceSilenceDetectorTest.java src/test/java/dev/aicompanion/mod/voice/VoiceFeedbackLoopTest.java src/test/java/dev/aicompanion/mod/voice/VoiceLanguageDetectorTest.java src/test/java/dev/aicompanion/mod/voice/VoiceContextualSpeedTest.java src/test/java/dev/aicompanion/mod/voice/VoiceInterruptHandlerTest.java src/test/java/dev/aicompanion/mod/voice/VoiceRepeatPreventerTest.java src/test/java/dev/aicompanion/mod/voice/VoiceBatchProcessorTest.java` passed
+  - `git diff --unified=0 -- ... | rg '^\+.*[가-힣]'` returned no matches for the newly added lines in this cycle
+  - Gradle test/build was not run because the current CODEX1 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 37
+- feature family: `desktop.codex1.dialogue_context_broadcast_surface`
+- player-visible changes:
+  - `지금 뭐부터 말해야 해`, `내 이름 기억해`, `전투 상황 중계해줘` now improve together because queue priority, player-name memory, and combat narration now publish one structured context surface instead of scattered raw dialogue helpers.
+  - `탐험 상황 말해줘`, `건설 상태 어때`, `농사 얼마나 됐어`, `날씨 어때` now improve together because exploration, building, farming, and weather commentary now all return consistent message plus focus/action metadata for the orchestrator.
+  - `밤이라 위험해?`, `주민이랑 거래할 만해?`, `죽었을 때 뭐라고 해줄래` now improve together because night dialogue, villager trade commentary, and death reaction now expose caution/follow-up data instead of only text fragments.
+- common bottleneck:
+  - the shared bottleneck was that situational dialogue helpers already existed in pieces, but there was no unified context-broadcast layer for priority, speaker naming, narration focus, activity status, or post-event follow-up. This cycle fixes that by adding [DialogueQueuePriority.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/DialogueQueuePriority.java), [PlayerNameMemory.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/PlayerNameMemory.java), [CombatNarratorDialogue.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/CombatNarratorDialogue.java), [ExplorationCommentary.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ExplorationCommentary.java), [BuildingFeedback.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/BuildingFeedback.java), [FarmingStatusReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/FarmingStatusReport.java), [WeatherCommentary.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/WeatherCommentary.java), [VillagerInteractionDialogue.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/VillagerInteractionDialogue.java), and [DeathReactionDialogue.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/DeathReactionDialogue.java), while extending [NightTimeDialogue.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/NightTimeDialogue.java) with a structured night report.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/dialogue/DialogueQueuePriority.java src/main/java/dev/aicompanion/mod/dialogue/PlayerNameMemory.java src/main/java/dev/aicompanion/mod/dialogue/CombatNarratorDialogue.java src/main/java/dev/aicompanion/mod/dialogue/ExplorationCommentary.java src/main/java/dev/aicompanion/mod/dialogue/BuildingFeedback.java src/main/java/dev/aicompanion/mod/dialogue/FarmingStatusReport.java src/main/java/dev/aicompanion/mod/dialogue/WeatherCommentary.java src/main/java/dev/aicompanion/mod/dialogue/NightTimeDialogue.java src/main/java/dev/aicompanion/mod/dialogue/VillagerInteractionDialogue.java src/main/java/dev/aicompanion/mod/dialogue/DeathReactionDialogue.java src/test/java/dev/aicompanion/mod/dialogue/DialogueQueuePriorityTest.java src/test/java/dev/aicompanion/mod/dialogue/PlayerNameMemoryTest.java src/test/java/dev/aicompanion/mod/dialogue/CombatNarratorDialogueTest.java src/test/java/dev/aicompanion/mod/dialogue/ExplorationCommentaryTest.java src/test/java/dev/aicompanion/mod/dialogue/BuildingFeedbackTest.java src/test/java/dev/aicompanion/mod/dialogue/FarmingStatusReportTest.java src/test/java/dev/aicompanion/mod/dialogue/WeatherCommentaryTest.java src/test/java/dev/aicompanion/mod/dialogue/NightTimeDialogueTest.java src/test/java/dev/aicompanion/mod/dialogue/VillagerInteractionDialogueTest.java src/test/java/dev/aicompanion/mod/dialogue/DeathReactionDialogueTest.java` passed
+  - `git diff --unified=0 -- ... | rg '^\+.*[가-힣]'` returned no matches for the newly added lines in this cycle
+  - Gradle test/build was not run because the current CODEX1 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 36
+- feature family: `desktop.codex1.dialogue_structured_response_surface`
+- player-visible changes:
+  - `소문 말해줘`, `방금 얘기 끊겼어`, `아까 무슨 말 하던 중이었지` now improve together because dialogue runtime can now return one structured recovery/hint surface instead of only loose one-off strings.
+  - `지금 위험해?`, `보스 잡았어 축하해줘`, `내가 가르쳐준 거 적용됐어?` now improve together because emergency, celebration, and teaching feedback now publish shared metadata like severity, follow-up, and mastery instead of raw text only.
+  - `몇 개 있어?`, `지금 분위기에 맞게 답해`, `상황에 맞게 인사해` now improve together because question answering, mood adaptation, greeting selection, nickname evolution, and repetition control now expose one consistent public result shape that orchestrators can compose directly.
+- common bottleneck:
+  - the shared bottleneck was that many dialogue helpers could emit a string, but the runtime had no common structured response layer carrying category, urgency, recovery, follow-up, mastery, or tone metadata. This cycle fixes that by extending [RumorGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/RumorGenerator.java), [EmergencyDialogue.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/EmergencyDialogue.java), [CelebrationDialogue.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/CelebrationDialogue.java), and [TeachingFeedback.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/TeachingFeedback.java), and by adding [NicknameEvolution.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/NicknameEvolution.java), [DialogueInterruptRecovery.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/DialogueInterruptRecovery.java), [QuestionAnswerEngine.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/QuestionAnswerEngine.java), [DialogueVarietyTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/DialogueVarietyTracker.java), [SituationalGreeting.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/SituationalGreeting.java), and [MoodBasedResponse.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/MoodBasedResponse.java).
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/dialogue/RumorGenerator.java src/main/java/dev/aicompanion/mod/dialogue/NicknameEvolution.java src/main/java/dev/aicompanion/mod/dialogue/DialogueInterruptRecovery.java src/main/java/dev/aicompanion/mod/dialogue/EmergencyDialogue.java src/main/java/dev/aicompanion/mod/dialogue/CelebrationDialogue.java src/main/java/dev/aicompanion/mod/dialogue/TeachingFeedback.java src/main/java/dev/aicompanion/mod/dialogue/QuestionAnswerEngine.java src/main/java/dev/aicompanion/mod/dialogue/DialogueVarietyTracker.java src/main/java/dev/aicompanion/mod/dialogue/SituationalGreeting.java src/main/java/dev/aicompanion/mod/dialogue/MoodBasedResponse.java src/test/java/dev/aicompanion/mod/dialogue/RumorGeneratorTest.java src/test/java/dev/aicompanion/mod/dialogue/NicknameEvolutionTest.java src/test/java/dev/aicompanion/mod/dialogue/DialogueInterruptRecoveryTest.java src/test/java/dev/aicompanion/mod/dialogue/EmergencyDialogueTest.java src/test/java/dev/aicompanion/mod/dialogue/CelebrationDialogueTest.java src/test/java/dev/aicompanion/mod/dialogue/TeachingFeedbackTest.java src/test/java/dev/aicompanion/mod/dialogue/QuestionAnswerEngineTest.java src/test/java/dev/aicompanion/mod/dialogue/DialogueVarietyTrackerTest.java src/test/java/dev/aicompanion/mod/dialogue/SituationalGreetingTest.java src/test/java/dev/aicompanion/mod/dialogue/MoodBasedResponseTest.java` passed
+  - `git diff --unified=0 -- ... | rg '^\+.*[가-힣]'` returned no matches for the newly added lines in this cycle
+  - Gradle test/build was not run because the current CODEX1 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 35
+- feature family: `desktop.codex2.mining_return_path_surface`
+- player-visible changes:
+  - `이제 돌아갈 수 있어`, `입구까지 얼마나 멀어`, `위험하면 바로 복귀해` now improve together because mining runtime now tracks one return anchor and distance-to-exit surface instead of exposing no recovery path context.
+  - `가방 꽉 찼으니 나가자`, `위험해서 빠져나가자`, `복귀가 급한지 알려줘` now improve together because the same return tracker now combines inventory pressure, hazard state, and path length into one urgency flag.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:return` fragment rather than leaving retreat decisions implicit.
+- common bottleneck:
+  - the shared bottleneck was that gather runtime knew mining focus and anchors like search origin or owner position, but never translated them into one reusable return-path surface for mining retreat decisions. This cycle fixes that by introducing [MiningReturnPathTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningReturnPathTracker.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a live return route.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningReturnPathTracker.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 34
+- feature family: `desktop.codex2.mining_cave_exploration_surface`
+- player-visible changes:
+  - `앞이 동굴처럼 열렸어`, `노출 광석 따라가`, `지금은 터널보다 탐험이 맞아` now improve together because mining runtime now classifies whether the current mining pocket is an exposed cave or a closed tunnel.
+  - `네더라서 조심 탐험해`, `위험해서 guarded explore로 가`, `체크포인트 잡아` now improve together because the same cave explorer now folds dimension and hazard state into one exploration mode.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:cave` fragment rather than no shared cave-mode telemetry.
+- common bottleneck:
+  - the shared bottleneck was that exposed ore counts, nearby air volume, and safety state existed separately, but the runtime never turned them into one cave-exploration decision surface. This cycle fixes that by introducing [MiningCaveExplorer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningCaveExplorer.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a cave-mode plan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningCaveExplorer.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 33
+- feature family: `desktop.codex2.mining_branch_plan_surface`
+- player-visible changes:
+  - `가지 채굴로 넓혀`, `몇 갈래로 뻗을지 보여줘`, `가방 차면 짧게 돌려` now improve together because mining runtime now exposes one branch-mining plan tied to corridor length, ore density, and inventory pressure.
+  - `다이아 찾을 때는 촘촘하게 갈래 내`, `광석 잡히면 target lock으로 가`, `조사용이면 survey로 돌아` now improve together because the same planner now switches branch mode from one shared controller.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:branch` fragment rather than no shared branch layout.
+- common bottleneck:
+  - the shared bottleneck was that corridor length, ore matches, and inventory pressure were all available, but the runtime never translated them into one reusable branch-mining plan. This cycle fixes that by introducing [MiningBranchMineController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningBranchMineController.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a branch layout surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningBranchMineController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 32
+- feature family: `desktop.codex2.mining_strip_plan_surface`
+- player-visible changes:
+  - `줄무늬 채굴 간격이 뭐야`, `몇 레인으로 팔 거야`, `더 깊게 내려가` now improve together because mining runtime now resolves one strip-mining plan from resource type, current Y, and target Y.
+  - `다이아면 2칸 간격으로 가`, `석탄이면 넓게 가`, `깊이 맞췄으면 steady로 가` now improve together because the same controller now adapts spacing and heading from the active mining query.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:strip` fragment rather than no shared strip-mining plan.
+- common bottleneck:
+  - the shared bottleneck was that mining depth planning existed, but the runtime had no dedicated strip-mining controller to turn that target depth into lane spacing and heading. This cycle fixes that by introducing [MiningStripMineController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningStripMineController.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish one strip-mining surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningStripMineController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 31
+- feature family: `desktop.codex2.mining_ore_scan_surface`
+- player-visible changes:
+  - `근처 광석 얼마나 보여`, `노출된 광석이 있어`, `가장 가까운 광석 좌표가 어디야` now improve together because mining runtime now scans a local ore volume around the active mining focus instead of exposing no structured ore readout.
+  - `다이아만 세`, `네더라이트만 추려`, `광맥 노출 수를 보여줘` now improve together because the same ore detector now filters by resource query and tracks exposed matches plus nearest hit.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:ore` fragment rather than leaving ore detection detached from runtime status.
+- common bottleneck:
+  - the shared bottleneck was that nearby block data existed in the world, but the mining runtime had no dedicated ore-detector surface to convert a local block scan into one reusable status for player queries and planning. This cycle fixes that by introducing [MiningOreDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningOreDetector.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a live ore scan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningOreDetector.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 30
+- feature family: `desktop.codex2.mining_tool_durability_surface`
+- player-visible changes:
+  - `곡괭이 얼마나 남았어`, `곧 부서져`, `예비 곡괭이 있어` now improve together because mining runtime now publishes the active tool durability and backup pickaxe reserve from one shared surface instead of exposing no replacement signal.
+  - `다이아 캐도 돼`, `지금 도구로 계속 파도 돼`, `갈아껴야 해` now improve together because the same surface now reads the real main-hand tool and marks replace-soon state from live durability.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:tool` fragment rather than guessing tool readiness separately.
+- common bottleneck:
+  - the shared bottleneck was that progressive mining only damaged the held tool after a break, but no part of gather status surfaced remaining durability or backup capacity for the player. This cycle fixes that by extending [MiningToolDurabilityTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningToolDurabilityTracker.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish one live durability surface with reserve-pickaxe context.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningToolDurabilityTracker.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 29
+- feature family: `desktop.codex2.mining_safety_surface`
+- player-visible changes:
+  - `앞에 용암 있어`, `그래블 위험해`, `물 새는 구간이야` now improve together because mining runtime now scans a local hazard volume around the active mining focus instead of exposing no shared danger readout.
+  - `여기 계속 파도 돼`, `위험도 얼마나 돼`, `채굴 전에 확인해` now improve together because the same safety surface now rolls lava, falling-block, and water signals into one risk level.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:safety` fragment rather than each view missing mining hazards.
+- common bottleneck:
+  - the shared bottleneck was that gather runtime had progressive mining state but no reusable hazard scan tied to the current mining focus. This cycle fixes that by reusing [MiningSafetyChecker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningSafetyChecker.java) from [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) and feeding it a focused lava/gravel/water scan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningSafetyChecker.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 28
+- feature family: `desktop.codex2.mining_torch_plan_surface`
+- player-visible changes:
+  - `횃불 충분해`, `몇 개 더 필요해`, `깊은 채굴 간격으로 놔` now improve together because mining runtime now computes one torch-spacing plan from corridor length and carried light stock instead of leaving lighting implicit.
+  - `다이아 층이라 더 촘촘하게 놔`, `네더 채굴이라 조명 간격 조절해`, `재고 부족하면 알려줘` now improve together because the same planner now adapts interval by deep-mining context and shortage.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:torch` fragment rather than no shared lighting plan.
+- common bottleneck:
+  - the shared bottleneck was that mining depth, focus distance, and torch inventory existed separately, but the gather runtime never turned them into one reusable lighting plan surface. This cycle fixes that by extending [MiningTorchPlacer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningTorchPlacer.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish a live torch plan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningTorchPlacer.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 27
+- feature family: `desktop.codex2.mining_depth_surface`
+- player-visible changes:
+  - `다이아는 어디 층이야`, `네더라이트는 몇 층으로 가`, `금이면 어느 높이 봐` now improve together because mining runtime now resolves target depth from the active resource query instead of leaving depth strategy unstated.
+  - `네더 채굴이야`, `오버월드 채굴이야`, `리소스별 목표 높이 바꿔` now improve together because the same depth planner now adapts to dimension and ore type from one path.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:depth` fragment instead of reconstructing depth advice separately.
+- common bottleneck:
+  - the shared bottleneck was that gather runtime knew the requested mining query but had no dedicated depth-planning surface to convert that query into one reusable Y-level target across status views. This cycle fixes that by extending [MiningDepthController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningDepthController.java) and wiring [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) to publish one dimension-aware depth plan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningDepthController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 26
+- feature family: `desktop.codex2.mining_vein_surface`
+- player-visible changes:
+  - `광맥 이어져 있어`, `옆에 더 붙어 있어`, `다음 블록까지 이어가` now improve together because mining runtime now scans neighboring candidates around the active mining focus instead of treating each break as an isolated action.
+  - `지금 파는 블록 주변 어때`, `근처에 같은 광석 더 있어`, `계속 추적할 수 있어` now improve together because the same vein surface now counts connected neighbors and forward follow-up steps from one focus block.
+  - `채굴 상태`, `대화 컨텍스트`, `디버그 정보` now improve together because all three surfaces now publish the same `gather:mining:vein` fragment rather than exposing no vein-follow telemetry.
+- common bottleneck:
+  - the shared bottleneck was that progressive mining kept one target block, but the runtime never converted the current focus and nearby matching blocks into one reusable vein-follow status. This cycle fixes that by activating [MiningVeinFollower.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/MiningVeinFollower.java) from [GatherController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherController.java) and feeding it real neighboring block candidates.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/gather/GatherController.java src/main/java/dev/aicompanion/mod/gather/MiningVeinFollower.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 25
+- feature family: `desktop.codex2.build_undo_snapshot_surface`
+- player-visible changes:
+  - `방금 지은 거 되돌릴 수 있어`, `중간 상태 저장됐어`, `얼마나 되돌릴 수 있어` now improve together because build runtime now keeps an explicit undo stack of build-session snapshots instead of exposing no rollback surface at all.
+  - `진행 중 스냅샷 남겨`, `몇 프레임 쌓였는지 보여줘`, `최근 상태가 뭐였어` now improve together because the same undo stack now records origin, placement set, progress, and last status as the session advances.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:undo` status fragment rather than having no shared rollback telemetry.
+- common bottleneck:
+  - the shared bottleneck was that build runtime state already existed in memory and NBT, but there was no explicit rollback stack to surface or reuse intermediate snapshots during a live build session. This cycle fixes that by introducing [BuildUndoStack.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildUndoStack.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to push build-session snapshots on session start and progress milestones.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildUndoStack.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 24
+- feature family: `desktop.codex2.build_aesthetic_score_surface`
+- player-visible changes:
+  - `미적으로 어때`, `보기 좋은 집이야`, `개선점이 있어` now improve together because generated blueprints now expose one aesthetic score and suggestion count from the existing aesthetic evaluator.
+  - `대칭, 색감, 비율이 전체적으로 어떤데`, `점수 몇 점이야`, `뭘 더 보완해야 해` now improve together because the same aesthetic scorer now rolls those criteria into one runtime surface before build start.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:aesthetic` status fragment rather than leaving aesthetic evaluation detached from the live build runtime.
+- common bottleneck:
+  - the shared bottleneck was that aesthetic scoring logic already existed in validation code, but the runtime never turned generated placements into one reusable aesthetic score surface for player queries and live status reporting. This cycle fixes that by introducing [BuildAestheticScorer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildAestheticScorer.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one aesthetic plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildAestheticScorer.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 23
+- feature family: `desktop.codex2.build_palette_management_surface`
+- player-visible changes:
+  - `이번 재질 팔레트 뭐야`, `바닥 벽 지붕 강조재가 뭐야`, `팔레트가 몇 계열이야` now improve together because the selected material palette is now exposed as an explicit runtime surface instead of staying implicit in generation only.
+  - `돌 계열로 갔어`, `나무 계열이 섞였어`, `강조 재료가 뭐야` now improve together because the same palette wrapper now classifies floor, wall, roof, and accent materials into shared categories.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:palette` status fragment rather than reconstructing material choice separately.
+- common bottleneck:
+  - the shared bottleneck was that `MaterialPalette` handled selection but the runtime had no dedicated palette-management surface to summarize the chosen blocks and category spread after generation. This cycle fixes that by introducing [BuildMaterialPalette.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildMaterialPalette.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one palette plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildMaterialPalette.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 22
+- feature family: `desktop.codex2.build_template_runtime_surface`
+- player-visible changes:
+  - `이번 건축 템플릿이 뭐야`, `기본 크기가 얼마나 돼`, `블록 수가 어느 정도야` now improve together because request-to-template resolution now exposes one template plan before the build loop starts.
+  - `집으로 인식했어`, `탑 템플릿으로 갔어`, `벽 구조로 잡혔어` now improve together because the same template wrapper now uses `StructureTemplate.fromRequest(...)` and publishes the resolved name and dimensions directly.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:template` status fragment instead of leaving template resolution implicit.
+- common bottleneck:
+  - the shared bottleneck was that structure-template resolution already existed, but the runtime had no dedicated surface to summarize the resolved template, dimensions, and block count across all status views. This cycle fixes that by introducing [BuildStructureTemplate.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildStructureTemplate.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one template plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildStructureTemplate.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 21
+- feature family: `desktop.codex2.build_decoration_surface`
+- player-visible changes:
+  - `장식도 넣어`, `실내 장식이 있어`, `바깥도 꾸며` now improve together because generated blueprints now expose one decoration plan that counts interior and exterior decoration placements from the same structure bounds.
+  - `랜턴 몇 개 들어가`, `외부 장식도 같이 보자`, `실내 꾸밈이 얼마나 돼` now improve together because the same decoration wrapper now reuses the existing decoration controller and publishes lantern/interior/exterior counts.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:decor` status fragment instead of leaving decoration planning detached from the runtime.
+- common bottleneck:
+  - the shared bottleneck was that decoration logic already existed in a helper controller, but the live build runtime never converted generated placements into one reusable decoration surface for start summaries and status reporting. This cycle fixes that by introducing [BuildDecorationPlacer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildDecorationPlacer.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one decoration plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildDecorationPlacer.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 20
+- feature family: `desktop.codex2.build_path_layout_surface`
+- player-visible changes:
+  - `입구까지 길 깔아`, `경로 조명도 있어`, `곡선 길로 가` now improve together because generated builds now expose one path plan with path style, block count, and path-light count from the real structure footprint.
+  - `요새 앞길은 지그재그로 가`, `정원 쪽은 곡선으로 가`, `기본 길은 곧게 가` now improve together because the same path generator now selects route style from the build request before placement starts.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:path` status fragment instead of leaving access paths invisible to runtime status.
+- common bottleneck:
+  - the shared bottleneck was that path-building logic existed in exterior helpers but was never turned into one reusable runtime plan tied to the generated blueprint and request style. This cycle fixes that by introducing [BuildPathGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildPathGenerator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one path plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildPathGenerator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 19
+- feature family: `desktop.codex2.build_fence_perimeter_surface`
+- player-visible changes:
+  - `울타리 둘러`, `담장 길이 얼마나 돼`, `건물 주변 보호선 있어` now improve together because the generated blueprint now exposes one fence-perimeter plan around its actual footprint.
+  - `집 둘레가 커지면 울타리도 늘어`, `정원 울타리까지 같이 봐`, `방어선 규모 보여줘` now improve together because the same fence generator now computes segment count from the same perimeter used by the garden fence helper.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:fence` status fragment instead of leaving perimeter fencing implicit.
+- common bottleneck:
+  - the shared bottleneck was that fence placement logic existed only as a side effect of garden planning, so the runtime had no dedicated perimeter-fence surface for player queries or status reporting. This cycle fixes that by introducing [BuildFenceGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildFenceGenerator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one fence plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildFenceGenerator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 18
+- feature family: `desktop.codex2.build_staircase_plan_surface`
+- player-visible changes:
+  - `계단 넣어`, `층 사이 이동선 있어`, `난간까지 잡혔어` now improve together because multi-floor blueprints now expose one staircase plan with stair count, railing count, and floor count.
+  - `2층 집이면 계단 생겨`, `높은 탑이면 내부 이동 계획이 보여`, `층 수가 많을수록 계단도 늘어` now improve together because the same staircase generator now derives floor count from actual blueprint height before the build loop starts.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:stairs` status fragment instead of leaving vertical circulation implicit.
+- common bottleneck:
+  - the shared bottleneck was that stair planning existed in interior helpers, but the runtime never converted generated structure height into one reusable staircase surface for live status and player queries. This cycle fixes that by introducing [BuildStaircaseGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildStaircaseGenerator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one staircase plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildStaircaseGenerator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 17
+- feature family: `desktop.codex2.build_chimney_plan_surface`
+- player-visible changes:
+  - `굴뚝도 넣어`, `화로랑 연결된 굴뚝 있어`, `오두막에 연통 생겨` now improve together because cabin/house/workshop blueprints now expose one chimney plan with chimney height and block count.
+  - `굴뚝이 필요한 집인지 보여줘`, `지붕 위 어느 정도 올라가`, `작업장에도 굴뚝이 붙어` now improve together because the same chimney generator now decides chimney necessity from the requested structure type.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:chimney` status fragment instead of leaving chimney generation hidden in a side helper.
+- common bottleneck:
+  - the shared bottleneck was that chimney placement already existed in an exterior helper, but the live build runtime had no dedicated chimney surface for deciding when a chimney belongs and exposing its planned height/count to player-facing status. This cycle fixes that by introducing [BuildChimneyGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildChimneyGenerator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one chimney plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildChimneyGenerator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 16
+- feature family: `desktop.codex2.build_balcony_plan_surface`
+- player-visible changes:
+  - `발코니 달아`, `난간 있는 외부 공간 넣어`, `2층 돌출 공간 있어` now improve together because tall blueprints now expose one balcony plan with platform, railing, and support counts.
+  - `높은 집이면 발코니가 생겨`, `타워 쪽은 중세식 난간으로 가`, `현대식은 유리 난간으로 가` now improve together because the same balcony generator now derives style and eligibility from blueprint height and request type.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:balcony` status fragment instead of leaving balcony generation implicit in multilevel helpers.
+- common bottleneck:
+  - the shared bottleneck was that balcony-building logic existed in multilevel helpers, but the runtime never turned actual structure height and requested style into one reusable balcony surface for live status and summaries. This cycle fixes that by introducing [BuildBalconyGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildBalconyGenerator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one balcony plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildBalconyGenerator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 15
+- feature family: `desktop.codex2.build_opening_layout_surface`
+- player-visible changes:
+  - `문은 어디에 나`, `창문은 몇 개야`, `채광 구멍이 있나` now improve together because generated blueprints now expose one opening plan that scores door and window counts from the actual structure dimensions.
+  - `이번 집 입구 구성 보여줘`, `높이에 맞게 창문 잡혔어`, `타워도 창문이 생겨` now improve together because the same opening planner now uses structure width, depth, and height to derive doorway and window placements before build start.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:openings` status fragment instead of leaving opening layout implicit inside the generator only.
+- common bottleneck:
+  - the shared bottleneck was that door/window placement logic lived only inside procedural generation helpers, so the runtime had no reusable opening-layout surface to expose planned entrances and windows across status views. This cycle fixes that by introducing [BuildDoorWindowPlacer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildDoorWindowPlacer.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one opening plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildDoorWindowPlacer.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 14
+- feature family: `desktop.codex2.build_floor_pattern_surface`
+- player-visible changes:
+  - `바닥 무늬 어떻게 깔 거야`, `체커 패턴이야`, `중앙 강조가 있어` now improve together because floor pattern planning now runs as an explicit runtime surface rather than staying buried in an interior helper.
+  - `요새 바닥은 테두리로 가`, `탑 바닥은 중앙형으로 가`, `집 바닥은 기본 무늬로 가` now improve together because the same floor generator now selects patterns from the requested structure type before build start.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:floor` status fragment with tile count and pattern variants.
+- common bottleneck:
+  - the shared bottleneck was that floor pattern generation existed as a detached helper but the runtime never turned the actual generated footprint into one reusable pattern surface for status reporting. This cycle fixes that by introducing [BuildFloorGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildFloorGenerator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one floor-pattern plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildFloorGenerator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 13
+- feature family: `desktop.codex2.build_wall_palette_surface`
+- player-visible changes:
+  - `벽 재질 뭐로 가`, `벽 패턴이 있어`, `둘레가 얼마나 돼` now improve together because wall planning now exposes one runtime surface that combines footprint perimeter, wall pattern, and palette category.
+  - `돌벽이야 나무벽이야`, `성벽처럼 두를 수 있어`, `벽 길이가 얼마나 나와` now improve together because the same wall generator now computes segment counts from the actual generated structure dimensions.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:wall` status fragment instead of leaving wall structure implicit.
+- common bottleneck:
+  - the shared bottleneck was that wall pattern logic and wall material selection were split across unrelated helpers, so the runtime had no single wall-generation surface to expose perimeter scale and palette choice together. This cycle fixes that by introducing [BuildWallGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildWallGenerator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one wall plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildWallGenerator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 12
+- feature family: `desktop.codex2.build_roof_style_surface`
+- player-visible changes:
+  - `지붕은 어떤 스타일이야`, `평지붕이야 박공지붕이야`, `지붕 높이는 얼마나 돼` now improve together because blueprint startup now computes one roof plan from the actual footprint and requested structure style.
+  - `사막이면 평평하게 가`, `눈 지역이면 경사지게 가`, `탑에도 지붕이 잡혀` now improve together because the same roof generator now reuses existing roof-style selection logic instead of leaving roof style implicit in downstream placement code only.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:roof` status fragment with roof style, block count, and planned height.
+- common bottleneck:
+  - the shared bottleneck was that roof generation already existed in dedicated generators, but the runtime had no single surface that could summarize style choice, planned roof mass, and height from the generated blueprint before placements began. This cycle fixes that by introducing [BuildRoofGenerator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildRoofGenerator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one roof plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildRoofGenerator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 11
+- feature family: `desktop.codex2.build_garden_design_surface`
+- player-visible changes:
+  - `정원도 같이 꾸며`, `꽃이 얼마나 들어가`, `나무랑 길도 넣어` now improve together because generated builds now expose one garden-design surface with flowers, trees, path inclusion, and fence count.
+  - `야생형 정원이야`, `형식적인 정원이야`, `정원 규모가 얼마나 돼` now improve together because the same garden designer now derives a style token from the requested structure and computes the outer garden footprint around the blueprint.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:garden` status fragment instead of leaving exterior landscaping invisible to runtime status.
+- common bottleneck:
+  - the shared bottleneck was that garden planning lived in separate exterior helpers and never fed into the live build runtime, so players could not see one consistent exterior-landscaping plan tied to the generated blueprint. This cycle fixes that by introducing [BuildGardenDesigner.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildGardenDesigner.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one garden design across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildGardenDesigner.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 10
+- feature family: `desktop.codex2.build_furniture_layout_surface`
+- player-visible changes:
+  - `침대 어디 둘 거야`, `책상 같은 작업 공간은 있어`, `화로는 어디 배치해` now improve together because generated interiors now expose one furniture layout covering bed, desk-role workspace, and furnace placement.
+  - `이번 집 내부 구성 보여줘`, `가구 몇 개 들어가`, `상자까지 둘 수 있어` now improve together because the same furniture layout now reports furniture count and core furniture mix on the build start summary.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:furniture` status fragment instead of having no shared runtime interior-furniture plan surface.
+- common bottleneck:
+  - the shared bottleneck was that furniture placement logic already existed in interior helpers, but the live build runtime never turned generated blueprint bounds into one reusable furniture layout surface that players could query during build startup and progress tracking. This cycle fixes that by introducing [BuildFurniturePlacer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildFurniturePlacer.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one furniture layout across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildFurniturePlacer.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 9
+- feature family: `desktop.codex2.build_lighting_plan_surface`
+- player-visible changes:
+  - `조명은 어디 둘 거야`, `횃불 몇 개 필요해`, `랜턴 쓸 수 있어?` now improve together because build startup now derives one lighting plan from the generated blueprint bounds and current light-source stock.
+  - `이번 집 밝기 계획 보여줘`, `실내 조명 간격 어때`, `어떤 광원으로 지을 거야` now improve together because the same lighting planner now exposes source choice, spot count, spacing, and size on the build start summary.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:lighting` status fragment instead of having no shared runtime lighting plan surface.
+- common bottleneck:
+  - the shared bottleneck was that interior lighting logic already existed in planner helpers, but the live build runtime never computed or surfaced one reusable lighting plan from the actual generated blueprint and available inventory sources. This cycle fixes that by introducing [BuildLightingPlanner.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildLightingPlanner.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one lighting plan across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildLightingPlanner.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 8
+- feature family: `desktop.codex2.build_proportion_analysis_surface`
+- player-visible changes:
+  - `이 건물 비율 괜찮아?`, `너무 납작해?`, `너무 높아?` now improve together because generated placements now get one width-height-depth proportion analysis before the build begins.
+  - `이번 설계 크기 어때`, `가로세로높이 균형 보여줘`, `어떻게 줄이거나 키우면 돼` now improve together because the same analyzer now exposes a resize suggestion alongside the current score on the build start summary.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because all three surfaces now publish the same `build:proportion` status fragment instead of reconstructing structure shape independently.
+- common bottleneck:
+  - the shared bottleneck was that proportion validation only existed as a detached validator API, while the live build runtime had no common place to compute actual blueprint dimensions, score them, and reuse the same resize suggestion across status surfaces. This cycle fixes that by introducing [BuildProportionAnalyzer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildProportionAnalyzer.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one proportion analysis across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildProportionAnalyzer.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 7
+- feature family: `desktop.codex2.build_color_harmony_surface`
+- player-visible changes:
+  - `색 조합 괜찮아?`, `재질 톤이 안 섞였어?`, `창문이 너무 튀어?` now improve together because build startup now evaluates floor, wall, roof, and accent tones through one harmony checker instead of leaving palette balance implicit.
+  - `이번 설계 팔레트 어때`, `벽이랑 지붕 조합 괜찮아`, `강조 재료가 너무 밋밋해` now improve together because the same harmony report now exposes tone-family count and accent mode on the build start summary.
+  - `건축 상태`, `러닝 상태`, `디버그 정보` now improve together because runtime status, learning status, and debug output all publish the same `build:color_harmony` surface instead of each path guessing palette quality separately.
+- common bottleneck:
+  - the shared bottleneck was that palette quality lived only as an implicit consequence of `MaterialPalette` selection, so the build runtime had no common surface for tone balance, accent contrast, or family spread once placements were generated. This cycle fixes that by introducing [BuildColorHarmonyChecker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildColorHarmonyChecker.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to publish one harmony result across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildColorHarmonyChecker.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 6
+- feature family: `desktop.codex2.build_symmetry_validation_surface`
+- player-visible changes:
+  - `이 집 좌우가 맞아?`, `대칭 괜찮아?`, `한쪽만 튀지 않아?` now improve together because generated blueprints now get one symmetry report before build start instead of exposing no runtime symmetry surface at all.
+  - `왜 시작 요약이 달라졌어`, `이번 설계 균형 어때`, `어느 축 기준으로 맞는 거야` now improve together because build start summaries now include the preferred symmetry axis and score token from the same validator that scores the placements.
+  - `건축 상태 보여줘`, `디버그 정보 줘`, `러닝 상태 알려줘` now improve together because runtime status, debug info, and learning status all expose the same symmetry status fragment rather than each surface having to infer balance independently.
+- common bottleneck:
+  - the shared bottleneck was that symmetry logic existed only in a separate validation package and was not attached to the live `build/*` runtime surfaces that players actually query during build startup and progress tracking. This cycle fixes that by introducing [BuildSymmetryValidator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildSymmetryValidator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to analyze blueprint placements once and publish the same symmetry result across start summaries, runtime status, learning status, and debug output.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildSymmetryValidator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 5
+- feature family: `desktop.codex2.build_progress_tracking_reporting_surface`
+- player-visible changes:
+  - `얼마나 지었어`, `지금 몇 퍼센트야`, `어디까지 했어` now improve together because build runtime progress, ratio, and status codes now come from one shared tracker instead of separate ad hoc calculations in the controller.
+  - `계속 보고해`, `진행 상황 말해줘`, `중간중간 알려줘` now improve together because progress reports now share one 20-block milestone policy and stop depending on controller-local modulo and duplicate-report state.
+  - `다 지었어?`, `왜 완료를 두 번 말해`, `끝났으면 바로 알려줘` now improve together because completion reporting now runs through the same tracker path that emits progress milestones and suppresses duplicate completion speech on the next tick.
+- common bottleneck:
+  - the shared bottleneck was that progress math, report cadence, and completion gating were split across raw counters in [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java), so resume/priming paths had to resync progress manually and completion speech could leak twice across adjacent ticks. This cycle fixes that by introducing [BuildProgressTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildProgressTracker.java) and routing runtime progress status/report emission through that single tracker surface.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildProgressTracker.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 4
+- feature family: `desktop.codex2.build_material_preflight_surface`
+- player-visible changes:
+  - `집 지어`, `탑 지어`, `성벽 지어` now fail fast on the actual primary shortage before the build starts, instead of entering the placement loop and discovering missing materials one block at a time.
+  - `재료 부족해?`, `뭐가 모자라`, `왜 시작도 안 했어` now improve together because build preflight now computes the whole material plan up front and exposes the main shortage as one shared status surface.
+  - `이건 지을 수 있어`, `지금 바로 시작해`, `먼저 재료부터 모아야 해` now improve together because the same material calculator decides whether the blueprint is buildable at all before `startBuildSession(...)` opens the runtime loop.
+- common bottleneck:
+  - the shared bottleneck was that material availability was only checked at placement time, so the build loop could begin with an already impossible blueprint and then cascade into repeated `missing_material` failures. This cycle fixes that by introducing [BuildMaterialCalculator.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildMaterialCalculator.java) and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to precompute the full material plan before a build session starts.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildMaterialCalculator.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 3
+- feature family: `desktop.codex2.build_failure_abort_alternative_surface`
+- player-visible changes:
+  - `집 지어`, `탑 지어`, `성벽 지어` now stop retrying forever after five consecutive placement failures and abandon the current build cleanly, instead of looping on the same blocked step.
+  - `왜 계속 못 지어`, `재료 없으면 어떻게 할 거야`, `여긴 못 짓는 거야` now improve together because no-support, missing-material, and missing-torch failures now flow through the same recovery policy and produce a concrete alternative code such as `gather_materials`, `relocate_site`, or `smaller_structure`.
+  - `아까 실패한 뒤엔 왜 다시 시도 안 해`, `대신 뭐 할 건데`, `다른 방법 제안해` now improve together because the build loop now turns repeated failure into a deliberate abort-plus-alternative surface rather than an unbounded failure counter.
+- common bottleneck:
+  - the shared bottleneck was that build placement failures were counted ad hoc and never converged into one recovery decision, so missing materials, missing support, and missing torch supply could stall the same build step indefinitely. This cycle fixes that by introducing [BuildFailureRecovery.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildFailureRecovery.java) and routing [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) placement failures through one `5 failures -> abort current build -> propose alternative` policy.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BuildFailureRecovery.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 2
+- feature family: `desktop.codex2.build_repair_scan_cooldown_range_surface`
+- player-visible changes:
+  - `고쳐`, `무너진 데 확인해`, `수리할 곳 찾아` now share one throttled repair-scan surface, so repeated repair checks stop rescanning the full blueprint every tick and instead run on a 20-tick cadence.
+  - `여기부터 고쳐`, `근처만 점검해`, `멀리 있는 블록은 나중에 봐` now improve together because missing-block scans now respect a bounded scan radius instead of treating the whole blueprint as the same priority band.
+  - `왜 수리 위치를 이상하게 잡아`, `아까 부서진 벽 못 봤어?`, `점검 결과가 틀렸어` now improve together because repair scans now resolve expected offsets against the real build origin before comparing blocks, fixing the old offset/absolute-position mismatch.
+- common bottleneck:
+  - the shared bottleneck was that repair-scan helpers disagreed on coordinate space and had no shared cooldown or range policy. That meant scan callers could repeatedly traverse the whole blueprint and even compare offsets against absolute-world readers incorrectly. This cycle fixes that by introducing [RepairScanOptimizer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/RepairScanOptimizer.java) as the common repair-scan policy and routing [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) repair helpers through it.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/RepairScanOptimizer.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 1
+- feature family: `desktop.codex2.build_blueprint_nbt_restart_recovery`
+- player-visible changes:
+  - `집 지어`, `탑 지어`, `성벽 지어` now recover the same in-progress blueprint after a server restart instead of resuming with a degraded or missing placement plan, because build runtime state now persists the full blueprint rather than only a partial block list.
+  - `이거 계속 지어`, `아까 하던 거 이어서 해`, `왜 방향이 바뀌었어` now improve together because rotated or stateful placements such as facing-dependent blocks now reload with their saved block-state properties instead of collapsing to default block states.
+  - `얼마나 지었어`, `다음 블록 뭐야`, `왜 멈춘 상태였어` now improve together because paused progress, remaining placements, failure count, and last placement tick all survive restart on the same persisted blueprint snapshot.
+- common bottleneck:
+  - the shared bottleneck was that build-session persistence only stored block ids and a thin paused-session shell, so restart recovery lost blueprint fidelity and could not reliably restore stateful placements or the exact paused runtime context. This cycle fixes that by introducing [BlueprintNbtPersistence.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BlueprintNbtPersistence.java) as a versioned blueprint serializer and wiring [BuildController.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/BuildController.java) to save and restore both runtime and learning snapshots through that shared path.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/build/BlueprintNbtPersistence.java src/main/java/dev/aicompanion/mod/build/BuildController.java CODEX2-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - Gradle test/build was not run because the current CODEX2 instruction says the lead handles the build separately
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 255
+- feature family: `desktop.codex3_world_feature_observer_adapter_surface_v1`
+- implementation result:
+  - [WaterBodyDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/WaterBodyDetector.java), [VillageDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/VillageDetector.java), [RuinDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/RuinDetector.java), [OreExposureDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/OreExposureDetector.java), [PlantGrowthObserver.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/PlantGrowthObserver.java), [AnimalBehaviorObserver.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/AnimalBehaviorObserver.java), [PlayerBuildStyleAnalyzer.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/PlayerBuildStyleAnalyzer.java), [ChestContentScanner.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/ChestContentScanner.java), [RedstoneCircuitDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/RedstoneCircuitDetector.java), [SpawnerDetector.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/SpawnerDetector.java), [PortalStatusObserver.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/PortalStatusObserver.java), [EnchantmentTableObserver.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/EnchantmentTableObserver.java), [BrewingStandObserver.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/BrewingStandObserver.java), [FurnaceStatusObserver.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/FurnaceStatusObserver.java), [CropMaturityObserver.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/CropMaturityObserver.java), and [DaylightCycleTracker.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/DaylightCycleTracker.java) now expose one root-level observation adapter surface for world features, stations, crop readiness, and daylight state instead of leaving those signals trapped in scattered scanner/autonomy/resource helpers.
+  - [ObservationSystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/ObservationSystem.java) now folds the same feature adapters into player-facing surroundings/time reporting, so nearby water, village evidence, portal/spawner presence, and daylight progression can show up alongside the structured entity/resource/terrain/light digest added in the previous slice.
+- player-visible changes:
+  - `주변에 물 있어?`, `마을 근처야?`, `포탈 있나?`, `스포너 보여?` now improve together because surroundings replies now share one world-feature adapter surface instead of relying on whichever low-level detector happened to be wired in a separate subsystem.
+  - `지금 낮이야 밤이야`, `언제 밤 돼?`, `새벽까지 얼마나 남았어` now improve together because time replies now carry one daylight-cycle report with phase, elapsed ticks, and next transition instead of only a flat clock string.
+  - `상자 상태`, `레드스톤 회로`, `양조대`, `화로`, `작물 얼마나 익었어` now improve together at the code level because those station/crop observations now all expose the same root `summary()/statusCode()` shape for later runtime wiring instead of staying as unrelated package-local helpers.
+- common bottleneck:
+  - the shared bottleneck was that many feature-specific detectors already existed, but they lived in different subpackages with incompatible return surfaces and no root observation adapters. That blocked consistent runtime reporting and made water/village/portal/spawner/daylight/station knowledge hard to surface together. This cycle fixes that by introducing one adapter layer in `observation/*` and reusing it from `ObservationSystem`.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/observation src/test/java/dev/aicompanion/mod/observation/ObservationFeatureObserversTest.java CODEX3-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `rg -n "[가-힣]" src/main/java/dev/aicompanion/mod/observation/ObservationAdapterSupport.java src/main/java/dev/aicompanion/mod/observation/WaterBodyDetector.java src/main/java/dev/aicompanion/mod/observation/VillageDetector.java src/main/java/dev/aicompanion/mod/observation/RuinDetector.java src/main/java/dev/aicompanion/mod/observation/OreExposureDetector.java src/main/java/dev/aicompanion/mod/observation/PlantGrowthObserver.java src/main/java/dev/aicompanion/mod/observation/AnimalBehaviorObserver.java src/main/java/dev/aicompanion/mod/observation/PlayerBuildStyleAnalyzer.java src/main/java/dev/aicompanion/mod/observation/ChestContentScanner.java src/main/java/dev/aicompanion/mod/observation/RedstoneCircuitDetector.java src/main/java/dev/aicompanion/mod/observation/SpawnerDetector.java src/main/java/dev/aicompanion/mod/observation/PortalStatusObserver.java src/main/java/dev/aicompanion/mod/observation/EnchantmentTableObserver.java src/main/java/dev/aicompanion/mod/observation/BrewingStandObserver.java src/main/java/dev/aicompanion/mod/observation/FurnaceStatusObserver.java src/main/java/dev/aicompanion/mod/observation/CropMaturityObserver.java src/main/java/dev/aicompanion/mod/observation/DaylightCycleTracker.java src/test/java/dev/aicompanion/mod/observation/ObservationFeatureObserversTest.java` returned no matches
+  - Gradle build/test is still subject to the same sandbox startup limitation noted in cycle 254, so no new Gradle execution result is available from this sandbox
+- docs updated:
+  - `CODEX3-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 254
+- feature family: `desktop.codex3_structured_observation_digest_surface_v1`
+- implementation result:
+  - [EntityClassificationReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/EntityClassificationReport.java), [BiomeAnalysisReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/BiomeAnalysisReport.java), [ResourceScanReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/ResourceScanReport.java), [DangerLevelAssessment.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/DangerLevelAssessment.java), [WeatherForecastReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/WeatherForecastReport.java), [StructureDetectionReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/StructureDetectionReport.java), [MobPopulationReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/MobPopulationReport.java), [TerrainAnalysisReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/TerrainAnalysisReport.java), and [LightLevelReport.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/LightLevelReport.java) now provide one shared structured observation digest surface for nearby entities, biome samples, resource blocks, danger severity, weather transitions, structure clues, mob density, terrain shape, and local light risk instead of leaving each observation slice as an isolated helper or flat string.
+  - [ObservationSystem.java](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/observation/ObservationSystem.java) now uses that shared digest surface when answering surroundings, biome, time, and weather reports. Runtime observation replies now expose grouped entity/resource/terrain/light summaries, sampled biome family/diversity, and weather+difficulty context from the same report model rather than mixing unrelated ad-hoc snippets.
+- player-visible changes:
+  - `주변에 뭐 보여`, `주변 스캔해`, `뭐가 많은지 말해` now improve together because entity mix, nearby resource blocks, terrain shape, and spawn-light risk all come from one shared observation digest instead of a short flat entity/block list.
+  - `여기 바이옴 뭐야`, `주변 환경 분석해`, `어떤 지형대야` now improve together because biome replies now sample a local area, keep a dominant biome/family summary, and expose diversity instead of only echoing the single current biome id.
+  - `날씨 어때`, `비 올 것 같아?`, `지금 위험해?` now improve together because time/weather replies now share forecast, light risk, and danger assessment data instead of composing separate shallow time and weather strings with no shared severity model.
+- common bottleneck:
+  - the shared observation bottleneck was that the codebase already had many scanners and raw perception checks, but there was no reusable report layer that could turn those signals into one consistent summary surface. That made surroundings, biome, and weather replies each build their own shallow output and prevented entity/resource/light/danger context from reinforcing one another. This cycle fixes that by introducing nine structured report types and wiring `ObservationSystem` to render the same observation digest across player-facing observation commands.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/observation src/test/java/dev/aicompanion/mod/observation/ObservationStructuredReportsTest.java CODEX3-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `rg -n "[가-힣]" src/main/java/dev/aicompanion/mod/observation/EntityClassificationReport.java src/main/java/dev/aicompanion/mod/observation/BiomeAnalysisReport.java src/main/java/dev/aicompanion/mod/observation/ResourceScanReport.java src/main/java/dev/aicompanion/mod/observation/DangerLevelAssessment.java src/main/java/dev/aicompanion/mod/observation/WeatherForecastReport.java src/main/java/dev/aicompanion/mod/observation/StructureDetectionReport.java src/main/java/dev/aicompanion/mod/observation/MobPopulationReport.java src/main/java/dev/aicompanion/mod/observation/TerrainAnalysisReport.java src/main/java/dev/aicompanion/mod/observation/LightLevelReport.java src/test/java/dev/aicompanion/mod/observation/ObservationStructuredReportsTest.java` returned no matches
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew test --tests "dev.aicompanion.mod.observation.ObservationStructuredReportsTest" --no-parallel` could not start Gradle in this sandbox because Gradle failed before compilation with `Could not determine a usable wildcard IP for this machine`
+  - Gradle build was not attempted after that startup failure, and the current CODEX3 instruction says the lead handles build separately
+- docs updated:
+  - `CODEX3-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
 ## 2026-03-20 cycle 252
 - feature family: `desktop.v6_skill_curriculum_verification_codegen_runtime_surface`
 - implementation result:
@@ -10303,4 +11547,289 @@
   - Gradle build/test was intentionally not attempted because the current V8 instruction forbids Gradle execution in this sandbox
 - docs updated:
   - `coordination/MEGA_CODEX1_V8_MASTERPLAN.md`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 255
+- player-visible changes:
+  - `위더 상대해`, `위더 스컬 피해`, `위더 멀리서 잡아` now improve together because one boss-runtime bottleneck was fixed: the main combat loop now recognizes incoming wither skull pressure, raises shield posture when available, strafes laterally instead of continuing a straight-line approach, and keeps ranged spacing in phase 1.
+  - `위더 2페이즈다`, `붙어서 마무리해`, `검으로 바꿔` now improve together because the same runtime now detects phase 2 from real wither health ratio, swaps away from bow preference into melee preference, and collapses spacing to a close-in pressure distance instead of staying in phase-1 kiting behavior.
+  - `계속 전투해`, `스킬 쓰면서도 직접 싸워`, `보스 상대로 멍하니 걷지 마` now improve together because successful boss skill execution no longer hard-stops the controller runtime for withers. The combat skill can still stamp boss context, but the main controller now continues through spacing, reposition, and close-range attack follow-through on the same tick loop.
+- common bottleneck:
+  - the shared combat bottleneck was that wither-specific behavior existed only as isolated pieces: `WitherBossSkill` could mark a phase, `BossPatternRecognizer` could record patterns, and the generic controller could path toward a target, but there was no single per-tick boss tactic layer joining projectile pressure, phase transition, weapon preference, and movement distance. This cycle fixed that by adding one `WitherBossStrategy` planning surface and wiring it directly into `CombatController` distance selection, weapon swapping, shield posture, and boss-skill continuation.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/WitherBossStrategy.java src/test/java/dev/aicompanion/mod/combat/WitherBossStrategyTest.java CODEX1-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `git diff --unified=0 -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/WitherBossStrategy.java src/test/java/dev/aicompanion/mod/combat/WitherBossStrategyTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 256
+- player-visible changes:
+  - `드래곤 잡아`, `크리스탈 먼저 부숴`, `엔드 크리스탈 치워` now improve together because the combat loop now has one dragon-specific priority surface. While the dragon is airborne, [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) scans for nearby end crystals, prioritizes the connected healing crystal first when present, routes navigation toward that crystal instead of blindly chasing the dragon body, and will directly damage the crystal once the companion gets into break range.
+  - `드래곤 착지하면 때려`, `내려오면 붙어`, `착지 타이밍 놓치지 마` now improve together because the same runtime now reads the actual dragon phase from `PhaseManager`, recognizes landing/sitting windows, swaps into melee preference, closes to landing distance, and swings at the dragon during that real landing window instead of treating every phase as identical pursuit.
+  - `스킬 쓰고도 계속 싸워`, `드래곤 상대로 멈추지 마`, `계속 압박해` now improve together because ender-dragon combat skill success no longer hard-stops the controller loop. The skill can still stamp boss engagement, but the per-tick controller now continues into crystal priority, landing-window melee, and flight tracking on the same fight.
+- common bottleneck:
+  - the shared combat bottleneck was that dragon-specific logic was split across isolated pieces: `EnderDragonBossSkill` only did generic engage movement, `TargetPrioritizer` knew crystals existed, and `PhaseManager` data was available but unused by the live controller. This cycle fixed that with one `EnderDragonStrategy` surface wired into `CombatController` so crystal priority, landing-window detection, melee timing, and post-skill follow-through all use the same per-tick plan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/EnderDragonStrategy.java src/test/java/dev/aicompanion/mod/combat/EnderDragonStrategyTest.java CODEX1-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `git diff --unified=0 -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/EnderDragonStrategy.java src/test/java/dev/aicompanion/mod/combat/EnderDragonStrategyTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 257
+- player-visible changes:
+  - `워든 조심해`, `소리 내지 마`, `웅크리고 빠져` now improve together because the combat loop now has one warden-specific stealth surface. [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) reads anger, range, and the companion's current state through [`WardenStrategy.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/strategy/WardenStrategy.java), forces sneaking, suppresses sprinting, and keeps the pathing target outside the safe noise radius instead of treating the warden like a generic melee hostile.
+  - `다크니스 걸렸어`, `우유 있으면 빠져`, `안 보이면 더 벌려` now improve together because the same runtime now folds darkness pressure into the retreat calculation. When darkness is active and milk is available, the controller now tags that as a dedicated warden retreat state rather than collapsing into generic flee logic.
+  - `소닉 오면 피해`, `소닉 충전하면 비켜`, `워든 상대로 정면에 서지 마` now improve together because the per-tick controller now reads the warden sonic-boom animation, switches into sonic-evade mode, and uses a retreat-plus-strafe vector instead of straight backpedaling.
+- common bottleneck:
+  - the shared combat bottleneck was that warden-specific signals already existed in isolated places: `WardenBossSkill` could flee, `WardenEntity` exposed anger and sonic-boom animation state, and `StatusEffects.DARKNESS` was available on the companion, but the live controller never combined those signals into one stealth/retreat plan. This cycle fixed that with one `WardenStrategy` planning surface wired into `CombatController` so noise control, darkness pressure, and sonic evasion all resolve through the same per-tick runtime.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/WardenStrategy.java src/test/java/dev/aicompanion/mod/combat/WardenStrategyTest.java CODEX1-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `git diff --unified=0 -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/WardenStrategy.java src/test/java/dev/aicompanion/mod/combat/WardenStrategyTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 258
+- player-visible changes:
+  - `지금 뭐 하고 있어`, `다음엔 뭘 할 거야`, `멈췄던 일 왜 멈췄어` now improve together because [`ContextResolver.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ContextResolver.java) no longer depends on one stale summary string. It now pulls one aggregated runtime context surface from the new provider family under [`dialogue/context`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/context/ContextAggregator.java), so task queue state, retry/failure hints, danger, time, weather, memory, and skill status flow into the same dialogue context path.
+  - `전투 중이야`, `건축 중이야`, `왜 위험하다고 해`, `지금 날씨/시간 어때` now improve together because the same aggregate context surface exposes combat/build/gather/farm/danger/weather/time sections instead of letting each domain stamp separate ad-hoc context codes.
+  - `이 집 안전해`, `어두워`, `몹 스폰돼`, `완성됐어` now improve together because [`BuildValidationManager.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/validation/BuildValidationManager.java) now routes build review through one coherent validation surface backed by [`StructuralIntegrityChecker.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/validation/StructuralIntegrityChecker.java), [`LightingCoverageValidator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/validation/LightingCoverageValidator.java), [`MobProofValidator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/validation/MobProofValidator.java), [`FireSafetyValidator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/validation/FireSafetyValidator.java), and [`BuildCompletionValidator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/validation/BuildCompletionValidator.java).
+- common bottleneck:
+  - the shared bottleneck was fragmented runtime summarization. Task priority/dependency/retry/progress/suggestion state existed in separate helpers, dialogue context had no single adapter to flatten them, and build validation still exposed low-level checks without one completion surface. This cycle fixed that by adding one task surface family under [`task`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/task/TaskPriorityEngine.java), one context aggregation path under [`dialogue/context`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/context/ContextAggregator.java), and one named validation surface under [`build/validation`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/validation/BuildCompletionValidator.java) that [`ContextResolver.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ContextResolver.java) and [`BuildValidationManager.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/build/validation/BuildValidationManager.java) now actually call.
+- validation:
+  - Added [`TaskSurfaceExpansionTest.java`](/home/hyebi/ai/src/test/java/dev/aicompanion/mod/task/TaskSurfaceExpansionTest.java), [`ContextAggregatorSurfaceTest.java`](/home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/ContextAggregatorSurfaceTest.java), and [`BuildValidationSurfaceTest.java`](/home/hyebi/ai/src/test/java/dev/aicompanion/mod/build/validation/BuildValidationSurfaceTest.java) to pin the new structured task/context/build surfaces.
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon test --tests dev.aicompanion.mod.task.TaskSurfaceExpansionTest --tests dev.aicompanion.mod.dialogue.ContextAggregatorSurfaceTest --tests dev.aicompanion.mod.build.validation.BuildValidationSurfaceTest` was attempted first and failed before Gradle startup with `Could not determine a usable wildcard IP for this machine`.
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon build` was attempted second and failed with the same Gradle startup error, so this cycle remained compile-oriented and relied on diff hygiene plus added-code Korean-literal scans.
+- docs updated:
+  - `CODEX3-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 258
+- player-visible changes:
+  - `엘더 가디언 잡아`, `수중에서 거리를 벌려`, `물속에서 활로 대응해` now improve together because the combat loop now has one elder-guardian-specific underwater surface. [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) reads the companion's submerged state and routes movement through [`ElderGuardianStrategy.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/strategy/ElderGuardianStrategy.java) so underwater guardian fights hold a deliberate standoff distance instead of collapsing into generic ground melee spacing.
+  - `채굴 피로 걸렸어`, `우유 마셔`, `피로 풀고 다시 가` now improve together because the same runtime now treats mining fatigue as a first-class elder guardian pressure signal. When milk is available, the controller extracts a milk bucket, clears current status effects, returns a bucket, and tags the fight as a fatigue-cleansing elder guardian cycle instead of ignoring the debuff during combat.
+  - `숨 부족해`, `수면으로 올라가`, `물속에서 오래 버티지 마` now improve together because low air and no-water-breathing pressure now share one retreat path with elder guardian combat. The same tactical plan flips from underwater kiting into vertical surface escape when oxygen gets low instead of keeping the companion locked in place under water.
+- common bottleneck:
+  - the shared combat bottleneck was that elder guardian survival signals were scattered: mining fatigue and water-breathing state were visible on the companion, underwater pathing already existed elsewhere in the repo, and guardian combat still used generic land-first spacing. This cycle fixed that with one `ElderGuardianStrategy` planning surface wired into `CombatController` so mining-fatigue cleanse, oxygen-based surface reset, and underwater spacing all come from the same per-tick boss plan.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/ElderGuardianStrategy.java src/test/java/dev/aicompanion/mod/combat/ElderGuardianStrategyTest.java CODEX1-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `git diff --unified=0 -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/ElderGuardianStrategy.java src/test/java/dev/aicompanion/mod/combat/ElderGuardianStrategyTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 259
+- player-visible changes:
+  - `위더 2페이즈 됐어`, `드래곤 착지했다`, `워든 소닉 준비`, `엘더 가디언 피로 걸림` now improve together because boss phase changes now share one tracked runtime instead of each boss improvising its own ad-hoc state. [`BossPhaseTracker.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/strategy/BossPhaseTracker.java) now normalizes boss keys, records phase transitions, stores the previous phase, and keeps a transition count with stale tick age.
+  - `보스 패턴 바뀌었어`, `다시 같은 패턴이야`, `지금 몇 번째 전환이야` now improve together because the same tracker is now wired into [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) for wither, dragon, warden, and elder guardian handlers. The controller now emits strategy summaries that include both the current phase and accumulated transition count, rather than only a one-off boss status string.
+  - `보스별로 따로 말하지 말고 공통으로 추적해`, `전환 기억해`, `직전 페이즈도 기억해` now improve together because one shared bottleneck was removed: phase memory was fragmented across `BossPatternRecognizer`, dragon phase reads, wither health checks, and newly added boss strategies. Those surfaces now report through one common phase tracker.
+- common bottleneck:
+  - the shared bottleneck was that boss-specific tactics had started to exist, but phase memory itself was still fragmented and ephemeral. Wither phase, dragon landing, warden sonic pressure, and elder guardian fatigue/surface states were each being inferred locally with no common transition history. This cycle fixed that by adding one `BossPhaseTracker` and wiring all boss strategy handlers through it so current phase, previous phase, transition count, and stale age come from one reusable runtime core.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/BossPhaseTracker.java src/test/java/dev/aicompanion/mod/combat/BossPhaseTrackerTest.java CODEX1-continue-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `git diff --unified=0 -- src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/combat/strategy/BossPhaseTracker.java src/test/java/dev/aicompanion/mod/combat/BossPhaseTrackerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 260
+- player-visible changes:
+  - `위더 잡으면 뭐 나오지`, `드래곤 잡으면 뭐 남아`, `워든 보상 알려줘` now improve together because boss kill reporting no longer collapses into a generic rare/count estimate. [`BossLootPredictor.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/strategy/BossLootPredictor.java) now predicts boss-specific loot maps, and [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) records a detailed itemized loot report for those bosses at kill time.
+  - `네더 스타 챙겨`, `드래곤 브레스 기억해`, `스컬크 촉매 나올 거야` now improve together because the same kill pipeline now emits concrete boss-drop memory codes instead of only `rare/count`. That gives later systems a stable reward context to reuse for bragging, summaries, and post-combat follow-up.
+  - `보스 보상 요약해`, `무슨 전리품인지 말해`, `희귀 드랍인지 알려줘` now improve together because the controller now stores both a structured loot report and a boss-loot summary code from one predictor surface rather than rebuilding ad-hoc string heuristics per boss.
+- common bottleneck:
+  - the shared bottleneck was that boss defeat reporting was still using the same fallback path as ordinary mobs: one conservative item count plus a `hasRare` boolean derived from mob name fragments. That meant wither, dragon, warden, and elder guardian kills all lost boss-specific reward detail at the exact point where downstream memory and dialogue systems needed it. This cycle fixed that by adding one `BossLootPredictor` and wiring it directly into the combat kill-memory path so boss reward prediction and reporting come from one reusable runtime source.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/strategy/BossLootPredictor.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/BossLootPredictorTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/strategy/BossLootPredictor.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/BossLootPredictorTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 261
+- player-visible changes:
+  - `이번 전투 보상 계산해`, `경험치 얼마나 챙겼어`, `희귀 드랍 포함해서 정리해` now improve together because post-kill reward evaluation no longer lives as scattered summary fragments. [`CombatRewardCalculator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatRewardCalculator.java) now turns damage, duration, kill streak, and predicted loot into one reward breakdown with estimated XP, item count, rarity, grade, and best item.
+  - `드랍 중 뭐가 제일 중요해`, `보상 등급 매겨`, `이번 싸움 성과 알려줘` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now records a dedicated `combat:reward` summary code and a top-reward item memory at the same time it writes the existing combat summary and grade.
+  - `보스 잡고 전리품 기억해`, `일반 몹이랑 보스 보상 차이 알려줘`, `전투 결과를 나중 대화에 써먹어` now improve together because the same calculator reuses the boss loot predictions from cycle 260 instead of forcing each downstream system to reconstruct XP/items/rarity from separate memory events.
+- common bottleneck:
+  - the shared bottleneck was that post-combat outcome data was fragmented across `CombatSummaryGenerator`, performance-grade strings, boss loot prediction, and ad-hoc inventory/top-item heuristics. Each piece existed, but there was no single reward calculation surface that downstream systems could trust. This cycle fixed that by adding one `CombatRewardCalculator` and wiring it into the kill-resolution path so XP estimate, item count, rarity, grade, and best reward item are derived together from the same inputs.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatRewardCalculator.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatRewardCalculatorTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatRewardCalculator.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatRewardCalculatorTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 262
+- player-visible changes:
+  - `둘러싸이면 포메이션 잡아`, `앞라인 서`, `뒤에서 지원해` now improve together because group-combat positioning no longer depends on disconnected flank/defense fragments. [`CombatFormationController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatFormationController.java) now calculates one formation anchor from owner position, target position, role, crowd pressure, and owner fragility.
+  - `플레이어가 위험하면 지켜`, `지원 각도 잡아`, `원거리 자리 잡아` now improve together because the same controller can flip into a defensive formation around the owner, keep ranged roles behind the owner line, and put support roles on a lateral protection angle instead of sending every role through the same generic advance path.
+  - `집단전에서 무작정 돌진하지 마`, `둘 이상이면 자리 먼저 잡아`, `포메이션 유지해` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now applies the formation plan early in general crowd fights before the old ad-hoc flank branch, giving one consistent movement target for team fights.
+- common bottleneck:
+  - the shared bottleneck was that team positioning existed only as scattered hints: `GroupFormationManager` could assign roles, `TeamCombatStrategy` could suggest flank positions, and defensive branches could protect the owner, but there was no single runtime controller deciding which formation anchor should win in a live fight. This cycle fixed that by adding one `CombatFormationController` and wiring it into the general combat-approach path so crowd pressure, owner fragility, and role-based spacing resolve through one formation plan.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatFormationController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatFormationControllerTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatFormationController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatFormationControllerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 263
+- player-visible changes:
+  - `화살 피해`, `화염구 피해`, `위더 스컬 피해` now improve together because projectile avoidance is no longer a narrow arrow-only helper. [`CombatDodgeController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatDodgeController.java) now normalizes projectile threats into shared snapshots, scores them by threat type and approach vector, and returns one dodge plan with a concrete dodge target.
+  - `워든 소닉 피해`, `근접 전에 먼저 비켜`, `회피 먼저 하고 다시 붙어` now improve together because the same dodge controller now treats a charging sonic boom as another high-priority dodge source, not a totally separate one-off branch.
+  - `전투 접근 전에 회피해`, `날아오는 거 먼저 처리해`, `맞기 전에 옆으로 빠져` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now asks the dodge controller for an incoming-threat plan at the start of the live approach path and temporarily diverts movement before the old advance logic runs.
+- common bottleneck:
+  - the shared bottleneck was that evasion information existed but was fragmented: `EvasionStrategy` had some directional helpers, boss strategies knew about skulls or sonic pressure, and there was an unused `CombatDodgeController` that only scanned a couple projectile classes without controller integration. This cycle fixed that by turning `CombatDodgeController` into the common threat-analysis surface and wiring it into `CombatController` so arrows, fireballs, wither skulls, and sonic pressure all resolve through one dodge plan.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatDodgeController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatDodgeControllerTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatDodgeController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatDodgeControllerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 264
+- player-visible changes:
+  - `체력 낮으면 힐해`, `포션 마셔`, `음식 먹어` now improve together because combat recovery is no longer only a recommendation string. [`CombatHealingController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatHealingController.java) now selects one concrete healing action from health ratio, boss pressure, dangerous status effects, and inventory stock.
+  - `위더 걸리면 우유`, `다크니스면 정화해`, `황금사과 먼저 써` now improve together because the same controller prioritizes status cleansing over generic healing and escalates emergency recovery toward golden apples before basic potions or food.
+  - `전투 중에 알아서 회복해`, `맞기 전에 회복 타이밍 잡아`, `무작정 밀지 말고 한번 회복해` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now asks the healing controller for an interruptible recovery plan before normal approach logic, extracts the selected item, and applies the matching heal/cleanse action instead of only emitting a summary hint.
+- common bottleneck:
+  - the shared bottleneck was that combat recovery signals were split across `CombatItemUsage`, inventory counts, boss-status handlers, and summary-only status codes, but no runtime controller turned those signals into one actual healing action. This cycle fixed that by adding one `CombatHealingController` and wiring it into `CombatController` so cleanse, potion use, food use, and golden-apple escalation come from one recovery plan.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatHealingController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatHealingControllerTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatHealingController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatHealingControllerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 265
+- player-visible changes:
+  - `활로 바꿔`, `검으로 바꿔`, `거리 맞춰서 무기 바꿔` now improve together because weapon switching is no longer implied by scattered preference strings. [`CombatWeaponSwapController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatWeaponSwapController.java) now resolves one desired weapon from preferred weapon, target type, distance, line of sight, arrow stock, and switch cooldown.
+  - `크리퍼는 멀리서`, `가까우면 검 들어`, `보이면 원거리로 압박해` now improve together because the same controller flips between ranged and melee windows instead of relying only on static `WeaponSelector` scoring or requested-item overrides.
+  - `전투 도중 무기 바로 갈아`, `이미 든 무기면 유지해`, `너무 자주 바꾸지 마` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now asks the swap controller for a live plan before general approach logic, applies the swap when cooldown allows, and records a stable `combat:weapon_swap` summary either way.
+- common bottleneck:
+  - the shared bottleneck was that weapon choice and weapon execution were split apart: `selectWeaponType` produced a preference, `WeaponSelector` scored inventory items, and `equipCombatWeapon` only swapped when another branch explicitly called it. This cycle fixed that by adding one `CombatWeaponSwapController` and wiring it into the approach loop so live distance, visibility, ammo, and cooldown turn preferences into an actual swap decision.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatWeaponSwapController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatWeaponSwapControllerTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatWeaponSwapController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatWeaponSwapControllerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 266
+- player-visible changes:
+  - `방패 들어`, `막아`, `이제 방패 내려` now improve together because shield timing is no longer driven only by damage callbacks and a persistent block timer. [`CombatShieldController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatShieldController.java) now decides whether to raise, hold, or release the shield from live distance, projectile pressure, sonic pressure, boss pressure, cooldown, and current block state.
+  - `해골한테 막아`, `워든 소닉 대비해`, `보스 근처에서 방패 유지해` now improve together because the same controller now treats projectile mobs, sonic charge, and boss pressure as one shared shield decision surface instead of separate one-off checks.
+  - `계속 들고만 있지 마`, `압박 끝나면 풀어`, `피격 전에 선제 차단해` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now runs shield timing before normal approach logic, letting the companion pre-raise or release shield posture without waiting to get hit first.
+- common bottleneck:
+  - the shared bottleneck was that shield behavior was fragmented between `onDamageTaken`, `maintainShieldPosture`, boss-specific raise requests, and static cooldown counters. Those pieces could raise a shield reactively, but there was no central timing controller deciding when to start blocking and when to release. This cycle fixed that by adding one `CombatShieldController` and wiring it into the live approach path so proactive shield posture and release timing come from one plan.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatShieldController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatShieldControllerTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatShieldController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatShieldControllerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 267
+- player-visible changes:
+  - `힘 포션 써`, `속도 포션 써`, `네더에서 화저 포션 챙겨` now improve together because the potion controller no longer stops at suggestion strings. [`CombatPotionController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatPotionController.java) now creates a concrete potion-use plan from combat state, active buffs, target distance, nearby hostile count, and potion stock.
+  - `몹 많으면 스플래시 써`, `추격전이면 속도 버프`, `집단전 전에 힘 버프` now improve together because the same controller now separates buff potion timing from emergency healing and chooses splash/strength/speed/fire-resistance plans from one decision surface.
+  - `전투 중에 알아서 포션 써`, `추천만 하지 말고 바로 사용해`, `버프 걸고 들어가` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now asks the potion controller for a live plan before healing/weapon-swap logic and executes the chosen potion directly.
+- common bottleneck:
+  - the shared bottleneck was that potion behavior existed only as hints: the old `CombatPotionController` emitted `potion:suggest:*` strings, while real consumption logic lived elsewhere in utility code and combat healing only handled raw recovery items. This cycle fixed that by turning `CombatPotionController` into a real plan-and-execute controller and wiring it into the live combat loop so combat buffs and splash timing come from one runtime path.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatPotionController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatPotionControllerTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatPotionController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatPotionControllerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 268
+- player-visible changes:
+  - `함정 깔아`, `TNT로 묶어`, `거미줄 함정 써` now improve together because trap handling no longer stops at passive suggestion codes. [`CombatTrapController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatTrapController.java) now produces a concrete trap plan from crowd pressure, existing trap presence, nearby hazard terrain, and trap stock.
+  - `용암 쪽으로 유인해`, `슬로우 함정으로 묶어`, `구덩이 함정 써` now improve together because the same controller now unifies lure-to-hazard and trap-deploy decisions instead of treating them as unrelated movement hints.
+  - `함정 보이면 피해`, `함정 근처에서 멈추지 마`, `집단전이면 함정 먼저 고려해` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now consults the trap controller in the general combat-approach path and can divert into trap avoidance or deployment before ordinary advance logic.
+- common bottleneck:
+  - the shared bottleneck was that trap-related logic was fragmented into lure/funnel movement, hazard terrain checks, and an unused `CombatTrapController` that only emitted `trap:suggest:*` strings. There was no single plan deciding whether to avoid an existing trap, lure enemies into one, or deploy a consumable trap resource. This cycle fixed that by turning `CombatTrapController` into a plan-and-execute controller and wiring it into `CombatController`.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatTrapController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatTrapControllerTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatTrapController.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatTrapControllerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 269
+- player-visible changes:
+  - `매복 조심해`, `뒤에서 온다`, `시야 밖 적 경고해` now improve together because combat awareness no longer depends only on visible hostiles. [`CombatAmbushDetector.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatAmbushDetector.java) now combines recent danger sounds, unseen nearby hostile count, nearest unseen distance, and rear-threat angle into one ambush warning plan.
+  - `소리 들렸는데 적 안 보여`, `후방 위협이다`, `경계하고 뒤돌아` now improve together because the same detector can turn sound memory plus blindside angle into a reposition warning instead of waiting for a direct hit or visible target lock.
+  - `플레이어가 안 보이면 더 조심해`, `보이지 않는 적에게 둘러싸이지 마`, `경고 먼저 하고 이동해` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now runs ambush awareness during the main tick and can pull the companion back toward the owner anchor when a rear ambush is inferred.
+- common bottleneck:
+  - the shared bottleneck was that combat awareness was split between visible-target selection and `processSoundAlerts`, with no common detector for "there is probably a hidden nearby attack forming." That meant rear threats, repeated danger sounds, and unseen close hostiles stayed fragmented. This cycle fixed that by adding one `CombatAmbushDetector` and wiring it into the main combat tick so hidden pressure can be surfaced before direct engagement.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatAmbushDetector.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatAmbushDetectorTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatAmbushDetector.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatAmbushDetectorTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 270
+- player-visible changes:
+  - `높은 곳 잡아`, `물 지형 써`, `좁은 길로 유도해` now improve together because terrain exploitation is no longer trapped inside a standalone ticker. [`CombatTerrainExploiter.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatTerrainExploiter.java) now exposes a reusable terrain plan for cliff danger, water-vs-enderman, narrow-vs-skeleton, and high-ground exploitation.
+  - `절벽 근처면 재배치해`, `고지대 있으면 올라가`, `지형 이점 먼저 봐` now improve together because the same controller now distinguishes between danger-driven repositioning and advantage-driven exploitation instead of flattening both into generic movement.
+  - `그냥 직선으로 가지 마`, `지형 좋은 데부터 잡아`, `고지대 우선으로 싸워` now improve together because [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now consults the terrain exploiter in the main approach path before ordinary zigzag/high-ground fallbacks.
+- common bottleneck:
+  - the shared bottleneck was that terrain-aware combat existed only as isolated helpers: `TerrainCombatStrategy` could find high ground, some mob-specific branches understood water or narrow passages, and `CombatTerrainExploiter` itself was never part of the live controller path. This cycle fixed that by turning `CombatTerrainExploiter` into a reusable plan surface and wiring it into `CombatController`.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatTerrainExploiter.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatTerrainExploiterTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatTerrainExploiter.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatTerrainExploiterTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 271
+- player-visible changes:
+  - `나 좀 지켜`, `내 앞을 막아`, `호위 모드로 따라와` now improve together because escort behavior is no longer isolated inside an unused helper. [`CombatEscortController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatEscortController.java) now exposes an escort plan for owner distance, nearby threat distance, and flank pressure, and [`CombatController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java) now applies that plan during `COMBAT_SUPPORT`.
+  - `늑대랑 같이 물어`, `골렘이랑 타겟 맞춰`, `아군 체력 낮으면 보호해` now improve together because [`CombatAllyCoordinator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatAllyCoordinator.java) now exposes a coordination plan that surfaces shared-target focus fire and low-health ally protection directly into the live combat summary path.
+  - `전투 끝나면 템 줍자`, `전리품 안전할 때 챙겨`, `이번 싸움 분석해` now improve together because [`CombatItemPickupController.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatItemPickupController.java) and [`CombatPostAnalyzer.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatPostAnalyzer.java) are now wired into the defeat path: the controller records a post-analysis report and decides whether loot should be collected immediately or deferred.
+- common bottleneck:
+  - the shared bottleneck was that several late-fight and support-fight systems existed only as dead-end helpers: escorting, ally coordination, loot collection, and post-fight analysis each had their own class but none were actually part of the main combat runtime. This cycle fixed that by wiring all four into `CombatController` so support posture, ally sync, safe loot pickup, and post-fight reporting share one live execution path.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatEscortController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatAllyCoordinator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatItemPickupController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatPostAnalyzer.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatEscortControllerTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatAllyCoordinatorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatItemPickupControllerTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatPostAnalyzerTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatEscortController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatAllyCoordinator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatItemPickupController.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatPostAnalyzer.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatEscortControllerTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatAllyCoordinatorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatItemPickupControllerTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/combat/CombatPostAnalyzerTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle 272
+- player-visible changes:
+  - `날씨 얘기해`, `재밌는 농담 해`, `예전 모험 얘기해` now improve together because casual dialogue utilities now share a clearer public response surface. [`SmallTalkGenerator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/SmallTalkGenerator.java) and [`StoryTellerEngine.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/StoryTellerEngine.java) now expose structured snippets/beats, and the new [`JokeGenerator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/JokeGenerator.java) adds code-based Minecraft humor generation.
+  - `내 기분 읽어`, `전에 한 말 기억해`, `지금 말투에 감정 실어` now improve together because [`PlayerMoodDetector.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/PlayerMoodDetector.java), [`DialogueMemoryReference.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/DialogueMemoryReference.java), and the new [`EmotionExpressiveDialogue.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/EmotionExpressiveDialogue.java) now provide explicit public profile/reply/tone surfaces instead of only internal helper methods.
+  - `비꼬는지 알아채`, `칭찬해`, `사과해`, `조언해` now improve together because the new [`SarcasmDetector.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/SarcasmDetector.java), [`ComplimentGenerator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ComplimentGenerator.java), [`ApologyGenerator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ApologyGenerator.java), and the upgraded [`AdviceGenerator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/AdviceGenerator.java) now emit structured dialogue codes for downstream use.
+- common bottleneck:
+  - the shared bottleneck was that several dialogue helpers already existed but exposed only raw text methods or were missing entirely, so higher-level systems had no consistent "dialogue action result" surface to call. This cycle fixed that by adding or upgrading ten dialogue utilities to expose structured public records and status codes, which makes casual talk, humor, story recall, mood reading, memory references, sarcasm detection, compliments, apologies, and advice composable from one common pattern.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/SmallTalkGenerator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/JokeGenerator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/StoryTellerEngine.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/EmotionExpressiveDialogue.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/PlayerMoodDetector.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/DialogueMemoryReference.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/SarcasmDetector.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ComplimentGenerator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ApologyGenerator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/AdviceGenerator.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/SmallTalkGeneratorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/JokeGeneratorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/StoryTellerEngineTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/EmotionExpressiveDialogueTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/PlayerMoodDetectorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/DialogueMemoryReferenceTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/SarcasmDetectorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/ComplimentGeneratorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/ApologyGeneratorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/AdviceGeneratorTest.java` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/SmallTalkGenerator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/JokeGenerator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/StoryTellerEngine.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/EmotionExpressiveDialogue.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/PlayerMoodDetector.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/DialogueMemoryReference.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/SarcasmDetector.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ComplimentGenerator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/ApologyGenerator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/AdviceGenerator.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/SmallTalkGeneratorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/JokeGeneratorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/StoryTellerEngineTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/EmotionExpressiveDialogueTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/PlayerMoodDetectorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/DialogueMemoryReferenceTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/SarcasmDetectorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/ComplimentGeneratorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/ApologyGeneratorTest.java /home/hyebi/ai/src/test/java/dev/aicompanion/mod/dialogue/AdviceGeneratorTest.java | rg '^\\+.*[가-힣]'` returned no matches for newly added code
+  - Gradle build/test was intentionally not attempted because the current instruction for this workspace says the lead handles build separately and this patch was kept compile-oriented only
+- docs updated:
+  - `CODEX1-continue-prompt.txt`
   - `coordination/DESKTOP_RESULT.md`

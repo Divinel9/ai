@@ -158,6 +158,7 @@ public final class KoreanIntentHeuristics {
             return directionalMovementIntent;
         }
 
+        if (RegistryLexicon.matchesInventoryReport(text)) return Optional.of(simpleFree(safeOriginal, "observation_reporting", "inventory_report", new JsonObject(), "REPORT_INVENTORY", "heuristic-inventory-report"));
         if (RegistryLexicon.matchesCurrentTask(text)) return Optional.of(simpleFree(safeOriginal, "observation_reporting", "current_task", new JsonObject(), "REPORT_STATUS", "heuristic-current-task"));
         if (RegistryLexicon.matchesDirectionalExplore(text)) return Optional.of(directionOrSearchExploreIntent(text, safeOriginal));
         if (RegistryLexicon.matchesExploration(text)) return Optional.of(explorationIntent(text, safeOriginal));
@@ -179,6 +180,8 @@ public final class KoreanIntentHeuristics {
 
         if (RegistryLexicon.matchesNetherPortalBuild(text) && RegistryLexicon.matchesNetherPortalBuildAction(text)) return Optional.of(unsupported(safeOriginal, "dimension_portal", "build_nether_portal", "portal-runtime-missing"));
         if (RegistryLexicon.matchesPortalReturn(text) || RegistryLexicon.matchesPortal(text)) return Optional.of(portalIntent(text, safeOriginal));
+        if (RegistryLexicon.matchesSleep(text)) return Optional.of(simpleFree(safeOriginal, "redstone_utility", "sleep", json("block_target", "bed"), "SLEEP", "heuristic-sleep"));
+        if (RegistryLexicon.matchesLightArea(text) || RegistryLexicon.matchesPlaceUtility(text)) return Optional.of(simpleFree(safeOriginal, "redstone_utility", "place_utility", itemSlots(extractInventoryTarget(text)), "PLACE_BLOCK", "heuristic-utility-place"));
         if (RegistryLexicon.matchesSign(text)) return Optional.of(unsupported(safeOriginal, "redstone_utility", "sign_text", "utility-runtime-partial"));
         if (RegistryLexicon.matchesJukebox(text)) return Optional.of(simpleFree(safeOriginal, "redstone_utility", "jukebox", new JsonObject(), "PLAY_JUKEBOX", "heuristic-utility-jukebox"));
         if (RegistryLexicon.matchesRingBell(text)) return Optional.of(simpleFree(safeOriginal, "redstone_utility", "ring_bell", json("block_target", "bell"), "RING_BELL", "heuristic-utility-bell"));
@@ -276,8 +279,9 @@ public final class KoreanIntentHeuristics {
                 "heuristic-sort"
             ));
         }
-        if (has(text, "집 지어", "창고 만들", "build shelter")) return Optional.of(buildIntent(safeOriginal));
+        if (has(text, "집 지어", "창고 만들", "build shelter") || RegistryLexicon.matchesBuildStructure(text)) return Optional.of(buildIntent(safeOriginal));
         if (has(text, "평평하게", "평탄", "flatten area")) return Optional.of(digIntent(DialogueIntentType.DIG, safeOriginal, "flatten_area", "flatten near player"));
+        if (RegistryLexicon.matchesDigArea(text)) return Optional.of(digIntent(DialogueIntentType.DIG, safeOriginal, "clear_area", "clear blocks"));
         if (RegistryLexicon.matchesDigHere(text) && !RegistryLexicon.matchesDigHereNegative(text) && !has(text, "감자", "씨앗")) return Optional.of(digIntent(DialogueIntentType.DIG, safeOriginal, "dig_here", "dig near player"));
 
         if (isExplicitMiningRequest(text)) return Optional.of(miningIntent(text, safeOriginal));

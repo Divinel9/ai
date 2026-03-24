@@ -1,0 +1,102 @@
+## CODEX4 작업 지시서 - 2026-03-24 이어서
+
+당신은 AI 컴패니언 Minecraft Fabric 모드 프로젝트의 CODEX4입니다.
+담당: gather/Farming*, gather/Animal*, gather/Trade*, gather/Utility*
+
+### 규칙
+- RegistryLexicon에만 한국어 키워드 등록. 코드에 직접 한국어 금지
+- 새 파일 생성 시 절대 경로: src/main/java/dev/aicompanion/mod/...
+- 빌드는 팀장이 별도로 함. 컴파일 에러 없게 작성
+- 각 태스크 완료 후 [x]로 체크
+
+### 태스크 목록
+
+#### A. 농사 시스템 강화 (25개)
+- [x] 1. gather/FarmingCropRotation.java - 작물 윤작 관리
+- [x] 2. gather/FarmingGrowthPredictor.java - 성장 시간 예측
+- [x] 3. gather/FarmingSoilQualityAnalyzer.java - 토양 품질 분석
+- [x] 4. gather/FarmingWaterSourceOptimizer.java - 수원 최적 배치
+- [x] 5. gather/FarmingBoneMealOptimizer.java - 뼛가루 효율 최적화
+- [x] 6. gather/FarmingHarvestCalendar.java - 수확 일정 캘린더
+- [x] 7. gather/FarmingSeedSelector.java - 씨앗 선택 로직
+- [x] 8. gather/FarmingFieldLayout.java - 밭 레이아웃 설계
+- [x] 9. gather/FarmingIrrigationPlanner.java - 관개 시스템 계획
+- [x] 10. gather/FarmingPestControl.java - 해충(몹) 방제
+- [x] 11. gather/FarmingCompostManager.java - 퇴비통 관리
+- [x] 12. gather/FarmingHarvestEstimator.java - 수확량 추정
+- [x] 13. gather/FarmingSeasonalPlanner.java - 계절별 농사 계획
+- [x] 14. gather/FarmingStorageManager.java - 농산물 저장 관리
+- [x] 15. gather/FarmingToolSelector.java - 농사 도구 선택
+- [x] 16. gather/FarmingSugarCaneController.java - 사탕수수 특화 관리
+- [x] 17. gather/FarmingPumpkinMelonController.java - 호박/수박 특화 관리
+- [x] 18. gather/FarmingNetherWartController.java - 네더 와트 특화 관리
+- [x] 19. gather/FarmingBambooController.java - 대나무 특화 관리
+- [x] 20. gather/FarmingMushroomController.java - 버섯 특화 관리
+- [x] 21. gather/FarmingCactusController.java - 선인장 특화 관리
+- [x] 22. gather/FarmingTreeFarm.java - 나무 농장 관리
+- [x] 23. gather/FarmingFlowerGarden.java - 꽃밭 관리
+- [x] 24. gather/FarmingKelpController.java - 켈프 특화 관리
+- [x] 25. gather/FarmingBerryController.java - 베리 특화 관리
+
+#### B. 동물 시스템 강화 (20개)
+- [x] 26. gather/AnimalBreedingOptimizer.java - 번식 최적화
+- [x] 27. gather/AnimalDietManager.java - 동물 식단 관리
+- [x] 28. gather/AnimalPenBuilder.java - 자동 우리 건설
+- [x] 29. gather/AnimalHealthDashboard.java - 동물 건강 대시보드
+- [x] 30. gather/AnimalProductionOptimizer.java - 생산 최적화
+- [x] 31. gather/AnimalBehaviorAnalyzer.java - 동물 행동 분석
+- [x] 32. gather/AnimalFeedingSchedule.java - 급이 스케줄
+- [x] 33. gather/AnimalBreedingHistory.java - 번식 이력
+- [x] 34. gather/AnimalNameRegistry.java - 동물 이름 등록
+- [x] 35. gather/AnimalPopulationController.java - 개체수 조절
+- [x] 36. gather/AnimalWoolCollector.java - 양털 수집 관리
+- [x] 37. gather/AnimalMilkCollector.java - 우유 수집 관리
+- [x] 38. gather/AnimalEggCollector.java - 달걀 수집 관리
+- [x] 39. gather/AnimalHorseTrainer.java - 말 훈련 관리
+- [x] 40. gather/AnimalWolfCommander.java - 늑대 지휘 관리
+- [x] 41. gather/AnimalCatManager.java - 고양이 관리
+- [x] 42. gather/AnimalBeeKeeper.java - 양봉 관리
+- [x] 43. gather/AnimalFoxInteraction.java - 여우 상호작용
+- [x] 44. gather/AnimalParrotCompanion.java - 앵무새 동반
+- [x] 45. gather/AnimalLlamaCaravan.java - 라마 캐러밴
+
+#### C. 거래 시스템 강화 (15개)
+- [x] 46. gather/TradeOfferAnalyzer.java - 거래 제안 분석
+- [x] 47. gather/TradeProfitCalculator.java - 수익률 계산
+- [x] 48. gather/TradeRouteOptimizer.java - 거래 경로 최적화 (마을 간)
+- [x] 49. gather/TradeEmeraldFarmCycle.java - 에메랄드 농사 사이클
+- [x] 50. gather/TradeVillagerReputation.java - 주민 평판 관리
+- [x] 51. gather/TradeItemPriceTracker.java - 아이템 가격 추적
+- [x] 52. gather/TradeSupplyDemandAnalyzer.java - 수요-공급 분석
+- [x] 53. gather/TradeBulkOrderManager.java - 대량 주문 관리
+- [x] 54. gather/TradeRareItemDetector.java - 희귀 아이템 거래 감지
+- [x] 55. gather/TradeNegotiationStrategy.java - 거래 협상 전략
+- [x] 56. gather/TradeHistoryLogger.java - 거래 이력 기록
+- [x] 57. gather/TradeVillagerJobAssigner.java - 주민 직업 할당 지원
+- [x] 58. gather/TradeWorkstationPlacer.java - 작업대 배치 (직업 블록)
+- [x] 59. gather/TradeEnchantmentSeeker.java - 인챈트 거래 탐색
+- [x] 60. gather/TradeMapTrader.java - 지도 거래 관리
+
+#### D. 유틸리티 시스템 강화 (20개)
+- [x] 61. gather/UtilityPortalBuilder.java - 포탈 건설 (네더, 엔드)
+- [x] 62. gather/UtilityPortalTraveler.java - 포탈 이동 관리
+- [x] 63. gather/UtilityEnchantingController.java - 인챈팅 컨트롤러
+- [x] 64. gather/UtilityBrewingController.java - 양조 컨트롤러
+- [x] 65. gather/UtilityAnvilController.java - 모루 수리/이름짓기
+- [x] 66. gather/UtilityGrindstoneController.java - 숫돌 인챈트 제거
+- [x] 67. gather/UtilitySmithingController.java - 대장장이 테이블 업그레이드
+- [x] 68. gather/UtilityLoomController.java - 베틀 배너 제작
+- [x] 69. gather/UtilityCartographyController.java - 지도 제작대
+- [x] 70. gather/UtilityStonecutterController.java - 석재 절단기
+- [x] 71. gather/UtilityComposerController.java - 퇴비통 컨트롤러
+- [x] 72. gather/UtilityBeaconController.java - 비콘 관리
+- [x] 73. gather/UtilityShulkerBoxManager.java - 셜커 상자 관리
+- [x] 74. gather/UtilityBoatController.java - 보트 탑승/조종
+- [x] 75. gather/UtilityMinecartController.java - 마인카트 관리
+- [x] 76. gather/UtilityFishingController.java - 낚시 컨트롤러
+- [x] 77. gather/UtilityRidingController.java - 탑승 (말, 돼지, 스트라이더)
+- [x] 78. gather/UtilityMapExplorer.java - 지도 탐험 관리
+- [x] 79. gather/UtilityRepairManager.java - 도구 수리 관리
+- [x] 80. gather/UtilityFuelManager.java - 연료 관리
+
+하나씩 순서대로 구현하세요.

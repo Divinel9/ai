@@ -27,6 +27,7 @@ import dev.aicompanion.mod.dialogue.DialogueThrottle;
 import dev.aicompanion.mod.dialogue.ResponseTemplateLoader;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.item.DataChipItem;
+import dev.aicompanion.mod.nbt.SafeNbtReader;
 import dev.aicompanion.mod.learning.DemonstrationStore;
 import dev.aicompanion.mod.task.CompanionDiary;
 import dev.aicompanion.mod.task.CompanionPetSystem;
@@ -1009,21 +1010,17 @@ public class CompanionEntity extends PathAwareEntity {
         if (nbt.containsUuid(ACTIVATION_PLAYER_UUID_KEY)) {
             this.activationPlayerUuid = nbt.getUuid(ACTIVATION_PLAYER_UUID_KEY);
         }
-        this.activationTicks = nbt.getInt(ACTIVATION_TICKS_KEY);
-        this.firstLineSent = nbt.getBoolean(FIRST_LINE_SENT_KEY);
-        this.firstContactComplete = nbt.getBoolean(FIRST_CONTACT_COMPLETE_KEY);
-        if (nbt.contains(DIRECTIVE_KEY)) {
-            this.behaviorSettings.setCurrentDirective(CompanionDirective.valueOf(nbt.getString(DIRECTIVE_KEY)));
-        }
-        if (nbt.contains(TALKATIVENESS_KEY)) {
-            this.behaviorSettings.setTalkativeness(Talkativeness.valueOf(nbt.getString(TALKATIVENESS_KEY)));
-        }
-        if (nbt.contains(AGGRESSION_KEY)) {
-            this.behaviorSettings.setAggression(AggressionLevel.valueOf(nbt.getString(AGGRESSION_KEY)));
-        }
-        if (nbt.contains(AUTONOMY_KEY)) {
-            this.behaviorSettings.setAutonomy(AutonomyLevel.valueOf(nbt.getString(AUTONOMY_KEY)));
-        }
+        this.activationTicks = SafeNbtReader.getIntOrDefault(nbt, ACTIVATION_TICKS_KEY, 0);
+        this.firstLineSent = SafeNbtReader.getBoolOrDefault(nbt, FIRST_LINE_SENT_KEY, false);
+        this.firstContactComplete = SafeNbtReader.getBoolOrDefault(nbt, FIRST_CONTACT_COMPLETE_KEY, false);
+        this.behaviorSettings.setCurrentDirective(
+            SafeNbtReader.getEnumOrDefault(nbt, DIRECTIVE_KEY, CompanionDirective.class, CompanionDirective.FOLLOW_PLAYER));
+        this.behaviorSettings.setTalkativeness(
+            SafeNbtReader.getEnumOrDefault(nbt, TALKATIVENESS_KEY, Talkativeness.class, Talkativeness.MEDIUM));
+        this.behaviorSettings.setAggression(
+            SafeNbtReader.getEnumOrDefault(nbt, AGGRESSION_KEY, AggressionLevel.class, AggressionLevel.BALANCED));
+        this.behaviorSettings.setAutonomy(
+            SafeNbtReader.getEnumOrDefault(nbt, AUTONOMY_KEY, AutonomyLevel.class, AutonomyLevel.BALANCED));
         this.behaviorSettings.setAskBeforeBuilding(nbt.getBoolean(ASK_BEFORE_BUILDING_KEY));
         this.behaviorSettings.setLearningMode(nbt.getBoolean(LEARNING_MODE_KEY));
         this.behaviorSettings.setTeachMode(nbt.getBoolean(TEACH_MODE_KEY));

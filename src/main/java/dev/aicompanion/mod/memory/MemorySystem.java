@@ -34,7 +34,6 @@ import dev.aicompanion.mod.memory.debug.MemoryDumper;
 import dev.aicompanion.mod.memory.emotion.EmotionBehaviorModifier;
 import dev.aicompanion.mod.memory.emotion.EmotionStateTracker;
 import dev.aicompanion.mod.memory.emotion.EmotionTagger;
-import dev.aicompanion.mod.memory.search.MemorySearchEngine;
 import dev.aicompanion.mod.memory.sharing.MemoryExchanger;
 import dev.aicompanion.mod.memory.sharing.PoiSharer;
 import dev.aicompanion.mod.memory.social.PlayerRelationship;
@@ -3012,6 +3011,120 @@ public final class MemorySystem {
         return this.experienceSummarizer.summarizeWeek(days);
     }
 
+    public String buildMemorySearchReport(String keyword, long fromTick, long toTick, BlockPos anchor, int limit) {
+        return new MemorySearchEngine().search(this, keyword, fromTick, toTick, anchor, limit).statusCode();
+    }
+
+    public String buildMemoryNarrativeReport(long currentTick) {
+        return new MemoryNarrativeBuilder().build(this, currentTick).statusCode();
+    }
+
+    public String buildMemoryEmotionCorrelationReport() {
+        return new MemoryEmotionCorrelator().correlate(this).statusCode();
+    }
+
+    public String buildMemoryLandmarkAssociationReport(BlockPos anchor) {
+        return new MemoryLandmarkAssociator().associate(this, anchor).statusCode();
+    }
+
+    public String buildMemoryDailyDigestReport(long currentTick) {
+        return new MemoryDailyDigest().build(this, currentTick).statusCode();
+    }
+
+    public String buildMemoryWeeklyReport(long currentTick) {
+        return new MemoryWeeklyReport().build(this, currentTick).statusCode();
+    }
+
+    public String profilePredictedActivity(long currentTick) {
+        return this.lastPredictedActivity == null || this.lastPredictedActivity.isBlank()
+            ? this.learnedHabitProfile.predictActivity(currentTick)
+            : this.lastPredictedActivity;
+    }
+
+    public String profileSuggestedAction() {
+        return this.lastSuggestedAction == null || this.lastSuggestedAction.isBlank() ? "none" : this.lastSuggestedAction;
+    }
+
+    public String profileSelectedStrategy() {
+        return this.lastSelectedStrategy == null || this.lastSelectedStrategy.isBlank() ? "none" : this.lastSelectedStrategy;
+    }
+
+    public String buildMemoryPlayerProfileReport(long currentTick) {
+        return new MemoryPlayerProfileBuilder().build(this, currentTick).statusCode();
+    }
+
+    public String buildMemoryLocationHistoryReport() {
+        return new MemoryLocationHistory().build(this).statusCode();
+    }
+
+    public String buildMemoryItemTrackerReport() {
+        return new MemoryItemTracker().build(this).statusCode();
+    }
+
+    public String buildMemoryMobEncounterReport() {
+        return new MemoryMobEncounterLog().build(this).statusCode();
+    }
+
+    public String buildMemoryBuildingRecordReport() {
+        return new MemoryBuildingRecord().build(this).statusCode();
+    }
+
+    public String buildMemoryAchievementReport() {
+        return new MemoryAchievementTracker().build(this).statusCode();
+    }
+
+    public String buildMemorySkillProgressionReport(long currentTick) {
+        return new MemorySkillProgression().build(this, currentTick).statusCode();
+    }
+
+    public String buildMemoryRelationshipJournalReport() {
+        return new MemoryRelationshipJournal().build(this).statusCode();
+    }
+
+    public String buildMemoryDangerMapReport(BlockPos anchor) {
+        return new MemoryDangerMap().build(this, anchor).statusCode();
+    }
+
+    public String buildMemoryResourceMapReport() {
+        return new MemoryResourceMap().build(this).statusCode();
+    }
+
+    public String buildMemoryRoutineReport(long currentTick) {
+        return new MemoryRoutineAnalyzer().build(this, currentTick).statusCode();
+    }
+
+    public String buildMemoryPredictionReport(long currentTick) {
+        return new MemoryPredictionEngine().build(this, currentTick).statusCode();
+    }
+
+    public String buildMemoryImportanceReport() {
+        return new MemoryImportanceRecalculator().build(this).statusCode();
+    }
+
+    public String buildMemoryCompressionReport() {
+        return new MemoryCompressionEngine().build(this).statusCode();
+    }
+
+    public String buildMemoryExportImportReport() {
+        return new MemoryExportImport().build(this).statusCode();
+    }
+
+    public String buildMemoryVisualizationReport() {
+        return new MemoryVisualizationData().build(this).statusCode();
+    }
+
+    public String buildMemoryConflictReport() {
+        return new MemoryConflictDetector().build(this).statusCode();
+    }
+
+    public String buildMemoryPriorityReport() {
+        return new MemoryPriorityScheduler().build(this).statusCode();
+    }
+
+    public String buildMemoryClusterReport() {
+        return new MemoryClusterAnalyzer().build(this).statusCode();
+    }
+
     public MemoryEvent dequeuePriorityMemory() {
         ensureDerivedStateRebuilt();
         return this.memoryPriorityQueue.dequeue();
@@ -3238,7 +3351,7 @@ public final class MemorySystem {
 
     public List<MemoryEvent> search(String keyword, int limit) {
         ensureDerivedStateRebuilt();
-        return MemorySearchEngine.search(this, keyword, limit);
+        return dev.aicompanion.mod.memory.search.MemorySearchEngine.search(this, keyword, limit);
     }
 
     public void linkCause(String eventId, String causeEventId) {
@@ -3518,6 +3631,31 @@ public final class MemorySystem {
         boolean promoted = probe.promoteGeneratedSkillDraft("build_bridge", 240L);
         boolean skillRegistered = probe.searchLearnedSkills("build_bridge", "build", 1).size() == 1;
         boolean curriculumReady = probe.suggestNextCurriculumObjective("build", 260L).startsWith("memory:curriculum:");
+        boolean searchReady = probe.buildMemorySearchReport("lava", 0L, 200L, sample, 5).contains("memory:search:");
+        boolean narrativeReady = probe.buildMemoryNarrativeReport(24000L).contains("memory:narrative:");
+        boolean emotionReady = probe.buildMemoryEmotionCorrelationReport().contains("memory:emotion:");
+        boolean landmarkReady = probe.buildMemoryLandmarkAssociationReport(sample).contains("memory:landmark:");
+        boolean dailyReady = probe.buildMemoryDailyDigestReport(24000L).contains("memory:daily:");
+        boolean weeklyReady = probe.buildMemoryWeeklyReport(24000L).contains("memory:weekly:");
+        boolean profileReady = probe.buildMemoryPlayerProfileReport(24000L).contains("memory:profile:");
+        boolean locationReady = probe.buildMemoryLocationHistoryReport().contains("memory:location:");
+        boolean itemReady = probe.buildMemoryItemTrackerReport().contains("memory:item:");
+        boolean mobReady = probe.buildMemoryMobEncounterReport().contains("memory:mob:");
+        boolean buildingReady = probe.buildMemoryBuildingRecordReport().contains("memory:building:");
+        boolean achievementReady = probe.buildMemoryAchievementReport().contains("memory:achievement:");
+        boolean skillProgressReady = probe.buildMemorySkillProgressionReport(24000L).contains("memory:skill_progress:");
+        boolean relationshipReady = probe.buildMemoryRelationshipJournalReport().contains("memory:relationship:");
+        boolean dangerMapReady = probe.buildMemoryDangerMapReport(sample).contains("memory:danger_map:");
+        boolean resourceMapReady = probe.buildMemoryResourceMapReport().contains("memory:resource_map:");
+        boolean routineReady = probe.buildMemoryRoutineReport(24000L).contains("memory:routine:");
+        boolean predictionReady = probe.buildMemoryPredictionReport(24000L).contains("memory:prediction:");
+        boolean importanceReady = probe.buildMemoryImportanceReport().contains("memory:importance:");
+        boolean compressionReady = probe.buildMemoryCompressionReport().contains("memory:compression:");
+        boolean exportImportReady = probe.buildMemoryExportImportReport().contains("memory:export_import:");
+        boolean visualizationReady = probe.buildMemoryVisualizationReport().contains("memory:visualization:");
+        boolean conflictReady = probe.buildMemoryConflictReport().contains("memory:conflict:");
+        boolean priorityReady = probe.buildMemoryPriorityReport().contains("memory:priority:");
+        boolean clusterReady = probe.buildMemoryClusterReport().contains("memory:cluster:");
         NbtCompound roundTrip = new NbtCompound();
         probe.writeFullMemoryNbt(roundTrip);
         MemorySystem restored = new MemorySystem();
@@ -3526,12 +3664,42 @@ public final class MemorySystem {
             && restored.searchLearnedSkills("build_bridge", "build", 1).size() == 1
             && restored.getGeneratedCodeReport().contains("count=1");
         return "memory:self_test:"
-            + (dangerIndexed && teachingFound && nearbyFound && skillRegistered && curriculumReady && promoted && serialized ? "ok" : "check")
+            + (dangerIndexed && teachingFound && nearbyFound && skillRegistered && curriculumReady && promoted && serialized
+            && searchReady && narrativeReady && emotionReady && landmarkReady && dailyReady
+            && weeklyReady && profileReady && locationReady && itemReady && mobReady
+            && buildingReady && achievementReady && skillProgressReady && relationshipReady && dangerMapReady
+            && resourceMapReady && routineReady && predictionReady && importanceReady && compressionReady
+            && exportImportReady && visualizationReady && conflictReady && priorityReady && clusterReady ? "ok" : "check")
             + ":danger=" + dangerIndexed
             + ":teaching=" + teachingFound
             + ":nearby=" + nearbyFound
             + ":skills=" + skillRegistered
             + ":curriculum=" + curriculumReady
+            + ":search=" + searchReady
+            + ":narrative=" + narrativeReady
+            + ":emotion=" + emotionReady
+            + ":landmark=" + landmarkReady
+            + ":daily=" + dailyReady
+            + ":weekly=" + weeklyReady
+            + ":profile=" + profileReady
+            + ":location=" + locationReady
+            + ":item=" + itemReady
+            + ":mob=" + mobReady
+            + ":building=" + buildingReady
+            + ":achievement=" + achievementReady
+            + ":skill_progress=" + skillProgressReady
+            + ":relationship=" + relationshipReady
+            + ":danger_map=" + dangerMapReady
+            + ":resource_map=" + resourceMapReady
+            + ":routine=" + routineReady
+            + ":prediction=" + predictionReady
+            + ":importance=" + importanceReady
+            + ":compression=" + compressionReady
+            + ":export_import=" + exportImportReady
+            + ":visualization=" + visualizationReady
+            + ":conflict=" + conflictReady
+            + ":priority=" + priorityReady
+            + ":cluster=" + clusterReady
             + ":codegen=" + promoted
             + ":serialized=" + serialized;
     }
@@ -3546,6 +3714,31 @@ public final class MemorySystem {
             + ":skills=" + this.learnedSkills.size()
             + ":curriculum=" + this.curriculumObjectives.size()
             + ":codegen=" + this.generatedSkillDrafts.size()
+            + ":search=" + buildMemorySearchReport("", 0L, latestGameTime(), null, 5)
+            + ":narrative=" + buildMemoryNarrativeReport(latestGameTime())
+            + ":emotion=" + buildMemoryEmotionCorrelationReport()
+            + ":landmark=" + buildMemoryLandmarkAssociationReport(null)
+            + ":daily=" + buildMemoryDailyDigestReport(latestGameTime())
+            + ":weekly=" + buildMemoryWeeklyReport(latestGameTime())
+            + ":profile=" + buildMemoryPlayerProfileReport(latestGameTime())
+            + ":location=" + buildMemoryLocationHistoryReport()
+            + ":item=" + buildMemoryItemTrackerReport()
+            + ":mob=" + buildMemoryMobEncounterReport()
+            + ":building=" + buildMemoryBuildingRecordReport()
+            + ":achievement=" + buildMemoryAchievementReport()
+            + ":skill_progress=" + buildMemorySkillProgressionReport(latestGameTime())
+            + ":relationship=" + buildMemoryRelationshipJournalReport()
+            + ":danger_map=" + buildMemoryDangerMapReport(null)
+            + ":resource_map=" + buildMemoryResourceMapReport()
+            + ":routine=" + buildMemoryRoutineReport(latestGameTime())
+            + ":prediction=" + buildMemoryPredictionReport(latestGameTime())
+            + ":importance=" + buildMemoryImportanceReport()
+            + ":compression=" + buildMemoryCompressionReport()
+            + ":export_import=" + buildMemoryExportImportReport()
+            + ":visualization=" + buildMemoryVisualizationReport()
+            + ":conflict=" + buildMemoryConflictReport()
+            + ":priority=" + buildMemoryPriorityReport()
+            + ":cluster=" + buildMemoryClusterReport()
             + ":capacity=" + this.memoryCapacityManager.getCapacityStatus(this.events.size(), MAX_MEMORIES)
             + ":backup=" + (this.lastBackupGameTime == Long.MIN_VALUE ? "none" : this.lastBackupGameTime);
     }

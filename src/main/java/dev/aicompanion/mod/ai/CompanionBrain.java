@@ -54,6 +54,8 @@ import dev.aicompanion.mod.task.FearHideBehavior;
 import dev.aicompanion.mod.task.SitBehavior;
 import dev.aicompanion.mod.task.TaskController;
 import dev.aicompanion.mod.task.actionloop.CompanionActionLoop;
+import dev.aicompanion.mod.dialogue.DialoguePaceController;
+import dev.aicompanion.mod.dialogue.SmallTalkGenerator;
 import dev.aicompanion.mod.voice.EmotionVoiceModifier;
 import dev.aicompanion.mod.voice.VoiceReplyRequest;
 import dev.aicompanion.mod.voice.VoiceRuntimeConfig;
@@ -197,6 +199,20 @@ public final class CompanionBrain {
     private final RelationshipLearningModifier relationshipLearningModifier = new RelationshipLearningModifier();
     private final DialogueSkillEvolutionManager dialogueSkillEvolutionManager = new DialogueSkillEvolutionManager();
     private final dev.aicompanion.mod.dialogue.ProactiveReportTrigger proactiveReportTrigger = new dev.aicompanion.mod.dialogue.ProactiveReportTrigger();
+    private final PathfindingWaypointSystem pathfindingWaypointSystem = new PathfindingWaypointSystem();
+    private final PathfindingObstacleDetector pathfindingObstacleDetector = new PathfindingObstacleDetector();
+    private final AutonomousGoalEngine autonomousGoalEngine = new AutonomousGoalEngine();
+    private final AutonomousDailySchedule autonomousDailySchedule = new AutonomousDailySchedule();
+    private final SurvivalFoodManager survivalFoodManager = new SurvivalFoodManager();
+    private final SurvivalHealthMonitor survivalHealthMonitor = new SurvivalHealthMonitor();
+    private final SurvivalEquipmentManager survivalEquipmentManager = new SurvivalEquipmentManager();
+    private final WowMomentDetector wowMomentDetector = new WowMomentDetector();
+    private final CelebrationController celebrationController = new CelebrationController();
+    private final RainResponseController rainResponseController = new RainResponseController();
+    private final ThunderstormResponseController thunderstormResponseController = new ThunderstormResponseController();
+    private final DimensionAwareness dimensionAwareness = new DimensionAwareness();
+    private final SmallTalkGenerator smallTalkGenerator = new SmallTalkGenerator();
+    private final DialoguePaceController dialoguePaceController = new DialoguePaceController();
     private int lastHazardLevel;
     private long lastObservationTick;
     private long lastObservationReportTick = -1L;
@@ -348,6 +364,8 @@ public final class CompanionBrain {
             case 0 -> {
                 safeTick(companion, entity -> this.taskController.tick(entity, this.actionRegistry), "taskController");
                 safeTick(companion, this.pathfindingEngine::tick, "pathfinding");
+                safeTick(companion, this.pathfindingWaypointSystem::tick, "pathfindingWaypoint");
+                safeTick(companion, this.pathfindingObstacleDetector::tick, "pathfindingObstacle");
             }
             case 1 -> {
                 safeTick(companion, this.dangerResponse::tick, "dangerResponse");
@@ -356,11 +374,14 @@ public final class CompanionBrain {
             case 2 -> {
                 safeTick(companion, this.autonomousActivityController::tick, "autonomousActivity");
                 safeTick(companion, this.plannerLoop::tick, "plannerLoop");
+                safeTick(companion, this.autonomousGoalEngine::tick, "autonomousGoalEngine");
             }
             case 3 -> {
                 safeTick(companion, this.survivalController::tick, "survival");
                 safeTick(companion, this.stuckRecoveryController::tick, "stuckRecovery");
                 safeTick(companion, this.damageTakenReactor::tick, "damageTaken");
+                safeTick(companion, this.survivalFoodManager::tick, "survivalFood");
+                safeTick(companion, this.survivalHealthMonitor::tick, "survivalHealth");
             }
             case 4 -> {
                 safeTick(companion, this.guardAreaController::tick, "guardArea");
@@ -369,6 +390,7 @@ public final class CompanionBrain {
             case 5 -> {
                 safeTick(companion, this.explorationController::tick, "exploration");
                 safeTick(companion, this.inventoryTaskController::tick, "inventoryTask");
+                safeTick(companion, this.survivalEquipmentManager::tick, "survivalEquipment");
             }
             case 6 -> {
                 safeTick(companion, this.craftingTaskController::tick, "craftingTask");
@@ -412,7 +434,7 @@ public final class CompanionBrain {
                     case 0 -> { safeTick(companion, this.explosionDetector::tick, "explosion"); safeTick(companion, this.fireSpreadDetector::tick, "fireSpread"); }
                     case 1 -> { safeTick(companion, this.itemDropAlert::tick, "itemDropAlert"); safeTick(companion, this.lightChecker::tick, "lightChecker"); }
                     case 2 -> { safeTick(companion, this.mobSpawnPredictor::tick, "mobSpawnPredictor"); safeTick(companion, this.zoneSafetyEval::tick, "zoneSafety"); }
-                    case 3 -> { safeTick(companion, this.weatherReaction::tick, "weatherReaction"); safeTick(companion, this.dayNightReaction::tick, "dayNightReaction"); }
+                    case 3 -> { safeTick(companion, this.weatherReaction::tick, "weatherReaction"); safeTick(companion, this.dayNightReaction::tick, "dayNightReaction"); safeTick(companion, this.rainResponseController::tick, "rainResponse"); safeTick(companion, this.thunderstormResponseController::tick, "thunderstormResponse"); }
                     case 4 -> { safeTick(companion, this.inventoryMonitor::tick, "inventoryMonitor"); safeTick(companion, this.proximityReactor::tick, "proximityReactor"); }
                     default -> { }
                 }
@@ -441,7 +463,7 @@ public final class CompanionBrain {
                 int lowSub = (int) Math.floorMod(tickCount / 20, 3);
                 switch (lowSub) {
                     case 0 -> { safeTick(companion, this.containerFullMonitor::tick, "containerFull"); safeTick(companion, e -> lazyNearbyPlayerCounter().tick(e), "nearbyPlayer"); }
-                    case 1 -> { safeTick(companion, this.taskCompletionCelebrator::tick, "taskCelebrator"); safeTick(companion, this.secretLocationDiscovery::tick, "secretLocationDiscovery"); }
+                    case 1 -> { safeTick(companion, this.taskCompletionCelebrator::tick, "taskCelebrator"); safeTick(companion, this.secretLocationDiscovery::tick, "secretLocationDiscovery"); safeTick(companion, this.celebrationController::tick, "celebration"); }
                     case 2 -> { safeTick(companion, this.campfireDetector::tick, "campfire"); safeTick(companion, this.structureDetector::tick, "structure"); }
                     default -> { }
                 }
@@ -451,7 +473,7 @@ public final class CompanionBrain {
                 switch (lowSub) {
                     case 0 -> { safeTick(companion, e -> lazyCaveDetector().tick(e), "cave"); safeTick(companion, e -> lazySurfaceReturnAdvisor().tick(e), "surfaceReturn"); }
                     case 1 -> { safeTick(companion, e -> lazyPortalDetector().tick(e), "portalDetector"); safeTick(companion, e -> lazyVillagerScanner().tick(e), "villagerScanner"); }
-                    case 2 -> { safeTick(companion, e -> lazyEndDetector().tick(e), "endDetector"); safeTick(companion, e -> lazyNetherDetector().tick(e), "netherDetector"); }
+                    case 2 -> { safeTick(companion, e -> lazyEndDetector().tick(e), "endDetector"); safeTick(companion, e -> lazyNetherDetector().tick(e), "netherDetector"); safeTick(companion, this.dimensionAwareness::tick, "dimensionAwareness"); }
                     default -> { }
                 }
             }
@@ -460,6 +482,7 @@ public final class CompanionBrain {
                 // Daily routine (100 tick interval) takes priority over flavor detectors
                 if (tickCount % DAILY_ROUTINE_INTERVAL == 18) {
                     safeTick(companion, this.autoDailyRoutine::tick, "autoDailyRoutine");
+                    safeTick(companion, this.autonomousDailySchedule::tick, "autonomousDailySchedule");
                     safeTick(companion, entity -> this.codeGenerator.tick(entity, this.dialogueSkillLibrary), "codeGenerator");
                 } else {
                     int flavorSub = (int) Math.floorMod(tickCount / 20, 3);

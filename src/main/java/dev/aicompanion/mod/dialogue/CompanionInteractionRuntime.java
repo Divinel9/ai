@@ -73,6 +73,22 @@ public final class CompanionInteractionRuntime {
         if (normalizedText.isBlank()) {
             return false;
         }
+
+        // Input validation: length, sanitization, injection detection, rate limiting
+        InputValidator.Result validation = InputValidator.validate(sender.getUuid(), normalizedText);
+        if (!validation.isAccepted()) {
+            AiCompanionMod.LOGGER.warn("Input rejected for player {}: {}", sender.getName().getString(), validation.rejectionReason());
+            String rejectionKey = switch (validation.rejectionReason()) {
+                case "message_too_long" -> "ai-companion.interaction.message_too_long";
+                case "rate_limited" -> "ai-companion.interaction.rate_limited";
+                case "prompt_injection_detected" -> "ai-companion.interaction.invalid_input";
+                default -> "ai-companion.interaction.invalid_input";
+            };
+            sender.sendMessage(Text.translatable(rejectionKey), false);
+            return false;
+        }
+        normalizedText = validation.sanitizedText();
+
         if (!OwnershipService.INSTANCE.canPlayerInteract(companion, sender)) {
             sender.sendMessage(Text.translatable("ai-companion.interaction.not_your_companion"), false);
             return false;

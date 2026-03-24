@@ -2,6 +2,7 @@ package dev.aicompanion.mod.dialogue;
 
 import dev.aicompanion.mod.dialogue.context.ClarificationGenerator;
 import dev.aicompanion.mod.dialogue.context.CompoundSentenceParser;
+import dev.aicompanion.mod.dialogue.context.ContextAggregator;
 import dev.aicompanion.mod.dialogue.context.ContextConfidenceScorer;
 import dev.aicompanion.mod.dialogue.context.ConversationReferenceResolver;
 import dev.aicompanion.mod.dialogue.context.EmotionExpressionDetector;
@@ -143,6 +144,7 @@ public final class ContextResolver {
     private final ImplicitIntentInferrer implicitIntentInferrer = new ImplicitIntentInferrer();
     private final ConversationReferenceResolver conversationReferenceResolver = new ConversationReferenceResolver();
     private final EnvironmentContextInjector environmentContextInjector = new EnvironmentContextInjector();
+    private final ContextAggregator contextAggregator = new ContextAggregator();
     private final PlayerHabitInferrer playerHabitInferrer = new PlayerHabitInferrer();
     private final ContextConfidenceScorer contextConfidenceScorer = new ContextConfidenceScorer();
     private final ClarificationGenerator clarificationGenerator = new ClarificationGenerator();
@@ -162,6 +164,18 @@ public final class ContextResolver {
 
     public static void rememberRecentPosition(String scope, BlockPos pos) {
         new ContextResolver().rememberRecentPositionInternal(scope, pos);
+    }
+
+    public ContextAggregator.AggregatedContext buildAdaptiveContext(CompanionEntity companion) {
+        ContextAggregator.AggregatedContext context = this.contextAggregator.collect(companion);
+        if (companion != null && companion.getBehaviorSettings() != null) {
+            companion.getBehaviorSettings().setLastDialogueContextSummary(context.summary());
+        }
+        return context;
+    }
+
+    public String buildAdaptiveContextSummary(CompanionEntity companion) {
+        return buildAdaptiveContext(companion).summary();
     }
 
     public BlockPos resolveLocation(String text, CompanionEntity companion) {
@@ -346,6 +360,7 @@ public final class ContextResolver {
             context.add(companion.getBehaviorSettings().getLastWorkCycleSummary());
             context.add(companion.getBehaviorSettings().getLastDialogueContextSummary());
         }
+        context.add(buildAdaptiveContextSummary(companion));
         context.addAll(recentObservationContext(companion, Math.max(2, max / 2)));
         context.addAll(recentDiscoveryContext(companion, Math.max(2, max / 3)));
         context.addAll(recentLearningContext(companion, Math.max(2, max / 3)));

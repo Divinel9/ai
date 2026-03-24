@@ -1,0 +1,97 @@
+## CODEX3 작업 지시서 - 2026-03-24 이어서
+
+당신은 AI 컴패니언 Minecraft Fabric 모드 프로젝트의 CODEX3입니다.
+담당: observation/*, task/*, dialogue/ContextResolver, build/validation
+
+### 규칙
+- RegistryLexicon에만 한국어 키워드 등록. 코드에 직접 한국어 금지
+- 새 파일 생성 시 절대 경로: src/main/java/dev/aicompanion/mod/...
+- 빌드는 팀장이 별도로 함. 컴파일 에러 없게 작성
+- 각 태스크 완료 후 [x]로 체크
+
+### 태스크 목록
+
+#### A. 관찰 시스템 강화 (25개)
+- [x] 1. observation/EntityClassificationReport.java - 엔티티 분류 보고서
+- [x] 2. observation/BiomeAnalysisReport.java - 바이옴 분석 보고서
+- [x] 3. observation/ResourceScanReport.java - 자원 스캔 보고서
+- [x] 4. observation/DangerLevelAssessment.java - 위험도 평가 보고서
+- [x] 5. observation/WeatherForecastReport.java - 날씨 예보 보고서
+- [x] 6. observation/StructureDetectionReport.java - 구조물 발견 보고서
+- [x] 7. observation/MobPopulationReport.java - 몹 개체수 보고서
+- [x] 8. observation/TerrainAnalysisReport.java - 지형 분석 보고서
+- [x] 9. observation/LightLevelReport.java - 조도 분석 보고서
+- [x] 10. observation/WaterBodyDetector.java - 수역 감지
+- [x] 11. observation/VillageDetector.java - 마을 감지/보고
+- [x] 12. observation/RuinDetector.java - 폐허/유적 감지
+- [x] 13. observation/OreExposureDetector.java - 노출 광석 감지
+- [x] 14. observation/PlantGrowthObserver.java - 식물 성장 관찰
+- [x] 15. observation/AnimalBehaviorObserver.java - 동물 행동 관찰
+- [x] 16. observation/PlayerBuildStyleAnalyzer.java - 플레이어 건축 스타일 분석
+- [x] 17. observation/ChestContentScanner.java - 상자 내용물 스캔
+- [x] 18. observation/RedstoneCircuitDetector.java - 레드스톤 회로 감지
+- [x] 19. observation/SpawnerDetector.java - 스포너 감지
+- [x] 20. observation/PortalStatusObserver.java - 포탈 상태 관찰
+- [x] 21. observation/EnchantmentTableObserver.java - 인챈팅 테이블 관찰
+- [x] 22. observation/BrewingStandObserver.java - 양조대 관찰
+- [x] 23. observation/FurnaceStatusObserver.java - 화로 상태 관찰
+- [x] 24. observation/CropMaturityObserver.java - 작물 성숙도 관찰
+- [x] 25. observation/DaylightCycleTracker.java - 낮/밤 주기 추적
+
+#### B. 태스크 시스템 강화 (25개)
+- [x] 26. task/TaskPriorityEngine.java - 태스크 우선순위 엔진
+- [x] 27. task/TaskDependencyResolver.java - 태스크 의존성 해결
+- [x] 28. task/TaskTimeEstimator.java - 태스크 소요시간 추정
+- [x] 29. task/TaskFailureAnalyzer.java - 태스크 실패 분석
+- [x] 30. task/TaskRetryPolicy.java - 태스크 재시도 정책
+- [x] 31. task/TaskCancelHandler.java - 태스크 취소 처리
+- [x] 32. task/TaskProgressNotifier.java - 태스크 진행 알림
+- [x] 33. task/TaskCompletionReward.java - 태스크 완료 보상
+- [x] 34. task/TaskChainBuilder.java - 태스크 체인 빌더 (A→B→C 순차)
+- [x] 35. task/TaskParallelExecutor.java - 병렬 태스크 실행
+- [x] 36. task/TaskConflictDetector.java - 태스크 충돌 감지
+- [x] 37. task/TaskResourceChecker.java - 태스크 자원 사전 검사
+- [x] 38. task/TaskSafetyValidator.java - 태스크 안전성 검증
+- [x] 39. task/TaskHistoryAnalyzer.java - 태스크 히스토리 분석
+- [x] 40. task/TaskEfficiencyScorer.java - 태스크 효율성 점수
+- [x] 41. task/TaskSuggestionEngine.java - 태스크 제안 엔진 (idle 시)
+- [x] 42. task/TaskInterruptRecovery.java - 태스크 인터럽트 복구
+- [x] 43. task/TaskScheduler.java - 태스크 스케줄러 (시간 기반)
+- [x] 44. task/TaskBatchProcessor.java - 태스크 배치 처리
+- [x] 45. task/TaskWeightCalculator.java - 태스크 가중치 계산
+- [x] 46. task/auto/AutoExploreTask.java - 자동 탐험 태스크
+- [x] 47. task/auto/AutoGatherTask.java - 자동 수집 태스크
+- [x] 48. task/auto/AutoBuildTask.java - 자동 건설 태스크
+- [x] 49. task/auto/AutoCombatTask.java - 자동 전투 태스크
+- [x] 50. task/auto/AutoFarmTask.java - 자동 농사 태스크
+
+#### C. ContextResolver 강화 (15개)
+- [x] 51. dialogue/context/CombatContextProvider.java - 전투 컨텍스트 제공
+- [x] 52. dialogue/context/BuildContextProvider.java - 건설 컨텍스트 제공
+- [x] 53. dialogue/context/GatherContextProvider.java - 수집 컨텍스트 제공
+- [x] 54. dialogue/context/FarmingContextProvider.java - 농사 컨텍스트 제공
+- [x] 55. dialogue/context/ExplorationContextProvider.java - 탐험 컨텍스트 제공
+- [x] 56. dialogue/context/InventoryContextProvider.java - 인벤토리 컨텍스트 제공
+- [x] 57. dialogue/context/RelationshipContextProvider.java - 관계 컨텍스트 제공
+- [x] 58. dialogue/context/MemoryContextProvider.java - 메모리 컨텍스트 제공
+- [x] 59. dialogue/context/EmotionContextProvider.java - 감정 컨텍스트 제공
+- [x] 60. dialogue/context/WeatherContextProvider.java - 날씨 컨텍스트 제공
+- [x] 61. dialogue/context/TimeContextProvider.java - 시간 컨텍스트 제공
+- [x] 62. dialogue/context/DangerContextProvider.java - 위험 컨텍스트 제공
+- [x] 63. dialogue/context/TaskContextProvider.java - 태스크 컨텍스트 제공
+- [x] 64. dialogue/context/SkillContextProvider.java - 스킬 컨텍스트 제공
+- [x] 65. dialogue/context/ContextAggregator.java - 컨텍스트 종합 집계
+
+#### D. 빌드 검증 강화 (10개)
+- [x] 66. build/validation/StructuralIntegrityChecker.java - 구조적 완전성 검사
+- [x] 67. build/validation/MaterialCompatibilityChecker.java - 재료 호환성 검사
+- [x] 68. build/validation/LightingCoverageValidator.java - 조명 커버리지 검증
+- [x] 69. build/validation/AccessibilityValidator.java - 접근성 검증 (문, 계단)
+- [x] 70. build/validation/WeatherProofValidator.java - 방수/방풍 검증
+- [x] 71. build/validation/MobProofValidator.java - 몹 침입 방지 검증
+- [x] 72. build/validation/AestheticHarmonyValidator.java - 미적 조화 검증
+- [x] 73. build/validation/SpaceUtilizationValidator.java - 공간 활용 검증
+- [x] 74. build/validation/FireSafetyValidator.java - 화재 안전 검증
+- [x] 75. build/validation/BuildCompletionValidator.java - 건설 완료 검증
+
+하나씩 순서대로 구현하세요.

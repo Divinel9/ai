@@ -24,4 +24,9 @@ final class PersonalityEvolutionTest {
         for (int i = 0; i < 20; i++) evolution.recordCommand();
         assertEquals(0.05D, evolution.getTendency(PersonalityType.LOYAL));
     }
+    @Test void buildsEvolutionSnapshot() {
+        PersonalityEvolution evolution = new PersonalityEvolution();
+        for (int i = 0; i < 10; i++) evolution.recordExploration();
+        assertEquals(PersonalityType.CURIOUS, evolution.buildEvolutionSnapshot(PersonalityType.CAUTIOUS).dominant());
+    }
 }

@@ -531,6 +531,15 @@ public final class RelationshipState {
         this.trust = clampStat(this.trust + delta);
     }
 
+    /**
+     * Called by the tutorial reward system to increase trust.
+     */
+    public void onTutorialReward(int trustBonus) {
+        RelationshipSnapshot before = snapshot();
+        this.trust = Math.min(100, this.trust + trustBonus);
+        recordRelationshipChange("tutorial_reward", before);
+    }
+
     public void changeFamiliarity(double delta) {
         this.familiarity = clampStat(this.familiarity + delta);
     }

@@ -22,9 +22,14 @@ import dev.aicompanion.mod.combat.strategy.CombatAIIntegrator;
 import dev.aicompanion.mod.combat.strategy.CombatCommunication;
 import dev.aicompanion.mod.combat.strategy.CombatDisengageDecision;
 import dev.aicompanion.mod.combat.strategy.CombatItemUsage;
+import dev.aicompanion.mod.combat.strategy.BossLootPredictor;
+import dev.aicompanion.mod.combat.strategy.BossPhaseTracker;
 import dev.aicompanion.mod.combat.strategy.DefensiveStrategy;
+import dev.aicompanion.mod.combat.strategy.ElderGuardianStrategy;
+import dev.aicompanion.mod.combat.strategy.EnderDragonStrategy;
 import dev.aicompanion.mod.combat.strategy.EnvironmentCombat;
 import dev.aicompanion.mod.combat.strategy.EvasionStrategy;
+import dev.aicompanion.mod.combat.strategy.GroupFormationManager;
 import dev.aicompanion.mod.combat.strategy.LureCombatStrategy;
 import dev.aicompanion.mod.combat.strategy.MobSpecificStrategy;
 import dev.aicompanion.mod.combat.strategy.MultiTargetCombat;
@@ -32,6 +37,8 @@ import dev.aicompanion.mod.combat.strategy.PostCombatBehavior;
 import dev.aicompanion.mod.combat.strategy.TerrainCombatStrategy;
 import dev.aicompanion.mod.combat.strategy.TargetPrioritizer;
 import dev.aicompanion.mod.combat.strategy.TeamCombatStrategy;
+import dev.aicompanion.mod.combat.strategy.WardenStrategy;
+import dev.aicompanion.mod.combat.strategy.WitherBossStrategy;
 import dev.aicompanion.mod.combat.strategy.WeaponSelector;
 import dev.aicompanion.mod.combat.strategy.CombatInventoryManager;
 import dev.aicompanion.mod.combat.strategy.CombatStatsTracker;
@@ -53,18 +60,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import net.minecraft.entity.boss.WitherEntity;
+import net.minecraft.entity.boss.dragon.EnderDragonEntity;
+import net.minecraft.entity.boss.dragon.phase.Phase;
+import net.minecraft.entity.boss.dragon.phase.PhaseType;
+import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.mob.Angerable;
 import net.minecraft.entity.mob.CreeperEntity;
+import net.minecraft.entity.mob.ElderGuardianEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.SkeletonEntity;
 import net.minecraft.entity.mob.SlimeEntity;
 import net.minecraft.entity.mob.SpiderEntity;
+import net.minecraft.entity.mob.WardenEntity;
 import net.minecraft.entity.mob.WitchEntity;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.TridentEntity;
+import net.minecraft.entity.projectile.WitherSkullEntity;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -283,12 +298,16 @@ public final class CombatController {
     private final DefensiveStrategy defensiveStrategy = new DefensiveStrategy();
     private final EvasionStrategy evasionStrategy = new EvasionStrategy();
     private final EnvironmentCombat environmentCombat = new EnvironmentCombat();
+    private final ElderGuardianStrategy elderGuardianStrategy = new ElderGuardianStrategy();
+    private final EnderDragonStrategy enderDragonStrategy = new EnderDragonStrategy();
     private final LureCombatStrategy lureCombatStrategy = new LureCombatStrategy();
     private final MobSpecificStrategy mobSpecificStrategy = new MobSpecificStrategy();
     private final PostCombatBehavior postCombatBehavior = new PostCombatBehavior();
     private final TerrainCombatStrategy terrainCombatStrategy = new TerrainCombatStrategy();
     private final TeamCombatStrategy teamCombatStrategy = new TeamCombatStrategy();
     private final TargetPrioritizer targetPrioritizer = new TargetPrioritizer();
+    private final WardenStrategy wardenStrategy = new WardenStrategy();
+    private final WitherBossStrategy witherBossStrategy = new WitherBossStrategy();
     private final WeaponSelector weaponSelector = new WeaponSelector();
     private final CombatVoiceTrigger combatVoiceTrigger = new CombatVoiceTrigger();
     private final CombatDialogueEmitter combatDialogueEmitter = new CombatDialogueEmitter();
@@ -303,9 +322,24 @@ public final class CombatController {
 
     // Integrated orphaned combat subsystems
     private final CombatFatigueTracker combatFatigueTracker = new CombatFatigueTracker();
+    private final CombatDodgeController combatDodgeController = new CombatDodgeController();
+    private final CombatFormationController combatFormationController = new CombatFormationController();
+    private final CombatHealingController combatHealingController = new CombatHealingController();
+    private final CombatPotionController combatPotionController = new CombatPotionController();
+    private final CombatShieldController combatShieldController = new CombatShieldController();
+    private final CombatAmbushDetector combatAmbushDetector = new CombatAmbushDetector();
+    private final CombatTrapController combatTrapController = new CombatTrapController();
+    private final CombatTerrainExploiter combatTerrainExploiter = new CombatTerrainExploiter();
+    private final CombatEscortController combatEscortController = new CombatEscortController();
+    private final CombatAllyCoordinator combatAllyCoordinator = new CombatAllyCoordinator();
+    private final CombatItemPickupController combatItemPickupController = new CombatItemPickupController();
+    private final CombatPostAnalyzer combatPostAnalyzer = new CombatPostAnalyzer();
+    private final CombatWeaponSwapController combatWeaponSwapController = new CombatWeaponSwapController();
+    private final CombatRewardCalculator combatRewardCalculator = new CombatRewardCalculator();
     private final CombatSummaryGenerator combatSummaryGenerator = new CombatSummaryGenerator();
     private final CombatHighlightRecorder combatHighlightRecorder = new CombatHighlightRecorder();
     private final LootReportEmitter lootReportEmitter = new LootReportEmitter();
+    private final BossLootPredictor bossLootPredictor = new BossLootPredictor();
     private final dev.aicompanion.mod.combat.skill.CombatSkillSelector combatSkillSelector = new dev.aicompanion.mod.combat.skill.CombatSkillSelector();
     private final CombatNarrationGenerator combatNarrationGenerator = new CombatNarrationGenerator();
     private final CreeperAlertEmitter creeperAlertEmitter = new CreeperAlertEmitter();
@@ -313,6 +347,7 @@ public final class CombatController {
     private final CombatExperienceBragger combatExperienceBragger = new CombatExperienceBragger();
     private final ProtectionDialogueEmitter protectionDialogueEmitter = new ProtectionDialogueEmitter();
     private final java.util.Set<String> encounteredEnemyTypes = new java.util.HashSet<>();
+    private final BossPhaseTracker bossPhaseTracker = new BossPhaseTracker();
     private final dev.aicompanion.mod.combat.strategy.BossPatternRecognizer bossPatternRecognizer = new dev.aicompanion.mod.combat.strategy.BossPatternRecognizer();
     private final dev.aicompanion.mod.combat.strategy.RangedCombatController rangedCombatController = new dev.aicompanion.mod.combat.strategy.RangedCombatController();
     private final dev.aicompanion.mod.combat.strategy.GroupFormationManager groupFormationManager = new dev.aicompanion.mod.combat.strategy.GroupFormationManager();
@@ -336,6 +371,7 @@ public final class CombatController {
     private long lastNavigationPressureTick;
     private long lastVerifiedHitTick;
     private long lastCloseRepositionTick;
+    private long lastWeaponSwapTick = Long.MIN_VALUE;
     private long rangedChargeStartedTick = Long.MIN_VALUE;
     private String lastCombatStrategySummary = "";
     private UUID rangedChargeTargetUuid;
@@ -363,6 +399,7 @@ public final class CombatController {
     private String lastSoundStatus = "sound:state=quiet";
     private long postCombatScanUntilTick = Long.MIN_VALUE;
     private boolean postCombatFinishExplicitCombat;
+    private float combatStartHealth;
 
     /**
      * Called when the companion takes damage, to raise the shield if available.
@@ -528,6 +565,7 @@ public final class CombatController {
         if (processSoundAlerts(companion, owner, currentTarget)) {
             return;
         }
+        handleAmbushAwareness(companion, owner);
         if (handlePostCombatScan(companion, owner)) {
             return;
         }
@@ -555,6 +593,7 @@ public final class CombatController {
         if (handleOwnerSupportVisibilityGap(companion, owner)) {
             return;
         }
+        handleEscortMode(companion, owner);
 
         MobEntity target = selectTarget(companion, owner);
         if (target == null) {
@@ -575,11 +614,13 @@ public final class CombatController {
         verifyTargetProgress(companion, target);
 
         companion.setTarget(target);
+        handleAllyCoordination(companion, target);
         if (attemptRequestedRangedAttack(companion, target)) {
             this.lastObservedTargetHealth = target.getHealth();
             return;
         }
-        if (executeCombatSkill(companion, owner, target)) {
+        boolean skillApplied = executeCombatSkill(companion, owner, target);
+        if (skillApplied && !shouldContinueBossRuntimeAfterSkill(target)) {
             this.lastObservedTargetHealth = target.getHealth();
             return;
         }
@@ -594,6 +635,7 @@ public final class CombatController {
             try {
                 this.combatFatigueTracker.recordCombat(companion.getWorld().getTime());
                 this.combatEngageStartTick = companion.getWorld().getTime();
+                this.combatStartHealth = companion.getHealth();
                 this.combatSessionDamageDealt = 0.0D;
                 this.combatSessionDamageTaken = 0.0D;
             } catch (Exception e) {
@@ -786,6 +828,8 @@ public final class CombatController {
                 long durationTicks = this.combatEngageStartTick > Long.MIN_VALUE
                     ? Math.max(1L, companion.getWorld().getTime() - this.combatEngageStartTick) : 20L;
                 int damageDealt = Math.max(0, Math.round(currentTarget.getMaxHealth()));
+                Map<String, Integer> predictedLoot = currentTarget instanceof net.minecraft.entity.mob.HostileEntity hostile
+                    ? predictedLootEntries(hostile, hostileType) : Map.of();
                 String combatSummary = this.combatSummaryGenerator.generateSummary(
                     this.combatSessionKillCount, damageDealt, this.combatSessionDamageTaken, durationTicks);
                 companion.getMemorySystem().record(
@@ -797,6 +841,22 @@ public final class CombatController {
                 companion.getMemorySystem().record(
                     MemoryEventType.OBSERVATION, "combat:performance_grade:" + grade, 1,
                     companion.getWorld().getTime(), currentTarget.getBlockPos());
+                CombatRewardCalculator.RewardBreakdown reward = this.combatRewardCalculator.calculate(
+                    hostileType,
+                    this.combatSessionKillCount,
+                    damageDealt,
+                    this.combatSessionDamageTaken,
+                    durationTicks,
+                    predictedLoot);
+                companion.getMemorySystem().record(
+                    MemoryEventType.OBSERVATION, reward.summaryCode(), 1,
+                    companion.getWorld().getTime(), currentTarget.getBlockPos());
+                String topReward = combatInventoryStatusCodeFromItemId(reward.bestItemType());
+                if (!topReward.isBlank()) {
+                    companion.getMemorySystem().record(
+                        MemoryEventType.OBSERVATION, topReward, 1,
+                        companion.getWorld().getTime(), currentTarget.getBlockPos());
+                }
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.warn("CombatSummaryGenerator failed", e);
             }
@@ -822,16 +882,60 @@ public final class CombatController {
             }
 
             try {
-                int lootItemCount = 1; // At minimum, mobs drop experience; estimate conservatively
-                String mobName = currentTarget.getType().getName().getString().toLowerCase(Locale.ROOT);
-                boolean hasRare = mobName.contains("wither") || mobName.contains("ender")
-                    || mobName.contains("elder") || mobName.contains("dragon");
-                String lootReport = this.lootReportEmitter.emitLootReport(lootItemCount, hasRare, hostileType);
+                String lootReport = currentTarget instanceof net.minecraft.entity.mob.HostileEntity h1
+                    ? emitPredictedLootReport(h1, hostileType) : "combat:loot:none";
                 companion.getMemorySystem().record(
                     MemoryEventType.OBSERVATION, lootReport, 1,
                     companion.getWorld().getTime(), currentTarget.getBlockPos());
+                String lootSummary = currentTarget instanceof net.minecraft.entity.mob.HostileEntity h2
+                    ? emitPredictedLootSummary(h2, hostileType) : "";
+                if (!lootSummary.isBlank()) {
+                    companion.getMemorySystem().record(
+                        MemoryEventType.OBSERVATION, lootSummary, 1,
+                        companion.getWorld().getTime(), currentTarget.getBlockPos());
+                }
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.warn("LootReportEmitter failed", e);
+            }
+
+            try {
+                String postAnalysis = this.combatPostAnalyzer.analyze(
+                    this.combatStartHealth,
+                    companion.getHealth(),
+                    Math.max(0, Math.round(currentTarget.getMaxHealth())),
+                    (int) Math.round(this.combatSessionDamageTaken),
+                    this.combatSessionKillCount,
+                    this.combatEngageStartTick > Long.MIN_VALUE
+                        ? Math.max(1L, companion.getWorld().getTime() - this.combatEngageStartTick)
+                        : 20L,
+                    hostileType);
+                companion.getMemorySystem().record(
+                    MemoryEventType.OBSERVATION, postAnalysis, 1,
+                    companion.getWorld().getTime(), currentTarget.getBlockPos());
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.warn("CombatPostAnalyzer failed", e);
+            }
+
+            try {
+                boolean nearbyItems = !companion.getWorld().getEntitiesByClass(
+                    net.minecraft.entity.ItemEntity.class,
+                    companion.getBoundingBox().expand(6.0D),
+                    item -> item != null && item.isAlive()).isEmpty();
+                CombatItemPickupController.PickupPlan pickupPlan = this.combatItemPickupController.plan(
+                    nearbyItems,
+                    visibleCombatThreatCount(companion),
+                    companion.getHealth() / Math.max(1.0F, companion.getMaxHealth()) <= 0.35F,
+                    true
+                );
+                if (pickupPlan.shouldCollect()) {
+                    companion.getBehaviorSettings().setLastWorkCycleSummary(pickupPlan.summaryCode());
+                    beginPostCombatScan(companion);
+                }
+                companion.getMemorySystem().record(
+                    MemoryEventType.OBSERVATION, pickupPlan.summaryCode(), 1,
+                    companion.getWorld().getTime(), currentTarget.getBlockPos());
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.warn("CombatItemPickupController failed", e);
             }
 
             beginPostCombatScan(companion);
@@ -1213,6 +1317,49 @@ public final class CombatController {
         }
         while (!this.recentSoundEvents.isEmpty() && currentTick - this.recentSoundEvents.getLast().tick() > SOUND_MEMORY_TICKS) {
             this.recentSoundEvents.removeLast();
+        }
+    }
+
+    private void handleAmbushAwareness(CompanionEntity companion, ServerPlayerEntity owner) {
+        if (companion == null || companion.getWorld() == null) {
+            return;
+        }
+        List<MobEntity> nearbyHostiles = companion.getWorld().getEntitiesByClass(
+            MobEntity.class,
+            companion.getBoundingBox().expand(8.0D),
+            hostile -> hostile != null && hostile.isAlive() && isCombatThreat(hostile)
+        );
+        long currentTick = companion.getWorld().getTime();
+        int recentDangerSounds = (int) this.recentSoundEvents.stream()
+            .filter(event -> currentTick - event.tick() <= 80L)
+            .count();
+        int unseenNearbyHostiles = (int) nearbyHostiles.stream()
+            .filter(hostile -> !companion.canSee(hostile))
+            .count();
+        double nearestUnseenDistance = nearbyHostiles.stream()
+            .filter(hostile -> !companion.canSee(hostile))
+            .mapToDouble(companion::distanceTo)
+            .min()
+            .orElse(Double.POSITIVE_INFINITY);
+        double rearThreatAngle = nearbyHostiles.stream()
+            .filter(hostile -> !companion.canSee(hostile))
+            .mapToDouble(hostile -> Math.abs(normalizeDegrees(yawTo(companion.getPos(), hostile.getPos()) - companion.getYaw())))
+            .max()
+            .orElse(0.0D);
+        CombatAmbushDetector.AmbushPlan plan = this.combatAmbushDetector.analyze(
+            recentDangerSounds,
+            unseenNearbyHostiles,
+            nearestUnseenDistance,
+            rearThreatAngle,
+            owner != null && !companion.canSee(owner)
+        );
+        if (!plan.shouldWarn()) {
+            return;
+        }
+        updateCombatStrategySummary(companion, plan.summaryCode(), companion.getBlockPos());
+        if (plan.shouldReposition() && owner != null) {
+            Vec3d anchor = ownerCombatAnchorVec(companion, owner);
+            companion.getNavigation().startMovingTo(anchor.x, anchor.y, anchor.z, Math.max(1.05D, combatNavigationSpeed(companion)));
         }
     }
 
@@ -1998,6 +2145,29 @@ public final class CombatController {
     }
 
     private void navigateCombatApproach(CompanionEntity companion, ServerPlayerEntity owner, MobEntity target) {
+        if (handleIncomingThreatDodge(companion, target)) {
+            return;
+        }
+        handleCombatShieldTiming(companion, target);
+        if (handleCombatPotionUsage(companion, target)) {
+            return;
+        }
+        if (handleCombatHealing(companion, target)) {
+            return;
+        }
+        attemptCombatWeaponSwap(companion, target);
+        if (target instanceof ElderGuardianEntity elderGuardian && handleElderGuardianApproach(companion, elderGuardian)) {
+            return;
+        }
+        if (target instanceof WardenEntity warden && handleWardenApproach(companion, warden)) {
+            return;
+        }
+        if (target instanceof EnderDragonEntity dragon && handleEnderDragonApproach(companion, dragon)) {
+            return;
+        }
+        if (target instanceof WitherEntity wither && handleWitherBossApproach(companion, owner, wither)) {
+            return;
+        }
         if (handleCreeperThreat(companion, owner, target)) {
             return;
         }
@@ -2048,9 +2218,41 @@ public final class CombatController {
                 .map(entity -> (net.minecraft.entity.LivingEntity) entity)
                 .toList()
         );
+        GroupFormationManager.CombatRole formationRole = this.groupFormationManager.autoAssignRole(
+            companion.getMainHandStack(),
+            companion.getOffHandStack(),
+            companion.getArmorItems().iterator().hasNext() ? companion.getArmorItems().iterator().next() : ItemStack.EMPTY
+        );
+        boolean ownerFragile = owner.getHealth() <= ownerFragilityHealthThreshold(companion);
         String mobSpecific = mobSpecificStatusCode(hostileType);
         if (!mobSpecific.isBlank()) {
             updateCombatStrategySummary(companion, mobSpecific, target.getBlockPos());
+        }
+        if (this.combatFormationController.shouldApplyFormation(nearbyHostiles, ownerFragile, multiTargetPlan)) {
+            CombatFormationController.FormationPlan formationPlan = this.combatFormationController.planFormation(
+                companion.getPos(),
+                ownerCombatAnchorVec(companion, owner),
+                target.getPos(),
+                formationRole,
+                ownerFragile,
+                nearbyHostiles,
+                healthRatio
+            );
+            Vec3d formationAnchor = formationPlan.anchor();
+            companion.getNavigation().startMovingTo(
+                formationAnchor.x,
+                formationAnchor.y,
+                formationAnchor.z,
+                Math.max(1.0D, combatNavigationSpeed(companion))
+            );
+            updateCombatStrategySummary(companion, formationPlan.summaryCode(), BlockPos.ofFloored(formationAnchor));
+            return;
+        }
+        if (handleCombatTrapPlan(companion, target, nearbyHostiles)) {
+            return;
+        }
+        if (handleTerrainExploitation(companion, target)) {
+            return;
         }
         if (shouldUseZigzagEvasion(hostileType, companion.distanceTo(target))) {
             List<BlockPos> path = this.evasionStrategy.getZigzagPath(companion.getBlockPos(), target.getBlockPos());
@@ -2094,6 +2296,312 @@ public final class CombatController {
         }
         updateCombatStrategySummary(companion, environmentStatusCode(environment), target.getBlockPos());
         companion.getNavigation().startMovingTo(target, combatNavigationSpeed(companion));
+    }
+
+    private boolean handleCombatTrapPlan(CompanionEntity companion, MobEntity target, int nearbyHostiles) {
+        if (companion == null || target == null) {
+            return false;
+        }
+        CombatTrapController.TrapPlan plan = this.combatTrapController.plan(
+            companion.getTarget() != null,
+            nearbyHostiles,
+            false,
+            false,
+            false,
+            false,
+            true,
+            companion.getInventoryController().countMatchingTarget("tnt"),
+            companion.getInventoryController().countMatchingTarget("cobweb")
+        );
+        if (!plan.shouldAvoid() && !plan.shouldDeploy()) {
+            return false;
+        }
+        String summary = this.combatTrapController.execute(companion, plan);
+        updateCombatStrategySummary(companion, summary, companion.getBlockPos());
+        return true;
+    }
+
+    private boolean handleTerrainExploitation(CompanionEntity companion, MobEntity target) {
+        if (companion == null || target == null) {
+            return false;
+        }
+        CombatTerrainExploiter.TerrainPlan plan = this.combatTerrainExploiter.plan(
+            false,
+            target instanceof net.minecraft.entity.mob.EndermanEntity,
+            false,
+            target instanceof SkeletonEntity,
+            false,
+            companion.getY() - target.getY(),
+            true
+        );
+        if (!plan.shouldExploit() && !plan.shouldReposition()) {
+            return false;
+        }
+        if (plan.summaryCode().contains("seek_high_ground")) {
+            BlockPos highGround = this.terrainCombatStrategy.findHighGround(companion.getBlockPos(), 8);
+            companion.getNavigation().startMovingTo(highGround.getX(), highGround.getY(), highGround.getZ(), combatNavigationSpeed(companion));
+            updateCombatStrategySummary(companion, plan.summaryCode(), highGround);
+            return true;
+        }
+        updateCombatStrategySummary(companion, plan.summaryCode(), companion.getBlockPos());
+        return plan.shouldReposition();
+    }
+
+    private boolean handleIncomingThreatDodge(CompanionEntity companion, MobEntity target) {
+        if (companion == null || companion.getWorld() == null) {
+            return false;
+        }
+        List<CombatDodgeController.ThreatSnapshot> threats = companion.getWorld()
+            .getOtherEntities(
+                companion,
+                companion.getBoundingBox().expand(CombatDodgeController.DETECT_RANGE),
+                entity -> entity instanceof PersistentProjectileEntity
+                    || entity instanceof WitherSkullEntity
+                    || entity instanceof ProjectileEntity)
+            .stream()
+            .filter(entity -> !(entity instanceof ProjectileEntity projectile) || projectile.getOwner() != companion)
+            .map(entity -> new CombatDodgeController.ThreatSnapshot(
+                entity instanceof WitherSkullEntity ? "wither_skull" : entity instanceof net.minecraft.entity.projectile.FireballEntity ? "fireball" : "arrow",
+                entity.getPos(),
+                entity.getVelocity()))
+            .toList();
+        boolean sonicCharging = target instanceof WardenEntity warden && warden.chargingSonicBoomAnimationState.isRunning();
+        Vec3d sonicSource = sonicCharging ? target.getPos() : null;
+        CombatDodgeController.DodgePlan plan = this.combatDodgeController.analyzeThreats(
+            companion.getPos(),
+            threats,
+            sonicSource,
+            sonicCharging
+        );
+        if (!plan.shouldDodge()) {
+            return false;
+        }
+        String summary = this.combatDodgeController.applyPlan(companion, plan, Math.max(1.25D, combatNavigationSpeed(companion)));
+        updateCombatStrategySummary(companion, summary, BlockPos.ofFloored(plan.dodgeTarget()));
+        return true;
+    }
+
+    private boolean handleCombatHealing(CompanionEntity companion, MobEntity target) {
+        if (companion == null || target == null || companion.getInventoryController() == null) {
+            return false;
+        }
+        CombatHealingController.HealingPlan plan = this.combatHealingController.plan(
+            companion.getHealth(),
+            companion.getMaxHealth(),
+            target instanceof WitherEntity || target instanceof EnderDragonEntity || target instanceof WardenEntity || target instanceof ElderGuardianEntity,
+            companion.hasStatusEffect(StatusEffects.WITHER) || companion.hasStatusEffect(StatusEffects.DARKNESS),
+            companion.getInventoryController().countMatchingTarget("milk_bucket"),
+            companion.getInventoryController().countMatchingTarget("golden_apple"),
+            companion.getInventoryController().countMatchingTarget("healing_potion") + companion.getInventoryController().countMatchingTarget("potion"),
+            companion.getInventoryController().countMatchingTarget("food")
+        );
+        if (!plan.shouldHeal()) {
+            return false;
+        }
+        if (plan.clearsStatus()) {
+            if (useMilkBucketForStatusRelief(companion)) {
+                updateCombatStrategySummary(companion, plan.summaryCode(), companion.getBlockPos());
+                return true;
+            }
+            return false;
+        }
+        List<ItemStack> healingItems = companion.getInventoryController().extractMatchingStacks(plan.inventoryTarget(), 1);
+        if (healingItems.isEmpty()) {
+            return false;
+        }
+        ItemStack healingItem = healingItems.getFirst().copy();
+        companion.equipStack(EquipmentSlot.MAINHAND, healingItem);
+        companion.setCurrentHand(Hand.MAIN_HAND);
+        companion.swingHand(Hand.MAIN_HAND);
+        companion.heal(plan.healAmount());
+        companion.clearActiveItem();
+        updateCombatStrategySummary(companion, plan.summaryCode(), companion.getBlockPos());
+        return true;
+    }
+
+    private boolean handleCombatPotionUsage(CompanionEntity companion, MobEntity target) {
+        if (companion == null || target == null || companion.getInventoryController() == null) {
+            return false;
+        }
+        CombatPotionController.PotionPlan plan = this.combatPotionController.plan(
+            companion.getTarget() != null,
+            companion.getWorld().getDimension().ultrawarm(),
+            companion.hasStatusEffect(StatusEffects.FIRE_RESISTANCE),
+            companion.hasStatusEffect(StatusEffects.STRENGTH),
+            companion.hasStatusEffect(StatusEffects.SPEED),
+            companion.distanceTo(target),
+            visibleCombatThreatCount(companion),
+            companion.getInventoryController().countMatchingTarget("fire_resistance_potion"),
+            companion.getInventoryController().countMatchingTarget("strength_potion"),
+            companion.getInventoryController().countMatchingTarget("speed_potion"),
+            companion.getInventoryController().countMatchingTarget("splash_potion")
+        );
+        if (!plan.shouldUse()) {
+            return false;
+        }
+        String status = this.combatPotionController.execute(companion, plan);
+        updateCombatStrategySummary(companion, status, companion.getBlockPos());
+        return !"combat:potion:missing".equals(status);
+    }
+
+    private void attemptCombatWeaponSwap(CompanionEntity companion, MobEntity target) {
+        if (companion == null || target == null || companion.getWorld() == null) {
+            return;
+        }
+        CombatWeaponSwapController.WeaponSwapPlan plan = this.combatWeaponSwapController.plan(
+            selectWeaponType(companion, target),
+            classifyWeaponType(companion.getMainHandStack()),
+            hostileTypeKey(target),
+            companion.distanceTo(target),
+            companion.canSee(target),
+            hasStoredWeapon(companion, "bow"),
+            hasStoredWeapon(companion, "crossbow"),
+            hasStoredWeapon(companion, "sword") || matchesWeaponType(companion.getMainHandStack(), "sword"),
+            hasStoredWeapon(companion, "axe"),
+            hasStoredWeapon(companion, "trident"),
+            companion.getInventoryController().countMatchingTarget("arrow") > 0,
+            this.lastWeaponSwapTick,
+            companion.getWorld().getTime()
+        );
+        if (plan.shouldSwap() && equipCombatWeapon(companion, plan.desiredWeapon())) {
+            this.lastWeaponSwapTick = companion.getWorld().getTime();
+        }
+        updateCombatStrategySummary(companion, plan.summaryCode(), companion.getBlockPos());
+    }
+
+    private boolean handleElderGuardianApproach(CompanionEntity companion, ElderGuardianEntity elderGuardian) {
+        ElderGuardianStrategy.ElderGuardianTacticalPlan plan = analyzeElderGuardianPlan(companion);
+        BossPhaseTracker.BossPhaseSnapshot phaseSnapshot = this.bossPhaseTracker.trackElderGuardian(
+            companion.hasStatusEffect(StatusEffects.MINING_FATIGUE),
+            companion.isSubmergedInWater(),
+            companion.getMaxAir() > 0
+                && companion.getAir() <= Math.round(companion.getMaxAir() * ElderGuardianStrategy.LOW_AIR_RATIO),
+            companion.getWorld().getTime()
+        );
+        updateCombatStrategySummary(companion, bossPhaseStatusCode(elderGuardianStatusCode(plan), phaseSnapshot), elderGuardian.getBlockPos());
+        equipElderGuardianStrategyWeapon(companion, plan);
+        if (plan.cleanseFatigue()) {
+            useMilkBucketForStatusRelief(companion);
+        }
+        Vec3d movementTarget = this.elderGuardianStrategy.chooseMovementTarget(companion.getPos(), elderGuardian.getPos(), plan);
+        companion.getNavigation().startMovingTo(
+            movementTarget.x,
+            movementTarget.y,
+            movementTarget.z,
+            Math.max(1.0D, combatNavigationSpeed(companion))
+        );
+        companion.getBehaviorSettings().setLastWorkCycleSummary(plan.summaryCode());
+        return true;
+    }
+
+    private boolean handleWardenApproach(CompanionEntity companion, WardenEntity warden) {
+        WardenStrategy.WardenTacticalPlan plan = analyzeWardenPlan(companion, warden);
+        BossPhaseTracker.BossPhaseSnapshot phaseSnapshot = this.bossPhaseTracker.trackWarden(
+            warden.getAnger(),
+            warden.chargingSonicBoomAnimationState.isRunning(),
+            companion.hasStatusEffect(StatusEffects.DARKNESS),
+            companion.getWorld().getTime()
+        );
+        updateCombatStrategySummary(companion, bossPhaseStatusCode(wardenStatusCode(plan), phaseSnapshot), warden.getBlockPos());
+        equipWardenStrategyWeapon(companion, plan);
+        companion.setSneaking(plan.sneak());
+        companion.setSprinting(false);
+        Vec3d movementTarget = this.wardenStrategy.chooseMovementTarget(companion.getPos(), warden.getPos(), plan);
+        companion.getNavigation().startMovingTo(
+            movementTarget.x,
+            movementTarget.y,
+            movementTarget.z,
+            Math.max(1.0D, combatNavigationSpeed(companion))
+        );
+        companion.getBehaviorSettings().setLastWorkCycleSummary(plan.summaryCode());
+        return true;
+    }
+
+    private boolean handleEnderDragonApproach(CompanionEntity companion, EnderDragonEntity dragon) {
+        EndCrystalEntity crystal = selectPriorityDragonCrystal(companion, dragon);
+        Phase currentPhase = dragon.getPhaseManager().getCurrent();
+        PhaseType<?> phaseType = currentPhase == null ? PhaseType.HOLDING_PATTERN : currentPhase.getType();
+        boolean sittingOrHovering = currentPhase != null && currentPhase.isSittingOrHovering();
+        BossPhaseTracker.BossPhaseSnapshot phaseSnapshot = this.bossPhaseTracker.trackDragon(
+            phaseType,
+            sittingOrHovering,
+            companion.getWorld().getTime()
+        );
+        EnderDragonStrategy.DragonTacticalPlan plan = this.enderDragonStrategy.analyze(
+            phaseType,
+            sittingOrHovering,
+            companion.distanceTo(dragon),
+            crystal == null ? 0 : 1,
+            companion.canSee(dragon),
+            hasAvailableWeaponType(companion, "bow") || hasAvailableWeaponType(companion, "crossbow"),
+            hasAvailableWeaponType(companion, "sword") || hasAvailableWeaponType(companion, "axe")
+        );
+        updateCombatStrategySummary(companion, bossPhaseStatusCode(enderDragonStatusCode(plan), phaseSnapshot), dragon.getBlockPos());
+        equipDragonStrategyWeapon(companion, plan);
+        if (plan.prioritizeCrystals() && crystal != null) {
+            if (attackPriorityEndCrystal(companion, crystal)) {
+                companion.getBehaviorSettings().setLastWorkCycleSummary("combat:dragon:crystal_break");
+                return true;
+            }
+            Vec3d crystalTarget = this.enderDragonStrategy.chooseMovementTarget(companion.getPos(), dragon.getPos(), crystal.getPos(), plan);
+            companion.getNavigation().startMovingTo(crystalTarget.x, crystalTarget.y, crystalTarget.z, Math.max(1.0D, combatNavigationSpeed(companion)));
+            companion.getBehaviorSettings().setLastWorkCycleSummary(plan.summaryCode());
+            return true;
+        }
+        Vec3d movementTarget = this.enderDragonStrategy.chooseMovementTarget(companion.getPos(), dragon.getPos(), null, plan);
+        if (plan.landingWindow()) {
+            companion.getNavigation().startMovingTo(movementTarget.x, movementTarget.y, movementTarget.z, Math.max(1.1D, combatNavigationSpeed(companion)));
+            if (companion.canSee(dragon)
+                && companion.distanceTo(dragon) <= EnderDragonStrategy.LANDING_MELEE_DISTANCE
+                && companion.getWorld() instanceof ServerWorld serverWorld) {
+                companion.swingHand(Hand.MAIN_HAND);
+                companion.tryAttack(serverWorld, dragon);
+            }
+            companion.getBehaviorSettings().setLastWorkCycleSummary(plan.summaryCode());
+            return true;
+        }
+        companion.getNavigation().startMovingTo(movementTarget.x, movementTarget.y, movementTarget.z, Math.max(1.0D, combatNavigationSpeed(companion)));
+        companion.getBehaviorSettings().setLastWorkCycleSummary(plan.summaryCode());
+        return true;
+    }
+
+    private boolean handleWitherBossApproach(CompanionEntity companion, ServerPlayerEntity owner, WitherEntity wither) {
+        WitherBossStrategy.WitherTacticalPlan plan = analyzeWitherPlan(companion, wither);
+        dev.aicompanion.mod.combat.strategy.BossPatternRecognizer.WitherPhaseInfo phaseInfo = this.bossPatternRecognizer.recognizeWitherPhase(
+            Math.max(0, Math.round(wither.getHealth())),
+            Math.max(1, Math.round(wither.getMaxHealth()))
+        );
+        BossPhaseTracker.BossPhaseSnapshot phaseSnapshot = this.bossPhaseTracker.trackWither(
+            wither.getHealth() / Math.max(1.0D, wither.getMaxHealth()),
+            companion.getWorld().getTime()
+        );
+        updateCombatStrategySummary(
+            companion,
+            bossPhaseStatusCode(witherBossStatusCode(plan, phaseInfo.phaseCode()), phaseSnapshot),
+            wither.getBlockPos()
+        );
+        equipWitherStrategyWeapon(companion, plan);
+        if (plan.raiseShield() && hasShieldAvailable(companion) && this.shieldCooldownTicks <= 0) {
+            this.shieldBlockTicksRemaining = Math.max(this.shieldBlockTicksRemaining, SHIELD_BLOCK_DURATION);
+            companion.setCurrentHand(Hand.OFF_HAND);
+        }
+        if (!plan.dodgeSkulls() && !plan.backOff() && !plan.closeForMelee()) {
+            return false;
+        }
+        Vec3d movementTarget = this.witherBossStrategy.chooseMovementTarget(
+            companion.getPos(),
+            wither.getPos(),
+            ownerCombatAnchorVec(companion, owner),
+            plan
+        );
+        companion.getNavigation().startMovingTo(
+            movementTarget.x,
+            movementTarget.y,
+            movementTarget.z,
+            Math.max(plan.phase2() ? 1.2D : 1.0D, combatNavigationSpeed(companion))
+        );
+        companion.getBehaviorSettings().setLastWorkCycleSummary(plan.summaryCode());
+        return true;
     }
 
     private boolean matchesGuardArea(MobEntity hostile, CompanionEntity companion) {
@@ -2324,6 +2832,32 @@ public final class CombatController {
             companion.setCurrentHand(Hand.OFF_HAND);
             companion.getBehaviorSettings().setLastWorkCycleSummary(SUMMARY_SHIELD_RAISED);
             publishImmediateCombatCallout(companion, companion.getOwnerPlayer(), SUMMARY_SHIELD_RAISED, false);
+        }
+    }
+
+    private void handleCombatShieldTiming(CompanionEntity companion, MobEntity target) {
+        if (companion == null || target == null) {
+            return;
+        }
+        CombatShieldController.ShieldPlan plan = this.combatShieldController.plan(
+            hostileTypeKey(target),
+            companion.distanceTo(target),
+            hasIncomingProjectileThreat(companion),
+            target instanceof WardenEntity warden && warden.chargingSonicBoomAnimationState.isRunning(),
+            hasShieldAvailable(companion),
+            this.shieldCooldownTicks,
+            this.shieldBlockTicksRemaining,
+            target instanceof WitherEntity || target instanceof EnderDragonEntity || target instanceof WardenEntity || target instanceof ElderGuardianEntity
+        );
+        if (plan.shouldRaise()) {
+            maintainShieldPosture(companion);
+            updateCombatStrategySummary(companion, plan.summaryCode(), companion.getBlockPos());
+            return;
+        }
+        if (plan.shouldRelease() && this.shieldBlockTicksRemaining > 0) {
+            this.shieldBlockTicksRemaining = 0;
+            companion.clearActiveItem();
+            updateCombatStrategySummary(companion, plan.summaryCode(), companion.getBlockPos());
         }
     }
 
@@ -3396,6 +3930,7 @@ public final class CombatController {
         this.lastNavigationPressureTick = 0L;
         this.lastVerifiedHitTick = 0L;
         this.lastCloseRepositionTick = 0L;
+        this.lastWeaponSwapTick = Long.MIN_VALUE;
         resetRangedCharge(companion);
         this.lastCombatStrategySummary = "";
         clearSavedCombatState();
@@ -3409,6 +3944,54 @@ public final class CombatController {
         this.combatSessionDamageDealt = 0.0D;
         this.combatSessionDamageTaken = 0.0D;
         this.combatSessionKillCount = 0;
+        this.combatStartHealth = 0.0F;
+    }
+
+    private void handleEscortMode(CompanionEntity companion, ServerPlayerEntity owner) {
+        if (companion == null || owner == null || companion.getBehaviorSettings().getCurrentDirective() != CompanionDirective.COMBAT_SUPPORT) {
+            return;
+        }
+        List<net.minecraft.entity.mob.HostileEntity> threats = companion.getWorld().getEntitiesByClass(
+            net.minecraft.entity.mob.HostileEntity.class,
+            companion.getBoundingBox().expand(16.0D),
+            hostile -> hostile != null && hostile.isAlive());
+        double nearestThreat = threats.stream()
+            .mapToDouble(hostile -> Math.sqrt(hostile.squaredDistanceTo(owner)))
+            .min()
+            .orElse(Double.POSITIVE_INFINITY);
+        boolean flanking = threats.size() >= 2;
+        CombatEscortController.EscortPlan plan = this.combatEscortController.plan(
+            true,
+            companion.distanceTo(owner),
+            !threats.isEmpty(),
+            nearestThreat,
+            flanking
+        );
+        if (plan.shouldReposition()) {
+            Vec3d anchor = ownerCombatAnchorVec(companion, owner);
+            companion.getNavigation().startMovingTo(anchor.x, anchor.y, anchor.z, Math.max(1.05D, combatNavigationSpeed(companion)));
+            updateCombatStrategySummary(companion, plan.summaryCode(), BlockPos.ofFloored(anchor));
+        }
+    }
+
+    private void handleAllyCoordination(CompanionEntity companion, MobEntity target) {
+        if (companion == null) {
+            return;
+        }
+        Box scanBox = companion.getBoundingBox().expand(16.0D);
+        boolean lowHealthAlly = companion.getWorld().getEntitiesByClass(
+            net.minecraft.entity.passive.WolfEntity.class,
+            scanBox,
+            wolf -> wolf != null && wolf.isAlive() && wolf.isTamed() && wolf.getHealth() / wolf.getMaxHealth() < 0.3F
+        ).size() > 0;
+        CombatAllyCoordinator.AllyPlan plan = this.combatAllyCoordinator.plan(
+            this.combatAllyCoordinator.countAllies(companion),
+            lowHealthAlly,
+            target != null
+        );
+        if (plan.shouldCoordinate()) {
+            updateCombatStrategySummary(companion, plan.summaryCode(), companion.getBlockPos());
+        }
     }
 
     private void updateCombatStrategySummary(CompanionEntity companion, String statusCode, BlockPos pos) {
@@ -3435,6 +4018,18 @@ public final class CombatController {
     }
 
     private String selectWeaponType(CompanionEntity companion, MobEntity target) {
+        if (target instanceof ElderGuardianEntity) {
+            return analyzeElderGuardianPlan(companion).preferredWeapon();
+        }
+        if (target instanceof WardenEntity warden) {
+            return analyzeWardenPlan(companion, warden).preferredWeapon();
+        }
+        if (target instanceof EnderDragonEntity dragon) {
+            return analyzeDragonPlan(companion, dragon, countNearbyEndCrystals(companion)).preferredWeapon();
+        }
+        if (target instanceof WitherEntity wither) {
+            return analyzeWitherPlan(companion, wither).preferredWeapon();
+        }
         String requestedWeapon = requestedCombatWeaponType(companion, target);
         if (!requestedWeapon.isBlank()) {
             return requestedWeapon;
@@ -3697,6 +4292,25 @@ public final class CombatController {
         };
     }
 
+    private String classifyWeaponType(ItemStack stack) {
+        if (matchesWeaponType(stack, "bow")) {
+            return "bow";
+        }
+        if (matchesWeaponType(stack, "crossbow")) {
+            return "crossbow";
+        }
+        if (matchesWeaponType(stack, "trident")) {
+            return "trident";
+        }
+        if (matchesWeaponType(stack, "axe")) {
+            return "axe";
+        }
+        if (matchesWeaponType(stack, "sword")) {
+            return "sword";
+        }
+        return "none";
+    }
+
     private Vec3d rangedLaunchVector(CompanionEntity companion, MobEntity target) {
         Vec3d from = new Vec3d(companion.getX(), companion.getEyeY(), companion.getZ());
         Vec3d to = new Vec3d(target.getX(), target.getBodyY(0.3333333333333333D), target.getZ());
@@ -3822,6 +4436,112 @@ public final class CombatController {
         }
         PostCombatBehavior.LootCollectionPlan plan = behavior.collectLoot(combatArea, 8);
         return "combat:post_loot:radius=" + plan.radius() + ":delay=" + plan.delayTicks();
+    }
+
+    private static String witherBossStatusCode(WitherBossStrategy.WitherTacticalPlan plan, String phaseCode) {
+        if (plan == null) {
+            return "combat:wither:none";
+        }
+        String safePhase = phaseCode == null || phaseCode.isBlank() ? plan.phaseCode() : phaseCode;
+        return plan.summaryCode()
+            + ":phase="
+            + safePhase.replace('.', '_')
+            + ":weapon="
+            + plan.preferredWeapon()
+            + ":distance="
+            + Math.round(plan.preferredDistance() * 10.0D) / 10.0D;
+    }
+
+    private static String enderDragonStatusCode(EnderDragonStrategy.DragonTacticalPlan plan) {
+        if (plan == null) {
+            return "combat:dragon:none";
+        }
+        return plan.summaryCode()
+            + ":phase="
+            + plan.phaseCode().replace('.', '_')
+            + ":weapon="
+            + plan.preferredWeapon()
+            + ":distance="
+            + Math.round(plan.preferredDistance() * 10.0D) / 10.0D;
+    }
+
+    private static String wardenStatusCode(WardenStrategy.WardenTacticalPlan plan) {
+        if (plan == null) {
+            return "combat:warden:none";
+        }
+        return plan.summaryCode()
+            + ":weapon="
+            + plan.preferredWeapon()
+            + ":distance="
+            + Math.round(plan.preferredDistance() * 10.0D) / 10.0D;
+    }
+
+    private static String elderGuardianStatusCode(ElderGuardianStrategy.ElderGuardianTacticalPlan plan) {
+        if (plan == null) {
+            return "combat:elder_guardian:none";
+        }
+        return plan.summaryCode()
+            + ":weapon="
+            + plan.preferredWeapon()
+            + ":distance="
+            + Math.round(plan.preferredDistance() * 10.0D) / 10.0D;
+    }
+
+    private static String bossPhaseStatusCode(String baseStatus, BossPhaseTracker.BossPhaseSnapshot snapshot) {
+        if (snapshot == null || snapshot.currentPhase().isBlank()) {
+            return baseStatus;
+        }
+        return baseStatus
+            + ":phase="
+            + snapshot.currentPhase().replace('.', '_')
+            + ":transitions="
+            + snapshot.transitionCount();
+    }
+
+    private String emitPredictedLootReport(HostileEntity currentTarget, String hostileType) {
+        BossLootPredictor.LootPrediction prediction = predictBossLoot(currentTarget, hostileType);
+        if (prediction != null && !prediction.loot().isEmpty()) {
+            return this.lootReportEmitter.emitLootReport(prediction.loot());
+        }
+        int lootItemCount = 1;
+        String mobName = currentTarget.getType().getName().getString().toLowerCase(Locale.ROOT);
+        boolean hasRare = mobName.contains("wither") || mobName.contains("ender")
+            || mobName.contains("elder") || mobName.contains("dragon");
+        return this.lootReportEmitter.emitLootReport(lootItemCount, hasRare, hostileType);
+    }
+
+    private String emitPredictedLootSummary(HostileEntity currentTarget, String hostileType) {
+        BossLootPredictor.LootPrediction prediction = predictBossLoot(currentTarget, hostileType);
+        if (prediction == null || prediction.summaryCode().isBlank()) {
+            return "";
+        }
+        return prediction.summaryCode();
+    }
+
+    private Map<String, Integer> predictedLootEntries(net.minecraft.entity.mob.MobEntity currentTarget, String hostileType) {
+        BossLootPredictor.LootPrediction prediction = predictBossLoot(currentTarget, hostileType);
+        return prediction == null ? Map.of() : prediction.loot();
+    }
+
+    private BossLootPredictor.LootPrediction predictBossLoot(net.minecraft.entity.mob.MobEntity currentTarget, String hostileType) {
+        if (currentTarget == null) {
+            return null;
+        }
+        String bossKey = hostileType;
+        if (currentTarget instanceof WitherEntity) {
+            bossKey = "wither";
+        } else if (currentTarget instanceof EnderDragonEntity) {
+            bossKey = "ender_dragon";
+        } else if (currentTarget instanceof WardenEntity) {
+            bossKey = "warden";
+        } else if (currentTarget instanceof ElderGuardianEntity) {
+            bossKey = "elder_guardian";
+        }
+        BossLootPredictor.LootPrediction prediction = this.bossLootPredictor.predict(bossKey);
+        if (prediction.loot().isEmpty()) {
+            return null;
+        }
+        return prediction;
     }
 
     private static String mobSpecificStatusCode(String targetType) {
@@ -4324,6 +5044,18 @@ public final class CombatController {
     }
 
     private double desiredEngagementDistance(CompanionEntity companion, ServerPlayerEntity owner, MobEntity hostile) {
+        if (hostile instanceof ElderGuardianEntity) {
+            return analyzeElderGuardianPlan(companion).preferredDistance();
+        }
+        if (hostile instanceof WardenEntity warden) {
+            return analyzeWardenPlan(companion, warden).preferredDistance();
+        }
+        if (hostile instanceof EnderDragonEntity dragon) {
+            return analyzeDragonPlan(companion, dragon, countNearbyEndCrystals(companion)).preferredDistance();
+        }
+        if (hostile instanceof WitherEntity wither) {
+            return analyzeWitherPlan(companion, wither).preferredDistance();
+        }
         String hostileTypeKey = hostileTypeKey(hostile);
         long gameTime = gameTime(companion);
         return desiredEngagementDistanceForType(
@@ -4338,6 +5070,201 @@ public final class CombatController {
 
     private long gameTime(CompanionEntity companion) {
         return companion.getWorld().getTime();
+    }
+
+    private static boolean shouldContinueBossRuntimeAfterSkill(MobEntity target) {
+        return target instanceof WitherEntity
+            || target instanceof EnderDragonEntity
+            || target instanceof WardenEntity
+            || target instanceof ElderGuardianEntity;
+    }
+
+    private ElderGuardianStrategy.ElderGuardianTacticalPlan analyzeElderGuardianPlan(CompanionEntity companion) {
+        boolean submerged = companion.isSubmergedInWater();
+        boolean lowAir = companion.getMaxAir() > 0
+            && companion.getAir() <= Math.round(companion.getMaxAir() * ElderGuardianStrategy.LOW_AIR_RATIO);
+        return this.elderGuardianStrategy.analyze(
+            companion.hasStatusEffect(StatusEffects.MINING_FATIGUE),
+            submerged,
+            lowAir,
+            companion.getMainHandStack().isOf(Items.MILK_BUCKET)
+                || companion.getOffHandStack().isOf(Items.MILK_BUCKET)
+                || companion.getInventoryController().countMatchingTarget("milk_bucket") > 0,
+            companion.hasStatusEffect(StatusEffects.WATER_BREATHING),
+            hasAvailableWeaponType(companion, "bow") || hasAvailableWeaponType(companion, "crossbow"),
+            companion.getHealth() / Math.max(1.0F, companion.getMaxHealth())
+        );
+    }
+
+    private WardenStrategy.WardenTacticalPlan analyzeWardenPlan(CompanionEntity companion, WardenEntity warden) {
+        return this.wardenStrategy.analyze(
+            companion.distanceTo(warden),
+            warden.getAnger(),
+            companion.hasStatusEffect(StatusEffects.DARKNESS),
+            warden.chargingSonicBoomAnimationState.isRunning(),
+            hasAvailableWeaponType(companion, "bow") || hasAvailableWeaponType(companion, "crossbow"),
+            companion.getMainHandStack().isOf(Items.MILK_BUCKET)
+                || companion.getOffHandStack().isOf(Items.MILK_BUCKET)
+                || companion.getInventoryController().countMatchingTarget("milk_bucket") > 0,
+            companion.getHealth() / Math.max(1.0F, companion.getMaxHealth())
+        );
+    }
+
+    private EnderDragonStrategy.DragonTacticalPlan analyzeDragonPlan(
+        CompanionEntity companion,
+        EnderDragonEntity dragon,
+        int visibleCrystals
+    ) {
+        Phase currentPhase = dragon.getPhaseManager().getCurrent();
+        PhaseType<?> phaseType = currentPhase == null ? PhaseType.HOLDING_PATTERN : currentPhase.getType();
+        boolean sittingOrHovering = currentPhase != null && currentPhase.isSittingOrHovering();
+        return this.enderDragonStrategy.analyze(
+            phaseType,
+            sittingOrHovering,
+            companion.distanceTo(dragon),
+            visibleCrystals,
+            companion.canSee(dragon),
+            hasAvailableWeaponType(companion, "bow") || hasAvailableWeaponType(companion, "crossbow"),
+            hasAvailableWeaponType(companion, "sword") || hasAvailableWeaponType(companion, "axe")
+        );
+    }
+
+    private int countNearbyEndCrystals(CompanionEntity companion) {
+        return companion.getWorld().getEntitiesByClass(
+            EndCrystalEntity.class,
+            companion.getBoundingBox().expand(64.0D),
+            crystal -> crystal != null && crystal.isAlive()
+        ).size();
+    }
+
+    private EndCrystalEntity selectPriorityDragonCrystal(CompanionEntity companion, EnderDragonEntity dragon) {
+        if (dragon.connectedCrystal != null
+            && dragon.connectedCrystal.isAlive()
+            && dragon.connectedCrystal.squaredDistanceTo(companion) <= 64.0D * 64.0D) {
+            return dragon.connectedCrystal;
+        }
+        List<net.minecraft.entity.Entity> crystalEntities = companion.getWorld().getEntitiesByClass(
+            EndCrystalEntity.class,
+            companion.getBoundingBox().expand(64.0D),
+            crystal -> crystal != null && crystal.isAlive()
+        ).stream()
+            .map(crystal -> (net.minecraft.entity.Entity) crystal)
+            .toList();
+        List<net.minecraft.entity.Entity> prioritized = this.targetPrioritizer.prioritizeEndCrystals(crystalEntities);
+        return prioritized.stream()
+            .filter(EndCrystalEntity.class::isInstance)
+            .map(EndCrystalEntity.class::cast)
+            .findFirst()
+            .orElse(null);
+    }
+
+    private boolean attackPriorityEndCrystal(CompanionEntity companion, EndCrystalEntity crystal) {
+        if (companion.distanceTo(crystal) > EnderDragonStrategy.CRYSTAL_BREAK_DISTANCE
+            || !(companion.getWorld() instanceof ServerWorld serverWorld)) {
+            return false;
+        }
+        companion.swingHand(Hand.MAIN_HAND);
+        return crystal.damage(serverWorld, companion.getDamageSources().mobAttack(companion), 8.0F);
+    }
+
+    private boolean useMilkBucketForStatusRelief(CompanionEntity companion) {
+        List<ItemStack> milkBuckets = companion.getInventoryController().extractMatchingStacks("milk_bucket", 1);
+        if (milkBuckets.isEmpty()) {
+            return false;
+        }
+        ItemStack current = companion.getMainHandStack();
+        if (!current.isEmpty()) {
+            companion.getInventoryController().returnStack(current.copy());
+        }
+        companion.equipStack(EquipmentSlot.MAINHAND, milkBuckets.getFirst().copy());
+        companion.clearStatusEffects();
+        companion.getInventoryController().returnStack(new ItemStack(Items.BUCKET));
+        return true;
+    }
+
+    private WitherBossStrategy.WitherTacticalPlan analyzeWitherPlan(CompanionEntity companion, WitherEntity wither) {
+        return this.witherBossStrategy.analyze(
+            wither.getHealth() / Math.max(1.0D, wither.getMaxHealth()),
+            companion.distanceTo(wither),
+            countNearbyWitherSkulls(companion),
+            companion.canSee(wither),
+            hasAvailableWeaponType(companion, "bow") || hasAvailableWeaponType(companion, "crossbow"),
+            hasAvailableWeaponType(companion, "sword") || hasAvailableWeaponType(companion, "axe"),
+            hasShieldAvailable(companion),
+            companion.getHealth() / Math.max(1.0F, companion.getMaxHealth())
+        );
+    }
+
+    private int countNearbyWitherSkulls(CompanionEntity companion) {
+        return companion.getWorld().getEntitiesByClass(
+            WitherSkullEntity.class,
+            companion.getBoundingBox().expand(WitherBossStrategy.WITHER_SKULL_ALERT_RANGE),
+            skull -> skull != null
+                && skull.isAlive()
+                && skull.squaredDistanceTo(companion)
+                    <= WitherBossStrategy.WITHER_SKULL_ALERT_RANGE * WitherBossStrategy.WITHER_SKULL_ALERT_RANGE
+        ).size();
+    }
+
+    private boolean hasAvailableWeaponType(CompanionEntity companion, String weaponType) {
+        return matchesWeaponType(companion.getMainHandStack(), weaponType)
+            || hasStoredWeapon(companion, weaponType);
+    }
+
+    private void equipWitherStrategyWeapon(CompanionEntity companion, WitherBossStrategy.WitherTacticalPlan plan) {
+        if (plan == null || companion == null || "none".equals(plan.preferredWeapon())) {
+            return;
+        }
+        if ("sword".equals(plan.preferredWeapon()) && !equipCombatWeapon(companion, "sword")) {
+            equipCombatWeapon(companion, "axe");
+            return;
+        }
+        if ("bow".equals(plan.preferredWeapon()) && !equipCombatWeapon(companion, "bow")) {
+            equipCombatWeapon(companion, "crossbow");
+            return;
+        }
+        equipCombatWeapon(companion, plan.preferredWeapon());
+    }
+
+    private void equipDragonStrategyWeapon(CompanionEntity companion, EnderDragonStrategy.DragonTacticalPlan plan) {
+        if (plan == null || companion == null || "none".equals(plan.preferredWeapon())) {
+            return;
+        }
+        if ("sword".equals(plan.preferredWeapon()) && !equipCombatWeapon(companion, "sword")) {
+            equipCombatWeapon(companion, "axe");
+            return;
+        }
+        if ("bow".equals(plan.preferredWeapon()) && !equipCombatWeapon(companion, "bow")) {
+            equipCombatWeapon(companion, "crossbow");
+            return;
+        }
+        equipCombatWeapon(companion, plan.preferredWeapon());
+    }
+
+    private void equipWardenStrategyWeapon(CompanionEntity companion, WardenStrategy.WardenTacticalPlan plan) {
+        if (plan == null || companion == null || "none".equals(plan.preferredWeapon())) {
+            return;
+        }
+        if ("bow".equals(plan.preferredWeapon()) && !equipCombatWeapon(companion, "bow")) {
+            equipCombatWeapon(companion, "crossbow");
+            return;
+        }
+        equipCombatWeapon(companion, plan.preferredWeapon());
+    }
+
+    private void equipElderGuardianStrategyWeapon(CompanionEntity companion, ElderGuardianStrategy.ElderGuardianTacticalPlan plan) {
+        if (plan == null || companion == null || "none".equals(plan.preferredWeapon())) {
+            return;
+        }
+        if ("bow".equals(plan.preferredWeapon()) && !equipCombatWeapon(companion, "bow")) {
+            equipCombatWeapon(companion, "crossbow");
+            return;
+        }
+        if ("sword".equals(plan.preferredWeapon()) && !equipCombatWeapon(companion, "sword")) {
+            equipCombatWeapon(companion, "axe");
+            return;
+        }
+        equipCombatWeapon(companion, plan.preferredWeapon());
     }
 
     private boolean hasRecentSwingFailure(long gameTime, String hostileTypeKey) {
