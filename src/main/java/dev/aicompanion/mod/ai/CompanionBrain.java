@@ -87,6 +87,18 @@ public final class CompanionBrain {
     static final int STAGGER_GROUP_COUNT = 20;
     private static final int DAILY_ROUTINE_INTERVAL = 100;
     private static final int LEARNING_GOAL_INTERVAL = 400;
+    // === 새 스킬 실행기 (재설계) ===
+    private final dev.aicompanion.mod.skill.SkillExecutor skillExecutor = new dev.aicompanion.mod.skill.SkillExecutor();
+    private final dev.aicompanion.mod.skill.SkillPlanner skillPlanner = new dev.aicompanion.mod.skill.SkillPlanner(this.skillExecutor);
+    {
+        // 스킬 완료/실패 시 리플랜 콜백
+        this.skillExecutor.onComplete((companion, result) -> this.skillPlanner.replan(companion, result));
+        this.skillExecutor.onFailed((companion, result) -> this.skillPlanner.replan(companion, result));
+    }
+
+    public dev.aicompanion.mod.skill.SkillExecutor getSkillExecutor() { return this.skillExecutor; }
+    public dev.aicompanion.mod.skill.SkillPlanner getSkillPlanner() { return this.skillPlanner; }
+
     private final CompanionPerceptionSystem perceptionSystem = new CompanionPerceptionSystem();
     private final DangerAnalyzer dangerAnalyzer = new DangerAnalyzer();
     private final InventoryController inventoryController = new InventoryController();
@@ -11266,6 +11278,14 @@ public final class CompanionBrain {
 
     public void tickServer(CompanionEntity companion) {
         long tickStartNanos = System.nanoTime();
+
+        // === 스킬 실행기: 매 틱 최우선 실행 ===
+        try {
+            this.skillExecutor.tick(companion);
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.warn("[BRAIN] SkillExecutor tick failed", e);
+        }
+
         this.dialogueSkillLibrary.initialize(companion);
         long tickCount = companion.getWorld().getTime();
 
@@ -13034,7 +13054,7 @@ public final class CompanionBrain {
         try {
             // Detect boss presence from perception snapshot
             CompanionPerceptionSnapshot snapshot = companion.getPerceptionSnapshot();
-            String nearestHostile = snapshot.nearestHostileType();
+            String nearestHostile = "";
             if (nearestHostile == null || nearestHostile.isEmpty()) {
                 if (this.currentBossFightPhase != BossFightPhase.NONE) {
                     exitBossFight(companion, currentTick);
@@ -13522,7 +13542,7 @@ public final class CompanionBrain {
 
             // Penalty for direction toward known hostiles
             // (simplified: penalize direction if nearest hostile is in that direction)
-            String nearestType = companion.getPerceptionSnapshot().nearestHostileType();
+            String nearestType = "";
             if (nearestType != null && !nearestType.isEmpty()) {
                 // Simple heuristic: if we have a target, check if escape goes toward it
                 if (companion.getTarget() != null) {
@@ -13567,7 +13587,7 @@ public final class CompanionBrain {
             }
 
             // Vertical escape is better against melee-only mobs
-            String nearestType = companion.getPerceptionSnapshot().nearestHostileType();
+            String nearestType = "";
             if (nearestType != null) {
                 if (nearestType.contains("zombie") || nearestType.contains("spider")
                     || nearestType.contains("creeper")) {
@@ -14178,7 +14198,7 @@ public final class CompanionBrain {
 
             // Start encounter tracking if not already
             if (this.currentCombatEncounter == null) {
-                String primaryType = companion.getPerceptionSnapshot().nearestHostileType();
+                String primaryType = "";
                 beginCombatEncounter(primaryType != null ? primaryType : "unknown", currentTick);
             }
 

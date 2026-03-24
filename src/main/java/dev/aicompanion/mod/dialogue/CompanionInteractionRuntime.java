@@ -166,10 +166,10 @@ public final class CompanionInteractionRuntime {
                 DialogueIntent.freeform(normalizedText, 0.8D, "voice")
             );
         }
-        // === LLM 전용 파이프라인 ===
-        // 모든 입력은 LLM이 처리. 하드코딩 없음.
-        AiCompanionMod.LOGGER.info("Dialogue routing: LLM only. message={}", normalizedText);
-        ASYNC_DIALOGUE.tryHandle(companion, sender, normalizedText, source);
+        // === 새 스킬 플래너로 라우팅 ===
+        // LLM이 스킬을 선택하고 SkillExecutor가 실행한다.
+        AiCompanionMod.LOGGER.info("Dialogue routing: SkillPlanner. message={}", normalizedText);
+        companion.getCompanionBrain().getSkillPlanner().handlePlayerInput(companion, sender, normalizedText);
         return true;
     }
 
