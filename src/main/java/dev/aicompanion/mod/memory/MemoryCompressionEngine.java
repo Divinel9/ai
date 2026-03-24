@@ -5,8 +5,11 @@ public final class MemoryCompressionEngine {
         if (memorySystem == null) {
             return new CompressionReport(0, "none", "memory:compression:count=0:latest=none");
         }
-        java.util.List<MemoryEvent> compressed = memorySystem.getCompressedMemories(20);
-        String latest = compressed.isEmpty() ? "none" : compressed.get(0).id();
+        java.util.List<MemoryEvent> compressed = memorySystem.snapshot().stream()
+            .sorted(java.util.Comparator.comparingLong(MemoryEvent::gameTime).reversed())
+            .limit(20)
+            .toList();
+        String latest = compressed.isEmpty() ? "none" : compressed.get(0).summary();
         String statusCode = "memory:compression:count=" + compressed.size()
             + ":latest=" + latest;
         return new CompressionReport(compressed.size(), latest, statusCode);

@@ -21,7 +21,7 @@ public final class MiningChunkScanner {
                 int minX = chunkX << 4;
                 int minZ = chunkZ << 4;
                 for (int x = minX; x < minX + 16; x++) {
-                    for (int y = Math.max(world.getBottomY(), focus.getY() - 8); y <= Math.min(world.getTopY() - 1, focus.getY() + 8); y++) {
+                    for (int y = Math.max(world.getBottomY(), focus.getY() - 8); y <= Math.min(world.getHeight() + world.getBottomY() - 1, focus.getY() + 8); y++) {
                         for (int z = minZ; z < minZ + 16; z++) {
                             BlockState state = world.getBlockState(new BlockPos(x, y, z));
                             if (matches(state, normalized)) {

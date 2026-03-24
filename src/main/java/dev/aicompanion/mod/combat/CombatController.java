@@ -52,6 +52,7 @@ import dev.aicompanion.mod.observation.threat.CombatThreatScorer;
 import dev.aicompanion.mod.voice.CombatVoiceTrigger;
 import dev.aicompanion.mod.voice.VoiceEmotionTone;
 import java.util.ArrayDeque;
+import net.minecraft.util.math.Box;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
@@ -1939,6 +1940,12 @@ public final class CombatController {
             return wrapped + 360.0D;
         }
         return wrapped;
+    }
+
+    private static double yawTo(net.minecraft.util.math.Vec3d from, net.minecraft.util.math.Vec3d to) {
+        double dx = to.x - from.x;
+        double dz = to.z - from.z;
+        return Math.toDegrees(Math.atan2(-dx, dz));
     }
 
     private void rotateTowardAttacker(CompanionEntity companion, net.minecraft.entity.Entity attacker) {

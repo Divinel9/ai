@@ -128,8 +128,8 @@ public final class DialogueMemoryReference {
         if (lower.contains("전투") || lower.contains("싸")) return "전투";
         if (lower.contains("탐험") || lower.contains("찾")) return "탐험";
         if (lower.contains("농사")) return "농사";
-        if (lower.contains("cave")) return "cave";
         if (lower.contains("diamond")) return "diamond";
+        if (lower.contains("cave")) return "cave";
         if (lower.contains("fight") || lower.contains("combat")) return "combat";
         return "";
     }

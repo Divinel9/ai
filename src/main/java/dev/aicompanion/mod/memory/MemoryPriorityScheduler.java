@@ -5,8 +5,10 @@ public final class MemoryPriorityScheduler {
         if (memorySystem == null) {
             return new PriorityReport(0, "none", "memory:priority:count=0:top=none");
         }
-        java.util.List<MemoryEvent> ranked = memorySystem.rankByImportance(memorySystem.snapshot());
-        String top = ranked.isEmpty() ? "none" : ranked.get(0).id();
+        java.util.List<MemoryEvent> ranked = memorySystem.snapshot().stream()
+            .sorted(java.util.Comparator.comparingInt(MemoryEvent::importance).reversed())
+            .toList();
+        String top = ranked.isEmpty() ? "none" : ranked.get(0).summary();
         String statusCode = "memory:priority:count=" + ranked.size()
             + ":top=" + top;
         return new PriorityReport(ranked.size(), top, statusCode);

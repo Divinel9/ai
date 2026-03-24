@@ -9,7 +9,7 @@ public final class EmotionExpressiveDialogue {
         String tone = switch (emotion) {
             case EXCITED -> "bright";
             case AFRAID -> "shaky";
-            case ANGRY -> "sharp";
+            case ALERT -> "sharp";
             case HAPPY -> "warm";
             default -> "steady";
         };
