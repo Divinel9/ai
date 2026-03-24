@@ -53,7 +53,7 @@ public final class CompanionSoundManager {
                 case COMBAT_GRUNT -> serverWorld.playSound(null, companion.getBlockPos(),
                         SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.NEUTRAL, volume, pitch);
                 case HAPPY_HUM -> serverWorld.playSound(null, companion.getBlockPos(),
-                        SoundEvents.ENTITY_VILLAGER_CELEBRATE, SoundCategory.NEUTRAL, 0.4F, pitch);
+                        SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), SoundCategory.NEUTRAL, 0.3F, pitch);
                 case PAIN -> serverWorld.playSound(null, companion.getBlockPos(),
                         SoundEvents.ENTITY_PLAYER_HURT, SoundCategory.NEUTRAL, volume, pitch);
                 case EAT -> serverWorld.playSound(null, companion.getX(), companion.getY(), companion.getZ(),

@@ -117,6 +117,14 @@ public final class AutonomousActivityController {
         long gameTime = companion.getWorld().getTime();
         monitorCurrentActivity(companion, gameTime);
         ingestRuntimeFeedback(companion, gameTime);
+        // 플레이어가 명시적으로 준 directive는 자율 활동이 덮어쓰지 못함
+        CompanionDirective currentDirective = companion.getBehaviorSettings().getCurrentDirective();
+        if (currentDirective != CompanionDirective.FOLLOW_PLAYER
+            && currentDirective != CompanionDirective.OBSERVE_WORLD
+            && currentDirective != CompanionDirective.WAIT) {
+            // BUILD_STRUCTURE, GATHER_RESOURCE, COMBAT_SUPPORT 등 플레이어 명령 중이면 스킵
+            return;
+        }
         if (shouldSkipTick(owner == null, companion.isInFirstContactSequence(), companion.getTarget() != null, gameTime, this.lastDecisionTick, autonomy)) {
             return;
         }

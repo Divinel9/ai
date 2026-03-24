@@ -781,10 +781,8 @@ public final class CombatController {
             // DEBUG: 왜 타겟을 못 찾는지 로그
             String reqTarget = companion.getBehaviorSettings().getRequestedCombatTarget();
             CompanionDirective dir = companion.getBehaviorSettings().getCurrentDirective();
-            AiCompanionMod.LOGGER.info("Combat selectTarget=null: directive={}, requestedTarget={}, scanRange={}, nearbyMobs={}",
-                dir.name(), reqTarget, currentScanRange(companion),
-                companion.getWorld().getEntitiesByClass(net.minecraft.entity.mob.MobEntity.class,
-                    companion.getBoundingBox().expand(currentScanRange(companion)), e -> e.isAlive()).size());
+            AiCompanionMod.LOGGER.debug("Combat selectTarget=null: directive={}, requestedTarget={}, scanRange={}",
+                dir.name(), reqTarget, currentScanRange(companion));
             handleMissingTarget(companion, currentTarget);
             return;
         }

@@ -96,6 +96,7 @@ public final class AsyncDialogueOrchestrator {
     private final PlayerDislikeTracker playerDislikeTracker = new PlayerDislikeTracker();
     private final GiftMemory giftMemory = new GiftMemory();
     private final ConcurrentMap<UUID, CompletableFuture<Optional<DialogueIntent>>> inFlightByPlayer = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UUID, Long> inFlightStartByPlayer = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, Long> latestAcceptedEpochByPlayer = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, String> recentNormalizedMessageByPlayer = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, Long> recentMessageTickByPlayer = new ConcurrentHashMap<>();
@@ -144,10 +145,14 @@ public final class AsyncDialogueOrchestrator {
         this.lastInteractionTracker.recordInteraction(playerId, currentTick);
         Optional<DialogueIntent> previewIntent = Optional.empty();
         CompletableFuture<Optional<DialogueIntent>> inFlight = this.inFlightByPlayer.get(playerId);
-        // 10초 이상 걸린 LLM 요청 강제 취소
+        // 30초 이상 걸린 LLM 요청만 강제 취소 (이전: 즉시 취소 → 너무 공격적)
         if (inFlight != null && !inFlight.isDone()) {
-            cleanupStaleInFlight(playerId);
-            inFlight = this.inFlightByPlayer.get(playerId);
+            long inFlightAge = System.currentTimeMillis() - this.inFlightStartByPlayer.getOrDefault(playerId, System.currentTimeMillis());
+            if (inFlightAge > 30_000L) {
+                cleanupStaleInFlight(playerId);
+                inFlight = this.inFlightByPlayer.get(playerId);
+            }
+            // 30초 안 됐으면 이전 요청 유지 — 취소하지 않음
         }
         if (shouldRejectWhileInFlight(inFlight)) {
             previewIntent = previewIntent(companion, player, message);
@@ -211,7 +216,9 @@ public final class AsyncDialogueOrchestrator {
         LlmRuntimeDiagnostics.INSTANCE.recordAsyncDispatch(dispatchStartedAt);
         sendQuickAcknowledgement(companion, player, CHAT_LLM_THINKING, true);
         maybeSendImmediateAcknowledgement(companion, player, acceptedPreviewIntent, dispatchStartedAt, source);
-        future.orTimeout(10, java.util.concurrent.TimeUnit.SECONDS).whenComplete((intent, throwable) -> {
+        this.inFlightStartByPlayer.put(playerId, System.currentTimeMillis());
+        future.orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).whenComplete((intent, throwable) -> {
+            this.inFlightStartByPlayer.remove(playerId);
             this.inFlightByPlayer.remove(playerId, future);
             player.getServer().execute(() -> complete(companion, player, playerId, acceptedEpoch, message, acceptedPreviewIntent, intent == null ? Optional.empty() : intent, throwable, dispatchStartedAt));
         });
@@ -470,7 +477,91 @@ public final class AsyncDialogueOrchestrator {
     }
 
     private static DialogueIntent llmFallbackIntent(String originalMessage, String reply) {
+        // LLM 실패 시 퍼지 키워드 매칭으로 의도 추론 시도
+        Optional<DialogueIntent> fuzzy = fuzzyKeywordMatch(originalMessage);
+        if (fuzzy.isPresent()) {
+            return fuzzy.get();
+        }
         return qualityReplyIntent(originalMessage, reply == null ? "" : reply, "llm-unavailable-fallback");
+    }
+
+    /**
+     * LLM 실패 시 퍼지 키워드 매칭. 개별 단어 존재 여부로 의도 추론.
+     * "집 좀 지어줘" → "집" + "지어/만들/건축" → BUILD
+     */
+    static Optional<DialogueIntent> fuzzyKeywordMatch(String message) {
+        if (message == null || message.isBlank()) return Optional.empty();
+        String text = message.toLowerCase(java.util.Locale.ROOT);
+
+        // BUILD: "집/건물/성/탑/창고" + "지어/만들/건축/세워/쌓아"
+        if (containsAnyWord(text, "집", "건물", "성", "탑", "창고", "농가", "도서관", "마구간")
+            && containsAnyWord(text, "지어", "만들", "건축", "세워", "쌓아", "올려", "짓")) {
+            return Optional.of(DialogueIntent.freeform(message, 0.75D, "fuzzy-build")
+                .withPlan(List.of(new DialoguePlanStep(1, "BUILD_STRUCTURE",
+                    buildSlots("structure_type", extractBuildTarget(text)), "build")))
+                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.build", "알겠어, 만들어볼게.")));
+        }
+        // GATHER: "캐/모아/줍/파/구해" + 자원명
+        if (containsAnyWord(text, "캐", "모아", "줍", "파줘", "파줘", "구해", "가져")
+            && containsAnyWord(text, "나무", "돌", "철", "다이아", "석탄", "모래", "흙", "자갈")) {
+            String target = extractGatherTarget(text);
+            return Optional.of(DialogueIntent.freeform(message, 0.7D, "fuzzy-gather")
+                .withPlan(List.of(new DialoguePlanStep(1, "GATHER_RESOURCE",
+                    buildSlots("resource_target", target), "gather")))
+                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.gather", "알겠어, 모아볼게.")));
+        }
+        // COMBAT: "잡아/처리/공격/때려/죽여" + 몹명
+        if (containsAnyWord(text, "잡아", "처리", "공격", "때려", "죽여", "없애", "쳐")) {
+            return Optional.of(DialogueIntent.freeform(message, 0.7D, "fuzzy-combat")
+                .withPlan(List.of(new DialoguePlanStep(1, "COMBAT_SUPPORT",
+                    buildSlots("entity_target", "hostile"), "combat")))
+                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.combat", "알겠어, 처리할게.")));
+        }
+        // FOLLOW: "따라와/와/이리/같이"
+        if (containsAnyWord(text, "따라와", "따라", "같이 가", "이리 와", "이리와", "옆에 와")) {
+            return Optional.of(DialogueIntent.freeform(message, 0.7D, "fuzzy-follow")
+                .withPlan(List.of(new DialoguePlanStep(1, "FOLLOW_PLAYER",
+                    new com.google.gson.JsonObject(), "follow")))
+                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.follow", "알겠어, 갈게.")));
+        }
+        // FARM: "심어/수확/농사/밭"
+        if (containsAnyWord(text, "심어", "수확", "농사", "밭", "경작", "키워")) {
+            return Optional.of(DialogueIntent.freeform(message, 0.7D, "fuzzy-farm")
+                .withPlan(List.of(new DialoguePlanStep(1, "HARVEST_RIPE_CROPS",
+                    new com.google.gson.JsonObject(), "farm")))
+                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.apply", "알겠어, 해볼게.")));
+        }
+        return Optional.empty();
+    }
+
+    private static boolean containsAnyWord(String text, String... words) {
+        for (String word : words) {
+            if (text.contains(word)) return true;
+        }
+        return false;
+    }
+
+    private static String extractBuildTarget(String text) {
+        if (text.contains("성")) return "castle";
+        if (text.contains("탑")) return "tower";
+        if (text.contains("창고")) return "storage";
+        if (text.contains("농가")) return "farmhouse";
+        return "small_house";
+    }
+
+    private static String extractGatherTarget(String text) {
+        if (text.contains("나무")) return "wood";
+        if (text.contains("돌")) return "stone";
+        if (text.contains("철")) return "iron";
+        if (text.contains("다이아")) return "diamond";
+        if (text.contains("석탄")) return "coal";
+        return "wood";
+    }
+
+    private static com.google.gson.JsonObject buildSlots(String key, String value) {
+        com.google.gson.JsonObject slots = new com.google.gson.JsonObject();
+        slots.addProperty(key, value);
+        return slots;
     }
 
     static boolean isShortAcknowledgementForTest(String normalized) {

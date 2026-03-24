@@ -70,7 +70,9 @@ public final class CompanionInteractionRuntime {
             notifyNoCompanion(sender);
             return false;
         }
-        return handlePlayerUtterance(companion, sender, transcript, "voice");
+        // 음성 전사 후처리: 마침표/물음표/느낌표 제거 (STT가 자동 추가하는 구두점)
+        String cleaned = transcript == null ? "" : transcript.replaceAll("[.?!。？！]+$", "").trim();
+        return handlePlayerUtterance(companion, sender, cleaned, "voice");
     }
 
     public static boolean handlePlayerUtterance(CompanionEntity companion, ServerPlayerEntity sender, String text, String source) {
@@ -196,8 +198,16 @@ public final class CompanionInteractionRuntime {
                 companion.getBehaviorSettings().getRequestedCombatTarget(),
                 companion.getBehaviorSettings().getAggression().name());
         } else {
-            // 대화/질문 → LLM 시도, 실패하면 대화형 기본 응답
-            if (!ASYNC_DIALOGUE.tryHandle(companion, sender, normalizedText, source)) {
+            // 규칙 기반 실패 → 퍼지 키워드 매칭 시도 (LLM 전)
+            java.util.Optional<DialogueIntent> fuzzyIntent = AsyncDialogueOrchestrator.fuzzyKeywordMatch(normalizedText);
+            if (fuzzyIntent.isPresent() && fuzzyIntent.get().canonicalActions().stream().anyMatch(a -> !"CHAT".equals(a))) {
+                DialogueIntent intent = fuzzyIntent.get();
+                AiCompanionMod.LOGGER.info("Dialogue path=fuzzy intent={} plan={}", intent.type().name(), intent.planSummary());
+                STATE_UPDATER.apply(companion, intent);
+                String ack = intent.generatedReply().orElse(ResponseTemplateLoader.get("ack.apply", "알겠어."));
+                sendCompanionReply(companion, sender, ack);
+                AiCompanionMod.LOGGER.info("Post-command state: directive={}", companion.getBehaviorSettings().getCurrentDirective().name());
+            } else if (!ASYNC_DIALOGUE.tryHandle(companion, sender, normalizedText, source)) {
                 String chatReply = resolveConversationFallback(normalizedText);
                 try {
                     chatReply = VARIETY_MANAGER.ensureVariety(chatReply, java.util.List.of());
