@@ -10,7 +10,7 @@ import dev.aicompanion.mod.task.CompanionTask;
 import java.util.Optional;
 
 public final class DialogueStateUpdater {
-    private static final long PLAYER_COMMAND_HOLD_TICKS = 240L;
+    private static final long PLAYER_COMMAND_HOLD_TICKS = 6000L;
     public static final int MAX_EMOTION_SHIFTS = 30;
     public static final double SATISFACTION_BASE = 0.5D;
     public static final double SATISFACTION_TASK_BONUS = 0.2D;

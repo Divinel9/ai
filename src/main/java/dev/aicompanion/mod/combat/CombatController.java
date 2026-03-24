@@ -639,8 +639,8 @@ public final class CombatController {
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.debug("CombatTrapController tick failed", e);
             }
-            // Orphan combat subsystem staggered ticks (rotate through 8 groups every 40 ticks)
-            int combatOrphanSub = (int) Math.floorMod(this.combatSubsystemTickCounter / 40, 8);
+            // Orphan combat subsystem staggered ticks (rotate through 10 groups every 40 ticks)
+            int combatOrphanSub = (int) Math.floorMod(this.combatSubsystemTickCounter / 40, 10);
             switch (combatOrphanSub) {
                 case 0 -> {
                     try { this.bossMobDetector.isBoss(this.lastTargetTypeKey); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("BossMobDetector tick failed", ex); }
@@ -687,10 +687,14 @@ public final class CombatController {
                     try { this.combatBlockPlaceDefense.plan(this.lastTargetTypeKey, 0, companion.getTarget() != null ? companion.distanceTo(companion.getTarget()) : 20.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatBlockPlaceDefense tick failed", ex); }
                     try { this.combatBossTimerDisplay.render(this.combatEngageStartTick, companion.getWorld().getTime(), 0); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatBossTimerDisplay tick failed", ex); }
                     try { this.combatPvEScorecard.summarize(this.combatSessionKillCount, this.combatSessionDamageDealt, this.combatSessionDamageTaken, companion.getWorld().getTime() - this.combatEngageStartTick); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatPvEScorecard tick failed", ex); }
+                }
+                case 8 -> {
                     try { this.combatDamageTypeAnalyzer.analyze("generic", false, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatDamageTypeAnalyzer tick failed", ex); }
                     try { this.combatRangedAimAssist.assist(companion.getTarget() != null ? companion.distanceTo(companion.getTarget()) : 0.0D, 0.0D, 0.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatRangedAimAssist tick failed", ex); }
                     try { boolean inWater = companion.isSubmergedInWater(); this.combatUnderwaterCombat.plan(1.0D, false, false, inWater ? 5 : 0); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatUnderwaterCombat tick failed", ex); }
                     try { this.combatMountedCombat.plan(0.0D, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatMountedCombat tick failed", ex); }
+                }
+                case 9 -> {
                     try { this.combatFlankingDetector.detect(0.0D, 0.0D, 0.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatFlankingDetector tick failed", ex); }
                     try { this.combatReviveAssist.plan(0.0D, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatReviveAssist tick failed", ex); }
                     try { this.combatDeathAnalysis.analyze("none", "", false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatDeathAnalysis tick failed", ex); }
@@ -788,7 +792,7 @@ public final class CombatController {
         }
 
         this.noTargetTicks = 0;
-        AiCompanionMod.LOGGER.info("Combat target found: type={}, distance={}, pos={}",
+        AiCompanionMod.LOGGER.debug("Combat target found: type={}, distance={}, pos={}",
             target.getType().getName().getString(), companion.distanceTo(target), target.getBlockPos());
         verifyTargetProgress(companion, target);
 

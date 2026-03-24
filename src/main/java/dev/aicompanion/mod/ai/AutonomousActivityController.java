@@ -117,6 +117,12 @@ public final class AutonomousActivityController {
         long gameTime = companion.getWorld().getTime();
         monitorCurrentActivity(companion, gameTime);
         ingestRuntimeFeedback(companion, gameTime);
+
+        // 플레이어가 최근에 명령을 내린 경우 자율 활동이 덮어쓰지 못함 (5분 = 6000 ticks)
+        if (companion.getBehaviorSettings().hasRecentPlayerCommandHold(gameTime)) {
+            return;
+        }
+
         // 플레이어가 명시적으로 준 directive는 자율 활동이 덮어쓰지 못함
         CompanionDirective currentDirective = companion.getBehaviorSettings().getCurrentDirective();
         if (currentDirective != CompanionDirective.FOLLOW_PLAYER
@@ -615,7 +621,7 @@ public final class AutonomousActivityController {
             gameTime,
             companion.getBlockPos()
         );
-        AiCompanionMod.LOGGER.info(
+        AiCompanionMod.LOGGER.debug(
             "Autonomous activity selected: directive={}, gatherTarget={}, buildTarget={}, terrainTask={}, reason={}, comparison={}, candidates={}",
             decision.directive().name(),
             blankToDash(decision.target()),

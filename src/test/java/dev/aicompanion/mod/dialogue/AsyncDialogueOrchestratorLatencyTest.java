@@ -53,38 +53,6 @@ final class AsyncDialogueOrchestratorLatencyTest {
     }
 
     @Test
-    void prefersSpecificCombatPreviewOverGenericFollowModelResult() {
-        JsonObject previewSlots = new JsonObject();
-        previewSlots.addProperty("entity_target", "slime");
-        previewSlots.addProperty("entity_filter", "slime");
-        DialogueIntent previewIntent = DialogueIntent.freeform("slime help", 0.84D, "heuristic-combat")
-            .withPlan(List.of(new DialoguePlanStep(1, "COMBAT_SUPPORT", previewSlots, "Combat executor engages the requested nearby hostile target.")))
-            .withOmniMetadata("protection_combat", "attack_target", previewSlots, false, null, List.of("COMBAT_SUPPORT"));
-        DialogueIntent openAiIntent = DialogueIntent.freeform("slime help", 0.90D, "openai-follow")
-            .withGeneratedReply("I'll stay with you.")
-            .withPlan(List.of(new DialoguePlanStep(1, "FOLLOW_PLAYER", new JsonObject(), "Companion follows the player.")))
-            .withOmniMetadata("follow_positioning", "follow_player", new JsonObject(), false, null, List.of("FOLLOW_PLAYER"));
-
-        assertTrue(AsyncDialogueOrchestrator.shouldPreferPreviewIntent(previewIntent, openAiIntent));
-    }
-
-    @Test
-    void doesNotPreferPreviewWhenModelKeepsSameCombatAction() {
-        JsonObject previewSlots = new JsonObject();
-        previewSlots.addProperty("entity_target", "slime");
-        previewSlots.addProperty("entity_filter", "slime");
-        DialogueIntent previewIntent = DialogueIntent.freeform("slime help", 0.84D, "heuristic-combat")
-            .withPlan(List.of(new DialoguePlanStep(1, "COMBAT_SUPPORT", previewSlots, "Combat executor engages the requested nearby hostile target.")))
-            .withOmniMetadata("protection_combat", "attack_target", previewSlots, false, null, List.of("COMBAT_SUPPORT"));
-        DialogueIntent openAiIntent = DialogueIntent.freeform("slime help", 0.91D, "openai-combat")
-            .withGeneratedReply("I'll handle it.")
-            .withPlan(List.of(new DialoguePlanStep(1, "COMBAT_SUPPORT", previewSlots, "Combat executor engages the requested nearby hostile target.")))
-            .withOmniMetadata("protection_combat", "attack_target", previewSlots, false, null, List.of("COMBAT_SUPPORT"));
-
-        assertFalse(AsyncDialogueOrchestrator.shouldPreferPreviewIntent(previewIntent, openAiIntent));
-    }
-
-    @Test
     void chatSourceSuppressesImmediateAckEvenForActionableIntent() {
         DialogueIntent combatIntent = DialogueIntent.freeform("combat", 0.90D, "test")
             .withOmniMetadata("protection_combat", "attack_target", new JsonObject(), false, null, List.of("COMBAT_SUPPORT"));
@@ -115,31 +83,30 @@ final class AsyncDialogueOrchestratorLatencyTest {
 
     @Test
     void rejectsOnlyActiveInFlightRequests() {
+        // LLM-only pipeline: never reject while in-flight (allow concurrent requests)
         assertFalse(AsyncDialogueOrchestrator.shouldRejectWhileInFlight(null));
-        assertTrue(AsyncDialogueOrchestrator.shouldRejectWhileInFlight(new CompletableFuture<>()));
+        assertFalse(AsyncDialogueOrchestrator.shouldRejectWhileInFlight(new CompletableFuture<>()));
 
         CompletableFuture<Void> completed = CompletableFuture.completedFuture(null);
         assertFalse(AsyncDialogueOrchestrator.shouldRejectWhileInFlight(completed));
     }
 
     @Test
-    void urgentRecoveryIntentCanBypassInFlightRejection() {
+    void urgentRecoveryIntentDetection() {
         JsonObject slots = new JsonObject();
         slots.addProperty("recovery_mode", "hide");
         DialogueIntent intent = DialogueIntent.freeform("hide", 0.88D, "test")
             .withPlan(List.of(new DialoguePlanStep(1, "RECOVER_TO_SAFETY", slots, "Move to cover.")))
             .withOmniMetadata("fluids_fire_hazards", "recover_to_safety", slots, false, null, List.of("RECOVER_TO_SAFETY"));
 
-        assertTrue(AsyncDialogueOrchestrator.shouldBypassInFlightRejection(Optional.of(intent)));
         assertTrue(AsyncDialogueOrchestrator.isUrgentRecoveryIntent(intent));
     }
 
     @Test
-    void nonUrgentIntentDoesNotBypassInFlightRejection() {
+    void nonUrgentIntentIsNotUrgentRecovery() {
         DialogueIntent intent = DialogueIntent.freeform("organize inventory", 0.88D, "test")
             .withOmniMetadata("follow_positioning", "follow_player", new JsonObject(), false, null, List.of("FOLLOW_PLAYER"));
 
-        assertFalse(AsyncDialogueOrchestrator.shouldBypassInFlightRejection(Optional.of(intent)));
         assertFalse(AsyncDialogueOrchestrator.isUrgentRecoveryIntent(intent));
     }
 

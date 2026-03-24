@@ -143,7 +143,6 @@ public final class AsyncDialogueOrchestrator {
         this.multiPlayerRelationshipManager.getOrCreate(playerId);
         this.playerNameRegistry.register(playerId, player.getName().getString());
         this.lastInteractionTracker.recordInteraction(playerId, currentTick);
-        Optional<DialogueIntent> previewIntent = Optional.empty();
         CompletableFuture<Optional<DialogueIntent>> inFlight = this.inFlightByPlayer.get(playerId);
         // 30초 이상 걸린 LLM 요청만 강제 취소 (이전: 즉시 취소 → 너무 공격적)
         if (inFlight != null && !inFlight.isDone()) {
@@ -155,38 +154,20 @@ public final class AsyncDialogueOrchestrator {
             // 30초 안 됐으면 이전 요청 유지 — 취소하지 않음
         }
         if (shouldRejectWhileInFlight(inFlight)) {
-            previewIntent = previewIntent(companion, player, message);
-            if (shouldBypassInFlightRejection(previewIntent)) {
-                this.inFlightByPlayer.remove(playerId, inFlight);
-                acceptEpoch(playerId);
-                LlmRuntimeDiagnostics.INSTANCE.recordFallback("openai-inflight-urgent-preview");
-                LlmRuntimeDiagnostics.INSTANCE.recordInterpreterUsed("heuristic-preview");
-                maybeSendImmediateAcknowledgement(companion, player, previewIntent, System.currentTimeMillis(), source);
-                this.intentExecutor.execute(companion, player, message, previewIntent.orElseThrow());
-                recordConversationTurn(companion, playerId, message, previewIntent.orElseThrow());
-                return true;
-            }
             LlmRuntimeDiagnostics.INSTANCE.recordInFlightRejected();
             LlmRuntimeDiagnostics.INSTANCE.recordImmediateAcknowledgement(System.currentTimeMillis());
             sendQuickAcknowledgement(companion, player, ACK_IN_FLIGHT, true);
             return true;
         }
 
-        if (previewIntent.isEmpty()) {
-            previewIntent = previewIntent(companion, player, message);
-        }
-        if (previewIntent.filter(AsyncDialogueOrchestrator::shouldExecuteWithoutLlm).isPresent()) {
-            DialogueIntent resolved = previewIntent.orElseThrow();
-            this.intentExecutor.execute(companion, player, message, resolved);
-            recordConversationTurn(companion, playerId, message, resolved);
-            return true;
-        }
+        // 모든 메시지는 LLM을 통과해야 함 — heuristic preview 제거, LLM이 유일한 두뇌
 
         Optional<PreparedDialogueRequest> prepared = this.modelClient.prepare(buildRichDialogueContext(companion, player, message));
         if (prepared.isEmpty()) {
-            DialogueIntent fallback = llmFallbackIntent(message, CHAT_LLM_UNAVAILABLE);
-            this.intentExecutor.execute(companion, player, message, fallback);
-            recordConversationTurn(companion, playerId, message, fallback);
+            // LLM prepare 실패해도 항상 handle — 대기 메시지 전송 후 true 반환
+            String waitingReply = ResponseTemplateLoader.getFirst("ack.llm_wait", "잠시만 기다려줘.");
+            LlmRuntimeDiagnostics.INSTANCE.recordFallback("openai-prepare-empty");
+            sendQuickAcknowledgement(companion, player, waitingReply, true);
             return true;
         }
         long dispatchStartedAt = System.currentTimeMillis();
@@ -195,16 +176,6 @@ public final class AsyncDialogueOrchestrator {
         if (shouldRejectWhileInFlight(existing)) {
             future.cancel(true);
             this.inFlightByPlayer.remove(playerId, future);
-            if (shouldBypassInFlightRejection(previewIntent)) {
-                this.inFlightByPlayer.remove(playerId, existing);
-                acceptEpoch(playerId);
-                LlmRuntimeDiagnostics.INSTANCE.recordFallback("openai-race-urgent-preview");
-                LlmRuntimeDiagnostics.INSTANCE.recordInterpreterUsed("heuristic-preview");
-                maybeSendImmediateAcknowledgement(companion, player, previewIntent, dispatchStartedAt, source);
-                this.intentExecutor.execute(companion, player, message, previewIntent.orElseThrow());
-                recordConversationTurn(companion, playerId, message, previewIntent.orElseThrow());
-                return true;
-            }
             LlmRuntimeDiagnostics.INSTANCE.recordInFlightRejected();
             LlmRuntimeDiagnostics.INSTANCE.recordImmediateAcknowledgement(dispatchStartedAt);
             sendQuickAcknowledgement(companion, player, ACK_IN_FLIGHT, true);
@@ -212,15 +183,13 @@ public final class AsyncDialogueOrchestrator {
         }
 
         long acceptedEpoch = acceptEpoch(playerId);
-        Optional<DialogueIntent> acceptedPreviewIntent = previewIntent;
         LlmRuntimeDiagnostics.INSTANCE.recordAsyncDispatch(dispatchStartedAt);
         sendQuickAcknowledgement(companion, player, CHAT_LLM_THINKING, true);
-        maybeSendImmediateAcknowledgement(companion, player, acceptedPreviewIntent, dispatchStartedAt, source);
         this.inFlightStartByPlayer.put(playerId, System.currentTimeMillis());
         future.orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).whenComplete((intent, throwable) -> {
             this.inFlightStartByPlayer.remove(playerId);
             this.inFlightByPlayer.remove(playerId, future);
-            player.getServer().execute(() -> complete(companion, player, playerId, acceptedEpoch, message, acceptedPreviewIntent, intent == null ? Optional.empty() : intent, throwable, dispatchStartedAt));
+            player.getServer().execute(() -> complete(companion, player, playerId, acceptedEpoch, message, intent == null ? Optional.empty() : intent, throwable, dispatchStartedAt));
         });
         return true;
     }
@@ -232,12 +201,13 @@ public final class AsyncDialogueOrchestrator {
     }
 
     static boolean shouldRejectWhileInFlight(CompletableFuture<?> existing) {
+        // in-flight 요청이 없거나 이미 완료되었으면 reject하지 않음
         if (existing == null || existing.isDone()) {
             return false;
         }
-        // 10초 타임아웃 — LLM 응답 안 오면 강제 취소
-        // (API 키 없거나 네트워크 문제일 때 무한 대기 방지)
-        return true;
+        // in-flight 요청이 있어도 reject하지 않음 — 새 메시지는 항상 수용
+        // (30초 초과 stale 요청은 cleanupStaleInFlight에서 별도로 취소됨)
+        return false;
     }
 
     private void cleanupStaleInFlight(UUID playerId) {
@@ -246,22 +216,6 @@ public final class AsyncDialogueOrchestrator {
             existing.cancel(true);
             this.inFlightByPlayer.remove(playerId, existing);
         }
-    }
-
-    static boolean shouldBypassInFlightRejection(Optional<DialogueIntent> previewIntent) {
-        if (previewIntent.filter(AsyncDialogueOrchestrator::isUrgentRecoveryIntent).isPresent()) {
-            return true;
-        }
-        // Allow common interrupt commands through even while LLM is in-flight
-        return previewIntent.map(intent -> {
-            String msg = intent.originalMessage();
-            if (msg == null || msg.isBlank()) return false;
-            String lower = msg.toLowerCase(java.util.Locale.ROOT);
-            return RegistryLexicon.matchesCancelTask(lower)
-                || RegistryLexicon.matchesStopCombat(lower)
-                || RegistryLexicon.matchesWait(lower)
-                || RegistryLexicon.matchesFollow(lower);
-        }).orElse(false);
     }
 
     static boolean isUrgentRecoveryIntent(DialogueIntent intent) {
@@ -278,143 +232,6 @@ public final class AsyncDialogueOrchestrator {
 
     static boolean isSupersededAcceptedEpoch(long acceptedEpoch, long latestAcceptedEpoch) {
         return acceptedEpoch < latestAcceptedEpoch;
-    }
-
-    private Optional<DialogueIntent> previewIntent(CompanionEntity companion, ServerPlayerEntity player, String message) {
-        try {
-            UUID playerId = player == null ? null : player.getUuid();
-            String sourceMessage = message == null ? "" : message;
-            String rewrittenMessage = rewriteMessageWithContext(companion, playerId, message);
-            String sourceNormalized = this.normalizer.normalize(sourceMessage);
-            String normalized = this.normalizer.normalize(rewrittenMessage);
-            long currentTick = companion == null ? 0L : companion.getWorld().getTime();
-            String previousNormalized = playerId == null ? "" : this.recentNormalizedMessageByPlayer.getOrDefault(playerId, "");
-            long previousTick = playerId == null ? Long.MIN_VALUE : this.recentMessageTickByPlayer.getOrDefault(playerId, Long.MIN_VALUE);
-            String profanityStatus = this.profanityFilter.filterProfanity(normalized);
-            if (!profanityStatus.isBlank()) {
-                this.nluFeedbackTracker.recordParseFeedback(normalized, false);
-                rememberPreviewUtterance(playerId, normalized, currentTick);
-                return Optional.of(qualityReplyIntent(rewrittenMessage, profanityStatus, "heuristic-profanity-chat"));
-            }
-            long nowMs = System.currentTimeMillis();
-            if (IncompleteSentenceHandler.isIncomplete(normalized)) {
-                this.nluFeedbackTracker.recordParseFeedback(normalized, false);
-                rememberPreviewUtterance(playerId, normalized, currentTick);
-                Optional<DialogueIntent> recovered = this.incompleteSentenceHandler.recoverFromContext(playerId, nowMs);
-                return recovered.isPresent()
-                    ? recovered
-                    : Optional.of(qualityReplyIntent(
-                        rewrittenMessage,
-                        joinQualityStatuses(QUALITY_UNKNOWN_REPLY, incompleteMarkerStatus(normalized), pipelineStatus(normalized)),
-                        "heuristic-incomplete-chat"
-                    ));
-            }
-            if (isShortAcknowledgementForTest(normalized)) {
-                this.nluFeedbackTracker.recordParseFeedback(normalized, true);
-                rememberPreviewUtterance(playerId, normalized, currentTick);
-                return Optional.of(qualityReplyIntent(rewrittenMessage, QUALITY_ACK_REPLY, "heuristic-short-chat"));
-            }
-            Optional<DialogueIntent> contextualLocationIntent = contextualLocationIntent(companion, sourceMessage, sourceNormalized);
-            if (contextualLocationIntent.isPresent()) {
-                this.nluFeedbackTracker.recordParseFeedback(normalized, true);
-                rememberPreviewUtterance(playerId, normalized, currentTick);
-                return contextualLocationIntent;
-            }
-            DialogueIntent interpreted = this.heuristicAndRuleFallback.interpret(buildRichDialogueContext(companion, player, rewrittenMessage));
-            rememberPreviewUtterance(playerId, normalized, currentTick);
-            String repetitionStatus = this.repetitionTracker.trackRepetition(normalized);
-            if (playerId != null && interpreted.subaction().isPresent()) {
-                this.repeatCommandAnnoyanceTracker.recordCommand(playerId, interpreted.subaction().orElse(""));
-                this.repeatRequestDetector.record(playerId, interpreted.subaction().orElse(""), nowMs);
-            }
-            this.incompleteSentenceHandler.recordSuccess(playerId, interpreted, nowMs);
-            recordPreferenceAndActivity(playerId, interpreted);
-            recordDislikeSignal(playerId, normalized, interpreted);
-            if (shouldUseUnknownUtteranceFallbackForTest(normalized, interpreted)) {
-                this.nluFeedbackTracker.recordParseFeedback(normalized, false);
-                return Optional.of(qualityReplyIntent(rewrittenMessage, QUALITY_UNKNOWN_REPLY, "heuristic-unknown-chat"));
-            }
-            String exclamationStatus = this.exclamationParser.parseExclamation(normalized);
-            String directionStatus = directionStatus(normalized);
-            String undoRedoStatus = undoRedoStatus(normalized);
-            String modifierStatus = modifierStatus(normalized);
-            String timeStatus = timeStatus(normalized);
-            String repairStatus = repairStatus(normalized);
-            String substitutionStatus = substitutionStatus(normalized);
-            String exclusionStatus = exclusionStatus(normalized);
-            String targetStatus = targetStatus(normalized);
-            String idiomStatus = idiomStatus(normalized);
-            String pipelineStatus = pipelineStatus(normalized);
-            String conditionalStatus = conditionalStatus(normalized);
-            String contextStatus = contextReferenceStatus(companion, normalized);
-            String resolvedIntentStatus = resolvedIntentStatus(normalized);
-            if (interpreted.intentFamily().filter("conversation_social"::equals).isPresent()
-                && interpreted.subaction().filter("chat"::equals).isPresent()
-                && (!exclamationStatus.isBlank()
-                    || !repetitionStatus.isBlank()
-                    || !directionStatus.isBlank()
-                    || !undoRedoStatus.isBlank()
-                    || !modifierStatus.isBlank()
-                    || !timeStatus.isBlank()
-                    || !repairStatus.isBlank()
-                    || !substitutionStatus.isBlank()
-                    || !exclusionStatus.isBlank()
-                    || !targetStatus.isBlank()
-                    || !idiomStatus.isBlank()
-                    || !conditionalStatus.isBlank()
-                    || !contextStatus.isBlank()
-                    || !resolvedIntentStatus.isBlank()
-                    || !pipelineStatus.isBlank())) {
-                this.nluFeedbackTracker.recordParseFeedback(normalized, true);
-                return Optional.of(qualityReplyIntent(
-                    rewrittenMessage,
-                    joinQualityStatuses(
-                        exclamationStatus,
-                        repetitionStatus,
-                        directionStatus,
-                        undoRedoStatus,
-                        modifierStatus,
-                        timeStatus,
-                        repairStatus,
-                        substitutionStatus,
-                        exclusionStatus,
-                        targetStatus,
-                        idiomStatus,
-                        conditionalStatus,
-                        contextStatus,
-                        resolvedIntentStatus,
-                        incompleteMarkerStatus(normalized),
-                        pipelineStatus,
-                        lowAccuracyStatus()
-                    ),
-                    "heuristic-chat-emotion-share"
-                ));
-            }
-            this.nluFeedbackTracker.recordParseFeedback(normalized, true);
-            return Optional.of(interpreted);
-        } catch (RuntimeException exception) {
-            AiCompanionMod.LOGGER.debug("Failed to build immediate dialogue preview", exception);
-            return Optional.empty();
-        }
-    }
-
-    private void maybeSendImmediateAcknowledgement(
-        CompanionEntity companion,
-        ServerPlayerEntity player,
-        Optional<DialogueIntent> previewIntent,
-        long dispatchStartedAt,
-        String source
-    ) {
-        String acknowledgement = previewIntent
-            .filter(intent -> shouldSendImmediateAcknowledgement(intent, source))
-            .map(AsyncDialogueOrchestrator::immediateAcknowledgement)
-            .orElse("");
-        if (acknowledgement.isBlank()) {
-            return;
-        }
-
-        LlmRuntimeDiagnostics.INSTANCE.recordImmediateAcknowledgement(dispatchStartedAt);
-        sendQuickAcknowledgement(companion, player, acknowledgement, true);
     }
 
     private void sendQuickAcknowledgement(CompanionEntity companion, ServerPlayerEntity player, String acknowledgement, boolean lowLatencyPreferred) {
@@ -601,7 +418,6 @@ public final class AsyncDialogueOrchestrator {
         UUID playerId,
         long acceptedEpoch,
         String message,
-        Optional<DialogueIntent> previewIntent,
         Optional<DialogueIntent> intent,
         Throwable throwable,
         long dispatchStartedAt
@@ -625,15 +441,13 @@ public final class AsyncDialogueOrchestrator {
         LlmRuntimeDiagnostics.INSTANCE.recordAsyncCompletion(dispatchStartedAt);
 
         if (throwable != null) {
-            AiCompanionMod.LOGGER.warn("Async dialogue completion failed, falling back silently", throwable);
+            AiCompanionMod.LOGGER.warn("Async dialogue completion failed, asking player to repeat", throwable);
             LlmRuntimeDiagnostics.INSTANCE.recordFallback("openai-async-throwable");
-            DialogueIntent fallbackIntent = previewIntent
-                .filter(AsyncDialogueOrchestrator::isActionableIntent)
-                .orElseGet(() -> llmFallbackIntent(message, ResponseTemplateLoader.get("error.timeout", QUALITY_UNKNOWN_REPLY)));
-            recordPreferenceAndActivity(playerId, fallbackIntent);
-            fallbackIntent = applyDialogueQualityFallback(companion, player, playerId, fallbackIntent);
-            this.intentExecutor.execute(companion, player, message, fallbackIntent);
-            recordConversationTurn(companion, playerId, message, fallbackIntent);
+            // LLM 실패 시 퍼지 매칭 없이 재시도 요청만 전송 — LLM이 유일한 두뇌
+            String retryReply = ResponseTemplateLoader.getFirst("error.llm_retry", "잠시만 기다려줘.");
+            DialogueIntent retryIntent = qualityReplyIntent(message, retryReply, "llm-failure-retry-request");
+            this.intentExecutor.execute(companion, player, message, retryIntent);
+            recordConversationTurn(companion, playerId, message, retryIntent);
             return;
         }
 
@@ -650,27 +464,13 @@ public final class AsyncDialogueOrchestrator {
                 LlmRuntimeDiagnostics.INSTANCE.lastModelLatencyMillis(),
                 LlmRuntimeDiagnostics.INSTANCE.lastEndToEndLatencyMillis()
             );
-            if (previewIntent.filter(preview -> shouldPreferPreviewIntent(preview, openAiIntent)).isPresent()) {
-                DialogueIntent preview = previewIntent.get();
-                AiCompanionMod.LOGGER.info(
-                    "OpenAI result was weaker than the actionable heuristic preview; preserving preview. previewPlan={}, openAiPlan={}, message={}",
-                    preview.planSummary(),
-                    openAiIntent.planSummary(),
-                    message
-                );
-                LlmRuntimeDiagnostics.INSTANCE.recordFallback("openai-weaker-than-heuristic-preview");
-                LlmRuntimeDiagnostics.INSTANCE.recordInterpreterUsed("heuristic-preview");
-                resolved = preview;
-            } else if (shouldFallbackFromOpenAiResult(openAiIntent, message)) {
-                AiCompanionMod.LOGGER.info("OpenAI result was too weak for actionable input; falling back to heuristic/rule path. message={}", message);
-                LlmRuntimeDiagnostics.INSTANCE.recordFallback("openai-weak-conversation-result");
-                resolved = this.heuristicAndRuleFallback.interpret(buildRichDialogueContext(companion, player, rewriteMessageWithContext(companion, playerId, message)));
-            } else {
-                LlmRuntimeDiagnostics.INSTANCE.recordInterpreterUsed("openai");
-                resolved = openAiIntent;
-            }
+            LlmRuntimeDiagnostics.INSTANCE.recordInterpreterUsed("openai");
+            resolved = openAiIntent;
         } else {
-            resolved = this.heuristicAndRuleFallback.interpret(buildRichDialogueContext(companion, player, rewriteMessageWithContext(companion, playerId, message)));
+            AiCompanionMod.LOGGER.warn("LLM returned empty intent; sending retry request. message={}", message);
+            LlmRuntimeDiagnostics.INSTANCE.recordFallback("openai-empty-intent");
+            String retryReply = ResponseTemplateLoader.getFirst("error.llm_retry", "잠시만 기다려줘.");
+            resolved = qualityReplyIntent(message, retryReply, "llm-empty-retry-request");
         }
 
         recordPreferenceAndActivity(playerId, resolved);
@@ -695,55 +495,6 @@ public final class AsyncDialogueOrchestrator {
         return intent.withGeneratedReply(generated);
     }
 
-    private boolean shouldFallbackFromOpenAiResult(DialogueIntent intent, String originalMessage) {
-        if (intent.type() != DialogueIntentType.FREEFORM_CONVERSATION) {
-            return false;
-        }
-        if (intent.generatedReply().isPresent()) {
-            return false;
-        }
-        boolean onlyChatPlan = intent.plan().isEmpty()
-            || intent.plan().stream().allMatch(step -> "CHAT".equals(step.action()));
-        if (!onlyChatPlan) {
-            return false;
-        }
-        String normalized = this.normalizer.normalize(originalMessage);
-        boolean compactActionLike = normalized.length() <= 16;
-        return compactActionLike && intent.confidence() < 0.45D;
-    }
-
-
-    static boolean shouldPreferPreviewIntent(DialogueIntent previewIntent, DialogueIntent resolvedIntent) {
-        if (previewIntent == null || resolvedIntent == null) {
-            return false;
-        }
-        if (previewIntent.clarificationRequired() || previewIntent.unsupportedReason().isPresent()) {
-            return false;
-        }
-        if (!isActionableIntent(previewIntent) || isReadOnlyReport(previewIntent)) {
-            return false;
-        }
-        if (resolvedIntent.clarificationRequired() || resolvedIntent.unsupportedReason().isPresent()) {
-            return true;
-        }
-        if (!isActionableIntent(resolvedIntent) || isReadOnlyReport(resolvedIntent)) {
-            return true;
-        }
-
-        String previewAction = primaryAction(previewIntent);
-        String resolvedAction = primaryAction(resolvedIntent);
-        if (previewAction.isBlank()) {
-            return false;
-        }
-        if (isStrongWorldAction(previewAction) && isGenericMovementAction(resolvedAction) && !previewAction.equals(resolvedAction)) {
-            return true;
-        }
-        if (hasMeaningfulTargeting(previewIntent) && !hasMeaningfulTargeting(resolvedIntent) && !previewAction.equals(resolvedAction)) {
-            return true;
-        }
-        return previewIntent.intentFamily().filter("protection_combat"::equals).isPresent()
-            && !resolvedIntent.intentFamily().filter("protection_combat"::equals).isPresent();
-    }
 
     private static String primaryAction(DialogueIntent intent) {
         return intent.canonicalActions().stream()
@@ -1440,10 +1191,6 @@ public final class AsyncDialogueOrchestrator {
 
     String annoyanceStatusCodeForTest(int repeatCount) {
         return annoyanceStatusCode(repeatCount);
-    }
-
-    Optional<DialogueIntent> previewIntentForTest(String message) {
-        return previewIntent(null, null, message);
     }
 
     double parseAccuracyForTest() {

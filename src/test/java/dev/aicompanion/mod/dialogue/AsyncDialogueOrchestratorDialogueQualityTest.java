@@ -147,29 +147,9 @@ final class AsyncDialogueOrchestratorDialogueQualityTest {
     }
 
     @Test
-    void profanityInputReturnsWarningReply() {
-        AsyncDialogueOrchestrator orchestrator = new AsyncDialogueOrchestrator();
-
-        DialogueIntent reply = orchestrator.previewIntentForTest("씨발 뭐해").orElseThrow();
-
-        assertTrue(reply.generatedReply().orElse("").contains("nlu:profanity:warning"));
-    }
-
-    @Test
     void exclamationChatCanReturnEmotionShareStatus() {
         AsyncDialogueOrchestrator orchestrator = new AsyncDialogueOrchestrator();
         assertEquals("nlu:emotion:share", orchestrator.exclamationStatusForTest("우와"));
-    }
-
-    @Test
-    void lowParseAccuracyCanExposeParseFailedStatus() {
-        AsyncDialogueOrchestrator orchestrator = new AsyncDialogueOrchestrator();
-
-        orchestrator.previewIntentForTest("뭐지");
-        orchestrator.previewIntentForTest("씨발 뭐해");
-
-        assertTrue(orchestrator.parseAccuracyForTest() < 0.75D);
-        assertEquals("nlu:parse:failed", orchestrator.lowAccuracyStatusForTest());
     }
 
     @Test

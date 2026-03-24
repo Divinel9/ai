@@ -763,21 +763,28 @@ public final class CompanionBrain {
         }
 
         tickTaskControllers(companion);
-        this.buildController.tick(companion);
-        this.digController.tick(companion);
-        if (owner != null) {
+        // 건축/굴착은 해당 directive일 때만 매 틱
+        CompanionDirective directive = companion.getBehaviorSettings().getCurrentDirective();
+        if (directive == CompanionDirective.BUILD_STRUCTURE) {
+            this.buildController.tick(companion);
+        } else if (directive == CompanionDirective.DIG_TERRAIN) {
+            this.digController.tick(companion);
+        }
+        // 습관 분석은 100틱마다
+        if (owner != null && tickCount % 100 == 0) {
             companion.getHabitAnalyzer().tick(owner);
         }
 
-        CompanionDirective directive = companion.getBehaviorSettings().getCurrentDirective();
         if (directive == CompanionDirective.FOLLOW_PLAYER || directive == CompanionDirective.OBSERVE_WORLD) {
             this.idleBehaviorController.tick(companion);
-            this.idleBehaviorController.tryScheduleMonologue(
-                companion.getWorld().getTime(),
-                false,
-                companion.getBehaviorSettings().getLastWorkCycleSummary().startsWith("combat:")
-            ).ifPresent(companion.getBehaviorSettings()::setLastWorkCycleSummary);
-            this.autonomousSuggestion.tick(companion);
+            if (tickCount % 40 == 0) {
+                this.idleBehaviorController.tryScheduleMonologue(
+                    companion.getWorld().getTime(),
+                    false,
+                    companion.getBehaviorSettings().getLastWorkCycleSummary().startsWith("combat:")
+                ).ifPresent(companion.getBehaviorSettings()::setLastWorkCycleSummary);
+                this.autonomousSuggestion.tick(companion);
+            }
             this.fatigueTracker.tickRest();
             this.continuousWorkTicks = 0L;
         } else {
@@ -789,18 +796,29 @@ public final class CompanionBrain {
             companion.getBehaviorSettings().setLastWorkCycleSummary(this.fatigueTracker.statusCode());
         }
 
-        updateEmotionState(companion, owner, directive);
-        safeTick(companion, this.companionMoodEngine::tick, "companionMoodEngine");
-        this.emotionLearningModifier.applyCurriculumInfluence(companion, companion.getLearningSystemManager().curriculumEngine());
-        this.relationshipLearningModifier.reevaluate(companion);
-        try {
-            this.relationshipSystemIntegrator.tickRelationshipSystem(companion, tickCount);
-        } catch (Exception e) {
-            AiCompanionMod.LOGGER.debug("CompanionBrain: relationship system tick failed", e);
+        // 감정/기분은 20틱마다
+        if (tickCount % 20 == 0) {
+            updateEmotionState(companion, owner, directive);
+            safeTick(companion, this.companionMoodEngine::tick, "companionMoodEngine");
         }
-        this.emotionParticleEmitter.tick(companion, companion.getEmotionController().getCurrent());
-        this.jumpController.tick(companion, companion.getEmotionController().getCurrent());
-        this.dialogueSkillEvolutionManager.tick(companion, tickCount);
+        // 학습/관계/파티클은 간격 실행
+        if (tickCount % 100 == 0) {
+            this.emotionLearningModifier.applyCurriculumInfluence(companion, companion.getLearningSystemManager().curriculumEngine());
+            this.relationshipLearningModifier.reevaluate(companion);
+            try {
+                this.relationshipSystemIntegrator.tickRelationshipSystem(companion, tickCount);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrain: relationship system tick failed", e);
+            }
+        }
+        if (tickCount % 5 == 0) {
+            this.emotionParticleEmitter.tick(companion, companion.getEmotionController().getCurrent());
+            this.jumpController.tick(companion, companion.getEmotionController().getCurrent());
+        }
+        // DialogueSkillEvolutionManager: every 100 ticks (non-critical)
+        if (tickCount % 100 == 0) {
+            try { this.dialogueSkillEvolutionManager.tick(companion, tickCount); } catch (Exception e) { AiCompanionMod.LOGGER.debug("DialogueSkillEvolutionManager tick failed", e); }
+        }
 
 
         int hazardLevel = companion.getPerceptionSnapshot().nearbyHazardBlocks() + companion.getPerceptionSnapshot().nearbyHostileCount();
@@ -814,7 +832,10 @@ public final class CompanionBrain {
             );
         }
         this.lastHazardLevel = hazardLevel;
-        tickAutonomousDialogue(companion, owner);
+        // Autonomous dialogue: every 40 ticks (non-critical)
+        if (tickCount % 40 == 0) {
+            tickAutonomousDialogue(companion, owner);
+        }
 
         if (companion.getWorld().getTime() - this.lastObservationTick >= 200 && owner != null) {
             this.lastObservationTick = companion.getWorld().getTime();

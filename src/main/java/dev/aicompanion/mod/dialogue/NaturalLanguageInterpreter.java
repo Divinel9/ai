@@ -26,7 +26,7 @@ public final class NaturalLanguageInterpreter implements DialogueInterpreter {
             diagnostics.recordInterpreterUsed("heuristic");
             diagnostics.recordParsedIntent(heuristicIntent.get());
             diagnostics.recordFallback("none");
-            AiCompanionMod.LOGGER.info("Dialogue path=heuristic intent={} plan={}", heuristicIntent.get().type(), heuristicIntent.get().planSummary());
+            AiCompanionMod.LOGGER.debug("Dialogue path=heuristic intent={} plan={}", heuristicIntent.get().type(), heuristicIntent.get().planSummary());
             return heuristicIntent.get();
         }
 
@@ -45,7 +45,7 @@ public final class NaturalLanguageInterpreter implements DialogueInterpreter {
             diagnostics.recordInterpreterUsed("heuristic");
             diagnostics.recordParsedIntent(heuristicIntent.get());
             diagnostics.recordFallback("openai-unavailable-or-unparsed");
-            AiCompanionMod.LOGGER.info("Dialogue path=heuristic intent={} plan={}", heuristicIntent.get().type(), heuristicIntent.get().planSummary());
+            AiCompanionMod.LOGGER.debug("Dialogue path=heuristic intent={} plan={}", heuristicIntent.get().type(), heuristicIntent.get().planSummary());
             return heuristicIntent.get();
         }
 

@@ -26,17 +26,45 @@ public record OpenAiRuntimeConfig(
         Value apiKey = resolve("OPENAI_API_KEY", "openai.api.key").orElse(new Value("", "none"));
         Value model = resolve("OPENAI_MODEL", "openai.model")
             .orElse(new Value(config.getOpenaiModel(), "config:ai-companion.json"));
-        Value baseUrl = resolve("OPENAI_BASE_URL", "openai.base_url")
-            .orElse(new Value(config.getOpenaiBaseUrl(), "config:ai-companion.json"));
+        // Base URL resolution priority: OPENAI_BASE_URL > LLM_BASE_URL > config
+        Value baseUrl = resolveLlmBaseUrl(config);
         Value requestTimeout = resolve("OPENAI_REQUEST_TIMEOUT_MS", "openai.request_timeout_ms")
             .orElse(new Value(Long.toString(DEFAULT_REQUEST_TIMEOUT_MS), "default"));
+        String resolvedBaseUrl = baseUrl.value().isBlank() ? "" : baseUrl.value();
+        // OPENAI_API_KEY is required — no automatic fallback to local LLM
+        Optional<String> effectiveApiKey = apiKey.value().isBlank()
+            ? Optional.empty()
+            : Optional.of(apiKey.value());
         return new OpenAiRuntimeConfig(
-            apiKey.value().isBlank() ? Optional.empty() : Optional.of(apiKey.value()),
+            effectiveApiKey,
             apiKey.source(),
             model.value().isBlank() ? Optional.empty() : Optional.of(model.value()),
-            baseUrl.value().isBlank() ? Optional.empty() : Optional.of(baseUrl.value()),
+            resolvedBaseUrl.isBlank() ? Optional.empty() : Optional.of(resolvedBaseUrl),
             Duration.ofMillis(parseLongOrDefault(requestTimeout.value(), DEFAULT_REQUEST_TIMEOUT_MS))
         );
+    }
+
+    private static Value resolveLlmBaseUrl(CompanionConfig config) {
+        // 1. OPENAI_BASE_URL (highest priority — the canonical OpenAI override)
+        Optional<Value> openaiBaseUrl = resolve("OPENAI_BASE_URL", "openai.base_url");
+        if (openaiBaseUrl.isPresent()) {
+            return openaiBaseUrl.get();
+        }
+        // 2. LLM_BASE_URL (generic override)
+        Optional<Value> llmBaseUrl = resolve("LLM_BASE_URL", "llm.base_url");
+        if (llmBaseUrl.isPresent()) {
+            return llmBaseUrl.get();
+        }
+        // 3. Config file default (empty → falls back to DEFAULT_BASE_URL in client)
+        return new Value(config.getOpenaiBaseUrl(), "config:ai-companion.json");
+    }
+
+    private static boolean isLocalUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        String lower = url.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("localhost") || lower.contains("127.0.0.1");
     }
 
     private static Optional<Value> resolve(String envKey, String propertyKey) {

@@ -166,57 +166,10 @@ public final class CompanionInteractionRuntime {
                 DialogueIntent.freeform(normalizedText, 0.8D, "voice")
             );
         }
-        // 규칙 기반 먼저 시도 (즉시 응답)
-        String normalized = NORMALIZER.normalize(normalizedText);
-        java.util.Optional<DialogueIntent> heuristicIntent = INTENT_HEURISTICS.infer(normalized, normalizedText);
-        if (heuristicIntent.isPresent() && heuristicIntent.get().canonicalActions().stream().anyMatch(a -> !"CHAT".equals(a))) {
-            DialogueIntent intent = heuristicIntent.get();
-            AiCompanionMod.LOGGER.info("Dialogue path=heuristic intent={} plan={}", intent.type().name(), intent.planSummary());
-            // 명령 인텐트 → 상태 업데이트만 실행 (executor의 응답 생성은 사용 안 함)
-            STATE_UPDATER.apply(companion, intent);
-            // 인텐트 기반 명확한 확인 응답 직접 보내기 (1회만)
-            // Update ambiguity context with resolved intent for future reference
-            try {
-                String subject = intent.planSummary();
-                AMBIGUITY_RESOLVER.addContext(subject, intent.type().name(), companion.getWorld().getTime());
-            } catch (RuntimeException e) {
-                AiCompanionMod.LOGGER.debug("AmbiguityResolver context update error: {}", e.getMessage());
-            }
-            String ackKey = resolveAckKeyForIntent(intent);
-            String ack = ResponseTemplateLoader.get(ackKey, "알겠어.");
-            // Ensure response variety: block duplicate responses
-            try {
-                ack = VARIETY_MANAGER.ensureVariety(ack, java.util.List.of());
-            } catch (RuntimeException e) {
-                AiCompanionMod.LOGGER.debug("DialogueVarietyManager error: {}", e.getMessage());
-            }
-            sendCompanionReply(companion, sender, ack);
-            AiCompanionMod.LOGGER.info("Companion ack: player={}, key={}, reply={}", sender.getName().getString(), ackKey, ack);
-            // 디버그: 현재 상태 로그
-            AiCompanionMod.LOGGER.info("Post-command state: directive={}, combatTarget={}, aggression={}",
-                companion.getBehaviorSettings().getCurrentDirective().name(),
-                companion.getBehaviorSettings().getRequestedCombatTarget(),
-                companion.getBehaviorSettings().getAggression().name());
-        } else {
-            // 규칙 기반 실패 → 퍼지 키워드 매칭 시도 (LLM 전)
-            java.util.Optional<DialogueIntent> fuzzyIntent = AsyncDialogueOrchestrator.fuzzyKeywordMatch(normalizedText);
-            if (fuzzyIntent.isPresent() && fuzzyIntent.get().canonicalActions().stream().anyMatch(a -> !"CHAT".equals(a))) {
-                DialogueIntent intent = fuzzyIntent.get();
-                AiCompanionMod.LOGGER.info("Dialogue path=fuzzy intent={} plan={}", intent.type().name(), intent.planSummary());
-                STATE_UPDATER.apply(companion, intent);
-                String ack = intent.generatedReply().orElse(ResponseTemplateLoader.get("ack.apply", "알겠어."));
-                sendCompanionReply(companion, sender, ack);
-                AiCompanionMod.LOGGER.info("Post-command state: directive={}", companion.getBehaviorSettings().getCurrentDirective().name());
-            } else if (!ASYNC_DIALOGUE.tryHandle(companion, sender, normalizedText, source)) {
-                String chatReply = resolveConversationFallback(normalizedText);
-                try {
-                    chatReply = VARIETY_MANAGER.ensureVariety(chatReply, java.util.List.of());
-                } catch (RuntimeException e) {
-                    AiCompanionMod.LOGGER.debug("DialogueVarietyManager fallback error: {}", e.getMessage());
-                }
-                sendCompanionReply(companion, sender, chatReply);
-            }
-        }
+        // === LLM 전용 파이프라인 ===
+        // 모든 입력은 LLM이 처리. 하드코딩 없음.
+        AiCompanionMod.LOGGER.info("Dialogue routing: LLM only. message={}", normalizedText);
+        ASYNC_DIALOGUE.tryHandle(companion, sender, normalizedText, source);
         return true;
     }
 

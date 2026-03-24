@@ -318,8 +318,8 @@ public final class CompanionStatusData {
                 PacketCodecs.string(32).encode(buf, payload.talkativeness);
                 PacketCodecs.string(32).encode(buf, payload.aggression);
                 PacketCodecs.string(32).encode(buf, payload.autonomy);
-                PacketCodecs.string(512).encode(buf, payload.inventorySummary);
-                PacketCodecs.string(512).encode(buf, payload.runtimeSummary);
+                PacketCodecs.string(2048).encode(buf, payload.inventorySummary);
+                PacketCodecs.string(2048).encode(buf, payload.runtimeSummary);
             },
             buf -> new CompanionStatusPayload(
                 PacketCodecs.string(64).decode(buf),
@@ -331,8 +331,8 @@ public final class CompanionStatusData {
                 PacketCodecs.string(32).decode(buf),
                 PacketCodecs.string(32).decode(buf),
                 PacketCodecs.string(32).decode(buf),
-                PacketCodecs.string(512).decode(buf),
-                PacketCodecs.string(512).decode(buf)
+                PacketCodecs.string(2048).decode(buf),
+                PacketCodecs.string(2048).decode(buf)
             )
         );
 

@@ -40,7 +40,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 
 public final class ActionRegistry {
-    private static final long PLAYER_COMMAND_HOLD_TICKS = 240L;
+    private static final long PLAYER_COMMAND_HOLD_TICKS = 6000L;
     private static final double DEICTIC_TERRAIN_RAYCAST_RANGE = 6.0D;
     private static final String TARGET_DEICTIC_ENTITY = "deictic_entity";
     private static final String TARGET_NEAREST_ENEMY = "nearest_enemy";

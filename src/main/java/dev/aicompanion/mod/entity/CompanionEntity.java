@@ -413,29 +413,54 @@ public class CompanionEntity extends PathAwareEntity {
             this.getNavigation().stop();
             this.setVelocity(0.0D, this.getVelocity().y, 0.0D);
         }
-        this.buildObservationLearner.tick(this);
-        this.signMemoPlacer.tick(this);
-        this.companionMapCreator.recordExploration(this.getBlockPos(), this.getWorld().getTime());
-        this.companionMapCreator.tick(this);
-        this.soloMissionController.tick(this);
-        this.companionDiary.tick(this);
-        this.companionPetSystem.tick(this);
-        try {
-            ServerPlayerEntity tutOwner = this.getOwnerPlayer();
-            if (tutOwner != null) {
-                this.tutorialManager.tick(this.getWorld().getTime(), tutOwner, this.relationshipState);
+        long entityTickTime = this.getWorld().getTime();
+
+        // Non-critical subsystems: staggered intervals to reduce per-tick load
+        if (entityTickTime % 20 == 0) {
+            try { this.buildObservationLearner.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("BuildObservationLearner tick failed", ex); }
+            try { this.observationTrendAnalyzer.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("ObservationTrendAnalyzer tick failed", ex); }
+        }
+        if (entityTickTime % 10 == 1) {
+            try { this.signMemoPlacer.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("SignMemoPlacer tick failed", ex); }
+        }
+        if (entityTickTime % 20 == 2) {
+            try {
+                this.companionMapCreator.recordExploration(this.getBlockPos(), entityTickTime);
+                this.companionMapCreator.tick(this);
+            } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionMapCreator tick failed", ex); }
+        }
+        if (entityTickTime % 40 == 3) {
+            try { this.soloMissionController.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("SoloMissionController tick failed", ex); }
+        }
+        if (entityTickTime % 40 == 5) {
+            try { this.companionDiary.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionDiary tick failed", ex); }
+        }
+        if (entityTickTime % 20 == 7) {
+            try { this.companionPetSystem.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionPetSystem tick failed", ex); }
+        }
+        if (entityTickTime % 100 == 0) {
+            try {
+                ServerPlayerEntity tutOwner = this.getOwnerPlayer();
+                if (tutOwner != null) {
+                    this.tutorialManager.tick(entityTickTime, tutOwner, this.relationshipState);
+                }
+            } catch (Exception exception) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("TutorialManager tick failed", exception);
             }
-        } catch (Exception exception) {
-            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("TutorialManager tick failed", exception);
         }
-        this.observationTrendAnalyzer.tick(this);
-        CompanionCommand.tickSurvivalAdvancement(this);
-        emitWorkCycleSoundIfNeeded();
-        try { this.waveController.tick(); } catch (Exception exception) {
-            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("WaveController tick failed", exception);
+        if (entityTickTime % 20 == 9) {
+            CompanionCommand.tickSurvivalAdvancement(this);
+            emitWorkCycleSoundIfNeeded();
         }
-        try { this.pointController.tick(); } catch (Exception exception) {
-            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("PointController tick failed", exception);
+        if (entityTickTime % 5 == 0) {
+            try { this.waveController.tick(); } catch (Exception exception) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("WaveController tick failed", exception);
+            }
+        }
+        if (entityTickTime % 20 == 11) {
+            try { this.pointController.tick(); } catch (Exception exception) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("PointController tick failed", exception);
+            }
         }
         // --- Wired orphan entity subsystem ticks (staggered every 20 ticks) ---
         long entityOrphanTick = this.getWorld().getTime();
@@ -464,16 +489,18 @@ public class CompanionEntity extends PathAwareEntity {
             default -> { }
         }
 
-        // Adjust movement speed based on emotion, personality, and fatigue
-        try {
-            double modifiedSpeed = CompanionSpeedModifier.calculate(
-                this.emotionController.getCurrent(),
-                this.getOperationalPersonalityType(),
-                this.brain.getFatigueTracker().isFatigued()
-            );
-            this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED).setBaseValue(modifiedSpeed);
-        } catch (Exception exception) {
-            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("Speed modifier calculation failed", exception);
+        // Adjust movement speed based on emotion, personality, and fatigue (every 10 ticks)
+        if (entityTickTime % 10 == 0) {
+            try {
+                double modifiedSpeed = CompanionSpeedModifier.calculate(
+                    this.emotionController.getCurrent(),
+                    this.getOperationalPersonalityType(),
+                    this.brain.getFatigueTracker().isFatigued()
+                );
+                this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED).setBaseValue(modifiedSpeed);
+            } catch (Exception exception) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("Speed modifier calculation failed", exception);
+            }
         }
         this.tickItemPickup();
         this.tickVehicleBoarding();
@@ -483,8 +510,8 @@ public class CompanionEntity extends PathAwareEntity {
         // ── Relationship subsystem ticks ──────────────────────────────
         try {
             long currentTick = this.getWorld().getTime();
-            // MilestoneTracker: check milestones every 100 ticks
-            if (currentTick % 100 == 0) {
+            // MilestoneTracker: check milestones every 200 ticks
+            if (currentTick % 200 == 0) {
                 int daysKnown = (int) (currentTick / 24000L);
                 this.milestoneTracker.checkDaysKnown(daysKnown);
             }
@@ -494,7 +521,7 @@ public class CompanionEntity extends PathAwareEntity {
             }
             // SharedAdventureJournal: record significant combat/exploration events
             String lastWork = this.behaviorSettings.getLastWorkCycleSummary();
-            if (lastWork != null && !lastWork.isBlank() && currentTick % 40 == 0) {
+            if (lastWork != null && !lastWork.isBlank() && currentTick % 200 == 0) {
                 if (lastWork.startsWith("combat:kill:")) {
                     this.sharedAdventureJournal.recordEvent("combat", lastWork, currentTick);
                 } else if (lastWork.startsWith("explore:")) {
@@ -514,7 +541,7 @@ public class CompanionEntity extends PathAwareEntity {
             }
             // EmotionalSupportSystem: detect player states and respond
             ServerPlayerEntity ownerPlayer = this.getOwnerPlayer();
-            if (ownerPlayer != null && currentTick % 60 == 0) {
+            if (ownerPlayer != null && currentTick % 100 == 0) {
                 this.emotionalSupportSystem.checkAbsence(currentTick);
                 this.emotionalSupportSystem.checkHealth(ownerPlayer.getHealth());
             }
