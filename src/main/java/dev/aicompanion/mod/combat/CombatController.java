@@ -728,6 +728,24 @@ public final class CombatController {
             return;
         }
 
+        // Diagnostic log every 20 ticks
+        if (this.combatSubsystemTickCounter % 20 == 0) {
+            int nearbyMobCount = 0;
+            if (companion.getWorld() instanceof ServerWorld sw) {
+                nearbyMobCount = (int) sw.getEntitiesByClass(
+                    MobEntity.class,
+                    companion.getBoundingBox().expand(SCAN_RANGE),
+                    e -> e.isAlive() && e instanceof HostileEntity
+                ).size();
+            }
+            AiCompanionMod.LOGGER.info("COMBAT: directive={}, aggression={}, target={}, requestedTarget={}, nearbyHostiles={}",
+                companion.getBehaviorSettings().getCurrentDirective().name(),
+                companion.getBehaviorSettings().getAggression().name(),
+                companion.getTarget() != null ? companion.getTarget().getType().getName().getString() : "null",
+                companion.getBehaviorSettings().getRequestedCombatTarget(),
+                nearbyMobCount);
+        }
+
         if (shouldInterruptForPlayerCommand(companion)) {
             AiCompanionMod.LOGGER.info("Combat: interrupted for player command, disengaging");
             disengageCombat(companion, owner);

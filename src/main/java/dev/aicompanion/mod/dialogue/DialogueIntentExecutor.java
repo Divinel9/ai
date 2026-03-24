@@ -150,6 +150,7 @@ public final class DialogueIntentExecutor {
             );
             if (companion.getBehaviorSettings().isSubtitleRepliesEnabled()
                     && !dev.aicompanion.mod.util.StatusCodeBuilder.isStatusCode(reply)) {
+                AiCompanionMod.LOGGER.info("[SPEECH-DELIVERY] Sending LLM speech to player: '{}'", reply);
                 player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + reply), false);
             }
         }

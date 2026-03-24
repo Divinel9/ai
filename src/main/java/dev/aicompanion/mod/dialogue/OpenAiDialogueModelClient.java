@@ -50,28 +50,10 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         Return JSON only.
         """;
     private static final String LEGACY_JSON_GUIDANCE = """
-        Return a single JSON object with these keys:
-        intent, intent_family, subaction, target, slots, speech, goal, parameters, clarification_required, unsupported_reason, canonical_actions, confidence, brief_reason, plan, memory_citations.
-        Use memory_citations=[] unless the prompt explicitly provides memory citation ids to cite.
-        Use intent=wait for Korean stop-following commands like "?怨뺤뵬??? 筌?, "??? 筌?, "筌롫뜆??, "??由???됰선", "疫꿸퀡???.
-        Use intent=follow for commands like "?怨뺤뵬??", "揶쏆늿??揶쎛", "????곷퓠 ??됰선".
-        Use intent=status for "?몃?鍮?, "?怨밴묶", "??逾???됰선".
-        Prefer these exact labels when they fit a supported runtime path:
-        follow_positioning/follow_player, follow_positioning/hold_position, observation_reporting/status_report,
-        observation_reporting/inventory_report, protection_combat/protect_player, fluids_fire_hazards/recover_to_safety, gathering_resources/gather_resource,
-        inventory_storage/give_item_to_player, inventory_storage/take_item_from_player, inventory_storage/store_items, inventory_storage/retrieve_items, inventory_storage/equip_item, inventory_storage/drop_items, inventory_storage/sort_inventory,
-        farming_crops/prepare_farmland, farming_crops/plant_crops, farming_crops/harvest_ripe,
-        animals_husbandry/feed_animals, animals_husbandry/breed_animals, animals_husbandry/shear_sheep, animals_husbandry/milk_cow,
-        villagers_trade/open_trade, redstone_utility/toggle_block, redstone_utility/ring_bell, redstone_utility/jukebox,
-        If the player asks for sign writing/reading without a runtime, keep redstone_utility/sign_text and set unsupported_reason.
-        Keep redstone_utility/jukebox aligned with canonical_actions=["PLAY_JUKEBOX"] for nearby jukebox playback requests.
-        crafting_processing/craft_recipe, crafting_processing/smelt_or_cook, building_placing/build_structure,
-        mining_digging/flatten_area.
-        When the player gives a concrete quantity for inventory delivery, storage, retrieval, player handoff, or carried-item dropping, include slots.item_count as an integer.
-        When the player names a supported nearby container type like chest or barrel, include slots.container_type.
-        When the player names an armor/body slot for equip requests, include slots.equipment_slot.
-        If no world action is requested, use intent=conversation and still provide a natural Korean speech reply.
-        Keep speech concise but complete, usually one or two Korean sentences.
+        Return JSON: {intent,intent_family,subaction,target,slots,speech,goal,parameters,clarification_required,unsupported_reason,canonical_actions,confidence,brief_reason,plan,memory_citations}.
+        memory_citations=[]. intent=wait for stop-following. intent=follow for follow commands. intent=status for status queries.
+        Include slots.item_count for quantities, slots.container_type for chest/barrel, slots.equipment_slot for equip.
+        No action requested: intent=conversation with Korean speech. Speech: 1-2 Korean sentences.
         """;
     private static final String SYSTEM_PROMPT = PromptAssetLoader.loadText("prompts/companion_system_prompt.txt", FALLBACK_PROMPT);
     private static final String OUTPUT_SCHEMA = PromptAssetLoader.loadText("prompts/output_schema.json", "{}");
@@ -80,11 +62,58 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
     private final HttpClient httpClient;
     private final LlmResponseCache responseCache = new LlmResponseCache();
 
+    private static final AtomicReference<Boolean> WARMUP_DONE = new AtomicReference<>(false);
+
     public OpenAiDialogueModelClient() {
         this.httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .version(HttpClient.Version.HTTP_2)
             .build();
+        // Fire warmup request on first construction to eliminate cold-start latency
+        if (WARMUP_DONE.compareAndSet(false, true)) {
+            sendWarmupRequest();
+        }
+    }
+
+    /**
+     * Sends a minimal dummy request to OpenAI on mod startup to warm up the HTTP connection
+     * and reduce cold-start latency on the first real player request.
+     */
+    private void sendWarmupRequest() {
+        OpenAiRuntimeConfig config = OpenAiRuntimeConfig.load();
+        if (config.apiKey().isEmpty()) {
+            return;
+        }
+        String baseUrl = config.baseUrl().orElse(DEFAULT_BASE_URL);
+        String apiKey = config.apiKey().orElseThrow();
+        String model = config.model().orElse(DEFAULT_MODEL);
+
+        JsonObject payload = new JsonObject();
+        payload.addProperty("model", model);
+        payload.addProperty("temperature", 0.0D);
+        payload.addProperty("max_completion_tokens", 1);
+        JsonArray messages = new JsonArray();
+        JsonObject msg = new JsonObject();
+        msg.addProperty("role", "user");
+        msg.addProperty("content", "ping");
+        messages.add(msg);
+        payload.add("messages", messages);
+
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + "/chat/completions"))
+            .timeout(Duration.ofSeconds(10))
+            .header("Authorization", "Bearer " + apiKey)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(payload)))
+            .build();
+
+        this.httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+            .thenAccept(response -> AiCompanionMod.LOGGER.info("LLM warmup complete: status={}", response.statusCode()))
+            .exceptionally(ex -> {
+                AiCompanionMod.LOGGER.debug("LLM warmup failed (non-critical)", ex);
+                return null;
+            });
+        AiCompanionMod.LOGGER.info("LLM warmup request sent to {}", baseUrl);
     }
 
     @Override
@@ -129,6 +158,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         //     return Optional.of(new CachedPreparedRequest(cached.get()));
         // }
 
+        AiCompanionMod.LOGGER.info("LLM config debug: baseUrl={}, apiKeySource={}, model={}", config.baseUrl(), config.apiKeySource(), config.model());
         String baseUrl = config.baseUrl().orElse(DEFAULT_BASE_URL);
         String apiKey = config.apiKey().orElseThrow();
         String model = config.model().orElse(DEFAULT_MODEL);
@@ -265,7 +295,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         List<String> teachings = buildTeachingContext(context.companion());
         payload.addProperty("model", config.model().orElse(DEFAULT_MODEL));
         payload.addProperty("temperature", 0.2D);
-        payload.addProperty("max_completion_tokens", 800);
+        payload.addProperty("max_completion_tokens", 200);
 
         JsonObject responseFormat = new JsonObject();
         responseFormat.addProperty("type", "json_object");
@@ -285,7 +315,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         List<String> teachings = buildTeachingContext(context.companion());
         payload.addProperty("model", config.model().orElse(DEFAULT_MODEL));
         payload.addProperty("temperature", 0.2D);
-        payload.addProperty("max_completion_tokens", 800);
+        payload.addProperty("max_completion_tokens", 200);
         payload.addProperty("stream", true);
 
         JsonObject responseFormat = new JsonObject();
@@ -329,15 +359,19 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
     }
 
     private String buildUserPrompt(DialogueContext context) {
-        JsonObject root = DialoguePromptPayloadSupport.createPromptRoot(context);
-        root.add("available_actions", DialoguePromptPayloadSupport.buildAvailableActions());
-        root.add("memory_snapshot", buildMemorySnapshot(context.companion()));
-        root.add("dialogue_history", DialoguePromptPayloadSupport.buildDialogueHistory(context.companion()));
-        root.add("perception_snapshot", buildPerceptionSnapshot(context.companion().getPerceptionSnapshot()));
-        root.add("behavior_state", buildBehaviorState(context.companion()));
-        root.add("task_queue", DialoguePromptPayloadSupport.buildTaskQueue(context.companion()));
-        root.add("learned_demonstrations", DialoguePromptPayloadSupport.buildLearnedDemonstrations(context.companion()));
-        root.add("habit_profile", DialoguePromptPayloadSupport.buildHabitProfile(context.companion()));
+        // Speed-optimized: only send essential fields to minimize token count
+        JsonObject root = new JsonObject();
+        root.addProperty("player_message", context.message());
+        root.addProperty("player_name", context.player().getName().getString());
+        // Minimal game state
+        CompanionPerceptionSnapshot snapshot = context.companion().getPerceptionSnapshot();
+        root.addProperty("directive", context.companion().getBehaviorSettings().getCurrentDirective().name());
+        root.addProperty("hostiles", snapshot.nearbyHostileCount());
+        root.addProperty("health", snapshot.companionHealth());
+        root.addProperty("night", snapshot.isNight());
+        root.addProperty("weather", snapshot.weather());
+        // Last 3 dialogue history entries for continuity
+        root.add("history", DialoguePromptPayloadSupport.buildDialogueHistory(context.companion()));
         return GSON.toJson(root);
     }
 
@@ -707,6 +741,21 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         return builder.isEmpty() ? Optional.empty() : Optional.of(builder.toString());
     }
 
+    private static Optional<String> extractTargetFromPlan(JsonObject result) {
+        if (!result.has("plan") || !result.get("plan").isJsonArray()) return Optional.empty();
+        JsonArray plan = result.getAsJsonArray("plan");
+        if (plan.isEmpty()) return Optional.empty();
+        JsonObject firstStep = plan.get(0).getAsJsonObject();
+        if (firstStep.has("params") && firstStep.get("params").isJsonObject()) {
+            JsonObject params = firstStep.getAsJsonObject("params");
+            if (params.has("target") && params.get("target").isJsonPrimitive()) {
+                String t = params.get("target").getAsString().trim();
+                if (!t.isBlank() && !"-".equals(t)) return Optional.of(t);
+            }
+        }
+        return Optional.empty();
+    }
+
     private static Optional<String> extractMessageContent(JsonObject message) {
         if (message == null) {
             return Optional.empty();
@@ -776,6 +825,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
             .or(() -> getString(result, "structure"))
             .or(() -> getString(result, "resource"))
             .or(() -> getString(result, "location"))
+            .or(() -> extractTargetFromPlan(result))
             .orElse("")
             .trim();
         String terrain = getString(result, "terrain")

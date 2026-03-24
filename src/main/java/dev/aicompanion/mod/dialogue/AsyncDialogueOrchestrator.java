@@ -37,6 +37,11 @@ public final class AsyncDialogueOrchestrator {
         thread.setDaemon(true);
         return thread;
     });
+    private static final java.util.concurrent.ScheduledExecutorService THINKING_SCHEDULER = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "ai-companion-thinking-timer");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private static final String ACK_IN_FLIGHT = ResponseTemplateLoader.getFirst("ack.in_flight", "아직 처리 중이야. 조금만 기다려줘.");
     private static final String ACK_STANDBY = ResponseTemplateLoader.getFirst("ack.standby", "알겠어. 잠깐 대기할게.");
@@ -81,7 +86,7 @@ public final class AsyncDialogueOrchestrator {
     private static final long REPEAT_REQUEST_WINDOW_MS = 30_000L;
 
     private final DialogueModelClient modelClient;
-    private final DialogueInterpreter heuristicAndRuleFallback;
+    // REMOVED: heuristicAndRuleFallback — LLM is the only brain for intent detection
     private final DialogueIntentExecutor intentExecutor;
     private final DialogueSystemIntegrator dialogueSystemIntegrator = new DialogueSystemIntegrator();
     private final PersonalityDialogueStyle personalityDialogueStyle = new PersonalityDialogueStyle();
@@ -109,7 +114,7 @@ public final class AsyncDialogueOrchestrator {
     private final IncompleteParser incompleteParser = new IncompleteParser();
     private final TargetReferenceParser targetReferenceParser = new TargetReferenceParser();
     private final IdiomsParser idiomsParser = new IdiomsParser();
-    private final NluPipeline nluPipeline = new NluPipeline();
+    // REMOVED: NluPipeline — LLM is the only brain for intent detection
     private final ProfanityFilter profanityFilter = new ProfanityFilter();
     private final ExclamationParser exclamationParser = new ExclamationParser();
     private final RepetitionTracker repetitionTracker = new RepetitionTracker();
@@ -126,12 +131,8 @@ public final class AsyncDialogueOrchestrator {
 
     public AsyncDialogueOrchestrator() {
         this.modelClient = LlmClientFactory.create();
-        this.heuristicAndRuleFallback = new NaturalLanguageInterpreter(
-            new NoOpDialogueModelClient(),
-            this.normalizer,
-            new KoreanIntentHeuristics(),
-            new RuleBasedDialogueInterpreter()
-        );
+        // REMOVED: NaturalLanguageInterpreter + KoreanIntentHeuristics + RuleBasedDialogueInterpreter
+        // LLM is the only brain for intent detection
         this.intentExecutor = new DialogueIntentExecutor(new DialogueStateUpdater(), new DynamicResponseGenerationAdapter());
     }
 
@@ -184,9 +185,18 @@ public final class AsyncDialogueOrchestrator {
 
         long acceptedEpoch = acceptEpoch(playerId);
         LlmRuntimeDiagnostics.INSTANCE.recordAsyncDispatch(dispatchStartedAt);
-        sendQuickAcknowledgement(companion, player, CHAT_LLM_THINKING, true);
+        // Schedule thinking acknowledgement after 3 seconds — cancelled if LLM responds sooner
+        java.util.concurrent.ScheduledFuture<?> thinkingTimer = THINKING_SCHEDULER.schedule(
+            () -> player.getServer().execute(() -> {
+                if (!future.isDone()) {
+                    sendQuickAcknowledgement(companion, player, CHAT_LLM_THINKING, true);
+                }
+            }),
+            3, java.util.concurrent.TimeUnit.SECONDS
+        );
         this.inFlightStartByPlayer.put(playerId, System.currentTimeMillis());
         future.orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).whenComplete((intent, throwable) -> {
+            thinkingTimer.cancel(false);
             this.inFlightStartByPlayer.remove(playerId);
             this.inFlightByPlayer.remove(playerId, future);
             player.getServer().execute(() -> complete(companion, player, playerId, acceptedEpoch, message, intent == null ? Optional.empty() : intent, throwable, dispatchStartedAt));
@@ -293,93 +303,8 @@ public final class AsyncDialogueOrchestrator {
         return shouldSendImmediateAcknowledgement(intent);
     }
 
-    private static DialogueIntent llmFallbackIntent(String originalMessage, String reply) {
-        // LLM 실패 시 퍼지 키워드 매칭으로 의도 추론 시도
-        Optional<DialogueIntent> fuzzy = fuzzyKeywordMatch(originalMessage);
-        if (fuzzy.isPresent()) {
-            return fuzzy.get();
-        }
-        return qualityReplyIntent(originalMessage, reply == null ? "" : reply, "llm-unavailable-fallback");
-    }
-
-    /**
-     * LLM 실패 시 퍼지 키워드 매칭. 개별 단어 존재 여부로 의도 추론.
-     * "집 좀 지어줘" → "집" + "지어/만들/건축" → BUILD
-     */
-    static Optional<DialogueIntent> fuzzyKeywordMatch(String message) {
-        if (message == null || message.isBlank()) return Optional.empty();
-        String text = message.toLowerCase(java.util.Locale.ROOT);
-
-        // BUILD: "집/건물/성/탑/창고" + "지어/만들/건축/세워/쌓아"
-        if (containsAnyWord(text, "집", "건물", "성", "탑", "창고", "농가", "도서관", "마구간")
-            && containsAnyWord(text, "지어", "만들", "건축", "세워", "쌓아", "올려", "짓")) {
-            return Optional.of(DialogueIntent.freeform(message, 0.75D, "fuzzy-build")
-                .withPlan(List.of(new DialoguePlanStep(1, "BUILD_STRUCTURE",
-                    buildSlots("structure_type", extractBuildTarget(text)), "build")))
-                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.build", "알겠어, 만들어볼게.")));
-        }
-        // GATHER: "캐/모아/줍/파/구해" + 자원명
-        if (containsAnyWord(text, "캐", "모아", "줍", "파줘", "파줘", "구해", "가져")
-            && containsAnyWord(text, "나무", "돌", "철", "다이아", "석탄", "모래", "흙", "자갈")) {
-            String target = extractGatherTarget(text);
-            return Optional.of(DialogueIntent.freeform(message, 0.7D, "fuzzy-gather")
-                .withPlan(List.of(new DialoguePlanStep(1, "GATHER_RESOURCE",
-                    buildSlots("resource_target", target), "gather")))
-                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.gather", "알겠어, 모아볼게.")));
-        }
-        // COMBAT: "잡아/처리/공격/때려/죽여" + 몹명
-        if (containsAnyWord(text, "잡아", "처리", "공격", "때려", "죽여", "없애", "쳐")) {
-            return Optional.of(DialogueIntent.freeform(message, 0.7D, "fuzzy-combat")
-                .withPlan(List.of(new DialoguePlanStep(1, "COMBAT_SUPPORT",
-                    buildSlots("entity_target", "hostile"), "combat")))
-                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.combat", "알겠어, 처리할게.")));
-        }
-        // FOLLOW: "따라와/와/이리/같이"
-        if (containsAnyWord(text, "따라와", "따라", "같이 가", "이리 와", "이리와", "옆에 와")) {
-            return Optional.of(DialogueIntent.freeform(message, 0.7D, "fuzzy-follow")
-                .withPlan(List.of(new DialoguePlanStep(1, "FOLLOW_PLAYER",
-                    new com.google.gson.JsonObject(), "follow")))
-                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.follow", "알겠어, 갈게.")));
-        }
-        // FARM: "심어/수확/농사/밭"
-        if (containsAnyWord(text, "심어", "수확", "농사", "밭", "경작", "키워")) {
-            return Optional.of(DialogueIntent.freeform(message, 0.7D, "fuzzy-farm")
-                .withPlan(List.of(new DialoguePlanStep(1, "HARVEST_RIPE_CROPS",
-                    new com.google.gson.JsonObject(), "farm")))
-                .withGeneratedReply(ResponseTemplateLoader.getFirst("ack.apply", "알겠어, 해볼게.")));
-        }
-        return Optional.empty();
-    }
-
-    private static boolean containsAnyWord(String text, String... words) {
-        for (String word : words) {
-            if (text.contains(word)) return true;
-        }
-        return false;
-    }
-
-    private static String extractBuildTarget(String text) {
-        if (text.contains("성")) return "castle";
-        if (text.contains("탑")) return "tower";
-        if (text.contains("창고")) return "storage";
-        if (text.contains("농가")) return "farmhouse";
-        return "small_house";
-    }
-
-    private static String extractGatherTarget(String text) {
-        if (text.contains("나무")) return "wood";
-        if (text.contains("돌")) return "stone";
-        if (text.contains("철")) return "iron";
-        if (text.contains("다이아")) return "diamond";
-        if (text.contains("석탄")) return "coal";
-        return "wood";
-    }
-
-    private static com.google.gson.JsonObject buildSlots(String key, String value) {
-        com.google.gson.JsonObject slots = new com.google.gson.JsonObject();
-        slots.addProperty(key, value);
-        return slots;
-    }
+    // REMOVED: llmFallbackIntent with fuzzyKeywordMatch — LLM is the only brain
+    // When LLM fails, we simply send a retry/unavailable message without guessing intent.
 
     static boolean isShortAcknowledgementForTest(String normalized) {
         String text = normalized == null ? "" : normalized.trim().toLowerCase();
@@ -1578,8 +1503,8 @@ public final class AsyncDialogueOrchestrator {
     }
 
     private String pipelineStatus(String normalizedMessage) {
-        NluPipeline.PipelineResult result = this.nluPipeline.process(normalizedMessage);
-        return result.withinBudget() ? "" : "nlu:pipeline:slow";
+        // REMOVED: NluPipeline hardcoded NLU — LLM is the only brain for intent detection
+        return "";
     }
 
     private String incompleteMarkerStatus(String normalizedMessage) {

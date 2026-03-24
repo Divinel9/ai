@@ -39,7 +39,7 @@ public final class CompanionInteractionRuntime {
     private static final double MIN_SOCIAL_DIALOGUE_FREQUENCY = 0.4D;
     private static final double MAX_SOCIAL_DIALOGUE_FREQUENCY = 1.6D;
     private static final double MOVING_AWAY_DOT_THRESHOLD = 0.01D;
-    private static final KoreanIntentHeuristics INTENT_HEURISTICS = new KoreanIntentHeuristics();
+    // REMOVED: KoreanIntentHeuristics — LLM is the only brain for intent detection
     private static final DialogueStateUpdater STATE_UPDATER = new DialogueStateUpdater();
     private static final ConversationStateMachine CONVERSATION_STATE_MACHINE = new ConversationStateMachine();
     private static final ConversationInterruptHandler CONVERSATION_INTERRUPT_HANDLER = new ConversationInterruptHandler();

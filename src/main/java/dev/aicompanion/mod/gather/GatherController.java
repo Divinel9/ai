@@ -278,6 +278,12 @@ public final class GatherController {
         if (companion == null || companion.getWorld() == null) {
             return;
         }
+        AiCompanionMod.LOGGER.info("GATHER: requestedResource={}, currentTarget={}, state=directive:{},paused:{},harvestCd:{}",
+            companion.getBehaviorSettings().getRequestedResource(),
+            this.currentTarget,
+            companion.getBehaviorSettings().getCurrentDirective().name(),
+            this.gatherPaused,
+            this.harvestCooldown);
         long currentTick = Math.max(0L, companion.getWorld().getTime());
         try {
             this.gatherSubIntegrator.tick(companion, currentTick);

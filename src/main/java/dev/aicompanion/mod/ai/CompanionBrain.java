@@ -322,6 +322,14 @@ public final class CompanionBrain {
     private long continuousWorkTicks;
     private int consecutiveFailureSummaries;
 
+    // --- Directive progress monitoring ---
+    private CompanionDirective lastMonitoredDirective;
+    private long directiveSetTick;
+    private long lastDirectiveProgressTick;
+    private static final int BUILD_STALL_THRESHOLD = 100;
+    private static final int GATHER_STALL_THRESHOLD = 100;
+    private static final int COMBAT_STALL_THRESHOLD = 60;
+
     public CompanionBrain() {
         wireTaskControllers();
     }
@@ -725,34 +733,16 @@ public final class CompanionBrain {
                     }
                 }, "survivalTemperatureManager");
             }
+            // Cases 7-12: removed low-value orphan ticks (data holders, calculators, cosmetic-only)
+            // safetyBoundaryChecker, safetyPerformanceMonitor, confidenceAskRate, personalityConflict: pure calculators, no side effects worth ticking
+            // bookReadController, clockController, compassController, mapController: utility items, rarely used
+            // achievementAnnouncer, flowerPlacement, loyaltyDemonstration, memorialBuilder, photoMemorySystem: cosmetic-only
+            // surpriseGiftController, companionHobbySystem: cosmetic-only
+            // utilityScoreAggregator: calculator, queried on demand
             case 7 -> {
-                safeTick(companion, entity -> this.safetyBoundaryChecker.check(entity), "safetyBoundaryChecker");
-                safeTick(companion, entity -> this.safetyPerformanceMonitor.recordTickDuration(0L), "safetyPerformanceMonitor");
-                safeTick(companion, entity -> this.confidenceAskRate.shouldAskConfirmation(entity.getConfidenceTracker().getConfidence()), "confidenceAskRate");
-                safeTick(companion, entity -> this.personalityConflict.evaluateConflict(entity.getOperationalPersonalityType(), entity.getBehaviorSettings().getLastWorkCycleSummary()), "personalityConflict");
+                safeTick(companion, this.itemEntityCollector::tick, "itemEntityCollector");
             }
             case 8 -> {
-                safeTick(companion, this.bookReadController::tick, "bookReadController");
-                safeTick(companion, this.clockController::tick, "clockController");
-                safeTick(companion, this.compassController::tick, "compassController");
-                safeTick(companion, this.mapController::tick, "mapController");
-            }
-            case 9 -> {
-                safeTick(companion, this.itemEntityCollector::tick, "itemEntityCollector");
-                safeTick(companion, entity -> this.utilityScoreAggregator.evaluate(entity), "utilityScoreAggregator");
-            }
-            case 10 -> {
-                safeTick(companion, entity -> this.achievementAnnouncer.tick(), "achievementAnnouncer");
-                safeTick(companion, entity -> this.flowerPlacement.tick(), "flowerPlacement");
-                safeTick(companion, entity -> this.loyaltyDemonstration.tick(), "loyaltyDemonstration");
-            }
-            case 11 -> {
-                safeTick(companion, entity -> this.memorialBuilder.tick(), "memorialBuilder");
-                safeTick(companion, entity -> this.photoMemorySystem.tick(), "photoMemorySystem");
-                safeTick(companion, entity -> this.surpriseGiftController.tick(), "surpriseGiftController");
-                safeTick(companion, entity -> this.companionHobbySystem.tick(), "companionHobbySystem");
-            }
-            case 12 -> {
                 safeTick(companion, entity -> {
                     this.idleMonologueScheduler.tryScheduleMonologue(
                         entity.getWorld().getTime(), new java.util.Random(entity.getWorld().getTime())
@@ -774,6 +764,9 @@ public final class CompanionBrain {
         if (owner != null && tickCount % 100 == 0) {
             companion.getHabitAnalyzer().tick(owner);
         }
+
+        // === Directive progress monitoring: detect stalled controllers ===
+        monitorDirectiveProgress(companion, directive, tickCount);
 
         if (directive == CompanionDirective.FOLLOW_PLAYER || directive == CompanionDirective.OBSERVE_WORLD) {
             this.idleBehaviorController.tick(companion);
@@ -848,6 +841,61 @@ public final class CompanionBrain {
                 companion.getWorld().getTime(),
                 owner.getBlockPos()
             );
+        }
+    }
+
+    /**
+     * Monitors whether the current directive's controller is making progress.
+     * Logs warnings when a directive has been active for too long without progress,
+     * which helps identify stuck controllers that need intervention.
+     */
+    private void monitorDirectiveProgress(CompanionEntity companion, CompanionDirective directive, long tickCount) {
+        // Detect directive change: reset tracking
+        if (directive != this.lastMonitoredDirective) {
+            this.lastMonitoredDirective = directive;
+            this.directiveSetTick = tickCount;
+            this.lastDirectiveProgressTick = tickCount;
+            return;
+        }
+
+        // Check work cycle summary for progress signals (only every 20 ticks to avoid spam)
+        if (tickCount % 20 != 0) {
+            return;
+        }
+
+        String workSummary = companion.getBehaviorSettings().getLastWorkCycleSummary();
+        boolean hasProgress = workSummary != null && !workSummary.isBlank()
+            && !workSummary.equals("standby") && !workSummary.startsWith("wait:");
+
+        if (hasProgress) {
+            this.lastDirectiveProgressTick = tickCount;
+        }
+
+        long ticksSinceProgress = tickCount - this.lastDirectiveProgressTick;
+
+        switch (directive) {
+            case BUILD_STRUCTURE -> {
+                if (ticksSinceProgress >= BUILD_STALL_THRESHOLD) {
+                    AiCompanionMod.LOGGER.warn("Directive stall: BUILD_STRUCTURE has no progress for {} ticks (set at tick {})",
+                        ticksSinceProgress, this.directiveSetTick);
+                    this.lastDirectiveProgressTick = tickCount; // reset to avoid log flood
+                }
+            }
+            case GATHER_RESOURCE -> {
+                if (ticksSinceProgress >= GATHER_STALL_THRESHOLD) {
+                    AiCompanionMod.LOGGER.warn("Directive stall: GATHER_RESOURCE has no progress for {} ticks (set at tick {})",
+                        ticksSinceProgress, this.directiveSetTick);
+                    this.lastDirectiveProgressTick = tickCount;
+                }
+            }
+            case COMBAT_SUPPORT -> {
+                if (ticksSinceProgress >= COMBAT_STALL_THRESHOLD) {
+                    AiCompanionMod.LOGGER.warn("Directive stall: COMBAT_SUPPORT has no progress for {} ticks, no target found (set at tick {})",
+                        ticksSinceProgress, this.directiveSetTick);
+                    this.lastDirectiveProgressTick = tickCount;
+                }
+            }
+            default -> { }
         }
     }
 

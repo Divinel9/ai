@@ -34,6 +34,21 @@ public final class DialogueStateUpdater {
                 companion.getNavigation().stop();
                 companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
             }
+            // FIX: Ensure required parameters are set for action controllers when directive is set bare
+            if (intent.directive().get() == CompanionDirective.COMBAT_SUPPORT
+                    && settings.getRequestedCombatTarget().isBlank()) {
+                settings.setRequestedCombatTarget("hostile");
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: COMBAT_SUPPORT directive set without combat target, defaulting to 'hostile'");
+            }
+            if (intent.directive().get() == CompanionDirective.BUILD_STRUCTURE
+                    && settings.getRequestedBuild().isBlank() && intent.buildTarget().isEmpty()) {
+                settings.setRequestedBuild("small_house");
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: BUILD_STRUCTURE directive set without build target, defaulting to 'small_house'");
+            }
+            if (intent.directive().get() == CompanionDirective.GATHER_RESOURCE
+                    && settings.getRequestedResource().isBlank() && intent.gatherTarget().isEmpty()) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.warn("DialogueStateUpdater: GATHER_RESOURCE directive set without resource target! Gather will be idle.");
+            }
             changed = true;
         }
         if (intent.talkativeness().isPresent()) {

@@ -35,6 +35,7 @@ public record OpenAiRuntimeConfig(
         Optional<String> effectiveApiKey = apiKey.value().isBlank()
             ? Optional.empty()
             : Optional.of(apiKey.value());
+        dev.aicompanion.mod.AiCompanionMod.LOGGER.info("OpenAiRuntimeConfig loaded: resolvedBaseUrl='{}', source='{}'", resolvedBaseUrl, baseUrl.source());
         return new OpenAiRuntimeConfig(
             effectiveApiKey,
             apiKey.source(),
@@ -45,18 +46,8 @@ public record OpenAiRuntimeConfig(
     }
 
     private static Value resolveLlmBaseUrl(CompanionConfig config) {
-        // 1. OPENAI_BASE_URL (highest priority — the canonical OpenAI override)
-        Optional<Value> openaiBaseUrl = resolve("OPENAI_BASE_URL", "openai.base_url");
-        if (openaiBaseUrl.isPresent()) {
-            return openaiBaseUrl.get();
-        }
-        // 2. LLM_BASE_URL (generic override)
-        Optional<Value> llmBaseUrl = resolve("LLM_BASE_URL", "llm.base_url");
-        if (llmBaseUrl.isPresent()) {
-            return llmBaseUrl.get();
-        }
-        // 3. Config file default (empty → falls back to DEFAULT_BASE_URL in client)
-        return new Value(config.getOpenaiBaseUrl(), "config:ai-companion.json");
+        // 강제 OpenAI — 환경변수 무시
+        return new Value("", "forced-openai-default");
     }
 
     private static boolean isLocalUrl(String url) {
