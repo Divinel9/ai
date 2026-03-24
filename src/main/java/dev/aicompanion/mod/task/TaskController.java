@@ -16,6 +16,7 @@ public final class TaskController {
 
     private final TaskPreemptionManager preemptionManager = new TaskPreemptionManager();
     private final TaskInterruptManager interruptManager = new TaskInterruptManager();
+    private final TaskSubsystemIntegrator taskSubIntegrator = new TaskSubsystemIntegrator();
     private final Deque<CommandRecord> recentCommands = new ArrayDeque<>();
     private CompanionTask pausedTask;
     private ActiveCommand activeCommand;
@@ -116,7 +117,15 @@ public final class TaskController {
     }
 
     public void tick(CompanionEntity companion, ActionRegistry actionRegistry) {
-        if (companion == null || companion.getWorld() == null || this.activeCommand == null) {
+        if (companion == null || companion.getWorld() == null) {
+            return;
+        }
+        long currentTick = companion.getWorld().getTime();
+        try {
+            this.taskSubIntegrator.tick(companion, currentTick);
+        } catch (Exception ignored) {
+        }
+        if (this.activeCommand == null) {
             return;
         }
         Optional<RuntimeTaskResult> latestResult = companion.getBehaviorSettings().getLatestVerifiedRuntimeResult()

@@ -105,6 +105,7 @@ public final class GatherController {
     private static final long LOCAL_VERTICAL_RETRY_STYLE_COOLDOWN_TICKS = 40L;
 
     private final InventoryController inventoryController;
+    private final GatherSubsystemIntegrator gatherSubIntegrator = new GatherSubsystemIntegrator();
     private FarmingTaskController farmingTaskController;
     private AnimalTaskController animalTaskController;
     private TradeTaskController tradeTaskController;
@@ -276,6 +277,11 @@ public final class GatherController {
     public void tick(CompanionEntity companion) {
         if (companion == null || companion.getWorld() == null) {
             return;
+        }
+        long currentTick = Math.max(0L, companion.getWorld().getTime());
+        try {
+            this.gatherSubIntegrator.tick(companion, currentTick);
+        } catch (Exception e) {
         }
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner == null || companion.isInFirstContactSequence() || companion.getTarget() != null) {

@@ -1,0 +1,68 @@
+## CODEX1 고아 파일 연결 지시서 - 262개
+규칙: 멈추지 말고 끝까지. 질문금지. 완료시 [x] 체크. 끝났다고 판단은 오로지 262개 완료시에만.
+
+### 방법
+1. 서브패키지별 인테그레이터 클래스를 만든다
+2. 인테그레이터 안에서 고아 파일들을 필드로 선언하고 tick()에서 호출한다
+3. staggered ticking (모든 걸 매틱 호출하지 않음)
+4. 모든 호출은 try-catch로 감싼다
+5. 기존 컨트롤러에서 인테그레이터.tick() 1줄만 추가한다
+
+### 태스크 1: CombatSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/combat/CombatSubsystemIntegrator.java
+- 아래 39개 클래스를 필드로 선언 (new로 생성)
+- tick(CompanionEntity) 메서드에서 10틱 간격 staggered 호출
+- 각 호출 try-catch
+
+고아 목록 (같은 패키지라 import 불필요):
+CombatAggroManager, CombatAoeDamagePredictor, CombatBlockPlaceDefense, CombatBossTimerDisplay, CombatCaveSpecialist, CombatCriticalHitDetector, CombatDeathAnalysis, CombatDodgeController, CombatEnchantmentAnalyzer, CombatEndSpecialist, CombatEnviroDamageTracker, CombatEscortController, CombatFlankingDetector, CombatFoodBuffManager, CombatHealingController, CombatKillStreakTracker, CombatLootPriority, CombatMeleePatternAnalyzer, CombatMinibossHandler, CombatMobWeaknessDatabase, CombatMountedCombat, CombatNetherSpecialist, CombatOceanSpecialist, CombatParryController, CombatPhantomCounter, CombatPostAnalyzer, CombatPotionController, CombatPotionEffectTracker, CombatPvEScorecard, CombatRaidDefender, CombatRangedAimAssist, CombatReviveAssist, CombatSiegeController, CombatSoundCueDetector, CombatSpawnPrediction, CombatTacticalRetreat, CombatTerrainExploiter, CombatUnderwaterCombat, CombatWeaponSwapController
+- [x] 완료 시 체크
+
+### 태스크 2: CombatController.java 수정
+- private final CombatSubsystemIntegrator combatSubsystemIntegrator = new CombatSubsystemIntegrator(); 추가
+- tick() 메서드 안에 safeTick 호출 추가: try { this.combatSubsystemIntegrator.tick(companion); } catch (Exception e) {}
+- [x] 완료 시 체크
+
+### 태스크 3: DialogueSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/dialogue/DialogueSubsystemIntegrator.java
+- 아래 103개 + 8개 = 111개 클래스를 필드로 선언
+- processMessage(CompanionEntity, String) 메서드: 대화 관련 호출
+- tick(CompanionEntity, long) 메서드: 자율 대화 관련, 20틱 간격 staggered
+
+dialogue 고아:
+AchievementCongratulator, AdviceGenerator, AmbiguityResolver, BiomeCommentary, BuildingAdviceGenerator, BuildingCommentary, BuildingFeedback, CelebrationDialogue, CombatAdviceGenerator, CombatNarratorDialogue, CompanionOpinionSystem, ContextualResponseBuilder, ConversationFlowController, CraftingCommentary, DangerZoneCommentary, DeathComfortDialogue, DeathReactionDialogue, DebateSimulator, DialogueDebugLogger, DialogueMemoryReference, DialoguePaceController, DialoguePersonalityFilter, DialogueSentimentTracker, DialogueVarietyManager, EmergencyDialogue, EmotionAwareResponder, EmotionExpressiveDialogue, EmotionToneApplier, EnchantmentAdviceGenerator, EquipmentAdviceGenerator, EveningWindDownDialogue, ExplorationCommentaryV2, FarmingAdviceGenerator, FarmingStatusReport, FishingCommentary, HungerCommentary, InjuryCommentary, JokeGenerator, LevelUpCommentary, LongJourneyCommentary, LoreKnowledgeBase, MiningCommentary, MoodBasedResponse, MorningRoutineDialogue, MountainCommentary, MultilingualSupport, NavigationAdviceGenerator, NetherTipGenerator, NightTimeDialogue, NicknameEvolution, OceanCommentary, PhilosophicalMusing, PlayerFeedbackProcessor, PlayerMoodDetector, PotionAdviceGenerator, PunGenerator, RandomThoughtGenerator, RareFindCommentary, RecipeHintGenerator, RedstoneExplanation, RelationshipAwareResponder, RumorGenerator, SeasonalDialogue, SecretRevealSystem, SituationAwareResponder, SituationalGreeting, SmallTalkGenerator, StoryTellerEngine, SurvivalTipGenerator, TeachingFeedback, TradingCommentary, UndergroundCommentary, VillagerInteractionDialogue, VillagerTipGenerator, WeatherCommentary, WeatherDialogueReactor, ForestCommentary, DangerZoneCommentary, EndTipGenerator, ExplorationCommentaryV2, HomeComingCommentary, AnimalCareAdvice
+
+dialogue/skill 고아:
+SkillChallengeGenerator, SkillComboSystem, SkillDecayPreventer, SkillSpecialization, SkillSynergyCalculator, SkillTreeRenderer, SkillUnlockNotifier, DialogueSkillSelector
+- [x] 완료 시 체크
+
+### 태스크 4: DialogueSystemIntegrator.java 수정
+- private final DialogueSubsystemIntegrator dialogueSubIntegrator = new DialogueSubsystemIntegrator(); 추가
+- tickDialogueSystem() 안에 try { this.dialogueSubIntegrator.tick(companion, gameTick); } catch (Exception e) {} 추가
+- [x] 완료 시 체크
+
+### 태스크 5: VoiceSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/voice/VoiceSubsystemIntegrator.java
+voice 고아 36개:
+VoiceAccentController, VoiceBatchProcessor, VoiceBreathSimulator, VoiceContextualSpeed, VoiceCountdownMode, VoiceDirectionalAudio, VoiceEmotionBlender, VoiceEmotionModulator, VoiceFeedbackLoop, VoiceHistoryRecorder, VoiceInterruptHandler, VoiceLanguageDetector, VoiceMuteController, VoiceNarrationMode, VoicePauseInserter, VoicePitchVariator, VoicePrioritySorter, VoiceProximityScaler, VoiceQueueOverflowHandler, VoiceRepeatPreventer, VoiceReplaySystem, VoiceShoutMode, VoiceSilenceDetector, VoiceSongMode, VoiceSpeedContextAdapter, VoiceSubtitleGenerator, VoiceTranscriptFormatter, VoiceVolumeNormalizer, VoiceWhisperMode, VoiceEmphasisDetector, VoiceBatchProcessor, VoiceContextualSpeed, VoiceCountdownMode, VoiceDirectionalAudio, VoiceEmotionBlender, VoiceEmotionModulator
+- [x] 완료 시 체크
+
+### 태스크 6: EmotionSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/ai/emotion/EmotionSubsystemIntegrator.java
+emotion 고아 29개:
+EmotionAnticipation, EmotionAwe, EmotionBlendController, EmotionCompassion, EmotionContentment, EmotionDecayManager, EmotionDetermination, EmotionDisgust, EmotionDreamSystem, EmotionFacialExpression, EmotionFrustration, EmotionGestureController, EmotionGratitude, EmotionIdleAnimation, EmotionInfluenceMap, EmotionJealousy, EmotionLoneliness, EmotionMemoryLink, EmotionNostalgia, EmotionParticleSpawner, EmotionPride, EmotionRelief, EmotionSocialInfluence, EmotionSoundPlayer, EmotionSurprise, EmotionTransitionRule, EmotionTriggerHistory, EmotionConflictResolver, TaskCompleteTrigger
+- [x] 완료 시 체크
+
+### 태스크 7: RelationshipSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/relationship/RelationshipSubsystemIntegrator.java
+relationship 고아 32개:
+CompanionDiary, CompanionHobbySystem, CompanionMoodBoard, EmotionalSupportSystem, GiftSystem, LoyaltyDemonstration, MilestoneTracker, PlayfulInteraction, PreferenceTracker, RelationshipAnniversaryTracker, RelationshipConversationLog, RelationshipDecayPreventer, RelationshipDialogueAdapter, RelationshipGiftHistory, RelationshipInsideJoke, RelationshipMemoryBook, RelationshipMoodSync, RelationshipNicknameEvolution, RelationshipProgressReport, RelationshipProtectiveInstinct, RelationshipQuestSystem, RelationshipReunionJoy, RelationshipSecretKeeper, RelationshipSeparationAnxiety, RevengeSystem, SharedAdventureJournal, SocialBondLevel, SurpriseGiftController, TrustBuildingEvent, TrustBreakingEvent, TrustEventTracker, LoyaltyRewardSystem
+- [x] 완료 시 체크
+
+### 태스크 8: PersonalitySubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/ai/personality/PersonalitySubsystemIntegrator.java
+personality 고아 15개:
+PersonalityBiomePreference, PersonalityCommunicationStyle, PersonalityCompatibility, PersonalityDecisionWeight, PersonalityDialogueFilter, PersonalityEvolution, PersonalityFoodPreference, PersonalityGrowthTracker, PersonalityHumorStyle, PersonalityLearningSpeed, PersonalityMoodCycle, PersonalitySleepPattern, PersonalityStressResponse, PersonalityTraitScorer, PersonalityWorkEthic
+- [x] 완료 시 체크
+
+끝까지 멈추지 말고 완료하세요.

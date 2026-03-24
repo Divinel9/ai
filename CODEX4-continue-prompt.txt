@@ -277,3 +277,47 @@
 - [x] 163. gather/UtilityDecoratedPotManager.java - 장식 항아리 관리
 - [x] 164. gather/UtilitySuspiciousBlockManager.java - 수상한 블록 관리
 - [x] 165. gather/UtilityChiseledBookshelfManager.java - 조각된 책장 관리
+
+## CODEX4 고아 파일 연결 지시서 - 397개
+규칙: 멈추지 말고 끝까지. 질문금지. 완료시 [x] 체크. 끝났다고 판단은 오로지 397개 완료시에만.
+
+### 방법
+1. 기능별 인테그레이터 클래스를 만든다
+2. 인테그레이터 안에서 고아 파일들을 필드로 선언하고 tick()에서 호출한다
+3. staggered ticking (20틱 간격, 사이클 인덱스로 분산)
+4. 모든 호출은 try-catch로 감싼다
+
+### 태스크 1: FarmingSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/FarmingSubsystemIntegrator.java
+- [x] 완료 시 체크
+
+### 태스크 2: FarmingTaskController.java 수정
+- [x] 완료 시 체크
+
+### 태스크 3: AnimalSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/AnimalSubsystemIntegrator.java
+- [x] 완료 시 체크
+
+### 태스크 4: AnimalTaskController.java 수정
+- [x] 완료 시 체크
+
+### 태스크 5: TradeSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/TradeSubsystemIntegrator.java
+- [x] 완료 시 체크
+
+### 태스크 6: TradeTaskController.java 수정
+- [x] 완료 시 체크
+
+### 태스크 7: UtilitySubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/UtilitySubsystemIntegrator.java
+- [x] 완료 시 체크
+
+### 태스크 8: UtilityTaskController.java 수정
+- [x] 완료 시 체크
+
+### 태스크 9: GatherSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/GatherSubsystemIntegrator.java
+- [x] 완료 시 체크
+
+### 태스크 10: GatherController.java 수정
+- [x] 완료 시 체크

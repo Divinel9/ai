@@ -1,3 +1,71 @@
+## 2026-03-24 cycle orphan-integrator-409-rev2
+- feature family: `desktop.codex2.build_memory_orphan_subsystem_tick_v2`
+- player-visible changes:
+  - `건축 고급 생성기/검증기/학습기/코드생성기가 왜 일부만 도는지`, `루트와 서브패키지 helper가 왜 서로 cadence가 다르게 느껴지는지`, `새 helper를 붙여도 실제 tick 경로에 안정적으로 묶이지 않는 문제` now improve together because `BuildSubsystemIntegrator` now owns the orphan build family across root, `blueprint`, `catalog`, `clone`, `codegen`, `curriculum`, `defense`, `evolution`, `exterior`, `human`, `interior`, `learning`, `material`, `memory`, `mining`, `planning`, `progress`, `queue`, `repair`, `style`, `validation`, `verify`, `village` and related packages.
+  - `탑/성/도서관/시장/조명/가구/수리 판단`, `광산 보고/경로/안전/산출 분석`, `검증/비교/복구/코드생성 sidecar` now improve together because the build orphan family is now distributed over 40 stagger buckets, so the entire helper surface refreshes across an 800-tick rotation instead of clustering into a shorter 20-cycle loop.
+  - `메모리 꿈 처리`, `의미 검색`, `공간/시간 패턴`, `타임라인`, `사회 학습` now improve together because `MemorySubsystemIntegrator` now explicitly owns the seven orphan memory helpers and invokes each from `tickMemoryIntelligence()` with local exception isolation.
+- common bottleneck:
+  - the shared bottleneck was that build and memory had runtime handoff points, but the orphan helper coverage and scheduling contract still did not match the requested subpackage ownership and long-cycle staggering. This cycle fixes that by widening build ownership to the orphan subpackage graph, changing build dispatch to 40 stagger cycles, and narrowing memory ownership to the requested seven orphan helpers with explicit guarded invocation.
+- validation:
+  - `git diff --check` passed
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon test --tests dev.aicompanion.mod.build.validation.BuildRoundTwoValidationTest` failed during Gradle startup with `Could not determine a usable wildcard IP for this machine`
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon build` failed during the same Gradle startup step with `Could not determine a usable wildcard IP for this machine`
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle codex3-orphan-integrator-470-rev2
+- feature family: `desktop.codex3.observation_task_orphan_runtime_integration_v2`
+- player-visible changes:
+  - `주변 분석기가 왜 가끔 과하게 자주 돌지`, `고급 observation scanner/report가 왜 일정 주기 없이 섞여 보이지`, `새 observation helper를 붙였는데 서버틱 부담이 왜 튀지` now improve together because `ObservationSubsystemIntegrator` now runs the orphan observation family on 20-tick gates with 30 stagger buckets, giving the requested 600-tick rotation instead of the earlier denser schedule.
+  - `자동 태스크 helper가 왜 틱마다 과하게 흔들리지`, `learning/quality/multitask sidecar가 왜 균일한 cadence가 없지`, `command가 없어도 돌아야 하는 task helper가 왜 주기가 불안정하지` now improve together because `TaskSubsystemIntegrator` now uses the same 20-tick gating but spreads work across 40 stagger buckets, so the task orphan family refreshes on a stable long-cycle cadence.
+  - `한 번에 너무 많은 helper가 몰려 도는 문제`, `고아 helper 하나가 예외를 던지면 전체 흐름이 끊기는 문제`, `관찰/태스크 컨트롤러가 직접 수백 개 helper를 알아야 하는 결합도 문제` now improve together because both controllers still hand off to a single guarded integrator while each reflective invocation remains locally isolated with try-catch.
+- common bottleneck:
+  - the shared bottleneck was that the orphan helper families had a runtime integration path, but their scheduling contract still did not match the requested 20-tick bucket cadence and long-cycle distribution. This cycle fixes that by keeping the observation/task integrator architecture while changing dispatch to gated 20-tick buckets, with 30-cycle rotation for observation and 40-cycle rotation for task.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/observation/ObservationSystem.java src/main/java/dev/aicompanion/mod/task/TaskSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/task/TaskController.java src/test/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/task/TaskSubsystemIntegratorTest.java CODEX3-orphan-integrator-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `git diff --unified=0 -- src/main/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/observation/ObservationSystem.java src/main/java/dev/aicompanion/mod/task/TaskSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/task/TaskController.java src/test/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/task/TaskSubsystemIntegratorTest.java | rg '^\+.*[가-힣]'` returned no matches
+  - orphan coverage audit found no unregistered observation/task sources beyond the entrypoints themselves: `ObservationSubsystemIntegrator` manages `268` classes and `TaskSubsystemIntegrator` manages `535` classes
+  - targeted tests now also assert `package source count == managed invoker count + entrypoint exclusions` for both subsystems
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon test --tests dev.aicompanion.mod.observation.ObservationSubsystemIntegratorTest --tests dev.aicompanion.mod.task.TaskSubsystemIntegratorTest` failed during Gradle startup with `Could not determine a usable wildcard IP for this machine`
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon build` failed during the same Gradle startup step with `Could not determine a usable wildcard IP for this machine`
+- docs updated:
+  - `CODEX3-orphan-integrator-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle codex3-orphan-integrator-470
+- feature family: `desktop.codex3.observation_task_orphan_runtime_integration`
+- player-visible changes:
+  - `주변 분석기가 왜 가끔 살아 있지 않지`, `고급 scanner/report가 왜 응답 surface에 안 묻어나오지`, `새 observation helper를 넣어도 체감이 약하지` now improve together because `ObservationSystem` now hands off every tick to a dedicated `ObservationSubsystemIntegrator`, so the orphan observation helpers finally get scheduled runtime execution instead of remaining disconnected from the main observation loop.
+  - `자동 태스크 helper가 왜 가끔 죽어 있지`, `learning/quality/multitask 계열이 왜 실제 task 흐름과 분리돼 있지`, `player command가 없으면 task sidecar들이 왜 아예 안 도나` now improve together because `TaskController` now runs a dedicated `TaskSubsystemIntegrator` before command-specific logic, so task auto/learning/quality/command/skill helpers refresh even when no active player command is present.
+  - `한 틱에 너무 많이 돌려서 무거워지는 문제`, `고아 helper 하나가 예외를 던지면 전체 흐름이 끊기는 문제`, `컨트롤러가 직접 수백 개 helper를 알아야 하는 결합도 문제` now improve together because both subsystem integrators centralize reflective dispatch, spread work across 20 stagger buckets, and wrap each helper invocation with local try-catch isolation.
+- common bottleneck:
+  - the shared bottleneck was that observation and task had accumulated hundreds of advanced helper classes, but many of them still had no stable runtime integration point. This cycle fixes that by introducing `ObservationSubsystemIntegrator` and `TaskSubsystemIntegrator`, routing them from `ObservationSystem` and `TaskController`, and standardizing staggered reflective ticking behind one guarded handoff per subsystem.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/observation/ObservationSystem.java src/main/java/dev/aicompanion/mod/task/TaskSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/task/TaskController.java src/test/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/task/TaskSubsystemIntegratorTest.java CODEX3-orphan-integrator-prompt.txt coordination/DESKTOP_RESULT.md` passed
+  - `git diff --unified=0 -- src/main/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/observation/ObservationSystem.java src/main/java/dev/aicompanion/mod/task/TaskSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/task/TaskController.java src/test/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/task/TaskSubsystemIntegratorTest.java CODEX3-orphan-integrator-prompt.txt coordination/DESKTOP_RESULT.md | rg '^\+.*[가-힣]'` returned no matches
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon test --tests dev.aicompanion.mod.observation.ObservationSubsystemIntegratorTest --tests dev.aicompanion.mod.task.TaskSubsystemIntegratorTest` failed during Gradle startup with `Could not determine a usable wildcard IP for this machine`
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon build` failed during the same Gradle startup step with `Could not determine a usable wildcard IP for this machine`
+- docs updated:
+  - `CODEX3-orphan-integrator-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
+## 2026-03-24 cycle orphan-integrator-409
+- feature family: `desktop.codex2.build_memory_orphan_subsystem_tick`
+- player-visible changes:
+  - `건축 고급 생성기들이 왜 가끔 보고/학습/검증 surface에 안 잡히지`, `수리/미학/패턴/검증이 왜 따로 놀지`, `메모리 고급 atlas/query/stat surface가 왜 주기적으로 갱신되지 않지` now improve together because the build and memory orphan classes are no longer left disconnected from the runtime tick path.
+  - `탑/성/정원/가구/조명/수리 판단`, `채굴 서브패키지 보고/안전/최적화`, `메모리 atlas/query/priority/compression/stat summaries` now improve together because both new integrators run staggered 20-cycle refreshes instead of leaving most advanced helpers cold.
+  - `한 프레임에 몰아서 돌려서 버벅이는 문제`, `고아 helper가 예외 한 번으로 전체 흐름을 끊는 문제`, `컨트롤러가 직접 수십 개를 알 필요가 있는 결합도 문제` now improve together because the new subsystem integrators centralize reflective dispatch, stagger buckets across 400 ticks, and wrap each call in local try-catch protection.
+- common bottleneck:
+  - the shared bottleneck was that the project had accumulated hundreds of build and memory helper classes, but many of them had no stable runtime integration point. This cycle fixes that by introducing `BuildSubsystemIntegrator` and `MemorySubsystemIntegrator`, distributing orphan subsystem calls across 20 staggered buckets, and wiring each controller with a single guarded `tick(...)` handoff.
+- validation:
+  - `git diff --check` passed
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon test --tests dev.aicompanion.mod.build.validation.BuildRoundTwoValidationTest` failed during Gradle startup with `Could not determine a usable wildcard IP for this machine`
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home ./gradlew --no-daemon build` failed during the same Gradle startup step with `Could not determine a usable wildcard IP for this machine`
+- docs updated:
+  - `CODEX2-continue-prompt.txt`
+  - `coordination/DESKTOP_RESULT.md`
+
 ## 2026-03-24 cycle round2-165
 - feature family: `desktop.codex2.round2.build_gather_memory_surface`
 - player-visible changes:
@@ -11910,4 +11978,34 @@
   - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home /home/hyebi/ai/.gradle-user-home/wrapper/dists/gradle-8.12.1-bin/eumc4uhoysa37zql93vfjkxy0/gradle-8.12.1/bin/gradle --no-parallel test ...` failed before task execution with `java.net.SocketException: Operation not permitted (Socket creation failed)` from `NetworkInterface.getNetworkInterfaces()`
   - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home /home/hyebi/ai/.gradle-user-home/wrapper/dists/gradle-8.12.1-bin/eumc4uhoysa37zql93vfjkxy0/gradle-8.12.1/bin/gradle --no-daemon --no-parallel help --stacktrace` reproduced the same startup failure, so full `build` could not be started in this sandbox
 - docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+## 2026-03-24 cycle 50
+- feature family: `desktop.codex1.orphan_subsystem_runtime_wiring`
+- player-visible changes:
+  - `전투 보조 시스템들 알아서 돌려`, `대화 보조 시스템들이 죽지 않게 이어줘`, `음성/감정/관계/성격 고아 클래스도 런타임에 태워` now improve together because new subsystem integrators turn previously standalone helper classes into staggered runtime participants instead of leaving them as dead code.
+  - `combat tick에서 보조 분석도 같이 돌려`, `dialogue tick에서 자율 대화층도 같이 돌려`, `message 처리에서 대화 고아들도 같이 태워` now improve together because [`CombatSubsystemIntegrator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/combat/CombatSubsystemIntegrator.java) and [`DialogueSubsystemIntegrator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/dialogue/DialogueSubsystemIntegrator.java) now own best-effort reflection dispatch with staggered phases and per-call try/catch isolation.
+  - `voice/emotion/relationship/personality 보조층도 나중에 바로 연결 가능해`, `기존 컨트롤러에는 한 줄만 넣어`, `호출 실패로 메인 루프가 죽지 않게 해` now improve together because dedicated integrators for voice, emotion, relationship, and personality now expose one safe `tick()` surface, and existing controllers only needed one guarded call each.
+- common bottleneck:
+  - the shared bottleneck was that many subsystem classes already existed but had no stable runtime entrypoint, so they were effectively orphaned and could not improve real player-visible flows together. This cycle fixes that by introducing one reflection-based invocation helper plus package-level integrators that schedule those classes in staggered ticks and isolate failures with local try/catch.
+- validation:
+  - `git diff --check -- src/main/java/dev/aicompanion/mod/util/SubsystemInvocationSupport.java src/main/java/dev/aicompanion/mod/combat/CombatSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/dialogue/DialogueSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/dialogue/DialogueSystemIntegrator.java src/main/java/dev/aicompanion/mod/voice/VoiceSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/relationship/RelationshipSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/ai/personality/PersonalitySubsystemIntegrator.java src/test/java/dev/aicompanion/mod/combat/CombatSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/dialogue/DialogueSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/voice/VoiceSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/relationship/RelationshipSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/ai/personality/PersonalitySubsystemIntegratorTest.java` passed
+  - `git diff --unified=0 -- src/main/java/dev/aicompanion/mod/util/SubsystemInvocationSupport.java src/main/java/dev/aicompanion/mod/combat/CombatSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/combat/CombatController.java src/main/java/dev/aicompanion/mod/dialogue/DialogueSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/dialogue/DialogueSystemIntegrator.java src/main/java/dev/aicompanion/mod/voice/VoiceSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/ai/emotion/EmotionSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/relationship/RelationshipSubsystemIntegrator.java src/main/java/dev/aicompanion/mod/ai/personality/PersonalitySubsystemIntegrator.java src/test/java/dev/aicompanion/mod/combat/CombatSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/dialogue/DialogueSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/voice/VoiceSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/ai/emotion/EmotionSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/relationship/RelationshipSubsystemIntegratorTest.java src/test/java/dev/aicompanion/mod/ai/personality/PersonalitySubsystemIntegratorTest.java | rg '^\\+.*[가-힣]'` returned no matches
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home /home/hyebi/ai/.gradle-user-home/wrapper/dists/gradle-8.12.1-bin/eumc4uhoysa37zql93vfjkxy0/gradle-8.12.1/bin/gradle --no-parallel test ...` still could not start in this sandbox because Gradle startup fails at `NetworkInterface.getNetworkInterfaces()` with `java.net.SocketException: Operation not permitted (Socket creation failed)`, so targeted tests and full build remain blocked before task execution
+- docs updated:
+  - `coordination/DESKTOP_RESULT.md`
+  - `CODEX1-wire-prompt.txt`
+## 2026-03-24 cycle 51
+- feature family: `desktop.codex1.orphan_runtime_followthrough`
+- player-visible changes:
+  - `말해`, `전투 중 바로 콜아웃해`, `자막/우선순위/반복 방지도 같이 반영해` now improve together because [`VoiceSystemIntegrator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceSystemIntegrator.java) now drives [`VoiceSubsystemIntegrator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceSubsystemIntegrator.java) both on request processing and on periodic voice ticks instead of leaving the voice orphan layer disconnected from real playback paths.
+  - `기분 변화 반영해`, `성격 성향도 같이 적용해`, `관계 변화도 루프에서 계속 추적해` now improve together because [`CompanionBrain.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/CompanionBrain.java) now runs emotion, personality, and relationship subsystem integrators inside the existing server tick flow, so those orphan analyzers now participate in the same runtime cycle that already updates mood, learning, and task state.
+  - `혼자 두면 관계가 변해`, `오랜 플레이 뒤 성격/감정이 누적돼`, `대화/전투 중 음성 보조층도 같이 돈다` now improve together because [`RelationshipSystemIntegrator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/RelationshipSystemIntegrator.java) now forwards into [`RelationshipSubsystemIntegrator.java`](/home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/RelationshipSubsystemIntegrator.java), closing the last major gap between "integrator file exists" and "runtime actually reaches it".
+- common bottleneck:
+  - the shared bottleneck after cycle 50 was that several subsystem integrators existed only as package-level entrypoints, but some of the owning runtime systems still never called them. This cycle fixes that final gap by wiring voice, emotion, personality, and relationship integrators into their real runtime owners, so the same orphan-layer architecture now affects actual speech, emotional state updates, and relationship progression together.
+- validation:
+  - `git diff --check -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceSystemIntegrator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/RelationshipSystemIntegrator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/CompanionBrain.java /home/hyebi/ai/CODEX1-wire-prompt.txt /home/hyebi/ai/coordination/DESKTOP_RESULT.md` passed
+  - `git diff --unified=0 -- /home/hyebi/ai/src/main/java/dev/aicompanion/mod/voice/VoiceSystemIntegrator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/relationship/RelationshipSystemIntegrator.java /home/hyebi/ai/src/main/java/dev/aicompanion/mod/ai/CompanionBrain.java /home/hyebi/ai/CODEX1-wire-prompt.txt /home/hyebi/ai/coordination/DESKTOP_RESULT.md | rg '^\\+.*[가-힣]'` returned no matches for newly added code in Java files
+  - `GRADLE_USER_HOME=/home/hyebi/ai/.gradle-user-home /home/hyebi/ai/.gradle-user-home/wrapper/dists/gradle-8.12.1-bin/eumc4uhoysa37zql93vfjkxy0/gradle-8.12.1/bin/gradle --no-daemon --no-parallel help --stacktrace` remains blocked before task execution in this sandbox because Gradle startup fails at `NetworkInterface.getNetworkInterfaces()` with `java.net.SocketException: Operation not permitted (Socket creation failed)`
+- docs updated:
+  - `CODEX1-wire-prompt.txt`
   - `coordination/DESKTOP_RESULT.md`

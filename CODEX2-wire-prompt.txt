@@ -1,0 +1,56 @@
+## CODEX2 고아 파일 연결 지시서 - 409개
+규칙: 멈추지 말고 끝까지. 질문금지. 완료시 [x] 체크. 끝났다고 판단은 오로지 409개 완료시에만.
+
+### 방법
+1. 서브패키지별 인테그레이터 클래스를 만든다
+2. 인테그레이터 안에서 고아 파일들을 필드로 선언하고 tick()에서 호출한다
+3. staggered ticking (20틱 간격, 사이클 인덱스로 분산)
+4. 모든 호출은 try-catch로 감싼다
+5. 기존 컨트롤러에서 인테그레이터.tick() 1줄만 추가한다
+
+### 태스크 1: BuildSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/build/BuildSubsystemIntegrator.java
+- tick(CompanionEntity, long currentTick) 메서드
+- 40-사이클 staggered (800틱 전체 순환, 사이클당 ~10개)
+- 모든 호출 try-catch
+
+build 직속 고아 (111개):
+AccentBlockPlacer, AdaptivePacingController, AdaptiveRoomLayoutPlanner, AdvancedLightingPlanner, AestheticEvaluator, AlcoveBuilder, AutoFarmBuilder, AutoFixExecutor, AutoFixSuggester, AutoLightingPlacer, AutoRepairer, AutoRetryController, BedPlacer, BiomeAdjuster, BiomeMaterialSelector, BlueprintExporter, BlueprintImporter, BlueprintMirror, BlueprintNbtPersistence, BlueprintRenderer, BlueprintRotator, BridgeBuilder, BuildAquariumBuilder, BuildArchGenerator, BuildAtticGenerator, BuildBalconyGenerator, BuildBasementGenerator, BuildBeamGenerator, BuildBedroomDesigner, BuildBlacksmithGenerator, BuildBlockCounter, BuildBookshelfWall, BuildBrewingRoomDesigner, BuildBridgeStyleSelector, BuildCastleGenerator, BuildCatalog, BuildCeilingPatternLibrary, BuildCelebration, BuildChimneyDesigner, BuildChimneyGenerator, BuildCleanupController, BuildCodeGenerator, BuildColorHarmonyChecker, BuildColumnGenerator, BuildComparator, BuildCompletionVerifier, BuildComplexityProgression, BuildCornerDetailer, BuildCostCalculator, BuildCostEstimator, BuildDecorationPlacer, BuildDefenseHandler, BuildDockGenerator, BuildDoorPlacement, BuildDoorWindowPlacer, BuildEdgeTrimmer, BuildEnchantingRoomDesigner, BuildExpansionPlanner, BuildExteriorDesigner, BuildFailureRecovery, BuildFarmhouseGenerator, BuildFeedbackGenerator, BuildFenceGenerator, BuildFireplaceBuilder, BuildFlagpoleGenerator, BuildFloorGenerator, BuildFloorPatternLibrary, BuildFoundationGenerator, BuildFountainGenerator, BuildFurnitureLibrary, BuildFurniturePlacer, BuildFurniturePlanner, BuildGarageGenerator, BuildGardenDesigner, BuildGateGenerator, BuildGradientApplier, BuildGreenhouse, BuildHistory, BuildInteriorDesigner, BuildInterruptHandler, BuildKitchenDesigner, BuildLandmarkPlacer, BuildLearningSerializer, BuildLibraryGenerator, BuildLightingAutomatic, BuildLightingPlanner, BuildLivingRoomDesigner, BuildLocationRecommender, BuildLog, BuildMaintenanceScheduler, BuildMarketGenerator, BuildMaterialCalculator, BuildMaterialPalette, BuildMineshaftEntrance, BuildMistakeHandler, BuildMossApplier, BuildMusicHallGenerator, BuildNamer, BuildObservatoryGenerator, BuildOrientationDecider, BuildOrientationPolicy, BuildOwnershipManager, BuildParkGenerator, BuildPathGenerator, BuildPillarGenerator, BuildPixelArtGenerator, BuildPlanVisualizer, BuildProfiler, BuildProgressReporter, BuildProgressTracker, BuildProportionAnalyzer
+- [ ] 체크
+
+build 직속 고아 계속:
+BuildQualityValidatorV2, BuildQueue, BuildRecommender, BuildRepairDetector, BuildRepairGenerator, BuildRoofGenerator, BuildSatisfactionInferrer, BuildScheduler, BuildSecretRoom, BuildSecurityChecker, BuildSignpostGenerator, BuildSimulator, BuildSiteVerifier, BuildSmithingRoomDesigner, BuildSnowCapper, BuildSpeedController, BuildStableGenerator, BuildStaircaseGenerator, BuildStateSerializer, BuildStatueGenerator, BuildStorageRoomDesigner, BuildStructureTemplate, BuildStyleLearner, BuildStylePreference, BuildSymmetryValidator, BuildTemplateLoader, BuildTempleGenerator, BuildTerrainPreparation, BuildTextureVariator, BuildThroneRoomDesigner, BuildTimeEstimator, BuildTowerGenerator, BuildTrophyRoom, BuildUndoManager, BuildUndoStack, BuildUpgradeController, BuildValidator, BuildVineApplier, BuildWallGenerator, BuildWallPatternLibrary, BuildWatchtowerGenerator, BuildWellGenerator, BuildWindowPattern, BuildingConnector, BuildingDemolisher, BuildingRestorer, BuildingScaler, BuildingTypeLearner, BuildingUpgrader, BundleExporter, BundleImporter, CabinStyle, CeilingDetailPlacer, CopperOxidationManager, CorridorPlanner, CourtyardBuilder, DecorativePreferenceLearner, DefenseWallBuilder, DefenseStructurePlanner, DefenseUpgrader, DetailChecker, DoorSelector, DoorVerifier, DoorWindowPreferenceLearner, ExteriorDecorator, FestiveDecorator, FloorCounter, FloorRemodeler, FreeformBuildGenerator, FunctionalRoomAdder, FurniturePlacer, GardenBuilder, GardenDesigner, GradientBlockPlacer, LandscapePlanner, LightHeatmap, LightingPreferenceLearner, LightingVerifier, MarketStallBuilder, MaterialAutoProvisioner, MaterialAutoSupplier, MaterialDiversityChecker, MaterialPreferenceLearner, MaterialPreferenceTracker, MaterialProcurementPlanner, MaterialSubstituter, MaterialWasteMinimizer, MedievalStyle, MobFarmBuilder, ModernStyle, MultiFloorPlanner, OptimizedStaircase, PlayerBuildPatternAnalyzer, PostBuildIntegrityCheck, RedstoneCircuitBuilder, RedstoneIntegrator, RedstoneTrapBuilder, RepairScanOptimizer, RoofDecorator, RoofPatternGenerator, RoofRemodeler, RoofStyleSelector, RoofVerifier, RoomConnectivityGraph, SecurityPlanner, StairPlacer, StairwayBuilder, StorageOptimizer, StorageSystemBuilder, StructuralIntegrityLearner, StructureMirror, StructureReplicator, StructureRotator, StructureScaler, SymmetryChecker, TemplateExtractor, TerrainAnalyzer, TerrainFlattener, TerrainScanner, UndergroundBasePlanner, VillagePlanner, VillageRoadBuilder, VillagerHousingPlanner, WallRemodeler, WallTextureVariator, WaterFeatureBuilder, WellBuilder, WindowPlacer, WorkstationPlacer
+- [ ] 체크
+
+build/mining 고아 (60개):
+AmethystCollector, BiomeMineOptimizer, BiomeStyleLearner, CaveMobHandler, CaveWaypointSystem, ChestScanner, ChunkExplorer, CumulativeMiningTracker, DarkCaveHandler, DeepslateMiner, DiamondMiningMode, DripstoneExploiter, EmeraldMiningMode, EnchantmentDetector, FallHazardDetector, FallingBlockHandler, FarmBuilder, FatigueRecovery, FatigueSighEmitter, FatigueWorkModifier, FortuneStrategy, FurnaceOptimizer, GatherMistakeHandler, GatherVerifier, GlowstoneMiner, GridMiningPattern, HeatZoneHandler, HesitationController, InventoryCompressor, LavaExploiter, LocationMemoryManager, LushCaveCollector, MineGoalChecker, MinePatternGenerator, MineTargetPreference, MiningAutoReporter, MiningDepthVerifier, MiningExpansionDecider, MiningGoalChecker, MiningGrandReport, MiningLeaderboard, MiningLoop, MiningMapBuilder, MiningMilestoneTracker, MiningMistakeHandler, MiningPathOptimizer, MiningPathVerifier, MiningPoiRegistrar, MiningProfitCalculator, MiningSafetyGuard, MiningStatisticsTracker, MiningStrategySelector, MiningTorchVerifier, MiningValueCalculator, MultiOreTracker, NetherQuartzMiner, NetheriteMiningMode, NightMiningScheduler, OreDensityReporter, OreHeatmap, OreYieldVerifier, OxygenTracker, SculkSensorHandler, SilkTouchStrategy, SpiralMiningPattern, TightSpaceHandler, TimeOptimizer, TimedMiningSession, TntDetector, ToolAutocrafter, ToolBreakPreventor, ToolDurabilityManager, TunnelJunctionManager, TunnelLighter, UnderwaterMiner, VeinExhauster, WaterEscapeHandler, XpOrbCollector, BasaltDeltaHandler, NetherSafeMaterialSelector
+- [ ] 체크
+
+build/validation 고아 (22개):
+AestheticBalanceValidator, BlockVarietyValidator, BuildCompletionValidator, ComfortScoreValidator, DefenseRatingValidator, DoorAccessValidator, EmergencyExitValidator, FloorLevelValidator, FoundationStabilityValidator, PathConnectivityValidator, RoomSizeValidator, StorageCapacityValidator, VentilationValidator, WallIntegrityValidator, WallIntegrityVerifier, WindowPlacementValidator, RoofCoverageValidator, EnvironmentImprover, ComparisonVerifier
+- [ ] 체크
+
+build/verify 고아 (27개), build/curriculum (18개), build/learning (16개), build/codegen (16개), build/memory (15개), build/share (14개), build/interior (12개), build/evolution (11개), build/planning (10개), build/human (8개), build/style (7개), build/exterior (7개), build/progress (6개) 등 나머지 서브패키지:
+모두 BuildSubsystemIntegrator에서 관리. 서브패키지별 사이클 할당.
+- [ ] 체크
+
+### 태스크 2: BuildController.java 수정
+- private final BuildSubsystemIntegrator buildSubsystemIntegrator = new BuildSubsystemIntegrator(); 추가
+- tick() 안에 try { this.buildSubsystemIntegrator.tick(companion, companion.getWorld().getTime()); } catch (Exception e) {} 추가
+- [ ] 체크
+
+### 태스크 3: MemorySubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/memory/MemorySubsystemIntegrator.java
+
+memory 고아 (7개):
+EnvironmentLearningEngine, MemoryDreamProcessor, MemorySemanticSearch, MemorySpatialIndex, MemoryTemporalPattern, MemoryTimelineBuilder, SocialLearningEngine
+
+tick(MemorySystem, long) 메서드에서 각각 호출.
+- [ ] 체크
+
+### 태스크 4: MemorySystem.java 수정
+- private final MemorySubsystemIntegrator memorySubIntegrator = new MemorySubsystemIntegrator(); 추가
+- tickMemoryIntelligence() 안에 try { this.memorySubIntegrator.tick(this, gameTick); } catch (Exception e) {} 추가
+- [ ] 체크
+
+끝까지 멈추지 말고 완료하세요.

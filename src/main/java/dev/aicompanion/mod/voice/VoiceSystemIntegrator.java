@@ -39,6 +39,7 @@ public final class VoiceSystemIntegrator {
     private final SpatialAudioCalculator spatialAudioCalculator = new SpatialAudioCalculator();
     private final EmotionVoiceAdapter emotionVoiceAdapter = new EmotionVoiceAdapter();
     private final EmotionVoiceModifier emotionVoiceModifier = new EmotionVoiceModifier();
+    private final VoiceSubsystemIntegrator voiceSubsystemIntegrator = new VoiceSubsystemIntegrator();
     private int activeVoiceCount;
     private boolean initialized;
     private int initAttempts;
@@ -47,6 +48,10 @@ public final class VoiceSystemIntegrator {
     public Optional<byte[]> processVoiceRequest(VoiceReplyRequest request) {
         if (request == null || request.text() == null || request.text().isBlank()) {
             return Optional.empty();
+        }
+        try {
+            this.voiceSubsystemIntegrator.tick(request.companion());
+        } catch (Exception ignored) {
         }
         VoiceReplyRequest adjustedRequest = applyEmotionVoice(request);
         if (adjustedRequest.companion() != null) {
@@ -250,6 +255,10 @@ public final class VoiceSystemIntegrator {
     public String tickVoiceSystem(CompanionEntity companion, long gameTick) {
         if (gameTick % VOICE_TICK_INTERVAL != 0L) {
             return getSystemStatus();
+        }
+        try {
+            this.voiceSubsystemIntegrator.tick(companion);
+        } catch (Exception ignored) {
         }
         if (!VoiceRuntimeConfig.isVoiceEnabled()) {
             cancelAll();

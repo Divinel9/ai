@@ -236,6 +236,7 @@ public final class MemorySystem {
     private final MemoryTimeClassifier memoryTimeClassifier = new MemoryTimeClassifier();
     private final MemoryAssociationTrigger memoryAssociationTrigger = new MemoryAssociationTrigger();
     private final PlayerFeedbackLearning playerFeedbackLearning = new PlayerFeedbackLearning();
+    private final MemorySubsystemIntegrator memorySubIntegrator = new MemorySubsystemIntegrator();
     private final MemoryForgettingCurve forgettingCurve = new MemoryForgettingCurve();
     private final MemoryFlashbackTrigger flashbackTrigger = new MemoryFlashbackTrigger(this);
     private final MemoryEmotionalTag emotionalTag = new MemoryEmotionalTag();
@@ -3432,6 +3433,10 @@ public final class MemorySystem {
         if (this.lastSessionCleanupTick == Long.MIN_VALUE || gameTick - this.lastSessionCleanupTick >= CLEANUP_INTERVAL_TICKS) {
             cleanupDeadCompanionSessions();
             this.lastSessionCleanupTick = gameTick;
+        }
+        try {
+            this.memorySubIntegrator.tick(this, gameTick);
+        } catch (Exception ignored) {
         }
         String predictedAction = predictNextMemoryAction();
         if (!predictedAction.isBlank()) {

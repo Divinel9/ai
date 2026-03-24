@@ -103,6 +103,7 @@ public final class FarmingTaskController {
     );
 
     private final InventoryController inventoryController;
+    private final FarmingSubsystemIntegrator farmingSubIntegrator = new FarmingSubsystemIntegrator();
     private final AutoFieldExpander autoFieldExpander = new AutoFieldExpander();
     private final CropRotationScheduler cropRotationScheduler = new CropRotationScheduler();
     private final FarmingCropRotation farmingCropRotation = new FarmingCropRotation();
@@ -235,6 +236,10 @@ public final class FarmingTaskController {
                 return;
             }
             long currentTick = Math.max(0L, companion.getWorld().getTime());
+            try {
+                this.farmingSubIntegrator.tick(companion, currentTick);
+            } catch (Exception e) {
+            }
             if (this.farmingFailureCount >= MAX_CONTROLLER_ERRORS && Math.floorMod(currentTick, RECOVERY_INTERVAL) != 0L) {
                 return;
             }

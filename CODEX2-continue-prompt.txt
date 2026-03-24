@@ -174,3 +174,32 @@
 - [x] 163. gather/GatherBambooHarvester.java - 대나무 수확기
 - [x] 164. gather/GatherSugarCaneHarvester.java - 사탕수수 수확기
 - [x] 165. gather/GatherCactusHarvester.java - 선인장 수확기
+
+## CODEX2 고아 파일 연결 지시서 - 409개
+규칙: 멈추지 말고 끝까지. 질문금지. 완료시 [x] 체크. 끝났다고 판단은 오로지 409개 완료시에만.
+
+### 방법
+1. 서브패키지별 인테그레이터 클래스를 만든다
+2. 인테그레이터 안에서 고아 파일들을 필드로 선언하고 tick()에서 호출한다
+3. staggered ticking (20틱 간격, 사이클 인덱스로 분산)
+4. 모든 호출은 try-catch로 감싼다
+5. 기존 컨트롤러에서 인테그레이터.tick() 1줄만 추가한다
+
+### 태스크 1: BuildSubsystemIntegrator.java 생성
+- [x] build 직속/루트 고아 관리
+- [x] build/mining 고아 관리
+- [x] build/validation 고아 관리
+- [x] build/verify, build/curriculum, build/learning, build/codegen, build/memory, build/share, build/interior, build/evolution, build/planning, build/human, build/style, build/exterior, build/progress 등 나머지 서브패키지 관리
+- [x] 40-사이클 staggered (800틱 전체 순환) + 모든 호출 try-catch
+
+### 태스크 2: BuildController.java 수정
+- [x] `private final BuildSubsystemIntegrator buildSubsystemIntegrator = new BuildSubsystemIntegrator();` 추가
+- [x] `tick()` 안에 `try { this.buildSubsystemIntegrator.tick(companion, companion.getWorld().getTime()); } catch (Exception e) {}` 추가
+
+### 태스크 3: MemorySubsystemIntegrator.java 생성
+- [x] `EnvironmentLearningEngine`, `MemoryDreamProcessor`, `MemorySemanticSearch`, `MemorySpatialIndex`, `MemoryTemporalPattern`, `MemoryTimelineBuilder`, `SocialLearningEngine` 관리
+- [x] `tick(MemorySystem, long)` 에서 각 항목 호출 + 호출별 try-catch
+
+### 태스크 4: MemorySystem.java 수정
+- [x] `private final MemorySubsystemIntegrator memorySubIntegrator = new MemorySubsystemIntegrator();` 추가
+- [x] `tickMemoryIntelligence()` 안에 `try { this.memorySubIntegrator.tick(this, gameTick); } catch (Exception e) {}` 추가

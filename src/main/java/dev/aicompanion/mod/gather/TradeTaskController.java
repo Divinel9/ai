@@ -162,6 +162,7 @@ public final class TradeTaskController {
     private final List<LedgerEntry> ledgerEntries = new ArrayList<>();
     private final ArrayDeque<String> recentTradeEvents = new ArrayDeque<>();
     private final MarketAnalyzer marketAnalyzer = new MarketAnalyzer();
+    private final TradeSubsystemIntegrator tradeSubIntegrator = new TradeSubsystemIntegrator();
     private final InventoryController inventoryController = new InventoryController();
     private final TradeAutomationLoop tradeAutomationLoop = new TradeAutomationLoop();
     private final TradeRiskManager tradeRiskManager = new TradeRiskManager();
@@ -343,6 +344,11 @@ public final class TradeTaskController {
         try {
             if (companion == null || companion.getWorld() == null || companion.getBehaviorSettings() == null) {
                 return;
+            }
+            long currentTick = Math.max(0L, companion.getWorld().getTime());
+            try {
+                this.tradeSubIntegrator.tick(companion, currentTick);
+            } catch (Exception e) {
             }
             if (this.tradeFailureCount >= MAX_CONTROLLER_ERRORS) {
                 return;

@@ -1,0 +1,68 @@
+## CODEX4 고아 파일 연결 지시서 - 397개
+규칙: 멈추지 말고 끝까지. 질문금지. 완료시 [x] 체크.
+
+### 방법
+1. 기능별 인테그레이터 클래스를 만든다
+2. 인테그레이터 안에서 고아 파일들을 필드로 선언하고 tick()에서 호출한다
+3. staggered ticking (20틱 간격, 사이클 인덱스로 분산)
+4. 모든 호출은 try-catch로 감싼다
+
+### 태스크 1: FarmingSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/FarmingSubsystemIntegrator.java
+- Farming*으로 시작하는 모든 고아 클래스를 관리
+- tick(CompanionEntity, long) 메서드, 10-사이클 staggered
+
+Farming 고아들: FarmingAutoFertilizer, FarmingAutoHarvester, FarmingAutoPlanter, FarmingAutoWaterer, FarmingAzaleaController, FarmingBambooController, FarmingBerryController, FarmingBeehiveManager, FarmingCactusController, FarmingChorusFruitController, FarmingCocoaBeanController, FarmingComposterTracker, FarmingCropDiversityTracker, FarmingCropHealthMonitor, FarmingCropValueRanker, FarmingDripleafController, FarmingFenceBuilder, FarmingFieldExpansionPlanner, FarmingFieldLayout, FarmingFlowerGarden, FarmingGatePlacer, FarmingGlowBerryController, FarmingHarvestCalendar, FarmingHarvestOptimizer, FarmingHoePlanner, FarmingIrrigationExpander, FarmingKelpController, FarmingLichenController, FarmingLightOptimizer, FarmingMossController, FarmingMushroomController, FarmingNetherWartController, FarmingObsidianFarm, FarmingPathwayBuilder, FarmingPestControl, FarmingPestDetector, FarmingPumpkinMelonController, FarmingScarecrowPlacer, FarmingSeaPickleFarm, FarmingSeasonalCalendar, FarmingSeasonalPlanner, FarmingSeedSelector, FarmingSignPlacer, FarmingSpaceOptimizer, FarmingSporeBlossom, FarmingStorageManager, FarmingSugarCaneController, FarmingSweetBerryFarm, FarmingToolSelector, FarmingTorchPlacer, FarmingTreeFarm, FarmingTurtleEggFarm, FarmingWartBlockFarm, FarmingWaterBucketPlacer, FarmingWaterDistanceCalculator, FarmingWaterSourceOptimizer, FarmingYieldPredictor
+- [ ] 완료 시 체크
+
+### 태스크 2: FarmingTaskController.java 수정
+- private final FarmingSubsystemIntegrator farmingSubIntegrator = new FarmingSubsystemIntegrator(); 추가
+- tick() 안에 try { this.farmingSubIntegrator.tick(companion, currentTick); } catch (Exception e) {} 추가
+- [ ] 완료 시 체크
+
+### 태스크 3: AnimalSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/AnimalSubsystemIntegrator.java
+- Animal*으로 시작하는 모든 고아 클래스를 관리
+
+Animal 고아들: AnimalAllayManager, AnimalArmadilloManager, AnimalArmorEquipper, AnimalAxolotlBreeder, AnimalBeeKeeper, AnimalBehaviorAnalyzer, AnimalBlazeRodCollector, AnimalBoneCollector, AnimalBreedingHistory, AnimalBreedingOptimizer, AnimalCamelManager, AnimalCareAdvice, AnimalCatManager, AnimalChestEquipper, AnimalDietManager, AnimalDonkeyBreeder, AnimalDyeManager, AnimalEggCollector, AnimalEggRoute, AnimalEnderPearlCollector, AnimalExoticHandler, AnimalFeatherCollector, AnimalFeedingSchedule, AnimalFoxInteraction, AnimalFrogBreeder, AnimalGhastTearCollector, AnimalGoatManager, AnimalGunpowderCollector, AnimalHealthDashboard, AnimalHorseBreeder, AnimalHorseTrainer, AnimalInkSacCollector, AnimalIronGolemManager, AnimalLlamaBreeder, AnimalLeadManager, AnimalLeatherTracker, AnimalMeatProcessor, AnimalMilkCollector, AnimalNameRegistry, AnimalNameTagManager, AnimalOcelotManager, AnimalPandaManager, AnimalParrotCompanion, AnimalLlamaCaravan, AnimalPhantomMembraneCollector, AnimalPopulationController, AnimalProductionOptimizer, AnimalRabbitBreeder, AnimalRabbitFootCollector, AnimalRidingTrainer, AnimalSaddleEquipper, AnimalShearingOptimizer, AnimalSlimeBallCollector, AnimalSnifferManager, AnimalStriderManager, AnimalStringCollector, AnimalTamingController, AnimalTurtleScuteCollector, AnimalWolfCommander, AnimalWoolCollector
+- [ ] 완료 시 체크
+
+### 태스크 4: AnimalTaskController.java 수정
+- private final AnimalSubsystemIntegrator animalSubIntegrator = new AnimalSubsystemIntegrator(); 추가
+- tick() 안에 try { this.animalSubIntegrator.tick(companion, currentTick); } catch (Exception e) {} 추가
+- [ ] 완료 시 체크
+
+### 태스크 5: TradeSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/TradeSubsystemIntegrator.java
+
+Trade 고아들: TradeArrowCycler, TradeBookCycler, TradeClericEmeraldFarm, TradeCropCycler, TradeDiamondCycler, TradeEmeraldOptimizer, TradeEnchantedBookTracker, TradeFarmerOptimizer, TradeFishCycler, TradeFleshCycler, TradeGlassCycler, TradeGoldCycler, TradeHeroOfVillageTracker, TradeIronCycler, TradeLibrarianOptimizer, TradeMapCollector, TradePaperCycler, TradePiglinBarter, TradeStoneCycler, TradeTerracottaCycler, TradeVillagerLevelTracker, TradeVillagerProfessionOptimizer, TradeWanderingTraderMonitor, TradeWoolCycler, TradeCoalCycler
+- [ ] 완료 시 체크
+
+### 태스크 6: TradeTaskController.java 수정
+- private final TradeSubsystemIntegrator tradeSubIntegrator = new TradeSubsystemIntegrator(); 추가
+- tick() 안에 try { this.tradeSubIntegrator.tick(companion, currentTick); } catch (Exception e) {} 추가
+- [ ] 완료 시 체크
+
+### 태스크 7: UtilitySubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/UtilitySubsystemIntegrator.java
+
+Utility 고아들: UtilityArmorStandPlacer, UtilityBannerDesigner, UtilityBarrelManager, UtilityBeaconController, UtilityBedManager, UtilityBlastFurnaceManager, UtilityBoatController, UtilityBrushController, UtilityBundleManager, UtilityCampfireCooker, UtilityCartographyController, UtilityCauldronManager, UtilityChiseledBookshelfManager, UtilityComparatorManager, UtilityComposerController, UtilityComposterManager, UtilityConduitBuilder, UtilityCopperBulbManager, UtilityDaylightDetector, UtilityDecoratedPotManager, UtilityDispenserManager, UtilityDropperManager, UtilityElytraController, UtilityEndCrystalPlacer, UtilityEnderChestManager, UtilityFireChargeShooter, UtilityFletchingTableManager, UtilityFlowerPotPlacer, UtilityFuelManager, UtilityGoatHornPlayer, UtilityGrindstoneController, UtilityHeavyCoreManager, UtilityHopperManager, UtilityItemFramePlacer, UtilityLecternManager, UtilityLightSourcePlacer, UtilityLodestoneManager, UtilityLoomController, UtilityMaceController, UtilityMapExplorer, UtilityMinecartController, UtilityNoteBlockManager, UtilityObserverManager, UtilityPaintingPlacer, UtilityPistonManager, UtilityPortalBuilder, UtilityRepeaterManager, UtilityRepairManager, UtilityRespawnAnchorManager, UtilityRocketLauncher, UtilitySculkManager, UtilityShulkerLoader, UtilitySignWriter, UtilitySmokestoneManager, UtilitySmokerManager, UtilitySpawnPointSetter, UtilitySpyglassController, UtilityStonecutterController, UtilitySuspiciousBlockManager, UtilityTargetBlockManager, UtilityTNTIgniter, UtilityTotemTracker, UtilityTrialKeyManager, UtilityTridentController, UtilityTripwireManager, UtilityVaultManager, UtilityWindChargeController, UtilityWolfArmorManager, UtilityRecoveryCompassTracker, UtilityBookshelfPlacer
+- [ ] 완료 시 체크
+
+### 태스크 8: UtilityTaskController.java 수정
+- private final UtilitySubsystemIntegrator utilitySubIntegrator = new UtilitySubsystemIntegrator(); 추가
+- tick() 안에 try { this.utilitySubIntegrator.tick(companion, currentTick); } catch (Exception e) {} 추가
+- [ ] 완료 시 체크
+
+### 태스크 9: GatherSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/gather/GatherSubsystemIntegrator.java
+나머지 gather 고아들 (Resource*, Mining*, *Collector, *Harvester 등):
+BulkResourceCollector, CraftingBatchProcessor, CraftingEnchantmentPlanner, CraftingMaterialGatherer, CraftingPriorityPlanner, CraftingRecipeResolver, CraftingToolUpgrader, EndResourceCollector, FoodGatheringController, GatherAlternativeResourceFinder, GatherBiomeResourceMap, GatherDangerAwareness, GatherDimensionResourceMap, GatherDropChanceCalculator, GatherEfficiencyAnalyzer, GatherExperienceTracker, GatherMultiTargetPlanner, GatherPriorityEngine, GatherResourceScarcityDetector, GatherRouteOptimizer, GatherSeasonalResource, GatherTimeBudgetManager, GatherToolRequirement, GatherWeatherAwareness, InventoryChestManager, InventoryEquipmentSelector, InventoryFoodManager, InventoryMaterialTracker, InventoryOrganizer, InventoryRecipeChecker, InventorySpaceOptimizer, InventoryValueEstimator, NetherResourceCollector, OceanResourceCollector, OreGatheringController, RareResourceCollector, ResourceDemandForecaster, ResourceDepletionTracker, ResourceEfficiencyReport, ResourcePlanningEngine, ResourceRenewableTracker, ResourceStorageAnalyzer, ResourceSupplyChainPlanner, ResourceTradeoffAnalyzer, ResourceWasteReducer, SmeltingQueueManager, StoneGatheringController, SurfaceResourceMapper, UndergroundResourceMapper, WoodGatheringController
+- [ ] 완료 시 체크
+
+### 태스크 10: GatherController.java 수정
+- private final GatherSubsystemIntegrator gatherSubIntegrator = new GatherSubsystemIntegrator(); 추가
+- tick() 안에 try { this.gatherSubIntegrator.tick(companion, currentTick); } catch (Exception e) {} 추가
+- [ ] 완료 시 체크
+
+끝까지 멈추지 말고 완료하세요.

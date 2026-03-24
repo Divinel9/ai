@@ -38,10 +38,16 @@ public final class ObservationSystem {
     private static final int SPAWNER_SCAN_RADIUS = 8;
     private static final double SURROUNDINGS_RANGE = 16.0D;
     private final Set<Long> reportedSpawners = new HashSet<>();
+    private final ObservationSubsystemIntegrator obsSubIntegrator = new ObservationSubsystemIntegrator();
 
     public String tick(CompanionEntity companion) {
         if (!(companion != null && companion.getWorld() instanceof ServerWorld serverWorld)) {
             return "";
+        }
+        long currentTick = serverWorld.getTime();
+        try {
+            this.obsSubIntegrator.tick(companion, currentTick);
+        } catch (Exception ignored) {
         }
         BlockPos center = companion.getBlockPos();
         for (int dx = -SPAWNER_SCAN_RADIUS; dx <= SPAWNER_SCAN_RADIUS; dx++) {

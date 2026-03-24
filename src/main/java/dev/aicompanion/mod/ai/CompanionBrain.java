@@ -5,6 +5,7 @@ import dev.aicompanion.mod.action.ActionRegistry;
 import dev.aicompanion.mod.util.StatusCodeBuilder;
 import dev.aicompanion.mod.ai.emotion.EmotionState;
 import dev.aicompanion.mod.ai.emotion.EmotionController;
+import dev.aicompanion.mod.ai.emotion.EmotionSubsystemIntegrator;
 import dev.aicompanion.mod.ai.emotion.EmotionLearningModifier;
 import dev.aicompanion.mod.ai.emotion.EmotionStabilizer;
 import dev.aicompanion.mod.ai.emotion.HealthEmotionTrigger;
@@ -13,6 +14,7 @@ import dev.aicompanion.mod.ai.emotion.IdleBoredTrigger;
 import dev.aicompanion.mod.ai.emotion.WorkFatigueTrigger;
 import dev.aicompanion.mod.ai.confidence.MasteryMistakeReduction;
 import dev.aicompanion.mod.ai.personality.PersonalityIdleBehavior;
+import dev.aicompanion.mod.ai.personality.PersonalitySubsystemIntegrator;
 import dev.aicompanion.mod.dialogue.curriculum.AutoCurriculum;
 import dev.aicompanion.mod.dialogue.skill.DialogueSkillEvolutionManager;
 import dev.aicompanion.mod.dialogue.skill.SkillLibrary;
@@ -47,6 +49,7 @@ import dev.aicompanion.mod.observation.SecretLocationDiscovery;
 import dev.aicompanion.mod.observation.TimeObserver;
 import dev.aicompanion.mod.observation.WeatherObserver;
 import dev.aicompanion.mod.observation.curiosity.CuriosityDriver;
+import dev.aicompanion.mod.relationship.RelationshipSystemIntegrator;
 import dev.aicompanion.mod.relationship.RelationshipLearningModifier;
 import dev.aicompanion.mod.behavior.CompanionDirective;
 import dev.aicompanion.mod.planner.PlannerLoop;
@@ -89,6 +92,9 @@ public final class CompanionBrain {
     private final PlayerStyleMirror playerStyleMirror = new PlayerStyleMirror();
     private final TeachingApplicator teachingApplicator = new TeachingApplicator();
     private final EmotionVoiceModifier emotionVoiceModifier = new EmotionVoiceModifier();
+    private final EmotionSubsystemIntegrator emotionSubsystemIntegrator = new EmotionSubsystemIntegrator();
+    private final PersonalitySubsystemIntegrator personalitySubsystemIntegrator = new PersonalitySubsystemIntegrator();
+    private final RelationshipSystemIntegrator relationshipSystemIntegrator = new RelationshipSystemIntegrator();
     private final CliffHesitation cliffHesitation = new CliffHesitation();
     private final FearHideBehavior fearHideBehavior = new FearHideBehavior();
     private final BoredKickBehavior boredKickBehavior = new BoredKickBehavior();
@@ -646,6 +652,11 @@ public final class CompanionBrain {
         safeTick(companion, this.companionMoodEngine::tick, "companionMoodEngine");
         this.emotionLearningModifier.applyCurriculumInfluence(companion, companion.getLearningSystemManager().curriculumEngine());
         this.relationshipLearningModifier.reevaluate(companion);
+        try {
+            this.relationshipSystemIntegrator.tickRelationshipSystem(companion, tickCount);
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CompanionBrain: relationship system tick failed", e);
+        }
         this.emotionParticleEmitter.tick(companion, companion.getEmotionController().getCurrent());
         this.jumpController.tick(companion, companion.getEmotionController().getCurrent());
         this.dialogueSkillEvolutionManager.tick(companion, tickCount);
@@ -887,6 +898,16 @@ public final class CompanionBrain {
             controller.requestTransition(confidenceEmotion, "confidence_success_streak", currentTick);
         }
         controller.tick(currentTick);
+        try {
+            this.emotionSubsystemIntegrator.tick(companion);
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CompanionBrain: emotion subsystem tick failed", e);
+        }
+        try {
+            this.personalitySubsystemIntegrator.tick(companion);
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CompanionBrain: personality subsystem tick failed", e);
+        }
     }
 
     private void updateFailureEmotion(CompanionEntity companion, EmotionController controller, long currentTick) {

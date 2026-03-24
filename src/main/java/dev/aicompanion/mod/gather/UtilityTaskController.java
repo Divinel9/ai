@@ -176,6 +176,7 @@ public final class UtilityTaskController {
     static final long TRAVEL_REPORT_INTERVAL = 600L;
 
     private final InventoryController inventoryController;
+    private final UtilitySubsystemIntegrator utilitySubIntegrator = new UtilitySubsystemIntegrator();
     private final FoodSelfSufficiency foodSelfSufficiency = new FoodSelfSufficiency();
     private final EquipmentManager equipmentManager = new EquipmentManager();
     private final NightRoutine nightRoutine = new NightRoutine();
@@ -589,6 +590,10 @@ public final class UtilityTaskController {
                 return;
             }
             long currentTick = Math.max(0L, companion.getWorld().getTime());
+            try {
+                this.utilitySubIntegrator.tick(companion, currentTick);
+            } catch (Exception e) {
+            }
             if (this.utilityFailureCount >= MAX_CONTROLLER_ERRORS && Math.floorMod(currentTick, RECOVERY_INTERVAL) != 0L) {
                 return;
             }

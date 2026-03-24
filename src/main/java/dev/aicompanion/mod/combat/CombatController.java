@@ -348,6 +348,7 @@ public final class CombatController {
     private final CreeperAlertEmitter creeperAlertEmitter = new CreeperAlertEmitter();
     private final NewEnemyReactionEmitter newEnemyReactionEmitter = new NewEnemyReactionEmitter();
     private final CombatExperienceBragger combatExperienceBragger = new CombatExperienceBragger();
+    private final CombatSubsystemIntegrator combatSubsystemIntegrator = new CombatSubsystemIntegrator();
     private final ProtectionDialogueEmitter protectionDialogueEmitter = new ProtectionDialogueEmitter();
     private final java.util.Set<String> encounteredEnemyTypes = new java.util.HashSet<>();
     private final BossPhaseTracker bossPhaseTracker = new BossPhaseTracker();
@@ -460,6 +461,10 @@ public final class CombatController {
     public void tick(CompanionEntity companion) {
         if (companion == null || companion.getWorld() == null || companion.isInFirstContactSequence()) {
             return;
+        }
+        try {
+            this.combatSubsystemIntegrator.tick(companion);
+        } catch (Exception e) {
         }
 
         // Tick shield cooldown (axe disable)

@@ -1,0 +1,17 @@
+## CODEX3 orphan integrator checklist
+- [x] 1. observation/ObservationSubsystemIntegrator.java 생성
+- [x] 1-1. observation 직속 orphan 1차 등록
+- [x] 1-2. observation 직속 orphan 2차 등록
+- [x] 1-3. observation/scanner orphan 등록
+- [x] 1-4. observation/report orphan 등록
+- [x] 1-5. 기타 observation 서브패키지 orphan 등록
+- [x] 1-6. observation integrator 30-cycle staggered tick 연결 (20-tick buckets, 600-tick rotation)
+- [x] 2. observation/ObservationSystem.java에 ObservationSubsystemIntegrator 연결
+- [x] 3. task/TaskSubsystemIntegrator.java 생성
+- [x] 3-1. task 직속 orphan 1차 등록
+- [x] 3-2. task 직속 2차 등록
+- [x] 3-3. task/auto orphan 등록
+- [x] 3-4. task/learning orphan 등록
+- [x] 3-5. task quality/multitask/command/skill/goal/planning/template/scheduler/dependency/condition 및 기타 서브패키지 등록
+- [x] 3-6. task integrator 40-cycle staggered tick 연결 (20-tick buckets)
+- [x] 4. task/TaskController.java에 TaskSubsystemIntegrator 연결

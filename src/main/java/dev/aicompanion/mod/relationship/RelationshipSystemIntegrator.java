@@ -8,10 +8,15 @@ public final class RelationshipSystemIntegrator {
     private final RelationshipDecayController decayController = new RelationshipDecayController();
     private final RelationshipMilestoneTracker milestoneTracker = new RelationshipMilestoneTracker();
     private final RelationshipNotificationEmitter notificationEmitter = new RelationshipNotificationEmitter();
+    private final RelationshipSubsystemIntegrator relationshipSubsystemIntegrator = new RelationshipSubsystemIntegrator();
 
     public String tickRelationshipSystem(CompanionEntity companion, long gameTick) {
         if (companion == null || gameTick % RELATIONSHIP_TICK_INTERVAL != 0L) {
             return "relationship.tick.skip";
+        }
+        try {
+            this.relationshipSubsystemIntegrator.tick(companion);
+        } catch (Exception ignored) {
         }
         RelationshipState state = companion.getRelationshipState();
         decayController.applyIdleDecay(state, gameTick);

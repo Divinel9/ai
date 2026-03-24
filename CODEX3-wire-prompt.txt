@@ -1,0 +1,68 @@
+## CODEX3 고아 파일 연결 지시서 - 470개
+규칙: 멈추지 말고 끝까지. 질문금지. 완료시 [x] 체크. 끝났다고 판단은 오로지 470개 완료시에만.
+
+### 방법
+1. 서브패키지별 인테그레이터 클래스를 만든다
+2. 인테그레이터 안에서 고아 파일들을 필드로 선언하고 tick()에서 호출한다
+3. staggered ticking (20틱 간격, 사이클 인덱스로 분산)
+4. 모든 호출은 try-catch로 감싼다
+
+### 태스크 1: ObservationSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/observation/ObservationSubsystemIntegrator.java
+- tick(CompanionEntity, long) 메서드, 30-사이클 staggered (600틱 순환)
+
+observation 직속 고아 (75개):
+AcousticEnvironmentAnalyzer, AncientCityAnalyzer, AnimalBehaviorObserver, AnimalPenCounter, AnimalPenMapper, ArmorDamageMonitor, AuroraDetector, BastionAnalyzer, BiomeBoundaryDetector, BiomeFaunaAnalyzer, BiomeFloraAnalyzer, BiomeTransitionDetector, BlockChangeAggregator, BlockChangeDetector, BrewingStandObserver, BuildProgressObserver, BuildingFootprintMapper, CaveSystemMapper, ChestChangeDetector, ChestContentScanner, ChunkActivityHeatmap, CombatStyleObserver, CropFieldMapper, CropMaturityObserver, DangerZoneHeatmap, DepthEstimator, DesertTempleAnalyzer, DungeonAnalyzer, EchoLocator, ElevationProfiler, EnchantmentDetector, EnchantmentTableObserver, EndCityAnalyzer, EndermanGazeDetector, EntityMovementAnalyzer, EntityMovementTracker, EnvironmentChangeLogger, ExplosionDamageAssessor, FallingBlockRiskDetector, FarmingEfficiencyObserver, FireSpreadMonitor, FloodRiskAssessor, FluidFlowTracker, FogDensityMeasurer, FoodLevelObserver, FullScanController, FurnaceStatusObserver, GatheringPatternObserver, GravityAnomalyDetector, GroundCompositionAnalyzer, HeightMapGenerator, IglooAnalyzer, JungleTempleAnalyzer, KillCounter, LavaFlowAnalyzer, LightDeficiencyMapper, LineOfSightChecker, MagneticFieldSimulator, MineshaftAnalyzer, MobBehaviorLogger, MobDensityHeatmap, MobFarmObserver, MoonPhaseTracker, NetherFortressAnalyzer, NightfallCountdown, ObservationFatigue, ObservationHistoryAnalyzer, ObservationPathRecommender, ObservationSharer, OceanMonumentAnalyzer, OreDensityEstimator, OreExposureDetector, PassiveMobMigrationTracker, PathNetworkMapper, PillagerOutpostAnalyzer
+- [ ] 체크
+
+observation 직속 계속:
+PlantGrowthObserver, PlayerActionPredictor, PlayerActionRecognizer, PlayerActivityHeatmap, PlayerBuildStyleAnalyzer, PlayerFatigueInferrer, PlayerInventoryTracker, PlayerProgressObserver, PortalProximityMonitor, RedstoneActivityMonitor, RedstoneCircuitDetector, RedstoneSignalDetector, ResourceDensityHeatmap, ResourceDepletionPredictor, RuinDetector, RuinedPortalAnalyzer, SeasonalChangeDetector, ShipwreckAnalyzer, SkyConditionObserver, SoundDetector, SoundSourceLocator, SoundSourceTracker, SpawnableAreaDetector, StarMapObserver, StrongholdTracker, StructureEntranceDetector, SurfaceDistanceCalculator, TerrainProfiler, ThermalScanner, TideSimulator, ToolDurabilityObserver, TrailRuinAnalyzer, TrapDetector, VegetationDensityScanner, VillagerActivityMonitor, VisibilityRangeEstimator, WaterSourceMapper, WeatherHistoryRecorder, WindDirectionEstimator, WoodlandMansionAnalyzer, XpLevelTracker
+- [ ] 체크
+
+observation/scanner 고아 (17개):
+AltitudeScanner, BiomeScanner, BlockScanner, ChunkScanner, DepthScanner, EntityScanner, HumidityScanner, LightScanner, StructureScanner, TemperatureScanner + 나머지
+- [ ] 체크
+
+observation/report 고아 (12개):
+BuildingCompletionReport, CombatPerformanceReport, CompanionSelfReport, DailyActivityReport, EnvironmentSafetyReport, ExplorationDiscoveryReport, GatheringReport, IncidentReport, MobPopulationReport, RelationshipProgressReport, ResourceGatheringReport, TradingReport, WeeklyProgressReport
+- [ ] 체크
+
+기타 observation 서브패키지 (sound, hazard, player, status, history 등):
+EndermanGazeDetector, SoundDetector, SoundSourceTracker 등 나머지 전부 포함
+- [ ] 체크
+
+### 태스크 2: ObservationSystem.java 수정
+- private final ObservationSubsystemIntegrator obsSubIntegrator = new ObservationSubsystemIntegrator(); 추가
+- tick() 안에 try { this.obsSubIntegrator.tick(companion, currentTick); } catch (Exception e) {} 추가
+- [ ] 체크
+
+### 태스크 3: TaskSubsystemIntegrator.java 생성
+경로: src/main/java/dev/aicompanion/mod/task/TaskSubsystemIntegrator.java
+- tick(CompanionEntity, long) 메서드, 40-사이클 staggered
+
+task 직속 고아 (28개):
+TaskAbortHandler, TaskAgingManager, TaskAgingPolicy, TaskBatchProcessor, TaskBatchScheduler, TaskBatchingEngine, TaskCancelHandler, TaskCancelPropagator, TaskChainBuilder, TaskCheckpoint, TaskCompletionCallback, TaskCompletionRateMonitor, TaskCompletionReward, TaskCompositeBuilder, TaskConditionChecker, TaskCostEstimatorV2, TaskDebugger, TaskDecomposer, TaskDelegationBuilder, TaskDelegationManager, TaskDelegator, TaskDifficultyAdjuster, TaskDifficultyScaler, TaskDistributor, TaskEfficiencyScorer, TaskExecutionContext, TaskFailureAnalyzer, TaskFeedbackCollector
+- [ ] 체크
+
+task 직속 계속:
+TaskGroup, TaskHealthChecker, TaskHistoryAnalyzer, TaskInputSpec, TaskInterruptHandler, TaskInterruptRecovery, TaskLockManager, TaskMetrics, TaskMigrationHandler, TaskNegotiator, TaskOutputSpec, TaskParallelExecutor, TaskPauseResumeController, TaskPerformanceGrader, TaskPipeline, TaskPriorityQueue, TaskProgressNotifier, TaskProgressReporter, TaskRefactorer, TaskReportGenerator, TaskResourceChecker, TaskResourceReserver, TaskResultAggregator, TaskResultCache, TaskResultEvaluator, TaskRetryPolicy, TaskRewardEstimator, TaskRollbackHandler, TaskRollbackManager, TaskSafetyValidator, TaskSimulator, TaskSlaTracker, TaskSuccessRateMonitor, TaskSystemManager, TaskTagManager, TaskTemplateLibrary, TaskTimeEstimatorV2, TaskTimeline, TaskTimeoutManager, TaskVersionTracker
+- [ ] 체크
+
+task/auto 고아 (84개):
+AutoAnimalFeeder, AutoArrowCrafter, AutoBedPlaceTask, AutoBedSeeker, AutoBoredomExpressor, AutoBreedAnimalTask, AutoBrewTask, AutoBrewingPrioritizer, AutoBridgeBuilder, AutoCaveLighter, AutoChestOrganizer, AutoCleanupTask, AutoCollectEggsTask, AutoCombatPractice, AutoCompostTask, AutoCookTask, AutoCropProtector, AutoDangerWarner, AutoDeathLocationMemory, AutoDepositor, AutoDiscoveryReporter, AutoDoorCloser, AutoDropGatherer, AutoEnchantPrioritizer, AutoEnchantTask, AutoExploredMarker, AutoExplosionResponder, AutoFeedAnimalTask, AutoFishTask, AutoFlowerCollector, AutoFoodConsumer, AutoFoodSupplyMonitor, AutoFurnaceFuelManager, AutoGardenPlanner, AutoGoalGenerator, AutoHarvestHoneyTask, AutoHuntTask, AutoInventoryOrganizer, AutoLightTask, AutoLivestockDefender, AutoMapUser, AutoMappingProgress, AutoMilestoneCelebrator, AutoMilkTask, AutoMobAvoidancePath, AutoOrganizeTask, AutoPatrolTask, AutoPlayerSeeker, AutoQualityTestRunner, AutoRearChecker, AutoRefuelTask, AutoRepairTask, AutoReplanter, AutoResourceOpportunity, AutoRestocker, AutoReturnOnFull, AutoRoadFollower, AutoScoutAhead, AutoShearTask, AutoShelterSeeker, AutoSignPlaceTask, AutoSignPlacer, AutoSmeltTask, AutoSortChestTask, AutoSoundInvestigator, AutoStairBuilder, AutoStructureNoter, AutoSurfaceOreMiner, AutoToolRepairer, AutoToolSwitcher, AutoTorchPlaceTask, AutoTradeTask, AutoTrapAvoider, AutoWaterTask, AutonomousRepairDetector
+- [ ] 체크
+
+task/learning 고아 (59개):
+BlockInteractionLearner, BreakthroughDetector, BuildingStyleLearner, CognitiveLoadSimulator, CombatEffectivenessScorer, CompetitiveLearningScore, CooperativeLearningTracker, CrossSessionPersistence, FailurePatternExtractorV2, GatheringEfficiencyLearner, GatheringEfficiencyScorer, IncrementalImprovementTracker, InstructionLearner, KnowledgeTransferEngine, LearnedCombatDecider, LearnedCooperationPattern, LearnedExplorationBias, LearnedFoodSelector, LearnedGoalPrioritizer, LearnedLocationPreference, LearnedMaterialPreference, LearnedResourceManager, LearnedRiskAvoider, LearnedSleepTiming, LearnedToolSelector, LearnedTraderPreference, LearningDataCompactor, LearningDataCompressorV2, LearningDataExporter, LearningDataImporter, LearningMilestoneNotifier, LearningPriorityAdjuster, LearningPriorityQueue, LearningProgressData, LearningRateAdapter, LearningResetController, LearningResetOption, LearningStylePreference, LearningSystemIntegrator, LearningTimeAllocator, MobCombatLearnerV2, NavigationEfficiencyLearner, ObservationalLearner, OptimalStrategySelector, PartialSkillLearner, PathfindingEfficiencyScorer, PlayerSatisfactionInferrer, PracticeScheduler, ResponseQualityScorer, SocialLearningTracker, TeachingEffectivenessScorer, TimingOptimizationLearner, ToolUsageLearner, TransferLearner, TrialAndErrorLearner, LlmSkillEmbedding, MemoryAccuracyChecker, NbtIntegrityChecker, NegativeFeedbackDetector
+- [ ] 체크
+
+task/quality (33개), task/multitask (25개), task/command (9개), task/skill (6개), task/goal (6개), task/planning (14개), task/template (11개), task/scheduler (4개), task/dependency (4개), task/condition (4개) 및 기타 서브패키지 전부:
+AlternativePlanGenerator, AlternativePlanSelector, AttentionAllocator, BackgroundTickAllocator, BaseImprovementPlanTemplate, BufferTimeAllocator, BuildingPlanTemplate, CancelCascadeHandler, CancelCleanupHandler, CombatPrepPlanTemplate, CommandAlias, CommandBatch, CommandCondition, CommandHistory, CommandMacro, CommandQueue, CommandScheduler, CommandUndoable, CommandValidator, ConditionalStepExecutor, ConditionalTaskRunner, CooperativeYieldController, DangerFleeOrFightDecider, DarkAreaScoutTrigger, DeadlineManager, DependencyChainResolver, DependencyResolverV2, DomainQuotaManager, DynamicRebalancer, EdgeCaseDetector, EfficiencyScoreCalculator, EmergencyPlanActivator, EmergencyPreemptionHandler, EnvironmentTaskGenerator, ErrorRateTracker, EtaUpdater, ExpertiseStatusCodeGenerator, ExplorationPlanTemplate, FairScheduler, FarmingPlanTemplate, GoalCelebration, GoalDependency, GoalFallbackStrategy, GoalReporter, GrowthReporter, HarvestTriggerEvaluator, HealthCheckMonitor, IdleCreativeBuildTrigger, IdlePlanTemplate, ImprovementSuggestionEngine, InitiativeConfidenceGate, InterleavingPriorityEngine, InterruptionRecoveryManager, InventoryManagementScorer, ItemCleanupScanner, LoopStepController, MaintenanceRequirementChecker, MasteryThresholdManager, MiningPlanTemplate, MultiTaskScheduler, MultitaskMetricsDashboard, MultitaskSystemIntegrator, NeededItemCraftingTrigger, NullGuardChecker, OverflowPreventionGuard, ParallelResultAggregator, ParallelSlotManager, ParallelTaskExecutor, PatrolPlanTemplate, PerformanceComparator, PerformanceMetricsCollector, PerimeterPatrolScheduler, PlanBranchNode, PlanComparator, PlanComposer, PlanFailureAdapter, PlanMergeEngine, PlanOptimizer, PlanPauseResumeController, PlanPreValidator, PlanRiskAssessor, PlanSimplifier, PlanSuccessRateTracker, PlanTemplateLibrary, PlanTransitionHandler, PlanVersionController, PlanVisualizationData, PlayerGoalCommand, PositiveFeedbackDetector, PostExecutionVerifier, PreExecutionValidator, PreemptiveSwitchHandler, PrerequisiteValidator, PriorityInversionPreventer, PriorityRebalancer, ProactiveSuggestionScorer, ProfitableTradeDetector, ProgressConsolidator, ProgressPercentageCalculator, QualityAlertSystem, QualityDataExporter, QualityLogRotator, QualityRegressionDetector, QualityReportGenerator, QualityScoreCalculator, QualitySystemSerializer, QualityTrendAnalyzer, RelationshipProgressionTracker, ResourceLeakChecker, ResourceReservationSystem, RetryBackoffController, RollbackPlanGenerator, SkillEfficiencyBonus, SkillQualityBonus, SkillResourceSaving, SkillSpeedBonus, SkillTeachingAbility, SkillUnlockNotifier, StarvationPreventionGuard, StateCorruptionDetector, StatusCodeValidator, SubPlanExtractor, SupplyRunPlanTemplate, SynchronizationBarrier, TickPerformanceProfiler, TimeDependencyHandler, TimeoutEnforcer, TradingPlanTemplate, WeatherDependencyHandler
+- [ ] 체크
+
+### 태스크 4: TaskController.java 수정
+- private final TaskSubsystemIntegrator taskSubIntegrator = new TaskSubsystemIntegrator(); 추가
+- tick() 안에 try { this.taskSubIntegrator.tick(companion, currentTick); } catch (Exception e) {} 추가
+- [ ] 체크
+
+끝까지 멈추지 말고 완료하세요.

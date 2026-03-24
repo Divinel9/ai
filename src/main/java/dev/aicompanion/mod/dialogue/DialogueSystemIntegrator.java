@@ -58,6 +58,7 @@ public final class DialogueSystemIntegrator {
     private final ResponseLengthAdapter responseLengthAdapter = new ResponseLengthAdapter();
     private final ConversationStateMachine conversationStateMachine = new ConversationStateMachine();
     private final ConversationInterruptHandler conversationInterruptHandler = new ConversationInterruptHandler();
+    private final DialogueSubsystemIntegrator dialogueSubIntegrator = new DialogueSubsystemIntegrator();
     private int generatedResponseCount;
     private int diversityRerollCount;
     private EmotionState lastPipelineEmotion = EmotionState.CALM;
@@ -135,6 +136,10 @@ public final class DialogueSystemIntegrator {
     public String tickDialogueSystem(dev.aicompanion.mod.entity.CompanionEntity companion, long gameTick) {
         if (gameTick % DIALOGUE_TICK_INTERVAL != 0L) {
             return "";
+        }
+        try {
+            this.dialogueSubIntegrator.tick(companion, gameTick);
+        } catch (Exception e) {
         }
         DialogueContext context = buildDialogueContext(
             companion,

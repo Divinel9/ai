@@ -89,6 +89,7 @@ public final class AnimalTaskController {
     );
 
     private final InventoryController inventoryController;
+    private final AnimalSubsystemIntegrator animalSubIntegrator = new AnimalSubsystemIntegrator();
     private final BreedingOptimizer breedingOptimizer = new BreedingOptimizer();
     private final AnimalStatsDashboard animalStatsDashboard = new AnimalStatsDashboard();
     private final PenDesigner penDesigner = new PenDesigner();
@@ -281,6 +282,11 @@ public final class AnimalTaskController {
         try {
             if (companion == null || companion.getWorld() == null || companion.getBehaviorSettings() == null) {
                 return;
+            }
+            long currentTick = Math.max(0L, companion.getWorld().getTime());
+            try {
+                this.animalSubIntegrator.tick(companion, currentTick);
+            } catch (Exception e) {
             }
             if (this.animalFailureCount >= MAX_CONTROLLER_ERRORS) {
                 return;
