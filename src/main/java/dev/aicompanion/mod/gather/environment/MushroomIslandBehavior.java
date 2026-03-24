@@ -1,7 +1,7 @@
 package dev.aicompanion.mod.gather.environment;
 
 public final class MushroomIslandBehavior {
-    private MushroomIslandBehavior() {
+    public MushroomIslandBehavior() {
     }
 
     public static String adaptToMushroomIsland() {

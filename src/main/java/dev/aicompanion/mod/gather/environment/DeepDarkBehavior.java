@@ -4,7 +4,7 @@ public final class DeepDarkBehavior {
     public static final int SCULK_SHRIEKER_RADIUS = 8;
     public static final int WARDEN_FLEE_DISTANCE = 24;
 
-    private DeepDarkBehavior() {
+    public DeepDarkBehavior() {
     }
 
     public static String adaptToDeepDark(boolean hasSilkTouch) {

@@ -3,7 +3,7 @@ package dev.aicompanion.mod.gather.environment;
 public final class OceanBehavior {
     public static final int OCEAN_SCAN_DEPTH = 30;
 
-    private OceanBehavior() {
+    public OceanBehavior() {
     }
 
     public static String adaptToOcean(boolean hasBoat, int depth) {

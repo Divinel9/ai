@@ -6,7 +6,7 @@ public final class EndermanAvoidance {
     public static final int ENDERMAN_GAZE_ANGLE = 30;
     private static final int ENDERMAN_ALERT_DISTANCE = 8;
 
-    private EndermanAvoidance() {
+    public EndermanAvoidance() {
     }
 
     public static AvoidancePlan avoidEndermanGaze(BlockPos endermanPos, BlockPos playerPos) {

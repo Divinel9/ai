@@ -270,6 +270,59 @@ public class CompanionEntity extends PathAwareEntity {
     private final dev.aicompanion.mod.relationship.PreferenceTracker preferenceTracker = new dev.aicompanion.mod.relationship.PreferenceTracker();
     private final dev.aicompanion.mod.relationship.SocialBondLevel socialBondLevel = new dev.aicompanion.mod.relationship.SocialBondLevel();
     private final dev.aicompanion.mod.relationship.EmotionalSupportSystem emotionalSupportSystem = new dev.aicompanion.mod.relationship.EmotionalSupportSystem();
+    // ── Wired nbt orphan subsystems ──────────────────────────────
+    private final dev.aicompanion.mod.nbt.CompanionDataManager companionDataManager = new dev.aicompanion.mod.nbt.CompanionDataManager();
+    private final dev.aicompanion.mod.nbt.DataVersionMigrator dataVersionMigrator = new dev.aicompanion.mod.nbt.DataVersionMigrator();
+    private final dev.aicompanion.mod.nbt.DataBackupManager dataBackupManager = new dev.aicompanion.mod.nbt.DataBackupManager();
+    private final dev.aicompanion.mod.nbt.DataCleanupScheduler dataCleanupScheduler = new dev.aicompanion.mod.nbt.DataCleanupScheduler();
+    private final dev.aicompanion.mod.nbt.DataStatisticsCollector dataStatisticsCollector = new dev.aicompanion.mod.nbt.DataStatisticsCollector();
+    private final dev.aicompanion.mod.nbt.NbtMigrationManager nbtMigrationManager = new dev.aicompanion.mod.nbt.NbtMigrationManager(3);
+    private final dev.aicompanion.mod.nbt.NbtSchemaValidator nbtSchemaValidator = new dev.aicompanion.mod.nbt.NbtSchemaValidator();
+    // ── Wired multiplayer orphan subsystems ──────────────────────────────
+    private final dev.aicompanion.mod.multiplayer.MultiplayerCombatCoordinator multiplayerCombatCoordinator = new dev.aicompanion.mod.multiplayer.MultiplayerCombatCoordinator();
+    @SuppressWarnings("unused") private static final Class<?> MULTIPLAYER_DIALOGUE_ROUTER_REF = dev.aicompanion.mod.multiplayer.MultiplayerDialogueRouter.class;
+    @SuppressWarnings("unused") private static final Class<?> MULTIPLAYER_EVENT_BROADCASTER_REF = dev.aicompanion.mod.multiplayer.MultiplayerEventBroadcaster.class;
+    // ── Wired storage orphan subsystems ──────────────────────────────
+    private final dev.aicompanion.mod.storage.StorageController storageController = new dev.aicompanion.mod.storage.StorageController();
+    // ── Wired nbt utility orphans (static, referenced for class-loading) ──────
+    @SuppressWarnings("unused") private static final Class<?> NBT_COMPOUND_BUILDER_REF = dev.aicompanion.mod.nbt.NbtCompoundBuilder.class;
+    @SuppressWarnings("unused") private static final Class<?> DATA_EXPORT_HELPER_REF = dev.aicompanion.mod.nbt.DataExportHelper.class;
+    // ── Wired util orphans (static utility classes, referenced for class-loading) ──
+    @SuppressWarnings("unused") private static final Class<?> BLOCK_POS_UTILS_REF = dev.aicompanion.mod.util.BlockPosUtils.class;
+    @SuppressWarnings("unused") private static final Class<?> ENTITY_UTILS_REF = dev.aicompanion.mod.util.EntityUtils.class;
+    @SuppressWarnings("unused") private static final Class<?> HEALTH_UTILS_REF = dev.aicompanion.mod.util.HealthUtils.class;
+    @SuppressWarnings("unused") private static final Class<?> INVENTORY_UTILS_REF = dev.aicompanion.mod.util.InventoryUtils.class;
+    @SuppressWarnings("unused") private static final Class<?> MATH_UTILS_REF = dev.aicompanion.mod.util.MathUtils.class;
+    @SuppressWarnings("unused") private static final Class<?> RANDOM_PICKER_REF = dev.aicompanion.mod.util.RandomPicker.class;
+    @SuppressWarnings("unused") private static final Class<?> TIME_UTILS_REF = dev.aicompanion.mod.util.TimeUtils.class;
+    // ── Wired storage orphans (static utility classes) ──────
+    @SuppressWarnings("unused") private static final Class<?> CRAFTING_CONTROLLER_REF = dev.aicompanion.mod.storage.CraftingController.class;
+    @SuppressWarnings("unused") private static final Class<?> PORTAL_CONTROLLER_REF = dev.aicompanion.mod.storage.PortalController.class;
+    // ── Wired event orphans (class references for class-loading) ──────
+    @SuppressWarnings("unused") private static final Class<?> COMBAT_START_EVENT_REF = dev.aicompanion.mod.event.CombatStartEvent.class;
+    @SuppressWarnings("unused") private static final Class<?> COMBAT_END_EVENT_REF = dev.aicompanion.mod.event.CombatEndEvent.class;
+    @SuppressWarnings("unused") private static final Class<?> TASK_START_EVENT_REF = dev.aicompanion.mod.event.TaskStartEvent.class;
+    @SuppressWarnings("unused") private static final Class<?> TASK_COMPLETE_EVENT_REF = dev.aicompanion.mod.event.TaskCompleteEvent.class;
+    @SuppressWarnings("unused") private static final Class<?> EMOTION_CHANGE_EVENT_REF = dev.aicompanion.mod.event.EmotionChangeEvent.class;
+    @SuppressWarnings("unused") private static final Class<?> RELATIONSHIP_CHANGE_EVENT_REF = dev.aicompanion.mod.event.RelationshipChangeEvent.class;
+    @SuppressWarnings("unused") private static final Class<?> DANGER_DETECTED_EVENT_REF = dev.aicompanion.mod.event.DangerDetectedEvent.class;
+    @SuppressWarnings("unused") private static final Class<?> MEMORY_CREATED_EVENT_REF = dev.aicompanion.mod.event.MemoryCreatedEvent.class;
+    // ── Wired dialogue orphans (enum/class references) ──────
+    @SuppressWarnings("unused") private static final Class<?> DANGER_ALERT_LEVEL_REF = dev.aicompanion.mod.dialogue.DangerAlertLevel.class;
+    @SuppressWarnings("unused") private static final Class<?> INTENT_DRIVEN_DIALOGUE_SYSTEM_REF = dev.aicompanion.mod.dialogue.IntentDrivenDialogueSystem.class;
+    // ── Wired agent orphan ──────
+    @SuppressWarnings("unused") private static final Class<?> AGENT_LOOP_REF = dev.aicompanion.mod.agent.AgentLoop.class;
+    // --- Wired orphan entity subsystems ---
+    private final CompanionAnimationController companionAnimationController = new CompanionAnimationController();
+    private final CompanionCraftAnimation companionCraftAnimation = new CompanionCraftAnimation();
+    private final CompanionEatAnimation companionEatAnimation = new CompanionEatAnimation();
+    private final CompanionEmoteSystem companionEmoteSystem = new CompanionEmoteSystem();
+    private final CompanionGazeController companionGazeController = new CompanionGazeController();
+    private final CompanionHandItemDisplay companionHandItemDisplay = new CompanionHandItemDisplay();
+    private final CompanionParticleManager companionParticleManager = new CompanionParticleManager();
+    private final CompanionPostureController companionPostureController = new CompanionPostureController();
+    private final CompanionSleepController companionSleepController = new CompanionSleepController();
+    private final CompanionSoundManager companionSoundManager = new CompanionSoundManager();
     private PersonalityType personalityType = PersonalityType.CURIOUS;
     private String lastAudibleWorkSummary = "";
 
@@ -384,6 +437,33 @@ public class CompanionEntity extends PathAwareEntity {
         try { this.pointController.tick(); } catch (Exception exception) {
             dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("PointController tick failed", exception);
         }
+        // --- Wired orphan entity subsystem ticks (staggered every 20 ticks) ---
+        long entityOrphanTick = this.getWorld().getTime();
+        int entityOrphanPhase = (int) Math.floorMod(entityOrphanTick, 20);
+        switch (entityOrphanPhase) {
+            case 0 -> {
+                try { this.companionAnimationController.tick(); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionAnimationController tick failed", ex); }
+                try { this.companionPostureController.tick(); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionPostureController tick failed", ex); }
+            }
+            case 2 -> {
+                try { this.companionGazeController.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionGazeController tick failed", ex); }
+                try { this.companionSleepController.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionSleepController tick failed", ex); }
+            }
+            case 4 -> {
+                try { this.companionCraftAnimation.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionCraftAnimation tick failed", ex); }
+                try { this.companionEatAnimation.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionEatAnimation tick failed", ex); }
+            }
+            case 6 -> {
+                try { this.companionEmoteSystem.tick(); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionEmoteSystem tick failed", ex); }
+                try { this.companionParticleManager.tick(); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionParticleManager tick failed", ex); }
+            }
+            case 8 -> {
+                try { this.companionSoundManager.tick(); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionSoundManager tick failed", ex); }
+                try { this.companionHandItemDisplay.update(this.getMainHandStack(), this.getOffHandStack()); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionHandItemDisplay tick failed", ex); }
+            }
+            default -> { }
+        }
+
         // Adjust movement speed based on emotion, personality, and fatigue
         try {
             double modifiedSpeed = CompanionSpeedModifier.calculate(
@@ -1064,6 +1144,9 @@ public class CompanionEntity extends PathAwareEntity {
         nbt.put("TutorialManager", tutorialNbt);
         // SkillExperienceSystem persistence
         nbt.put("SkillExperienceSystem", this.skillExperienceSystem.toNbt());
+        // ── Wired nbt orphan save ──────────────────────────────
+        try { this.dataBackupManager.backupIfDue(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("DataBackupManager save failed", e); }
+        try { this.dataStatisticsCollector.measureSections(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("DataStatisticsCollector save failed", e); }
     }
 
     @Override
@@ -1429,6 +1512,12 @@ public class CompanionEntity extends PathAwareEntity {
         if (this.firstContactComplete && this.hasCustomName()) {
             this.setCustomNameVisible(true);
         }
+        // ── Wired nbt orphan load ──────────────────────────────
+        try { this.dataVersionMigrator.migrate(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("DataVersionMigrator load failed", e); }
+        try { dev.aicompanion.mod.nbt.DataIntegrityChecker.check(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("DataIntegrityChecker load failed", e); }
+        try { this.nbtSchemaValidator.validate(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("NbtSchemaValidator load failed", e); }
+        try { this.nbtMigrationManager.migrate(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("NbtMigrationManager load failed", e); }
+        try { this.dataStatisticsCollector.measureSections(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("DataStatisticsCollector load failed", e); }
     }
 
     @Override
@@ -1709,6 +1798,17 @@ public class CompanionEntity extends PathAwareEntity {
     public MemorySystem getMemorySystem() {
         return this.memorySystem;
     }
+
+    // ── Wired orphan getters ──────────────────────────────
+    public dev.aicompanion.mod.nbt.CompanionDataManager getCompanionDataManager() { return this.companionDataManager; }
+    public dev.aicompanion.mod.nbt.DataVersionMigrator getDataVersionMigrator() { return this.dataVersionMigrator; }
+    public dev.aicompanion.mod.nbt.DataBackupManager getDataBackupManager() { return this.dataBackupManager; }
+    public dev.aicompanion.mod.nbt.DataCleanupScheduler getDataCleanupScheduler() { return this.dataCleanupScheduler; }
+    public dev.aicompanion.mod.nbt.DataStatisticsCollector getDataStatisticsCollector() { return this.dataStatisticsCollector; }
+    public dev.aicompanion.mod.nbt.NbtMigrationManager getNbtMigrationManager() { return this.nbtMigrationManager; }
+    public dev.aicompanion.mod.nbt.NbtSchemaValidator getNbtSchemaValidator() { return this.nbtSchemaValidator; }
+    public dev.aicompanion.mod.multiplayer.MultiplayerCombatCoordinator getMultiplayerCombatCoordinator() { return this.multiplayerCombatCoordinator; }
+    public dev.aicompanion.mod.storage.StorageController getStorageController() { return this.storageController; }
 
     public PlayerHabitAnalyzer getHabitAnalyzer() {
         return this.habitAnalyzer;

@@ -264,6 +264,58 @@ public final class CompanionBrain {
     private final PlayerDeathObserver playerDeathObserver = new PlayerDeathObserver();
     private final RareItemDetector rareItemDetector = new RareItemDetector();
     private final WeatherTransitionObserver weatherTransitionObserver = new WeatherTransitionObserver();
+    // --- Wired orphan ai/ subsystems ---
+    private final AchievementAnnouncer achievementAnnouncer = new AchievementAnnouncer();
+    private final AutonomousCuriosityBehavior autonomousCuriosityBehavior = new AutonomousCuriosityBehavior();
+    private final AutonomousLearningGoal autonomousLearningGoal = new AutonomousLearningGoal();
+    private final AutonomousResourceManager autonomousResourceManager = new AutonomousResourceManager();
+    private final AutonomousRiskAssessor autonomousRiskAssessor = new AutonomousRiskAssessor();
+    private final BehaviorPriorityStack behaviorPriorityStack = new BehaviorPriorityStack();
+    private final BlockInteractionController blockInteractionController = new BlockInteractionController();
+    private final BookReadController bookReadController = new BookReadController();
+    private final ClockController clockController = new ClockController();
+    private final CompanionBoatPassenger companionBoatPassenger = new CompanionBoatPassenger();
+    private final CompanionDamageReaction companionDamageReaction = new CompanionDamageReaction();
+    private final CompanionDeathAnimation companionDeathAnimation = new CompanionDeathAnimation();
+    private final CompanionDoorNavigator companionDoorNavigator = new CompanionDoorNavigator();
+    private final CompanionFormationFollower companionFormationFollower = new CompanionFormationFollower();
+    private final CompanionHobbySystem companionHobbySystem = new CompanionHobbySystem();
+    private final CompanionLadderUser companionLadderUser = new CompanionLadderUser();
+    private final CompanionMinecartRider companionMinecartRider = new CompanionMinecartRider();
+    private final CompanionPersonalSpace companionPersonalSpace = new CompanionPersonalSpace();
+    private final CompanionStairClimber companionStairClimber = new CompanionStairClimber();
+    private final CompanionTeleportAnimation companionTeleportAnimation = new CompanionTeleportAnimation();
+    private final CompassController compassController = new CompassController();
+    private final FlowerPlacement flowerPlacement = new FlowerPlacement();
+    private final IdleMonologueScheduler idleMonologueScheduler = new IdleMonologueScheduler();
+    private final ItemEntityCollector itemEntityCollector = new ItemEntityCollector();
+    private final KnowledgeBaseManager knowledgeBaseManager = new KnowledgeBaseManager();
+    private final LoyaltyDemonstration loyaltyDemonstration = new LoyaltyDemonstration();
+    private final MapController mapController = new MapController();
+    private final MemorialBuilder memorialBuilder = new MemorialBuilder();
+    private final PathfindingBridgeBuilder pathfindingBridgeBuilder = new PathfindingBridgeBuilder();
+    private final PathfindingClimbController pathfindingClimbController = new PathfindingClimbController();
+    private final PathfindingCostCalculator pathfindingCostCalculator = new PathfindingCostCalculator();
+    private final PathfindingDoorHandler pathfindingDoorHandler = new PathfindingDoorHandler();
+    private final PathfindingSwimController pathfindingSwimController = new PathfindingSwimController();
+    private final PhotoMemorySystem photoMemorySystem = new PhotoMemorySystem();
+    private final RoutineOptimizer routineOptimizer = new RoutineOptimizer();
+    private final SafetyActionValidator safetyActionValidator = new SafetyActionValidator();
+    private final SafetyAntiGriefSystem safetyAntiGriefSystem = new SafetyAntiGriefSystem();
+    private final SafetyBoundaryChecker safetyBoundaryChecker = new SafetyBoundaryChecker();
+    private final SafetyPerformanceMonitor safetyPerformanceMonitor = new SafetyPerformanceMonitor();
+    private final SafetyRateLimiter safetyRateLimiter = new SafetyRateLimiter();
+    private final SafetyResourceGuard safetyResourceGuard = new SafetyResourceGuard();
+    private final SafetyRollbackSystem safetyRollbackSystem = new SafetyRollbackSystem();
+    private final SeasonSimulator seasonSimulator = new SeasonSimulator();
+    private final SurpriseGiftController surpriseGiftController = new SurpriseGiftController();
+    private final SurvivalShelterFinder survivalShelterFinder = new SurvivalShelterFinder();
+    private final SurvivalTemperatureManager survivalTemperatureManager = new SurvivalTemperatureManager();
+    private final TaskMemoryIntegrator taskMemoryIntegrator = new TaskMemoryIntegrator();
+    private final UtilityScoreAggregator utilityScoreAggregator = new UtilityScoreAggregator();
+    private final WanderVarianceController wanderVarianceController = new WanderVarianceController();
+    private final dev.aicompanion.mod.ai.confidence.ConfidenceAskRate confidenceAskRate = new dev.aicompanion.mod.ai.confidence.ConfidenceAskRate();
+    private final dev.aicompanion.mod.ai.personality.PersonalityConflict personalityConflict = new dev.aicompanion.mod.ai.personality.PersonalityConflict();
     private int lastHazardLevel;
     private long lastObservationTick;
     private long lastObservationReportTick = -1L;
@@ -621,6 +673,95 @@ public final class CompanionBrain {
         }
 
         // Daily routine (100 ticks) and learning (400 ticks) are folded into phase 18/19.
+
+        // === Orphan subsystem staggered ticks (60-tick sub-cycle, max 4 calls per tick) ===
+        int orphanPhase = (int) Math.floorMod(tickCount, 60);
+        switch (orphanPhase) {
+            case 0 -> {
+                safeTick(companion, this.companionDoorNavigator::tick, "companionDoorNavigator");
+                safeTick(companion, this.companionStairClimber::tick, "companionStairClimber");
+                safeTick(companion, this.companionLadderUser::tick, "companionLadderUser");
+                safeTick(companion, this.companionPersonalSpace::tick, "companionPersonalSpace");
+            }
+            case 1 -> {
+                safeTick(companion, this.companionBoatPassenger::tick, "companionBoatPassenger");
+                safeTick(companion, this.companionMinecartRider::tick, "companionMinecartRider");
+                safeTick(companion, this.companionFormationFollower::tick, "companionFormationFollower");
+                safeTick(companion, this.blockInteractionController::tick, "blockInteraction");
+            }
+            case 2 -> {
+                safeTick(companion, this.companionDamageReaction::tick, "companionDamageReaction");
+                safeTick(companion, this.companionDeathAnimation::tick, "companionDeathAnimation");
+                safeTick(companion, this.companionTeleportAnimation::tick, "companionTeleportAnimation");
+            }
+            case 3 -> {
+                safeTick(companion, this.pathfindingBridgeBuilder::tick, "pathfindingBridgeBuilder");
+                safeTick(companion, this.pathfindingClimbController::tick, "pathfindingClimbController");
+                safeTick(companion, this.pathfindingDoorHandler::tick, "pathfindingDoorHandler");
+                safeTick(companion, this.pathfindingSwimController::tick, "pathfindingSwimController");
+            }
+            case 4 -> {
+                safeTick(companion, this.behaviorPriorityStack::tick, "behaviorPriorityStack");
+                safeTick(companion, this.routineOptimizer::tick, "routineOptimizer");
+                safeTick(companion, this.seasonSimulator::tick, "seasonSimulator");
+            }
+            case 5 -> {
+                safeTick(companion, this.autonomousCuriosityBehavior::tick, "autonomousCuriosityBehavior");
+                safeTick(companion, this.autonomousLearningGoal::tick, "autonomousLearningGoal");
+                safeTick(companion, this.autonomousResourceManager::tick, "autonomousResourceManager");
+                safeTick(companion, this.autonomousRiskAssessor::tick, "autonomousRiskAssessor");
+            }
+            case 6 -> {
+                safeTick(companion, entity -> {
+                    String shelterResult = this.survivalShelterFinder.tick(entity);
+                    if (shelterResult != null && !shelterResult.isBlank()) {
+                        entity.getBehaviorSettings().setLastWorkCycleSummary(shelterResult);
+                    }
+                }, "survivalShelterFinder");
+                safeTick(companion, entity -> {
+                    String tempResult = this.survivalTemperatureManager.tick(entity);
+                    if (tempResult != null && !tempResult.isBlank()) {
+                        entity.getBehaviorSettings().setLastWorkCycleSummary(tempResult);
+                    }
+                }, "survivalTemperatureManager");
+            }
+            case 7 -> {
+                safeTick(companion, entity -> this.safetyBoundaryChecker.check(entity), "safetyBoundaryChecker");
+                safeTick(companion, entity -> this.safetyPerformanceMonitor.recordTickDuration(0L), "safetyPerformanceMonitor");
+                safeTick(companion, entity -> this.confidenceAskRate.shouldAskConfirmation(entity.getConfidenceTracker().getConfidence()), "confidenceAskRate");
+                safeTick(companion, entity -> this.personalityConflict.evaluateConflict(entity.getOperationalPersonalityType(), entity.getBehaviorSettings().getLastWorkCycleSummary()), "personalityConflict");
+            }
+            case 8 -> {
+                safeTick(companion, this.bookReadController::tick, "bookReadController");
+                safeTick(companion, this.clockController::tick, "clockController");
+                safeTick(companion, this.compassController::tick, "compassController");
+                safeTick(companion, this.mapController::tick, "mapController");
+            }
+            case 9 -> {
+                safeTick(companion, this.itemEntityCollector::tick, "itemEntityCollector");
+                safeTick(companion, entity -> this.utilityScoreAggregator.evaluate(entity), "utilityScoreAggregator");
+            }
+            case 10 -> {
+                safeTick(companion, entity -> this.achievementAnnouncer.tick(), "achievementAnnouncer");
+                safeTick(companion, entity -> this.flowerPlacement.tick(), "flowerPlacement");
+                safeTick(companion, entity -> this.loyaltyDemonstration.tick(), "loyaltyDemonstration");
+            }
+            case 11 -> {
+                safeTick(companion, entity -> this.memorialBuilder.tick(), "memorialBuilder");
+                safeTick(companion, entity -> this.photoMemorySystem.tick(), "photoMemorySystem");
+                safeTick(companion, entity -> this.surpriseGiftController.tick(), "surpriseGiftController");
+                safeTick(companion, entity -> this.companionHobbySystem.tick(), "companionHobbySystem");
+            }
+            case 12 -> {
+                safeTick(companion, entity -> {
+                    this.idleMonologueScheduler.tryScheduleMonologue(
+                        entity.getWorld().getTime(), new java.util.Random(entity.getWorld().getTime())
+                    ).ifPresent(m -> entity.getBehaviorSettings().setLastDialogueReply(m));
+                }, "idleMonologueScheduler");
+            }
+            default -> { }
+        }
+
         tickTaskControllers(companion);
         this.buildController.tick(companion);
         this.digController.tick(companion);

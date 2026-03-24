@@ -8,7 +8,7 @@ public final class LoadoutManager {
     private static final List<String> LOADOUT_COMBAT = List.of("weapon", "shield", "food", "blocks");
     private static final List<String> LOADOUT_EXPLORING = List.of("pickaxe", "food", "torch", "water_bucket");
 
-    private LoadoutManager() {
+    public LoadoutManager() {
     }
 
     public static String prepareLoadout(String activity) {

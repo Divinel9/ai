@@ -9,7 +9,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 
 public final class DuplicateToolCleaner {
-    private DuplicateToolCleaner() {
+    public DuplicateToolCleaner() {
     }
 
     public static List<ItemStack> cleanDuplicateTools(List<ItemStack> inventory) {

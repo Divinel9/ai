@@ -4,7 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class GatherGrandReport {
-    private GatherGrandReport() {
+    public GatherGrandReport() {
     }
 
     public static String generateGrandReport(List<GatherSession> sessions) {

@@ -93,6 +93,25 @@ final class UtilitySubsystemIntegrator extends AbstractSubsystemIntegrator {
     private final UtilityWeeklyPlanner utilityWeeklyPlanner = new UtilityWeeklyPlanner();
     private final UtilityXpController utilityXpController = new UtilityXpController();
     private final UtilityXpManager utilityXpManager = new UtilityXpManager();
+    // --- wired orphans ---
+    private final UtilityBellAlert utilityBellAlert = new UtilityBellAlert();
+    private final UtilityChestSorter utilityChestSorter = new UtilityChestSorter();
+    private final UtilityCopperAgingTracker utilityCopperAgingTracker = new UtilityCopperAgingTracker();
+    private final UtilityElytraMaintenancePlanner utilityElytraMaintenancePlanner = new UtilityElytraMaintenancePlanner();
+    private final UtilityEnchantingController utilityEnchantingController = new UtilityEnchantingController();
+    private final UtilityFireworkCrafter utilityFireworkCrafter = new UtilityFireworkCrafter();
+    private final UtilityIntegratorTick utilityIntegratorTick = new UtilityIntegratorTick();
+    private final UtilityLightningRodPlanner utilityLightningRodPlanner = new UtilityLightningRodPlanner();
+    private final UtilityLodestoneWaypoint utilityLodestoneWaypoint = new UtilityLodestoneWaypoint();
+    private final UtilityMapWallCreator utilityMapWallCreator = new UtilityMapWallCreator();
+    private final UtilityPortalTraveler utilityPortalTraveler = new UtilityPortalTraveler();
+    private final UtilityRidingController utilityRidingController = new UtilityRidingController();
+    private final UtilitySculkSensorAwareness utilitySculkSensorAwareness = new UtilitySculkSensorAwareness();
+    private final UtilityShieldCustomizer utilityShieldCustomizer = new UtilityShieldCustomizer();
+    private final UtilityTargetBlockTrainer utilityTargetBlockTrainer = new UtilityTargetBlockTrainer();
+    private final UtilityToolDurabilityDashboard utilityToolDurabilityDashboard = new UtilityToolDurabilityDashboard();
+    private final UtilityTorchVsLanternDecider utilityTorchVsLanternDecider = new UtilityTorchVsLanternDecider();
+    private final UtilityWorkstationUpgradePath utilityWorkstationUpgradePath = new UtilityWorkstationUpgradePath();
 
     private final List<IntegrationSlot> slots = List.of(
         slot(0, this.utilityArmorStandPlacer, CYCLE_COUNT),
@@ -181,7 +200,26 @@ final class UtilitySubsystemIntegrator extends AbstractSubsystemIntegrator {
         slot(83, this.utilityRecoveryCompassTracker, CYCLE_COUNT),
         slot(84, this.utilityBookshelfPlacer, CYCLE_COUNT),
         slot(85, this.utilityXpController, CYCLE_COUNT),
-        slot(86, this.utilityXpManager, CYCLE_COUNT)
+        slot(86, this.utilityXpManager, CYCLE_COUNT),
+        // --- wired orphans ---
+        slot(87, this.utilityBellAlert, CYCLE_COUNT),
+        slot(88, this.utilityChestSorter, CYCLE_COUNT),
+        slot(89, this.utilityCopperAgingTracker, CYCLE_COUNT),
+        slot(90, this.utilityElytraMaintenancePlanner, CYCLE_COUNT),
+        slot(91, this.utilityEnchantingController, CYCLE_COUNT),
+        slot(92, this.utilityFireworkCrafter, CYCLE_COUNT),
+        slot(93, this.utilityIntegratorTick, CYCLE_COUNT),
+        slot(94, this.utilityLightningRodPlanner, CYCLE_COUNT),
+        slot(95, this.utilityLodestoneWaypoint, CYCLE_COUNT),
+        slot(96, this.utilityMapWallCreator, CYCLE_COUNT),
+        slot(97, this.utilityPortalTraveler, CYCLE_COUNT),
+        slot(98, this.utilityRidingController, CYCLE_COUNT),
+        slot(99, this.utilitySculkSensorAwareness, CYCLE_COUNT),
+        slot(100, this.utilityShieldCustomizer, CYCLE_COUNT),
+        slot(101, this.utilityTargetBlockTrainer, CYCLE_COUNT),
+        slot(102, this.utilityToolDurabilityDashboard, CYCLE_COUNT),
+        slot(103, this.utilityTorchVsLanternDecider, CYCLE_COUNT),
+        slot(104, this.utilityWorkstationUpgradePath, CYCLE_COUNT)
     );
 
     void tick(CompanionEntity companion, long currentTick) {

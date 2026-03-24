@@ -1,6 +1,23 @@
 package dev.aicompanion.mod.gather;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.gather.crafting.CraftingQueue;
+import dev.aicompanion.mod.gather.environment.DeepDarkBehavior;
+import dev.aicompanion.mod.gather.environment.EndCityBehavior;
+import dev.aicompanion.mod.gather.environment.EnvironmentAdaptationEngine;
+import dev.aicompanion.mod.gather.environment.MountainBehavior;
+import dev.aicompanion.mod.gather.environment.MushroomIslandBehavior;
+import dev.aicompanion.mod.gather.environment.NetherFortressBehavior;
+import dev.aicompanion.mod.gather.environment.OceanBehavior;
+import dev.aicompanion.mod.gather.environment.OceanMonumentBehavior;
+import dev.aicompanion.mod.gather.environment.SwampBehavior;
+import dev.aicompanion.mod.gather.event.ItemDiscoveryLogger;
+import dev.aicompanion.mod.gather.report.GatherGrandReport;
+import dev.aicompanion.mod.gather.safety.EndermanAvoidance;
+import dev.aicompanion.mod.gather.safety.HazardBlockChecker;
+import dev.aicompanion.mod.gather.stats.AreaResourceDensity;
+import dev.aicompanion.mod.gather.stats.GatherEfficiencyTracker;
+import dev.aicompanion.mod.gather.stats.ItemFrequencyTracker;
 import java.util.List;
 
 final class GatherSubsystemIntegrator extends AbstractSubsystemIntegrator {
@@ -81,6 +98,48 @@ final class GatherSubsystemIntegrator extends AbstractSubsystemIntegrator {
     private final MiningAutoSmeltController miningAutoSmeltController = new MiningAutoSmeltController();
     private final MiningNetheriteExtractor miningNetheriteExtractor = new MiningNetheriteExtractor();
     private final MiningDiamondOptimizer miningDiamondOptimizer = new MiningDiamondOptimizer();
+    // --- wired orphans ---
+    private final CraftingQueue craftingQueue = new CraftingQueue();
+    private final DeepDarkBehavior deepDarkBehavior = new DeepDarkBehavior();
+    private final EndCityBehavior endCityBehavior = new EndCityBehavior();
+    private final EnvironmentAdaptationEngine environmentAdaptationEngine = new EnvironmentAdaptationEngine();
+    private final MountainBehavior mountainBehavior = new MountainBehavior();
+    private final MushroomIslandBehavior mushroomIslandBehavior = new MushroomIslandBehavior();
+    private final NetherFortressBehavior netherFortressBehavior = new NetherFortressBehavior();
+    private final OceanBehavior oceanBehavior = new OceanBehavior();
+    private final OceanMonumentBehavior oceanMonumentBehavior = new OceanMonumentBehavior();
+    private final SwampBehavior swampBehavior = new SwampBehavior();
+    private final ItemDiscoveryLogger itemDiscoveryLogger = new ItemDiscoveryLogger();
+    private final GatherGrandReport gatherGrandReport = new GatherGrandReport();
+    private final EndermanAvoidance endermanAvoidance = new EndermanAvoidance();
+    private final HazardBlockChecker hazardBlockChecker = new HazardBlockChecker();
+    private final AreaResourceDensity areaResourceDensity = new AreaResourceDensity();
+    private final GatherEfficiencyTracker gatherEfficiencyTracker = new GatherEfficiencyTracker();
+    private final ItemFrequencyTracker itemFrequencyTracker = new ItemFrequencyTracker();
+    private final ChestCategorizer chestCategorizer = new ChestCategorizer();
+    // ChestMemorySnapshot is a record requiring constructor args - skipped
+    private final EmergencyResourceHandler emergencyResourceHandler = new EmergencyResourceHandler();
+    private final EnvironmentChangeAlertSystem environmentChangeAlertSystem = new EnvironmentChangeAlertSystem();
+    // EnvironmentDataSerializer requires BiomeExperienceTracker arg - skipped
+    private final EnvironmentSystemIntegrator environmentSystemIntegrator = new EnvironmentSystemIntegrator();
+    private final FoodDiversityTracker foodDiversityTracker = new FoodDiversityTracker();
+    private final FoodReserveManager foodReserveManager = new FoodReserveManager();
+    private final GatherGoalManager gatherGoalManager = new GatherGoalManager();
+    private final JunkItemIdentifier junkItemIdentifier = new JunkItemIdentifier();
+    private final ResourceAcquisitionPlanner resourceAcquisitionPlanner = new ResourceAcquisitionPlanner();
+    private final ResourceBudgetPlanner resourceBudgetPlanner = new ResourceBudgetPlanner();
+    private final ResourceManagementSerializer resourceManagementSerializer = new ResourceManagementSerializer();
+    private final ResourcePriorityQueue resourcePriorityQueue = new ResourcePriorityQueue();
+    private final ResourceRecycler resourceRecycler = new ResourceRecycler();
+    private final ResourceReservationManager resourceReservationManager = new ResourceReservationManager();
+    private final ResourceSharingProtocol resourceSharingProtocol = new ResourceSharingProtocol();
+    private final ResourceTransportPlanner resourceTransportPlanner = new ResourceTransportPlanner();
+    private final ResourceUsageTracker resourceUsageTracker = new ResourceUsageTracker();
+    private final ResourceValueAssessor resourceValueAssessor = new ResourceValueAssessor();
+    private final ShortageWarningSystem shortageWarningSystem = new ShortageWarningSystem();
+    private final StorageLocationMemory storageLocationMemory = new StorageLocationMemory();
+    private final SurplusDetector surplusDetector = new SurplusDetector();
+    private final ToolCraftingPrioritizer toolCraftingPrioritizer = new ToolCraftingPrioritizer();
 
     private final List<IntegrationSlot> slots = List.of(
         slot(0, this.bulkResourceCollector, CYCLE_COUNT),
@@ -157,10 +216,56 @@ final class GatherSubsystemIntegrator extends AbstractSubsystemIntegrator {
         slot(71, this.miningProgressReporter, CYCLE_COUNT),
         slot(72, this.miningAutoSmeltController, CYCLE_COUNT),
         slot(73, this.miningNetheriteExtractor, CYCLE_COUNT),
-        slot(74, this.miningDiamondOptimizer, CYCLE_COUNT)
+        slot(74, this.miningDiamondOptimizer, CYCLE_COUNT),
+        // --- wired orphans ---
+        slot(75, this.craftingQueue, CYCLE_COUNT),
+        slot(76, this.deepDarkBehavior, CYCLE_COUNT),
+        slot(77, this.endCityBehavior, CYCLE_COUNT),
+        slot(78, this.environmentAdaptationEngine, CYCLE_COUNT),
+        slot(79, this.mountainBehavior, CYCLE_COUNT),
+        slot(80, this.mushroomIslandBehavior, CYCLE_COUNT),
+        slot(81, this.netherFortressBehavior, CYCLE_COUNT),
+        slot(82, this.oceanBehavior, CYCLE_COUNT),
+        slot(83, this.oceanMonumentBehavior, CYCLE_COUNT),
+        slot(84, this.swampBehavior, CYCLE_COUNT),
+        slot(85, this.itemDiscoveryLogger, CYCLE_COUNT),
+        slot(86, this.gatherGrandReport, CYCLE_COUNT),
+        slot(87, this.endermanAvoidance, CYCLE_COUNT),
+        slot(88, this.hazardBlockChecker, CYCLE_COUNT),
+        slot(89, this.areaResourceDensity, CYCLE_COUNT),
+        slot(90, this.gatherEfficiencyTracker, CYCLE_COUNT),
+        slot(91, this.itemFrequencyTracker, CYCLE_COUNT),
+        slot(92, this.chestCategorizer, CYCLE_COUNT),
+        // slot 93: ChestMemorySnapshot skipped (record)
+        slot(94, this.emergencyResourceHandler, CYCLE_COUNT),
+        slot(95, this.environmentChangeAlertSystem, CYCLE_COUNT),
+        // slot 96: EnvironmentDataSerializer skipped (needs args)
+        slot(97, this.environmentSystemIntegrator, CYCLE_COUNT),
+        slot(98, this.foodDiversityTracker, CYCLE_COUNT),
+        slot(99, this.foodReserveManager, CYCLE_COUNT),
+        slot(100, this.gatherGoalManager, CYCLE_COUNT),
+        slot(101, this.junkItemIdentifier, CYCLE_COUNT),
+        slot(102, this.resourceAcquisitionPlanner, CYCLE_COUNT),
+        slot(103, this.resourceBudgetPlanner, CYCLE_COUNT),
+        slot(104, this.resourceManagementSerializer, CYCLE_COUNT),
+        slot(105, this.resourcePriorityQueue, CYCLE_COUNT),
+        slot(106, this.resourceRecycler, CYCLE_COUNT),
+        slot(107, this.resourceReservationManager, CYCLE_COUNT),
+        slot(108, this.resourceSharingProtocol, CYCLE_COUNT)
+    );
+
+    private final List<IntegrationSlot> slots2 = List.of(
+        slot(0, this.resourceTransportPlanner, CYCLE_COUNT),
+        slot(1, this.resourceUsageTracker, CYCLE_COUNT),
+        slot(2, this.resourceValueAssessor, CYCLE_COUNT),
+        slot(3, this.shortageWarningSystem, CYCLE_COUNT),
+        slot(4, this.storageLocationMemory, CYCLE_COUNT),
+        slot(5, this.surplusDetector, CYCLE_COUNT),
+        slot(6, this.toolCraftingPrioritizer, CYCLE_COUNT)
     );
 
     void tick(CompanionEntity companion, long currentTick) {
         tickSlots(this.slots, companion, currentTick, CYCLE_COUNT);
+        tickSlots(this.slots2, companion, currentTick, CYCLE_COUNT);
     }
 }

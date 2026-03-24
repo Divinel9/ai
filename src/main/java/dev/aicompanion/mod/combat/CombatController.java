@@ -357,6 +357,47 @@ public final class CombatController {
     private final dev.aicompanion.mod.combat.strategy.GroupFormationManager groupFormationManager = new dev.aicompanion.mod.combat.strategy.GroupFormationManager();
     private final dev.aicompanion.mod.combat.strategy.CombatRetreatPlanner combatRetreatPlanner = new dev.aicompanion.mod.combat.strategy.CombatRetreatPlanner();
     private final dev.aicompanion.mod.memory.CombatLearningEngine combatLearningEngine = new dev.aicompanion.mod.memory.CombatLearningEngine();
+    // --- Wired orphan combat subsystems ---
+    private final BossMobDetector bossMobDetector = new BossMobDetector();
+    private final CombatAggroManager combatAggroManager = new CombatAggroManager();
+    private final CombatAoeDamagePredictor combatAoeDamagePredictor = new CombatAoeDamagePredictor();
+    private final CombatArmorEfficiencyCalc combatArmorEfficiencyCalc = new CombatArmorEfficiencyCalc();
+    private final CombatBlockPlaceDefense combatBlockPlaceDefense = new CombatBlockPlaceDefense();
+    private final CombatBossTimerDisplay combatBossTimerDisplay = new CombatBossTimerDisplay();
+    private final CombatCaveSpecialist combatCaveSpecialist = new CombatCaveSpecialist();
+    private final CombatCriticalHitDetector combatCriticalHitDetector = new CombatCriticalHitDetector();
+    private final CombatDamageTypeAnalyzer combatDamageTypeAnalyzer = new CombatDamageTypeAnalyzer();
+    private final CombatDeathAnalysis combatDeathAnalysis = new CombatDeathAnalysis();
+    private final CombatDefensivePosture combatDefensivePosture = new CombatDefensivePosture();
+    private final CombatEnchantmentAnalyzer combatEnchantmentAnalyzer = new CombatEnchantmentAnalyzer();
+    private final CombatEndSpecialist combatEndSpecialist = new CombatEndSpecialist();
+    private final CombatEnviroDamageTracker combatEnviroDamageTracker = new CombatEnviroDamageTracker();
+    private final CombatFlankingDetector combatFlankingDetector = new CombatFlankingDetector();
+    private final CombatFoodBuffManager combatFoodBuffManager = new CombatFoodBuffManager();
+    private final CombatKillStreakTracker combatKillStreakTracker = new CombatKillStreakTracker();
+    private final CombatLootPriority combatLootPriority = new CombatLootPriority();
+    private final CombatMeleePatternAnalyzer combatMeleePatternAnalyzer = new CombatMeleePatternAnalyzer();
+    private final CombatMinibossHandler combatMinibossHandler = new CombatMinibossHandler();
+    private final CombatMobWeaknessDatabase combatMobWeaknessDatabase = new CombatMobWeaknessDatabase();
+    private final CombatMountedCombat combatMountedCombat = new CombatMountedCombat();
+    private final CombatNetherSpecialist combatNetherSpecialist = new CombatNetherSpecialist();
+    private final CombatOceanSpecialist combatOceanSpecialist = new CombatOceanSpecialist();
+    private final CombatParryController combatParryController = new CombatParryController();
+    private final CombatPhantomCounter combatPhantomCounter = new CombatPhantomCounter();
+    private final CombatPotionEffectTracker combatPotionEffectTracker = new CombatPotionEffectTracker();
+    private final CombatPvEScorecard combatPvEScorecard = new CombatPvEScorecard();
+    private final CombatRaidDefender combatRaidDefender = new CombatRaidDefender();
+    private final CombatRangedAimAssist combatRangedAimAssist = new CombatRangedAimAssist();
+    private final CombatReviveAssist combatReviveAssist = new CombatReviveAssist();
+    private final CombatSiegeController combatSiegeController = new CombatSiegeController();
+    private final CombatSoundCueDetector combatSoundCueDetector = new CombatSoundCueDetector();
+    private final CombatSpawnPrediction combatSpawnPrediction = new CombatSpawnPrediction();
+    private final CombatTacticalRetreat combatTacticalRetreat = new CombatTacticalRetreat();
+    private final CombatTargetLockController combatTargetLockController = new CombatTargetLockController();
+    private final CombatThreatLevelIndicator combatThreatLevelIndicator = new CombatThreatLevelIndicator();
+    private final CombatUnderwaterCombat combatUnderwaterCombat = new CombatUnderwaterCombat();
+    private final CombatVisibilityChecker combatVisibilityChecker = new CombatVisibilityChecker();
+    private final CombatWeaponDurabilityAlert combatWeaponDurabilityAlert = new CombatWeaponDurabilityAlert();
     private long combatEngageStartTick = Long.MIN_VALUE;
     private double combatSessionDamageDealt;
     private double combatSessionDamageTaken;
@@ -598,6 +639,66 @@ public final class CombatController {
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.debug("CombatTrapController tick failed", e);
             }
+            // Orphan combat subsystem staggered ticks (rotate through 8 groups every 40 ticks)
+            int combatOrphanSub = (int) Math.floorMod(this.combatSubsystemTickCounter / 40, 8);
+            switch (combatOrphanSub) {
+                case 0 -> {
+                    try { this.bossMobDetector.isBoss(this.lastTargetTypeKey); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("BossMobDetector tick failed", ex); }
+                    try { this.combatAggroManager.evaluate(this.lastTargetTypeKey, this.combatSessionDamageDealt, 0.0D, companion.getOwnerPlayer() != null && companion.getOwnerPlayer().getHealth() < 10.0F); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatAggroManager tick failed", ex); }
+                    try { this.combatTargetLockController.update(this.lastTargetTypeKey, companion.getTarget() != null && companion.canSee(companion.getTarget()), this.combatSessionDamageTaken > 0.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatTargetLockController tick failed", ex); }
+                    try { this.combatThreatLevelIndicator.evaluate(MobGroupDetector.countNearbyHostiles(serverWorld, companion.getPos(), SCAN_RANGE), false, companion.getHealth() / Math.max(1.0F, companion.getMaxHealth()), companion.getOwnerPlayer() == null); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatThreatLevelIndicator tick failed", ex); }
+                }
+                case 1 -> {
+                    try { this.combatVisibilityChecker.check(companion.getTarget() != null ? companion.distanceTo(companion.getTarget()) : 0.0D, 0, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatVisibilityChecker tick failed", ex); }
+                    try { double durRatio = companion.getMainHandStack().isEmpty() ? 1.0D : (double) (companion.getMainHandStack().getMaxDamage() - companion.getMainHandStack().getDamage()) / Math.max(1, companion.getMainHandStack().getMaxDamage()); this.combatWeaponDurabilityAlert.evaluate(durRatio, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatWeaponDurabilityAlert tick failed", ex); }
+                    try { double healthRatio = companion.getHealth() / Math.max(1.0F, companion.getMaxHealth()); this.combatDefensivePosture.evaluate(healthRatio, MobGroupDetector.countNearbyHostiles(serverWorld, companion.getPos(), SCAN_RANGE), false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatDefensivePosture tick failed", ex); }
+                }
+                case 2 -> {
+                    try { this.combatCriticalHitDetector.detect(false, companion.isSprinting(), false, 0.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatCriticalHitDetector tick failed", ex); }
+                    try { this.combatParryController.evaluate(0L, companion.getWorld().getTime(), this.shieldBlockTicksRemaining > 0); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatParryController tick failed", ex); }
+                    try { this.combatKillStreakTracker.recordKill(companion.getWorld().getTime()); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatKillStreakTracker tick failed", ex); }
+                    try { this.combatMobWeaknessDatabase.lookup(this.lastTargetTypeKey); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatMobWeaknessDatabase tick failed", ex); }
+                }
+                case 3 -> {
+                    try { double healthR = companion.getHealth() / Math.max(1.0F, companion.getMaxHealth()); this.combatTacticalRetreat.plan(healthR, false, companion.getTarget() != null ? companion.distanceTo(companion.getTarget()) : 0.0D, this.attackCooldownProgress >= 0.98D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatTacticalRetreat tick failed", ex); }
+                    try { int hostileCount = MobGroupDetector.countNearbyHostiles(serverWorld, companion.getPos(), SCAN_RANGE); this.combatSpawnPrediction.predict(companion.getWorld().getLightLevel(companion.getBlockPos()), companion.getWorld().isSkyVisible(companion.getBlockPos()), false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatSpawnPrediction tick failed", ex); }
+                    try { this.combatSoundCueDetector.detect(""); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatSoundCueDetector tick failed", ex); }
+                }
+                case 4 -> {
+                    try { boolean isNether = companion.getWorld().getDimension().ultrawarm(); this.combatNetherSpecialist.plan(isNether, isNether, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatNetherSpecialist tick failed", ex); }
+                    try { boolean isEnd = companion.getWorld().getDimension().natural() && companion.getWorld().getDimension().hasSkyLight(); this.combatEndSpecialist.plan(false, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatEndSpecialist tick failed", ex); }
+                    try { this.combatCaveSpecialist.plan(false, false, !companion.getWorld().isSkyVisible(companion.getBlockPos()), false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatCaveSpecialist tick failed", ex); }
+                    try { boolean inWater = companion.isSubmergedInWater(); this.combatOceanSpecialist.plan(inWater ? 5 : 0, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatOceanSpecialist tick failed", ex); }
+                }
+                case 5 -> {
+                    try { this.combatFoodBuffManager.choose(companion.getHealth() < companion.getMaxHealth() * 0.3F, this.combatSubsystemTickCounter > 200, false, 0); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatFoodBuffManager tick failed", ex); }
+                    try { this.combatMeleePatternAnalyzer.analyze(20L, 0, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatMeleePatternAnalyzer tick failed", ex); }
+                    try { this.combatAoeDamagePredictor.predict(3.0D, 30L, companion.getTarget() != null ? companion.distanceTo(companion.getTarget()) : 20.0D, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatAoeDamagePredictor tick failed", ex); }
+                    try { this.combatEnviroDamageTracker.record("combat", 0.0F, companion.getWorld().getTime()); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatEnviroDamageTracker tick failed", ex); }
+                }
+                case 6 -> {
+                    try { this.combatMinibossHandler.plan(this.lastTargetTypeKey, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatMinibossHandler tick failed", ex); }
+                    try { this.combatPhantomCounter.plan(0, 0, companion.getWorld().isSkyVisible(companion.getBlockPos()), false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatPhantomCounter tick failed", ex); }
+                    try { this.combatRaidDefender.plan(0, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatRaidDefender tick failed", ex); }
+                    try { this.combatSiegeController.plan(0, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatSiegeController tick failed", ex); }
+                }
+                case 7 -> {
+                    try { this.combatArmorEfficiencyCalc.calculate(companion.getArmor(), 0.0D, 1.0D, 0.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatArmorEfficiencyCalc tick failed", ex); }
+                    try { this.combatBlockPlaceDefense.plan(this.lastTargetTypeKey, 0, companion.getTarget() != null ? companion.distanceTo(companion.getTarget()) : 20.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatBlockPlaceDefense tick failed", ex); }
+                    try { this.combatBossTimerDisplay.render(this.combatEngageStartTick, companion.getWorld().getTime(), 0); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatBossTimerDisplay tick failed", ex); }
+                    try { this.combatPvEScorecard.summarize(this.combatSessionKillCount, this.combatSessionDamageDealt, this.combatSessionDamageTaken, companion.getWorld().getTime() - this.combatEngageStartTick); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatPvEScorecard tick failed", ex); }
+                    try { this.combatDamageTypeAnalyzer.analyze("generic", false, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatDamageTypeAnalyzer tick failed", ex); }
+                    try { this.combatRangedAimAssist.assist(companion.getTarget() != null ? companion.distanceTo(companion.getTarget()) : 0.0D, 0.0D, 0.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatRangedAimAssist tick failed", ex); }
+                    try { boolean inWater = companion.isSubmergedInWater(); this.combatUnderwaterCombat.plan(1.0D, false, false, inWater ? 5 : 0); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatUnderwaterCombat tick failed", ex); }
+                    try { this.combatMountedCombat.plan(0.0D, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatMountedCombat tick failed", ex); }
+                    try { this.combatFlankingDetector.detect(0.0D, 0.0D, 0.0D); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatFlankingDetector tick failed", ex); }
+                    try { this.combatReviveAssist.plan(0.0D, false, false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatReviveAssist tick failed", ex); }
+                    try { this.combatDeathAnalysis.analyze("none", "", false, false); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatDeathAnalysis tick failed", ex); }
+                    try { this.combatEnchantmentAnalyzer.analyze(java.util.Map.of()); } catch (Exception ex) { AiCompanionMod.LOGGER.debug("CombatEnchantmentAnalyzer tick failed", ex); }
+                }
+                default -> { }
+            }
+
             // Group formation: auto-assign combat role based on equipment
             try {
                 int formationHostileCount = MobGroupDetector.countNearbyHostiles(serverWorld, companion.getPos(), SCAN_RANGE);

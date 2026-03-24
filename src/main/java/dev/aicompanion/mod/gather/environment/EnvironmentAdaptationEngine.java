@@ -6,7 +6,7 @@ import dev.aicompanion.mod.gather.time.TimeBehaviorAdapter;
 import dev.aicompanion.mod.gather.weather.WeatherBehaviorAdapter;
 
 public final class EnvironmentAdaptationEngine {
-    private EnvironmentAdaptationEngine() {
+    public EnvironmentAdaptationEngine() {
     }
 
     public static String adapt(String biome, String weather, long dayTick, int altitude, int lightLevel) {

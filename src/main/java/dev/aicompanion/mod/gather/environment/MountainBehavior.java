@@ -3,7 +3,7 @@ package dev.aicompanion.mod.gather.environment;
 public final class MountainBehavior {
     public static final int MOUNTAIN_EMERALD_Y = 232;
 
-    private MountainBehavior() {
+    public MountainBehavior() {
     }
 
     public static String adaptToMountain(int altitude) {

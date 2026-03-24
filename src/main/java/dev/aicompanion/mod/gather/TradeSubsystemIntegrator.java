@@ -47,6 +47,39 @@ final class TradeSubsystemIntegrator extends AbstractSubsystemIntegrator {
     private final TradeWanderingTraderMonitor tradeWanderingTraderMonitor = new TradeWanderingTraderMonitor();
     private final TradeWoolCycler tradeWoolCycler = new TradeWoolCycler();
     private final TradeCoalCycler tradeCoalCycler = new TradeCoalCycler();
+    // --- wired orphans ---
+    private final TradeAchievements tradeAchievements = new TradeAchievements();
+    private final TradeAutoSellDetector tradeAutoSellDetector = new TradeAutoSellDetector();
+    private final TradeBulkOrderManager tradeBulkOrderManager = new TradeBulkOrderManager();
+    private final TradeCrossDimensionPlanner tradeCrossDimensionPlanner = new TradeCrossDimensionPlanner();
+    private final TradeDiversificationPlanner tradeDiversificationPlanner = new TradeDiversificationPlanner();
+    private final TradeEconomicMilestones tradeEconomicMilestones = new TradeEconomicMilestones();
+    private final TradeEconomicNotifier tradeEconomicNotifier = new TradeEconomicNotifier();
+    private final TradeEconomyDashboard tradeEconomyDashboard = new TradeEconomyDashboard();
+    private final TradeEconomyForecaster tradeEconomyForecaster = new TradeEconomyForecaster();
+    private final TradeEmeraldBalanceTracker tradeEmeraldBalanceTracker = new TradeEmeraldBalanceTracker();
+    private final TradeEmeraldFarmCycle tradeEmeraldFarmCycle = new TradeEmeraldFarmCycle();
+    private final TradeEnchantmentSeeker tradeEnchantmentSeeker = new TradeEnchantmentSeeker();
+    private final TradeExpeditionPlanner tradeExpeditionPlanner = new TradeExpeditionPlanner();
+    private final TradeHistoryLogger tradeHistoryLogger = new TradeHistoryLogger();
+    private final TradeInflationSimulator tradeInflationSimulator = new TradeInflationSimulator();
+    private final TradeInterruptHandler tradeInterruptHandler = new TradeInterruptHandler();
+    private final TradeLogisticsPlanner tradeLogisticsPlanner = new TradeLogisticsPlanner();
+    private final TradeMapTrader tradeMapTrader = new TradeMapTrader();
+    private final TradeMarketCrashResponse tradeMarketCrashResponse = new TradeMarketCrashResponse();
+    private final TradeNegotiationSimulator tradeNegotiationSimulator = new TradeNegotiationSimulator();
+    private final TradeNegotiationStrategy tradeNegotiationStrategy = new TradeNegotiationStrategy();
+    private final TradeOfferCache tradeOfferCache = new TradeOfferCache();
+    private final TradePartnerRanker tradePartnerRanker = new TradePartnerRanker();
+    private final TradePriorityQueue tradePriorityQueue = new TradePriorityQueue();
+    private final TradeRareItemDetector tradeRareItemDetector = new TradeRareItemDetector();
+    private final TradeRouteOptimizer tradeRouteOptimizer = new TradeRouteOptimizer();
+    private final TradeValueHoldList tradeValueHoldList = new TradeValueHoldList();
+    private final TradeVillagerBreedingPlanner tradeVillagerBreedingPlanner = new TradeVillagerBreedingPlanner();
+    private final TradeVillagerJobAssigner tradeVillagerJobAssigner = new TradeVillagerJobAssigner();
+    private final TradeVillagerReputation tradeVillagerReputation = new TradeVillagerReputation();
+    private final TradeVillagerScheduleAwareness tradeVillagerScheduleAwareness = new TradeVillagerScheduleAwareness();
+    private final TradeWorkstationPlacer tradeWorkstationPlacer = new TradeWorkstationPlacer();
 
     private final List<IntegrationSlot> slots = List.of(
         slot(0, this.tradeArrowCycler, CYCLE_COUNT),
@@ -89,7 +122,40 @@ final class TradeSubsystemIntegrator extends AbstractSubsystemIntegrator {
         slot(37, this.tradeVillagerProfessionOptimizer, CYCLE_COUNT),
         slot(38, this.tradeWanderingTraderMonitor, CYCLE_COUNT),
         slot(39, this.tradeWoolCycler, CYCLE_COUNT),
-        slot(40, this.tradeCoalCycler, CYCLE_COUNT)
+        slot(40, this.tradeCoalCycler, CYCLE_COUNT),
+        // --- wired orphans ---
+        slot(41, this.tradeAchievements, CYCLE_COUNT),
+        slot(42, this.tradeAutoSellDetector, CYCLE_COUNT),
+        slot(43, this.tradeBulkOrderManager, CYCLE_COUNT),
+        slot(44, this.tradeCrossDimensionPlanner, CYCLE_COUNT),
+        slot(45, this.tradeDiversificationPlanner, CYCLE_COUNT),
+        slot(46, this.tradeEconomicMilestones, CYCLE_COUNT),
+        slot(47, this.tradeEconomicNotifier, CYCLE_COUNT),
+        slot(48, this.tradeEconomyDashboard, CYCLE_COUNT),
+        slot(49, this.tradeEconomyForecaster, CYCLE_COUNT),
+        slot(50, this.tradeEmeraldBalanceTracker, CYCLE_COUNT),
+        slot(51, this.tradeEmeraldFarmCycle, CYCLE_COUNT),
+        slot(52, this.tradeEnchantmentSeeker, CYCLE_COUNT),
+        slot(53, this.tradeExpeditionPlanner, CYCLE_COUNT),
+        slot(54, this.tradeHistoryLogger, CYCLE_COUNT),
+        slot(55, this.tradeInflationSimulator, CYCLE_COUNT),
+        slot(56, this.tradeInterruptHandler, CYCLE_COUNT),
+        slot(57, this.tradeLogisticsPlanner, CYCLE_COUNT),
+        slot(58, this.tradeMapTrader, CYCLE_COUNT),
+        slot(59, this.tradeMarketCrashResponse, CYCLE_COUNT),
+        slot(60, this.tradeNegotiationSimulator, CYCLE_COUNT),
+        slot(61, this.tradeNegotiationStrategy, CYCLE_COUNT),
+        slot(62, this.tradeOfferCache, CYCLE_COUNT),
+        slot(63, this.tradePartnerRanker, CYCLE_COUNT),
+        slot(64, this.tradePriorityQueue, CYCLE_COUNT),
+        slot(65, this.tradeRareItemDetector, CYCLE_COUNT),
+        slot(66, this.tradeRouteOptimizer, CYCLE_COUNT),
+        slot(67, this.tradeValueHoldList, CYCLE_COUNT),
+        slot(68, this.tradeVillagerBreedingPlanner, CYCLE_COUNT),
+        slot(69, this.tradeVillagerJobAssigner, CYCLE_COUNT),
+        slot(70, this.tradeVillagerReputation, CYCLE_COUNT),
+        slot(71, this.tradeVillagerScheduleAwareness, CYCLE_COUNT),
+        slot(72, this.tradeWorkstationPlacer, CYCLE_COUNT)
     );
 
     void tick(CompanionEntity companion, long currentTick) {

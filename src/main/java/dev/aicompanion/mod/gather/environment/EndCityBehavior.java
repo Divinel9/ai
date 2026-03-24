@@ -3,7 +3,7 @@ package dev.aicompanion.mod.gather.environment;
 public final class EndCityBehavior {
     public static final int SHULKER_SCAN_RADIUS = 16;
 
-    private EndCityBehavior() {
+    public EndCityBehavior() {
     }
 
     public static String adaptToEndCity(boolean hasElytra) {

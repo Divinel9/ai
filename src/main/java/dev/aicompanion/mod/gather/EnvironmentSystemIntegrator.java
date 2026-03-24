@@ -12,7 +12,7 @@ import net.minecraft.world.LightType;
 public final class EnvironmentSystemIntegrator {
     static final int ENVIRONMENT_TICK_INTERVAL = 20;
 
-    private EnvironmentSystemIntegrator() {
+    EnvironmentSystemIntegrator() {
     }
 
     public static List<String> tickEnvironmentSystem(CompanionEntity companion, long gameTick) {

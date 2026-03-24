@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-final class ScannerSurfaceSupport {
+public final class ScannerSurfaceSupport {
     private ScannerSurfaceSupport() {
     }
 

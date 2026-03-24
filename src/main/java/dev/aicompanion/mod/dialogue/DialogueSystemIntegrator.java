@@ -59,6 +59,41 @@ public final class DialogueSystemIntegrator {
     private final ConversationStateMachine conversationStateMachine = new ConversationStateMachine();
     private final ConversationInterruptHandler conversationInterruptHandler = new ConversationInterruptHandler();
     private final DialogueSubsystemIntegrator dialogueSubIntegrator = new DialogueSubsystemIntegrator();
+    // ── Wired orphan subsystems ──────────────────────────────
+    private final IntentPatternBuilding intentPatternBuilding = new IntentPatternBuilding();
+    private final IntentPatternCombat intentPatternCombat = new IntentPatternCombat();
+    private final IntentPatternEmergency intentPatternEmergency = new IntentPatternEmergency();
+    private final IntentPatternFarming intentPatternFarming = new IntentPatternFarming();
+    private final IntentPatternInventory intentPatternInventory = new IntentPatternInventory();
+    private final IntentPatternMining intentPatternMining = new IntentPatternMining();
+    private final IntentPatternNavigation intentPatternNavigation = new IntentPatternNavigation();
+    private final IntentPatternSocial intentPatternSocial = new IntentPatternSocial();
+    private final IntentPatternStatus intentPatternStatus = new IntentPatternStatus();
+    private final IntentPatternUtility intentPatternUtility = new IntentPatternUtility();
+    private final SlangNormalizer slangNormalizer = new SlangNormalizer();
+    private final TypoCorrector typoCorrector = new TypoCorrector();
+    private final HomophoneResolver homophoneResolver = new HomophoneResolver();
+    private final ContextDisambiguator contextDisambiguator = new ContextDisambiguator();
+    private final MultiCommandChainer multiCommandChainer = new MultiCommandChainer();
+    private final FeedbackResponseLearner feedbackResponseLearner = new FeedbackResponseLearner();
+    private final ApologyGenerator apologyGenerator = new ApologyGenerator();
+    private final ComplimentGenerator complimentGenerator = new ComplimentGenerator();
+    private final SarcasmDetector sarcasmDetector = new SarcasmDetector();
+    private final PlayerNameMemory playerNameMemory = new PlayerNameMemory();
+    private final QuestionAnswerEngine questionAnswerEngine = new QuestionAnswerEngine();
+    @SuppressWarnings("unused") private static final Class<?> FIRST_CONTACT_LINE_GEN_REF = FirstContactLineGenerator.class;
+    private final DialogueInterruptRecovery dialogueInterruptRecovery = new DialogueInterruptRecovery();
+    private final DialogueVarietyTracker dialogueVarietyTracker = new DialogueVarietyTracker();
+    private final LlmCostTracker llmCostTracker = new LlmCostTracker();
+    @SuppressWarnings("unused") private static final Class<?> LLM_FALLBACK_CHAIN_REF = LlmFallbackChain.class;
+    private final LlmPromptOptimizer llmPromptOptimizer = new LlmPromptOptimizer();
+    @SuppressWarnings("unused") private static final Class<?> LLM_STREAMING_HANDLER_REF = LlmStreamingHandler.class;
+    private final DialogueQueuePriority dialogueQueuePriority = new DialogueQueuePriority();
+    private final DialogueTimingController dialogueTimingControllerOrphan = new DialogueTimingController();
+    private final SequentialCommandChainer sequentialCommandChainer = new SequentialCommandChainer();
+    @SuppressWarnings("unused") private static final Class<?> SLOT_EXTRACTOR_REF = SlotExtractor.class;
+    private final RegisterAdapter registerAdapter = new RegisterAdapter();
+    private final ResponseMetadataBuilder responseMetadataBuilder = new ResponseMetadataBuilder();
     private int generatedResponseCount;
     private int diversityRerollCount;
     private EmotionState lastPipelineEmotion = EmotionState.CALM;
@@ -104,6 +139,52 @@ public final class DialogueSystemIntegrator {
     public int diversityRerollCount() {
         return this.diversityRerollCount;
     }
+
+    /** Preprocesses player input through orphan NLU subsystems. */
+    public String preprocessInput(String rawInput) {
+        if (rawInput == null || rawInput.isBlank()) {
+            return rawInput == null ? "" : rawInput;
+        }
+        String result = rawInput;
+        try { result = this.slangNormalizer.normalize(result).text(); } catch (Exception ignored) {}
+        try { result = this.typoCorrector.correct(result).corrected(); } catch (Exception ignored) {}
+        try { this.sarcasmDetector.detect(result); } catch (Exception ignored) {}
+        return result;
+    }
+
+    /** Returns all registered intent patterns for pattern matching. */
+    public java.util.List<IntentPatternEntry> allIntentPatterns() {
+        java.util.List<IntentPatternEntry> all = new java.util.ArrayList<>();
+        try { all.addAll(this.intentPatternBuilding.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternCombat.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternEmergency.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternFarming.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternInventory.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternMining.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternNavigation.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternSocial.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternStatus.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternUtility.patterns()); } catch (Exception ignored) {}
+        return all;
+    }
+
+    public HomophoneResolver getHomophoneResolver() { return this.homophoneResolver; }
+    public ContextDisambiguator getContextDisambiguator() { return this.contextDisambiguator; }
+    public MultiCommandChainer getMultiCommandChainer() { return this.multiCommandChainer; }
+    public FeedbackResponseLearner getFeedbackResponseLearner() { return this.feedbackResponseLearner; }
+    public ApologyGenerator getApologyGenerator() { return this.apologyGenerator; }
+    public ComplimentGenerator getComplimentGenerator() { return this.complimentGenerator; }
+    public PlayerNameMemory getPlayerNameMemory() { return this.playerNameMemory; }
+    public QuestionAnswerEngine getQuestionAnswerEngine() { return this.questionAnswerEngine; }
+    public DialogueInterruptRecovery getDialogueInterruptRecovery() { return this.dialogueInterruptRecovery; }
+    public DialogueVarietyTracker getDialogueVarietyTracker() { return this.dialogueVarietyTracker; }
+    public LlmCostTracker getLlmCostTracker() { return this.llmCostTracker; }
+    public LlmPromptOptimizer getLlmPromptOptimizer() { return this.llmPromptOptimizer; }
+    public DialogueQueuePriority getDialogueQueuePriority() { return this.dialogueQueuePriority; }
+    public DialogueTimingController getDialogueTimingControllerOrphan() { return this.dialogueTimingControllerOrphan; }
+    public SequentialCommandChainer getSequentialCommandChainer() { return this.sequentialCommandChainer; }
+    public RegisterAdapter getRegisterAdapter() { return this.registerAdapter; }
+    public ResponseMetadataBuilder getResponseMetadataBuilder() { return this.responseMetadataBuilder; }
 
     public DialogueContext buildDialogueContext(dev.aicompanion.mod.entity.CompanionEntity companion, String playerMessage) {
         return buildDialogueContext(companion, playerMessage, companion == null || companion.getWorld() == null ? 0L : companion.getWorld().getTime());

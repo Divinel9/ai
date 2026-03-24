@@ -75,6 +75,28 @@ final class AnimalSubsystemIntegrator extends AbstractSubsystemIntegrator {
     private final AnimalFoodPreference animalFoodPreference = new AnimalFoodPreference();
     private final AnimalWolfCommander animalWolfCommander = new AnimalWolfCommander();
     private final AnimalWoolCollector animalWoolCollector = new AnimalWoolCollector();
+    // --- wired orphans ---
+    private final AnimalBreedingPairOptimizer animalBreedingPairOptimizer = new AnimalBreedingPairOptimizer();
+    private final AnimalLureSystem animalLureSystem = new AnimalLureSystem();
+    private final AnimalMilkingSchedule animalMilkingSchedule = new AnimalMilkingSchedule();
+    private final AnimalPenBuilder animalPenBuilder = new AnimalPenBuilder();
+    private final AnimalPenDesignRecommender animalPenDesignRecommender = new AnimalPenDesignRecommender();
+    private final AnimalPenningAutomation animalPenningAutomation = new AnimalPenningAutomation();
+    private final AnimalPetLoyalty animalPetLoyalty = new AnimalPetLoyalty();
+    private final AnimalProductProcessingChain animalProductProcessingChain = new AnimalProductProcessingChain();
+    private final AnimalProductQualityScorer animalProductQualityScorer = new AnimalProductQualityScorer();
+    private final AnimalRareEncounterLog animalRareEncounterLog = new AnimalRareEncounterLog();
+    private final AnimalSeasonalBreeding animalSeasonalBreeding = new AnimalSeasonalBreeding();
+    private final AnimalTransportPathfinder animalTransportPathfinder = new AnimalTransportPathfinder();
+    private final AnimalWildMigration animalWildMigration = new AnimalWildMigration();
+    private final ChickenAnimalSpecialist chickenAnimalSpecialist = new ChickenAnimalSpecialist();
+    private final CowAnimalSpecialist cowAnimalSpecialist = new CowAnimalSpecialist();
+    private final HorseAnimalSpecialist horseAnimalSpecialist = new HorseAnimalSpecialist();
+    private final LlamaAnimalSpecialist llamaAnimalSpecialist = new LlamaAnimalSpecialist();
+    private final PigAnimalSpecialist pigAnimalSpecialist = new PigAnimalSpecialist();
+    private final RabbitAnimalSpecialist rabbitAnimalSpecialist = new RabbitAnimalSpecialist();
+    private final SheepAnimalSpecialist sheepAnimalSpecialist = new SheepAnimalSpecialist();
+    private final TurtleAnimalSpecialist turtleAnimalSpecialist = new TurtleAnimalSpecialist();
 
     private final List<IntegrationSlot> slots = List.of(
         slot(0, this.animalAllayManager, CYCLE_COUNT),
@@ -144,7 +166,29 @@ final class AnimalSubsystemIntegrator extends AbstractSubsystemIntegrator {
         slot(64, this.animalTurtleScuteCollector, CYCLE_COUNT),
         slot(65, this.animalFoodPreference, CYCLE_COUNT),
         slot(66, this.animalWolfCommander, CYCLE_COUNT),
-        slot(67, this.animalWoolCollector, CYCLE_COUNT)
+        slot(67, this.animalWoolCollector, CYCLE_COUNT),
+        // --- wired orphans ---
+        slot(68, this.animalBreedingPairOptimizer, CYCLE_COUNT),
+        slot(69, this.animalLureSystem, CYCLE_COUNT),
+        slot(70, this.animalMilkingSchedule, CYCLE_COUNT),
+        slot(71, this.animalPenBuilder, CYCLE_COUNT),
+        slot(72, this.animalPenDesignRecommender, CYCLE_COUNT),
+        slot(73, this.animalPenningAutomation, CYCLE_COUNT),
+        slot(74, this.animalPetLoyalty, CYCLE_COUNT),
+        slot(75, this.animalProductProcessingChain, CYCLE_COUNT),
+        slot(76, this.animalProductQualityScorer, CYCLE_COUNT),
+        slot(77, this.animalRareEncounterLog, CYCLE_COUNT),
+        slot(78, this.animalSeasonalBreeding, CYCLE_COUNT),
+        slot(79, this.animalTransportPathfinder, CYCLE_COUNT),
+        slot(80, this.animalWildMigration, CYCLE_COUNT),
+        slot(81, this.chickenAnimalSpecialist, CYCLE_COUNT),
+        slot(82, this.cowAnimalSpecialist, CYCLE_COUNT),
+        slot(83, this.horseAnimalSpecialist, CYCLE_COUNT),
+        slot(84, this.llamaAnimalSpecialist, CYCLE_COUNT),
+        slot(85, this.pigAnimalSpecialist, CYCLE_COUNT),
+        slot(86, this.rabbitAnimalSpecialist, CYCLE_COUNT),
+        slot(87, this.sheepAnimalSpecialist, CYCLE_COUNT),
+        slot(88, this.turtleAnimalSpecialist, CYCLE_COUNT)
     );
 
     void tick(CompanionEntity companion, long currentTick) {

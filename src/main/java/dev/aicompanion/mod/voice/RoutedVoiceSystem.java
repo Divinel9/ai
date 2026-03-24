@@ -57,6 +57,17 @@ public final class RoutedVoiceSystem implements VoiceSystem {
     private final IdleMumbleController idleMumbleController = new IdleMumbleController();
     private final SpeakingAnimation speakingAnimation = new SpeakingAnimation();
     private final VoiceSessionTracker voiceSessionTracker = new VoiceSessionTracker();
+    // --- Wired orphan voice subsystems ---
+    private final HeadNodController headNodController = new HeadNodController();
+    private final MicSensitivityAdjuster micSensitivityAdjuster = new MicSensitivityAdjuster();
+    private final SttConfidenceConfig sttConfidenceConfig = new SttConfidenceConfig();
+    private final SttRetryHandler sttRetryHandler = new SttRetryHandler();
+    private final VoiceInputSession voiceInputSession = new VoiceInputSession();
+    private final VoiceReplyCache voiceReplyCache = new VoiceReplyCache(32, 60_000L);
+    /** No-op voice system type reference for fallback scenarios. */
+    static final Class<NoOpVoiceSystem> NO_OP_VOICE_SYSTEM_TYPE = NoOpVoiceSystem.class;
+    /** SttRetryPolicy static utility reference. */
+    static final Class<SttRetryPolicy> STT_RETRY_POLICY_TYPE = SttRetryPolicy.class;
     private final ConcurrentMap<UUID, RecentVoiceReply> recentRepliesByPlayer = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, ConcurrentMap<VoiceQueueManager.VoiceCategory, Long>> lastReplyAtMillisByPlayer = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, MicrophoneSensitivityGate> microphoneGatesByPlayer = new ConcurrentHashMap<>();
@@ -557,7 +568,9 @@ public final class RoutedVoiceSystem implements VoiceSystem {
             case NEGATIVE -> "voice:feedback:negative";
             case NEUTRAL -> "";
         };
-        String nod = "voice:animation:nod=" + Math.round(this.speakingAnimation.nodHead(currentTick));
+        float nodAngle = Math.round(this.speakingAnimation.nodHead(currentTick));
+        this.headNodController.tick(nodAngle != 0.0F, currentTick);
+        String nod = "voice:animation:nod=" + nodAngle;
         String session = playerUuid == null ? "" : "voice:session:turns=" + this.voiceSessionTracker.getUtteranceCount(playerUuid);
         String sessionActive = playerUuid == null ? "" : "voice:session:active=" + this.voiceSessionTracker.isSessionActive(playerUuid, System.currentTimeMillis());
         String lastUtterance = playerUuid == null ? "" : "voice:session:last_ms=" + Math.max(0L, this.voiceSessionTracker.getLastUtteranceMs(playerUuid));

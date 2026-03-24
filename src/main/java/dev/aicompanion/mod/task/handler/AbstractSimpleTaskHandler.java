@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-abstract class AbstractSimpleTaskHandler implements TaskHandler {
+public abstract class AbstractSimpleTaskHandler implements TaskHandler {
     private static final long TRANSFER_TIMEOUT_TICKS = 1200L;
     private static final boolean BOTH_CONSENT_REQUIRED = true;
     private static final boolean MEMORY_PRESERVE_DEFAULT = true;

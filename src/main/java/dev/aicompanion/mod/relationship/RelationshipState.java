@@ -46,6 +46,17 @@ public final class RelationshipState {
 
     private final RelationshipMilestoneTracker milestoneTracker = new RelationshipMilestoneTracker();
     private final RelationshipEventLogger eventLogger = new RelationshipEventLogger();
+    // ── Wired relationship orphan subsystems ──────────────────────────────
+    private final ApologyForgivenessCycle apologyForgivenessCycle = new ApologyForgivenessCycle();
+    private final GiftAppreciator giftAppreciator = new GiftAppreciator();
+    private final RelationshipAutonomyAdapter relationshipAutonomyAdapter = new RelationshipAutonomyAdapter();
+    private final RelationshipCombatModifier relationshipCombatModifier = new RelationshipCombatModifier();
+    private final RelationshipDisplayData relationshipDisplayData = new RelationshipDisplayData();
+    private final RelationshipEmotionModifier relationshipEmotionModifier = new RelationshipEmotionModifier();
+    private final SharedDangerBonder sharedDangerBonder = new SharedDangerBonder();
+    private final SharedMemoryBond sharedMemoryBond = new SharedMemoryBond();
+    private final TrustGatedAbilities trustGatedAbilities = new TrustGatedAbilities();
+    private final RelationshipTrustTest relationshipTrustTest = new RelationshipTrustTest();
     private int trust = 10;
     private int familiarity = 5;
     private int cooperation = 5;
@@ -561,6 +572,43 @@ public final class RelationshipState {
 
     private int clampStat(double value) {
         return Math.max(0, Math.min(100, (int) Math.round(value)));
+    }
+
+    // ── Wired orphan accessors ──────────────────────────────
+    public ApologyForgivenessCycle getApologyForgivenessCycle() { return this.apologyForgivenessCycle; }
+    public GiftAppreciator getGiftAppreciator() { return this.giftAppreciator; }
+    public RelationshipAutonomyAdapter getRelationshipAutonomyAdapter() { return this.relationshipAutonomyAdapter; }
+    public RelationshipCombatModifier getRelationshipCombatModifier() { return this.relationshipCombatModifier; }
+    public RelationshipDisplayData getRelationshipDisplayData() { return this.relationshipDisplayData; }
+    public RelationshipEmotionModifier getRelationshipEmotionModifier() { return this.relationshipEmotionModifier; }
+    public SharedDangerBonder getSharedDangerBonder() { return this.sharedDangerBonder; }
+    public SharedMemoryBond getSharedMemoryBond() { return this.sharedMemoryBond; }
+    public TrustGatedAbilities getTrustGatedAbilities() { return this.trustGatedAbilities; }
+    public RelationshipTrustTest getRelationshipTrustTest() { return this.relationshipTrustTest; }
+
+    /** Checks if a trust-gated ability is unlocked at the current trust level. */
+    public boolean isAbilityUnlocked(String abilityCode) {
+        try { return this.trustGatedAbilities.isAbilityUnlocked(abilityCode, this.trust); } catch (Exception e) { return false; }
+    }
+
+    /** Returns the autonomy level based on current trust. */
+    public int getAutonomyLevelFromTrust() {
+        try { return this.relationshipAutonomyAdapter.getAutonomyLevel(this.trust); } catch (Exception e) { return 0; }
+    }
+
+    /** Returns display data for the UI. */
+    public RelationshipDisplayData.DisplayData buildDisplayData() {
+        try { return this.relationshipDisplayData.buildDisplayData(this); } catch (Exception e) { return null; }
+    }
+
+    /** Processes shared combat events for relationship bonding. */
+    public void onSharedCombat(int enemyCount, double combinedDamageDealt) {
+        try { this.sharedDangerBonder.onSharedCombat(this, enemyCount, combinedDamageDealt); } catch (Exception ignored) {}
+    }
+
+    /** Returns combat protection priority based on relationship. */
+    public int getProtectionPriority() {
+        try { return this.relationshipCombatModifier.getProtectionPriority(this.trust); } catch (Exception e) { return 50; }
     }
 
     private record RelationshipSnapshot(int trust, int familiarity, int cooperation) {

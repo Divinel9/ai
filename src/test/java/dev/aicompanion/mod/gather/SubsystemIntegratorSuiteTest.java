@@ -10,11 +10,11 @@ import org.junit.jupiter.api.Test;
 final class SubsystemIntegratorSuiteTest {
     @Test
     void subsystemIntegratorsTrackExpectedOrphanCounts() throws Exception {
-        assertEquals(66, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/FarmingSubsystemIntegrator.java"));
-        assertEquals(68, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/AnimalSubsystemIntegrator.java"));
-        assertEquals(41, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/TradeSubsystemIntegrator.java"));
-        assertEquals(87, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/UtilitySubsystemIntegrator.java"));
-        assertEquals(75, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherSubsystemIntegrator.java"));
+        assertEquals(111, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/FarmingSubsystemIntegrator.java"));
+        assertEquals(89, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/AnimalSubsystemIntegrator.java"));
+        assertEquals(73, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/TradeSubsystemIntegrator.java"));
+        assertEquals(105, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/UtilitySubsystemIntegrator.java"));
+        assertEquals(114, slotCount("/home/hyebi/ai/src/main/java/dev/aicompanion/mod/gather/GatherSubsystemIntegrator.java"));
     }
 
     @Test

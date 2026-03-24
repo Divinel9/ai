@@ -72,6 +72,52 @@ final class FarmingSubsystemIntegrator extends AbstractSubsystemIntegrator {
     private final FarmingWaterDistanceCalculator farmingWaterDistanceCalculator = new FarmingWaterDistanceCalculator();
     private final FarmingWaterSourceOptimizer farmingWaterSourceOptimizer = new FarmingWaterSourceOptimizer();
     private final FarmingYieldPredictor farmingYieldPredictor = new FarmingYieldPredictor();
+    // --- wired orphans ---
+    private final BambooFarmSystem bambooFarmSystem = new BambooFarmSystem();
+    private final BeetrootFarmingSpecialist beetrootFarmingSpecialist = new BeetrootFarmingSpecialist();
+    private final BerryFarmSystem berryFarmSystem = new BerryFarmSystem();
+    private final CactusFarmingSpecialist cactusFarmingSpecialist = new CactusFarmingSpecialist();
+    private final CocoaFarmingSpecialist cocoaFarmingSpecialist = new CocoaFarmingSpecialist();
+    private final DripleafFarmSystem dripleafFarmSystem = new DripleafFarmSystem();
+    private final FarmingAchievements farmingAchievements = new FarmingAchievements();
+    private final FarmingAdvancedCompost farmingAdvancedCompost = new FarmingAdvancedCompost();
+    private final FarmingAutoSeedRetriever farmingAutoSeedRetriever = new FarmingAutoSeedRetriever();
+    private final FarmingAutomationLevel farmingAutomationLevel = new FarmingAutomationLevel();
+    private final FarmingBoundaryMarker farmingBoundaryMarker = new FarmingBoundaryMarker();
+    private final FarmingChestPipeline farmingChestPipeline = new FarmingChestPipeline();
+    private final FarmingCollectionPoint farmingCollectionPoint = new FarmingCollectionPoint();
+    private final FarmingCompanionSkill farmingCompanionSkill = new FarmingCompanionSkill();
+    private final FarmingCropCalendar farmingCropCalendar = new FarmingCropCalendar();
+    private final FarmingCropDiseaseSimulator farmingCropDiseaseSimulator = new FarmingCropDiseaseSimulator();
+    private final FarmingDroughtResponse farmingDroughtResponse = new FarmingDroughtResponse();
+    private final FarmingExperienceTracker farmingExperienceTracker = new FarmingExperienceTracker();
+    private final FarmingFenceAutoRepair farmingFenceAutoRepair = new FarmingFenceAutoRepair();
+    private final FarmingFieldNamer farmingFieldNamer = new FarmingFieldNamer();
+    private final FarmingFieldPartitioner farmingFieldPartitioner = new FarmingFieldPartitioner();
+    private final FarmingFloodDetector farmingFloodDetector = new FarmingFloodDetector();
+    private final FarmingGreenhouseDetector farmingGreenhouseDetector = new FarmingGreenhouseDetector();
+    private final FarmingHarvestBasket farmingHarvestBasket = new FarmingHarvestBasket();
+    private final FarmingHarvestTimingOptimizer farmingHarvestTimingOptimizer = new FarmingHarvestTimingOptimizer();
+    private final FarmingInterruptHandler farmingInterruptHandler = new FarmingInterruptHandler();
+    private final FarmingIrrigationEfficiency farmingIrrigationEfficiency = new FarmingIrrigationEfficiency();
+    private final FarmingLaborScheduler farmingLaborScheduler = new FarmingLaborScheduler();
+    private final FarmingModeSelector farmingModeSelector = new FarmingModeSelector();
+    private final FarmingMoonlightFarming farmingMoonlightFarming = new FarmingMoonlightFarming();
+    private final FarmingNearestFieldFinder farmingNearestFieldFinder = new FarmingNearestFieldFinder();
+    private final FarmingRainBonusDetector farmingRainBonusDetector = new FarmingRainBonusDetector();
+    private final FarmingReplantPrioritizer farmingReplantPrioritizer = new FarmingReplantPrioritizer();
+    private final FarmingReportGenerator farmingReportGenerator = new FarmingReportGenerator();
+    private final FarmingRouteOptimizer farmingRouteOptimizer = new FarmingRouteOptimizer();
+    private final FarmingSeedBreeder farmingSeedBreeder = new FarmingSeedBreeder();
+    private final FarmingSoilQualityTracker farmingSoilQualityTracker = new FarmingSoilQualityTracker();
+    private final FarmingWeatherImpactAnalyzer farmingWeatherImpactAnalyzer = new FarmingWeatherImpactAnalyzer();
+    private final FarmingWeatherShelter farmingWeatherShelter = new FarmingWeatherShelter();
+    private final FlowerFarmSystem flowerFarmSystem = new FlowerFarmSystem();
+    private final GlowBerryFarmSystem glowBerryFarmSystem = new GlowBerryFarmSystem();
+    private final MelonFarmingSpecialist melonFarmingSpecialist = new MelonFarmingSpecialist();
+    private final MossFarmSystem mossFarmSystem = new MossFarmSystem();
+    private final TreeFarmSystem treeFarmSystem = new TreeFarmSystem();
+    private final WheatFarmingSpecialist wheatFarmingSpecialist = new WheatFarmingSpecialist();
 
     private final List<IntegrationSlot> slots = List.of(
         slot(0, this.farmingAutoFertilizer, CYCLE_COUNT),
@@ -139,7 +185,53 @@ final class FarmingSubsystemIntegrator extends AbstractSubsystemIntegrator {
         slot(62, this.farmingWaterBucketPlacer, CYCLE_COUNT),
         slot(63, this.farmingWaterDistanceCalculator, CYCLE_COUNT),
         slot(64, this.farmingWaterSourceOptimizer, CYCLE_COUNT),
-        slot(65, this.farmingYieldPredictor, CYCLE_COUNT)
+        slot(65, this.farmingYieldPredictor, CYCLE_COUNT),
+        // --- wired orphans ---
+        slot(66, this.bambooFarmSystem, CYCLE_COUNT),
+        slot(67, this.beetrootFarmingSpecialist, CYCLE_COUNT),
+        slot(68, this.berryFarmSystem, CYCLE_COUNT),
+        slot(69, this.cactusFarmingSpecialist, CYCLE_COUNT),
+        slot(70, this.cocoaFarmingSpecialist, CYCLE_COUNT),
+        slot(71, this.dripleafFarmSystem, CYCLE_COUNT),
+        slot(72, this.farmingAchievements, CYCLE_COUNT),
+        slot(73, this.farmingAdvancedCompost, CYCLE_COUNT),
+        slot(74, this.farmingAutoSeedRetriever, CYCLE_COUNT),
+        slot(75, this.farmingAutomationLevel, CYCLE_COUNT),
+        slot(76, this.farmingBoundaryMarker, CYCLE_COUNT),
+        slot(77, this.farmingChestPipeline, CYCLE_COUNT),
+        slot(78, this.farmingCollectionPoint, CYCLE_COUNT),
+        slot(79, this.farmingCompanionSkill, CYCLE_COUNT),
+        slot(80, this.farmingCropCalendar, CYCLE_COUNT),
+        slot(81, this.farmingCropDiseaseSimulator, CYCLE_COUNT),
+        slot(82, this.farmingDroughtResponse, CYCLE_COUNT),
+        slot(83, this.farmingExperienceTracker, CYCLE_COUNT),
+        slot(84, this.farmingFenceAutoRepair, CYCLE_COUNT),
+        slot(85, this.farmingFieldNamer, CYCLE_COUNT),
+        slot(86, this.farmingFieldPartitioner, CYCLE_COUNT),
+        slot(87, this.farmingFloodDetector, CYCLE_COUNT),
+        slot(88, this.farmingGreenhouseDetector, CYCLE_COUNT),
+        slot(89, this.farmingHarvestBasket, CYCLE_COUNT),
+        slot(90, this.farmingHarvestTimingOptimizer, CYCLE_COUNT),
+        slot(91, this.farmingInterruptHandler, CYCLE_COUNT),
+        slot(92, this.farmingIrrigationEfficiency, CYCLE_COUNT),
+        slot(93, this.farmingLaborScheduler, CYCLE_COUNT),
+        slot(94, this.farmingModeSelector, CYCLE_COUNT),
+        slot(95, this.farmingMoonlightFarming, CYCLE_COUNT),
+        slot(96, this.farmingNearestFieldFinder, CYCLE_COUNT),
+        slot(97, this.farmingRainBonusDetector, CYCLE_COUNT),
+        slot(98, this.farmingReplantPrioritizer, CYCLE_COUNT),
+        slot(99, this.farmingReportGenerator, CYCLE_COUNT),
+        slot(100, this.farmingRouteOptimizer, CYCLE_COUNT),
+        slot(101, this.farmingSeedBreeder, CYCLE_COUNT),
+        slot(102, this.farmingSoilQualityTracker, CYCLE_COUNT),
+        slot(103, this.farmingWeatherImpactAnalyzer, CYCLE_COUNT),
+        slot(104, this.farmingWeatherShelter, CYCLE_COUNT),
+        slot(105, this.flowerFarmSystem, CYCLE_COUNT),
+        slot(106, this.glowBerryFarmSystem, CYCLE_COUNT),
+        slot(107, this.melonFarmingSpecialist, CYCLE_COUNT),
+        slot(108, this.mossFarmSystem, CYCLE_COUNT),
+        slot(109, this.treeFarmSystem, CYCLE_COUNT),
+        slot(110, this.wheatFarmingSpecialist, CYCLE_COUNT)
     );
 
     void tick(CompanionEntity companion, long currentTick) {

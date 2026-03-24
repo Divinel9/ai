@@ -25,12 +25,18 @@ public final class InventoryTaskController {
 
     private final InventoryController inventoryController;
     private final AutoRestockController autoRestockController = new AutoRestockController();
+    private final InventorySubsystemIntegrator inventorySubIntegrator = new InventorySubsystemIntegrator();
 
     public InventoryTaskController(InventoryController inventoryController) {
         this.inventoryController = inventoryController;
     }
 
     public void tick(CompanionEntity companion) {
+        try {
+            long currentTick = companion.getWorld() != null ? companion.getWorld().getTime() : 0L;
+            this.inventorySubIntegrator.tick(companion, currentTick);
+        } catch (Exception ignored) {
+        }
         if (companion.getBehaviorSettings().getCurrentDirective() != CompanionDirective.INVENTORY_ASSIST) {
             return;
         }

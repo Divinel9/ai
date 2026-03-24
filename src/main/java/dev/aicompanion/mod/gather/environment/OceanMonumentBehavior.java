@@ -1,7 +1,7 @@
 package dev.aicompanion.mod.gather.environment;
 
 public final class OceanMonumentBehavior {
-    private OceanMonumentBehavior() {
+    public OceanMonumentBehavior() {
     }
 
     public static String adaptToMonument(boolean hasWaterBreathing, boolean hasDepthStrider) {

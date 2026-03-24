@@ -10,7 +10,7 @@ import net.minecraft.util.math.BlockPos;
 public final class HazardBlockChecker {
     public static final Set<String> HAZARD_BLOCKS = Set.of("cactus", "magma_block", "sweet_berry_bush");
 
-    private HazardBlockChecker() {
+    public HazardBlockChecker() {
     }
 
     public static HazardAssessment checkHazardBlocks(List<BlockPos> path, Function<BlockPos, BlockState> stateLookup) {

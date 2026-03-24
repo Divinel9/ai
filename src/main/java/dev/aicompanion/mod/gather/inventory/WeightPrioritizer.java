@@ -7,7 +7,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 
 public final class WeightPrioritizer {
-    private WeightPrioritizer() {
+    public WeightPrioritizer() {
     }
 
     public static List<ItemStack> prioritizeByWeight(List<ItemStack> inventory, int maxSlots) {

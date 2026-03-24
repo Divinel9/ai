@@ -3,7 +3,7 @@ package dev.aicompanion.mod.gather.environment;
 public final class NetherFortressBehavior {
     public static final int BLAZE_ENGAGE_DISTANCE = 12;
 
-    private NetherFortressBehavior() {
+    public NetherFortressBehavior() {
     }
 
     public static String adaptToFortress(boolean hasFireResistance) {
