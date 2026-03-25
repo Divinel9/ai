@@ -195,7 +195,7 @@ public final class SkillPlanner {
                 yield new GotoSkill(x, y, z);
             }
             case "follow" -> new FollowSkill();
-            case "stay" -> null; // stay는 스킬 없음 = idle
+            // stay는 아래에서 처리
             case "mine_block" -> {
                 String block = args.has("block") ? args.get("block").getAsString() : "oak_log";
                 int count = args.has("count") ? args.get("count").getAsInt() : 8;
@@ -212,24 +212,24 @@ public final class SkillPlanner {
                 int z = args.has("z") ? args.get("z").getAsInt() : companion.getBlockPos().getZ();
                 yield new PlaceBlockSkill(block, x, y, z);
             }
-            case "say", "report_status", "check_inventory", "scan_area" -> {
-                // speech로 이미 전달됨. 스킬 실행 불필요.
-                yield null;
-            }
+            case "stay" -> new StaySkill();
+            case "say", "report_status", "check_inventory" -> null; // speech로 이미 전달됨
+            case "scan_area" -> new ScanAreaSkill(args.has("radius") ? args.get("radius").getAsInt() : 16);
             case "retreat" -> new GotoSkill(
                 companion.getBlockPos().getX() + (companion.getRandom().nextInt(10) - 5),
                 companion.getBlockPos().getY(),
                 companion.getBlockPos().getZ() + (companion.getRandom().nextInt(10) - 5)
             );
-            case "explore" -> new GotoSkill(
-                companion.getBlockPos().getX() + (companion.getRandom().nextInt(40) - 20),
-                companion.getBlockPos().getY(),
-                companion.getBlockPos().getZ() + (companion.getRandom().nextInt(40) - 20)
-            );
-            case "eat" -> null; // TODO: 음식 먹기 스킬
-            case "craft" -> null; // TODO: 제작 스킬
-            case "equip_best_weapon" -> null; // TODO: 장비 스킬
-            case "pickup_items" -> null; // TODO: 줍기 스킬
+            case "explore" -> new ExploreSkill(companion,
+                args.has("direction") ? args.get("direction").getAsString() : "");
+            case "eat" -> new EatSkill();
+            case "craft" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                int count = args.has("count") ? args.get("count").getAsInt() : 1;
+                yield new CraftSkill(item, count);
+            }
+            case "pickup_items" -> new PickupItemsSkill();
+            case "equip_best_weapon" -> null; // TODO
             default -> {
                 AiCompanionMod.LOGGER.info("[PLANNER] Skill '{}' not yet implemented", skillName);
                 yield null;
