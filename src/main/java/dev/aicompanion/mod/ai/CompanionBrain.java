@@ -91,13 +91,43 @@ public final class CompanionBrain {
     private final dev.aicompanion.mod.skill.SkillExecutor skillExecutor = new dev.aicompanion.mod.skill.SkillExecutor();
     private final dev.aicompanion.mod.skill.SkillPlanner skillPlanner = new dev.aicompanion.mod.skill.SkillPlanner(this.skillExecutor);
     {
-        // 스킬 완료/실패 시 리플랜 콜백
-        this.skillExecutor.onComplete((companion, result) -> this.skillPlanner.replan(companion, result));
-        this.skillExecutor.onFailed((companion, result) -> this.skillPlanner.replan(companion, result));
+        // 스킬 완료/실패 시 메모리 기록 + 리플랜 콜백
+        this.skillExecutor.onComplete((companion, result) -> {
+            try {
+                companion.getMemorySystem().record(
+                    dev.aicompanion.mod.memory.MemoryEventType.ACTION_OUTCOME,
+                    "Skill completed: " + result.summary(),
+                    4,
+                    companion.getWorld().getTime(),
+                    companion.getBlockPos()
+                );
+            } catch (Exception e) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("Failed to record skill completion to memory", e);
+            }
+            this.skillPlanner.replan(companion, result);
+        });
+        this.skillExecutor.onFailed((companion, result) -> {
+            try {
+                companion.getMemorySystem().record(
+                    dev.aicompanion.mod.memory.MemoryEventType.ACTION_OUTCOME,
+                    "Skill failed: " + result.summary(),
+                    5,
+                    companion.getWorld().getTime(),
+                    companion.getBlockPos()
+                );
+            } catch (Exception e) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("Failed to record skill failure to memory", e);
+            }
+            this.skillPlanner.replan(companion, result);
+        });
     }
 
     public dev.aicompanion.mod.skill.SkillExecutor getSkillExecutor() { return this.skillExecutor; }
     public dev.aicompanion.mod.skill.SkillPlanner getSkillPlanner() { return this.skillPlanner; }
+
+    // === 자율행동 컨트롤러 (로컬 LLM) ===
+    private final AutonomousBehaviorController autonomousBehaviorController = new AutonomousBehaviorController();
+    public AutonomousBehaviorController getAutonomousBehaviorController() { return this.autonomousBehaviorController; }
 
     private final CompanionPerceptionSystem perceptionSystem = new CompanionPerceptionSystem();
     private final DangerAnalyzer dangerAnalyzer = new DangerAnalyzer();
@@ -331,6 +361,7 @@ public final class CompanionBrain {
     private final SafetyRateLimiter safetyRateLimiter = new SafetyRateLimiter();
     private final SafetyResourceGuard safetyResourceGuard = new SafetyResourceGuard();
     private final SafetyRollbackSystem safetyRollbackSystem = new SafetyRollbackSystem();
+    private final CompanionSafetySystem safetySystem = new CompanionSafetySystem();
     private final SeasonSimulator seasonSimulator = new SeasonSimulator();
     private final SurpriseGiftController surpriseGiftController = new SurpriseGiftController();
     private final SurvivalShelterFinder survivalShelterFinder = new SurvivalShelterFinder();
@@ -11243,6 +11274,10 @@ public final class CompanionBrain {
         return this.codeGenerator;
     }
 
+    public CompanionSafetySystem getSafetySystem() {
+        return this.safetySystem;
+    }
+
     public TaskController getTaskController() {
         return this.taskController;
     }
@@ -11279,11 +11314,27 @@ public final class CompanionBrain {
     public void tickServer(CompanionEntity companion) {
         long tickStartNanos = System.nanoTime();
 
+        // === 안전 시스템: 스킬 실행 전 유효성 검사 ===
+        if (!this.safetySystem.validatePreTick(companion)) {
+            // throttled or boundary violation — skip skill tick this frame
+            this.safetySystem.recordTickDuration(System.nanoTime() - tickStartNanos);
+            return;
+        }
+
         // === 스킬 실행기: 매 틱 최우선 실행 ===
         try {
             this.skillExecutor.tick(companion);
         } catch (Exception e) {
             AiCompanionMod.LOGGER.warn("[BRAIN] SkillExecutor tick failed", e);
+        }
+
+        // === 자율행동: idle 상태에서 로컬 LLM 판단 ===
+        try {
+            if (companion.getOwnerPlayer() != null && this.skillExecutor.isIdle()) {
+                this.autonomousBehaviorController.tick(companion, this.skillExecutor);
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[BRAIN] AutonomousBehavior tick failed", e);
         }
 
         this.dialogueSkillLibrary.initialize(companion);
@@ -11908,6 +11959,9 @@ public final class CompanionBrain {
 
         // Section 9: Performance monitoring (every tick, lightweight)
         safeTick(companion, entity -> tickPerformanceMonitoring(entity, tickCount, tickStartNanos), "brainPerformance");
+
+        // Record tick duration for safety TPS monitoring
+        this.safetySystem.recordTickDuration(System.nanoTime() - tickStartNanos);
 
         // TASK 4: Final tick budget enforcement
         long tickElapsedMs = (System.nanoTime() - tickStartNanos) / 1_000_000;

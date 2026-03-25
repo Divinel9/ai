@@ -294,6 +294,31 @@ public final class RegistryLexicon {
         return resolve(text, ITEM);
     }
 
+    /**
+     * Resolve text → canonical Minecraft ID, searching entity, block, item, and interactable maps.
+     * Returns the first match found (entity > block > item > interactable).
+     * Example: "좀비" → "zombie", "다이아" → "diamond", "곡괭이" → "pickaxe".
+     * Returns empty string if no match.
+     */
+    public static String resolveAny(String text) {
+        if (text == null || text.isBlank()) return "";
+        String result = resolveEntity(text);
+        if (!result.isEmpty()) return result;
+        result = resolveBlock(text);
+        if (!result.isEmpty()) return result;
+        result = resolveItem(text);
+        if (!result.isEmpty()) return result;
+        result = resolveInteractable(text);
+        if (!result.isEmpty()) return result;
+        // If text is already a canonical ID, return it as-is
+        String lower = text.trim().toLowerCase(Locale.ROOT);
+        if (ENTITY.containsValue(lower) || BLOCK.containsValue(lower)
+            || ITEM.containsValue(lower) || INTERACTABLE.containsValue(lower)) {
+            return lower;
+        }
+        return "";
+    }
+
     public static boolean exists(String canonicalOrText) {
         String text = canonicalOrText == null ? "" : canonicalOrText.trim();
         if (text.isBlank()) {

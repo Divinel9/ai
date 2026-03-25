@@ -1,0 +1,150 @@
+package dev.aicompanion.mod.skill.impl;
+
+import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillResult;
+import dev.aicompanion.mod.skill.ControlLane;
+import dev.aicompanion.mod.skill.FailureCode;
+import dev.aicompanion.mod.skill.InterruptPolicy;
+import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillManifest;
+import net.minecraft.block.BedBlock;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+
+/**
+ * Finds a nearby bed, checks if it is nighttime and safe, then sleeps.
+ * Fails if no bed is found, bed is occupied, or it is daytime.
+ */
+public final class SleepSkill implements Skill {
+    private static final int SCAN_RADIUS = 16;
+    private static final int SCAN_HEIGHT = 4;
+    private static final double REACH_SQ = 6.25D;
+    private static final long SLEEP_TIME = 12542L;
+    private static final int SAFETY_RADIUS = 16;
+    private static final int SLEEP_DURATION_TICKS = 100;
+    private static final int SESSION_TIMEOUT = 600;
+
+    private BlockPos bedPos;
+    private State state = State.FIND_BED;
+    private int sleepTicks;
+    private int ticksElapsed;
+
+    private enum State {
+        FIND_BED, APPROACH, SLEEP
+    }
+
+    @Override
+    public String name() { return "sleep"; }
+
+    @Override
+    public SkillManifest manifest() {
+        return SkillManifest.builder("sleep")
+            .controls(ControlLane.MOVE)
+            .timeoutTicks(600)
+            .preconditions(Precondition.lifecycleReady())
+            .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion) {
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
+            return SkillResult.failed("not_server_world");
+        }
+
+        this.ticksElapsed++;
+        if (this.ticksElapsed > SESSION_TIMEOUT) {
+            return SkillResult.failed("sleep_timeout");
+        }
+
+        return switch (this.state) {
+            case FIND_BED -> {
+                this.bedPos = findBed(companion, serverWorld);
+                if (this.bedPos == null) {
+                    yield SkillResult.failed("no_bed_found");
+                }
+                this.state = State.APPROACH;
+                yield SkillResult.running("found bed");
+            }
+            case APPROACH -> {
+                double distSq = companion.squaredDistanceTo(
+                    bedPos.getX() + 0.5, bedPos.getY(), bedPos.getZ() + 0.5);
+                if (distSq > REACH_SQ) {
+                    companion.getNavigation().startMovingTo(
+                        bedPos.getX() + 0.5, bedPos.getY(), bedPos.getZ() + 0.5, 1.0);
+                    yield SkillResult.running("moving to bed");
+                }
+                companion.getNavigation().stop();
+                this.state = State.SLEEP;
+                yield SkillResult.running("at bed");
+            }
+            case SLEEP -> {
+                // Validate bed still exists and is not occupied
+                BlockState bedState = serverWorld.getBlockState(bedPos);
+                if (!(bedState.getBlock() instanceof BedBlock)) {
+                    yield SkillResult.failed("bed_destroyed");
+                }
+                if (bedState.contains(Properties.OCCUPIED) && bedState.get(Properties.OCCUPIED)) {
+                    yield SkillResult.failed("bed_occupied");
+                }
+
+                // Check nighttime
+                long timeOfDay = serverWorld.getTimeOfDay() % 24000L;
+                if (timeOfDay < SLEEP_TIME && timeOfDay > 0) {
+                    yield SkillResult.failed("not_nighttime (time=" + timeOfDay + ")");
+                }
+
+                // Check safety: no hostiles nearby
+                int hostiles = serverWorld.getEntitiesByClass(
+                    HostileEntity.class,
+                    companion.getBoundingBox().expand(SAFETY_RADIUS),
+                    HostileEntity::isAlive
+                ).size();
+                if (hostiles > 0) {
+                    yield SkillResult.failed("hostiles_nearby (" + hostiles + ")");
+                }
+
+                // Sleep animation
+                this.sleepTicks++;
+                companion.swingHand(Hand.MAIN_HAND);
+
+                if (this.sleepTicks >= SLEEP_DURATION_TICKS) {
+                    // Heal a bit from resting
+                    companion.heal(2.0F);
+                    yield SkillResult.success("slept in bed, rested");
+                }
+                yield SkillResult.running("sleeping " + this.sleepTicks + "/" + SLEEP_DURATION_TICKS);
+            }
+        };
+    }
+
+    @Override
+    public void cancel() {
+        this.bedPos = null;
+        this.sleepTicks = 0;
+    }
+
+    private BlockPos findBed(CompanionEntity companion, ServerWorld world) {
+        BlockPos center = companion.getBlockPos();
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos pos : BlockPos.iterate(
+                center.add(-SCAN_RADIUS, -SCAN_HEIGHT, -SCAN_RADIUS),
+                center.add(SCAN_RADIUS, SCAN_HEIGHT, SCAN_RADIUS))) {
+            BlockState bs = world.getBlockState(pos);
+            if (bs.getBlock() instanceof BedBlock) {
+                if (bs.contains(Properties.OCCUPIED) && bs.get(Properties.OCCUPIED)) continue;
+                double dist = center.getSquaredDistance(pos);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = pos.toImmutable();
+                }
+            }
+        }
+        return best;
+    }
+}

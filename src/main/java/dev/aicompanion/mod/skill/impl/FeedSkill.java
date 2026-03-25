@@ -1,0 +1,140 @@
+package dev.aicompanion.mod.skill.impl;
+
+import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillResult;
+import dev.aicompanion.mod.skill.ControlLane;
+import dev.aicompanion.mod.skill.FailureCode;
+import dev.aicompanion.mod.skill.InterruptPolicy;
+import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillManifest;
+import net.minecraft.entity.passive.AnimalEntity;
+import net.minecraft.entity.passive.ChickenEntity;
+import net.minecraft.entity.passive.CowEntity;
+import net.minecraft.entity.passive.PigEntity;
+import net.minecraft.entity.passive.SheepEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Hand;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 동물에게 먹이를 주는 스킬.
+ * - cow/sheep=wheat, pig=carrot, chicken=seeds
+ * - 접근 → 먹이 소모 → lovePlayer 호출
+ */
+public final class FeedSkill implements Skill {
+    private static final double REACH_SQ = 9.0D;
+    private static final double SCAN_RADIUS = 12.0D;
+    private static final Map<String, String> ANIMAL_FOOD = Map.of(
+        "cow", "wheat",
+        "sheep", "wheat",
+        "pig", "carrot",
+        "chicken", "wheat_seeds"
+    );
+
+    private int fed;
+    private AnimalEntity currentTarget;
+
+    @Override
+    public String name() { return "feed"; }
+
+    @Override
+    public SkillManifest manifest() {
+        return SkillManifest.builder("feed")
+            .controls(ControlLane.MOVE, ControlLane.LOOK, ControlLane.HAND)
+            .timeoutTicks(600)
+            .preconditions(Precondition.lifecycleReady())
+            .knownFailures(FailureCode.NO_ITEM, FailureCode.TARGET_GONE)
+            .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion) {
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
+            return SkillResult.failed("not_server_world");
+        }
+
+        var inv = companion.getInventoryController();
+        if (inv == null) {
+            return SkillResult.failed("no_inventory");
+        }
+
+        if (this.currentTarget == null || !this.currentTarget.isAlive()) {
+            this.currentTarget = findFeedableAnimal(companion);
+            if (this.currentTarget == null) {
+                return this.fed > 0
+                    ? SkillResult.success("fed " + this.fed + " animals")
+                    : SkillResult.failed("no_feedable_animal");
+            }
+        }
+
+        double distSq = companion.squaredDistanceTo(this.currentTarget);
+        if (distSq > REACH_SQ) {
+            companion.getNavigation().startMovingTo(
+                this.currentTarget.getX(), this.currentTarget.getY(), this.currentTarget.getZ(), 1.0);
+            return SkillResult.running("approaching animal");
+        }
+
+        if (this.currentTarget.isBaby()) {
+            this.currentTarget = null;
+            return SkillResult.running("skipping baby, finding next");
+        }
+
+        String animalType = getAnimalType(this.currentTarget);
+        String foodItem = ANIMAL_FOOD.getOrDefault(animalType, "");
+        if (foodItem.isEmpty()) {
+            this.currentTarget = null;
+            return SkillResult.running("unknown animal type, finding next");
+        }
+
+        if (inv.countMatchingTarget(foodItem) <= 0) {
+            return this.fed > 0
+                ? SkillResult.success("fed " + this.fed + " animals (out of food)")
+                : SkillResult.failed("no_food: " + foodItem);
+        }
+
+        inv.extractMatchingStacks(foodItem, 1);
+        companion.swingHand(Hand.MAIN_HAND);
+        this.currentTarget.lovePlayer(null);
+        this.fed++;
+        this.currentTarget = null;
+
+        return SkillResult.running("fed animal (total: " + this.fed + ")");
+    }
+
+    private AnimalEntity findFeedableAnimal(CompanionEntity companion) {
+        return companion.getWorld()
+            .getEntitiesByClass(
+                AnimalEntity.class,
+                companion.getBoundingBox().expand(SCAN_RADIUS),
+                entity -> entity.isAlive()
+                    && !entity.isBaby()
+                    && !entity.isInLove()
+                    && isSupportedAnimal(entity)
+                    && companion.canSee(entity))
+            .stream()
+            .sorted(Comparator.comparingDouble(companion::squaredDistanceTo))
+            .findFirst()
+            .orElse(null);
+    }
+
+    private boolean isSupportedAnimal(AnimalEntity animal) {
+        return animal instanceof CowEntity
+            || animal instanceof SheepEntity
+            || animal instanceof PigEntity
+            || animal instanceof ChickenEntity;
+    }
+
+    private String getAnimalType(AnimalEntity animal) {
+        if (animal instanceof CowEntity) return "cow";
+        if (animal instanceof SheepEntity) return "sheep";
+        if (animal instanceof PigEntity) return "pig";
+        if (animal instanceof ChickenEntity) return "chicken";
+        return "";
+    }
+}

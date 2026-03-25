@@ -137,6 +137,22 @@ public final class DataChipItem extends Item {
         return customData.copyNbt();
     }
 
+    /**
+     * Applies persistent state from a DataChip to a new companion entity.
+     * Restores memory, relationship, personality, and other persistent data.
+     */
+    public static void applyToCompanion(CompanionEntity companion, ItemStack chipStack) {
+        NbtCompound companionData = getCompanionData(chipStack);
+        if (companionData == null) {
+            return;
+        }
+        companion.readCustomDataFromNbt(companionData);
+        String savedName = getCompanionName(chipStack);
+        if (!savedName.isEmpty()) {
+            companion.setCustomName(Text.literal(savedName));
+        }
+    }
+
     private static String formatDeathCause(DamageSource source) {
         String type = source.getType().msgId();
         return switch (type) {

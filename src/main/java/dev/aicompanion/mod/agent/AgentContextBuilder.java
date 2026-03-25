@@ -12,6 +12,7 @@ import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
 import dev.aicompanion.mod.behavior.CompanionBehaviorSettings;
 import dev.aicompanion.mod.behavior.RuntimeTaskResult;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.memory.MemoryContextProvider;
 import dev.aicompanion.mod.memory.MemoryEvent;
 import dev.aicompanion.mod.relationship.RelationshipState;
 import dev.aicompanion.mod.task.CompanionTask;
@@ -163,6 +164,9 @@ public final class AgentContextBuilder {
 
         // ── 기억 ───────────────────────────────────────────────────────────────
         root.add("memory", buildMemory(companion));
+
+        // ── 기억 기반 전략 컨텍스트 (성공/실패 전략, 트렌드, 플레이어 선호) ──
+        root.add("memory_context", MemoryContextProvider.buildMemoryContext(companion));
 
         // ── 관계 ───────────────────────────────────────────────────────────────
         root.add("relationship", buildRelationship(companion.getRelationshipState()));

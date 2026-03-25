@@ -10,6 +10,7 @@ import java.util.List;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
@@ -69,6 +70,9 @@ public final class BreakBlockTool {
             return new ToolResult("", "break_block", true, "접근 중: " + pos.toShortString() + " (다음 턴에 다시 시도)");
         }
 
+        // Auto-select correct tool type for this block (ported from GatherController.requiredToolForState)
+        autoEquipToolForBlock(companion, companion.getWorld().getBlockState(pos));
+
         // Use progressive mining via GatherController (CRITICAL 1)
         GatherController gatherController = companion.getCompanionBrain().getGatherController();
         if (gatherController.isProgressiveMining()) {
@@ -105,5 +109,57 @@ public final class BreakBlockTool {
         }
 
         return new ToolResult("", "break_block", false, "채굴 실패: " + pos.toShortString());
+    }
+
+    /**
+     * Auto-selects the correct tool type for the target block.
+     * Ported from GatherController.requiredToolForState() and DigController logic.
+     * Only switches if the current held tool is NOT suitable.
+     */
+    private static void autoEquipToolForBlock(CompanionEntity companion, BlockState state) {
+        if (companion.getInventoryController() == null || state == null || state.isAir()) {
+            return;
+        }
+        String requiredTool = inferRequiredTool(state);
+        if (requiredTool.isEmpty()) {
+            return;
+        }
+        // Check if current main hand already has the right tool type
+        ItemStack currentTool = companion.getMainHandStack();
+        if (!currentTool.isEmpty()) {
+            String currentId = net.minecraft.registry.Registries.ITEM.getId(currentTool.getItem()).getPath();
+            if (currentId.contains(requiredTool)) {
+                return; // Already equipped correct type
+            }
+        }
+        // Try to equip from inventory
+        if (companion.getInventoryController().countMatchingTarget(requiredTool) > 0) {
+            companion.getInventoryController().extractEquipment(requiredTool).ifPresent(equipped -> {
+                companion.equipStack(EquipmentSlot.MAINHAND, equipped.stack());
+            });
+        }
+    }
+
+    /**
+     * Determines the required tool type for a given block state.
+     * Ported from GatherController.requiredToolForState().
+     */
+    private static String inferRequiredTool(BlockState state) {
+        if (state.isIn(BlockTags.LOGS) || state.isIn(BlockTags.PLANKS) || state.isIn(BlockTags.WOODEN_FENCES)) {
+            return "axe";
+        }
+        if (state.isIn(BlockTags.PICKAXE_MINEABLE)) {
+            return "pickaxe";
+        }
+        if (state.isIn(BlockTags.SHOVEL_MINEABLE)) {
+            return "shovel";
+        }
+        if (state.isIn(BlockTags.HOE_MINEABLE)) {
+            return "hoe";
+        }
+        if (state.isIn(BlockTags.AXE_MINEABLE)) {
+            return "axe";
+        }
+        return "";
     }
 }

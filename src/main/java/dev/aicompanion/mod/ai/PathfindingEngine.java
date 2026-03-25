@@ -15,6 +15,9 @@ import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -36,6 +39,7 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 
 public final class PathfindingEngine {
+    private static final int ASYNC_MAX_NODE_EXPANSIONS = 1024;
     private static final int MAX_NODE_EXPANSIONS = 2048;
     private static final int MAX_HORIZONTAL_SEARCH_RADIUS = 48;
     private static final int MAX_VERTICAL_SEARCH_RADIUS = 16;
@@ -52,8 +56,373 @@ public final class PathfindingEngine {
     private static final double HOSTILE_ENTITY_COST = 8.0D;
     private static final int RECENT_STATS_LIMIT = 8;
 
+    private static final ExecutorService ASYNC_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "companion-pathfinder");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     private final Map<UUID, ExecutionState> activeExecutions = new HashMap<>();
     private final Deque<PathStats> recentStats = new ArrayDeque<>();
+
+    /**
+     * Plan a path asynchronously on a daemon thread.
+     * Takes a snapshot of the world block state to avoid ConcurrentModificationException.
+     * Uses a reduced node budget ({@link #ASYNC_MAX_NODE_EXPANSIONS}) for responsiveness.
+     *
+     * @return a future containing the list of waypoints (empty list if unreachable)
+     */
+    public CompletableFuture<List<PathNode>> planPathAsync(CompanionEntity companion, NavigationRequest request) {
+        if (companion == null || request == null || request.target() == null || companion.getWorld() == null) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+
+        // Snapshot immutable data on the main thread before going async
+        BlockPos startPos = companion.getBlockPos().toImmutable();
+        BlockPos goalPos = request.target().toImmutable();
+        World world = companion.getWorld();
+
+        // Snapshot all block states in the search area on the main thread
+        int minX = Math.min(startPos.getX(), goalPos.getX()) - MAX_HORIZONTAL_SEARCH_RADIUS;
+        int maxX = Math.max(startPos.getX(), goalPos.getX()) + MAX_HORIZONTAL_SEARCH_RADIUS;
+        int minZ = Math.min(startPos.getZ(), goalPos.getZ()) - MAX_HORIZONTAL_SEARCH_RADIUS;
+        int maxZ = Math.max(startPos.getZ(), goalPos.getZ()) + MAX_HORIZONTAL_SEARCH_RADIUS;
+        int minY = Math.min(startPos.getY(), goalPos.getY()) - MAX_VERTICAL_SEARCH_RADIUS;
+        int maxY = Math.max(startPos.getY(), goalPos.getY()) + MAX_VERTICAL_SEARCH_RADIUS;
+
+        // Build a lightweight block state snapshot (HashMap of immutable positions)
+        Map<Long, BlockState> blockSnapshot = new HashMap<>();
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    blockSnapshot.put(pos.asLong(), world.getBlockState(pos));
+                }
+            }
+        }
+
+        // Build snapshot of hostile entity positions (for hazard avoidance)
+        List<BlockPos> hostilePositions;
+        if (request.avoidHostiles()) {
+            Box searchBox = new Box(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1);
+            hostilePositions = world.getOtherEntities(companion, searchBox,
+                    entity -> entity instanceof HostileEntity && entity.isAlive())
+                .stream()
+                .map(entity -> entity.getBlockPos().toImmutable())
+                .toList();
+        } else {
+            hostilePositions = List.of();
+        }
+
+        boolean isNight = world.isNight();
+
+        return CompletableFuture.supplyAsync(() ->
+            planPathFromSnapshot(
+                startPos, goalPos, request, blockSnapshot,
+                hostilePositions, isNight, ASYNC_MAX_NODE_EXPANSIONS
+            ), ASYNC_EXECUTOR);
+    }
+
+    /**
+     * Pure A* search that reads only from the snapshot — no World access.
+     */
+    private List<PathNode> planPathFromSnapshot(
+            BlockPos start,
+            BlockPos goalRaw,
+            NavigationRequest request,
+            Map<Long, BlockState> blocks,
+            List<BlockPos> hostilePositions,
+            boolean isNight,
+            int maxExpansions
+    ) {
+        BlockPos goal = normalizeGoalSnapshot(blocks, goalRaw);
+        PriorityQueue<SearchNode> open = new PriorityQueue<>(Comparator.comparingDouble(SearchNode::fScore));
+        Map<BlockPos, SearchNode> best = new HashMap<>();
+        Set<BlockPos> closed = new HashSet<>();
+
+        SearchNode startNode = new SearchNode(start, 0.0D, heuristicForTest(start, goal), null, NodeAction.WALK, null, 0.0D);
+        open.add(startNode);
+        best.put(start, startNode);
+        int expansions = 0;
+
+        while (!open.isEmpty() && expansions < maxExpansions) {
+            SearchNode current = open.poll();
+            if (!closed.add(current.pos())) {
+                continue;
+            }
+            if (isGoalReached(current.pos(), goal)) {
+                return buildNodeList(current);
+            }
+            expansions++;
+            for (SearchNode neighbor : neighborsFromSnapshot(current, start, goal, request, blocks, hostilePositions, isNight)) {
+                SearchNode known = best.get(neighbor.pos());
+                if (known != null && known.gScore() <= neighbor.gScore()) {
+                    continue;
+                }
+                best.put(neighbor.pos(), neighbor);
+                open.add(neighbor);
+            }
+        }
+        return List.of();
+    }
+
+    private List<PathNode> buildNodeList(SearchNode terminalNode) {
+        ArrayList<PathNode> reversed = new ArrayList<>();
+        SearchNode cursor = terminalNode;
+        while (cursor != null) {
+            reversed.add(new PathNode(cursor.pos(), cursor.action(), cursor.operationPos()));
+            cursor = cursor.parent();
+        }
+        ArrayList<PathNode> nodes = new ArrayList<>(reversed.size());
+        for (int index = reversed.size() - 1; index >= 0; index--) {
+            nodes.add(reversed.get(index));
+        }
+        return List.copyOf(nodes);
+    }
+
+    private List<SearchNode> neighborsFromSnapshot(
+            SearchNode current, BlockPos origin, BlockPos goal, NavigationRequest request,
+            Map<Long, BlockState> blocks, List<BlockPos> hostilePositions, boolean isNight
+    ) {
+        ArrayList<SearchNode> neighbors = new ArrayList<>();
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            BlockPos next = current.pos().offset(direction);
+            if (!withinSearchBounds(origin, goal, next)) {
+                continue;
+            }
+            // Walk
+            if (isOccupiableSnapshot(blocks, next) && hasSupportSnapshot(blocks, next.down())) {
+                double hazard = hazardCostSnapshot(blocks, next, request, hostilePositions, isNight);
+                neighbors.add(new SearchNode(next.toImmutable(), current.gScore() + 1.0D + hazard,
+                        heuristicForTest(next, goal), current, NodeAction.WALK, null, hazard));
+            } else {
+                // Door / gate
+                BlockState feetState = snapshotState(blocks, next);
+                if (feetState != null && (feetState.getBlock() instanceof DoorBlock
+                        || feetState.getBlock() instanceof FenceGateBlock
+                        || feetState.getBlock() instanceof TrapdoorBlock)) {
+                    if (hasSupportSnapshot(blocks, next.down())) {
+                        NodeAction action = feetState.getBlock() instanceof DoorBlock ? NodeAction.OPEN_DOOR
+                                : feetState.getBlock() instanceof FenceGateBlock ? NodeAction.OPEN_GATE
+                                : NodeAction.OPEN_TRAPDOOR;
+                        neighbors.add(new SearchNode(next.toImmutable(), current.gScore() + 1.2D,
+                                heuristicForTest(next, goal), current, action, next.toImmutable(), 0.0D));
+                    }
+                }
+            }
+            // Jump
+            BlockPos jumpPos = next.up();
+            if (isOccupiableSnapshot(blocks, jumpPos) && isOccupiableSnapshot(blocks, jumpPos.up())
+                    && hasSupportSnapshot(blocks, jumpPos.down())) {
+                BlockState nextState = snapshotState(blocks, next);
+                if (nextState != null && nextState.blocksMovement()) {
+                    double hazard = hazardCostSnapshot(blocks, jumpPos, request, hostilePositions, isNight);
+                    neighbors.add(new SearchNode(jumpPos.toImmutable(), current.gScore() + 1.8D + hazard,
+                            heuristicForTest(jumpPos, goal), current, NodeAction.JUMP, null, hazard));
+                }
+            }
+            // Fall
+            if (isOccupiableSnapshot(blocks, next) && !hasSupportSnapshot(blocks, next.down())) {
+                for (int depth = 1; depth <= MAX_FALL_DEPTH; depth++) {
+                    BlockPos landing = next.down(depth);
+                    if (isOccupiableSnapshot(blocks, landing) && isOccupiableSnapshot(blocks, landing.up())
+                            && hasSupportSnapshot(blocks, landing.down())) {
+                        double hazard = hazardCostSnapshot(blocks, landing, request, hostilePositions, isNight)
+                                + Math.max(0.0D, depth - 1) * 0.8D;
+                        neighbors.add(new SearchNode(landing.toImmutable(), current.gScore() + 1.4D + depth + hazard,
+                                heuristicForTest(landing, goal), current, NodeAction.FALL, null, hazard));
+                        break;
+                    }
+                }
+            }
+        }
+        // Climb
+        BlockState feetState = snapshotState(blocks, current.pos());
+        BlockState belowState = snapshotState(blocks, current.pos().down());
+        if ((feetState != null && isClimbableState(feetState)) || (belowState != null && isClimbableState(belowState))) {
+            for (Direction dir : List.of(Direction.UP, Direction.DOWN)) {
+                BlockPos target = current.pos().offset(dir);
+                if (withinSearchBounds(origin, goal, target) && isOccupiableSnapshot(blocks, target)) {
+                    double hazard = hazardCostSnapshot(blocks, target, request, hostilePositions, isNight);
+                    neighbors.add(new SearchNode(target.toImmutable(), current.gScore() + 1.8D + hazard,
+                            heuristicForTest(target, goal), current, NodeAction.CLIMB, null, hazard));
+                }
+            }
+        }
+        // Swim
+        if (feetState != null && isWaterState(feetState)) {
+            for (Direction dir : Direction.values()) {
+                BlockPos target = current.pos().offset(dir);
+                if (!withinSearchBounds(origin, goal, target)) continue;
+                BlockState tState = snapshotState(blocks, target);
+                if (isOccupiableSnapshot(blocks, target) || (tState != null && isWaterState(tState))) {
+                    double hazard = hazardCostSnapshot(blocks, target, request, hostilePositions, isNight);
+                    neighbors.add(new SearchNode(target.toImmutable(), current.gScore() + 2.2D + hazard,
+                            heuristicForTest(target, goal), current, NodeAction.SWIM, null, hazard));
+                }
+            }
+        }
+        return neighbors;
+    }
+
+    private BlockState snapshotState(Map<Long, BlockState> blocks, BlockPos pos) {
+        return blocks.get(pos.asLong());
+    }
+
+    private boolean isOccupiableSnapshot(Map<Long, BlockState> blocks, BlockPos pos) {
+        BlockState state = blocks.get(pos.asLong());
+        if (state == null) return false;
+        if (state.isAir()) return true;
+        Block block = state.getBlock();
+        if (block instanceof DoorBlock) {
+            try { return state.get(DoorBlock.OPEN); } catch (Exception e) { return false; }
+        }
+        if (block instanceof FenceGateBlock) {
+            try { return state.get(FenceGateBlock.OPEN); } catch (Exception e) { return false; }
+        }
+        if (block instanceof TrapdoorBlock) {
+            try { return state.get(TrapdoorBlock.OPEN); } catch (Exception e) { return false; }
+        }
+        return !state.blocksMovement()
+                || state.isOf(Blocks.WATER)
+                || state.isOf(Blocks.COBWEB)
+                || state.isOf(Blocks.VINE)
+                || block instanceof LadderBlock;
+    }
+
+    private boolean hasSupportSnapshot(Map<Long, BlockState> blocks, BlockPos pos) {
+        BlockState state = blocks.get(pos.asLong());
+        if (state == null) return false;
+        return state.blocksMovement()
+                || state.isOf(Blocks.WATER)
+                || state.isOf(Blocks.LADDER)
+                || state.isOf(Blocks.VINE);
+    }
+
+    private boolean isClimbableState(BlockState state) {
+        return state.isOf(Blocks.LADDER) || state.isOf(Blocks.VINE) || state.getBlock() instanceof LadderBlock;
+    }
+
+    private boolean isWaterState(BlockState state) {
+        return state.isOf(Blocks.WATER) || (!state.getFluidState().isEmpty() && state.getFluidState().isStill());
+    }
+
+    private BlockPos normalizeGoalSnapshot(Map<Long, BlockState> blocks, BlockPos target) {
+        if (hasSupportSnapshot(blocks, target.down())
+                && isOccupiableSnapshot(blocks, target)
+                && isOccupiableSnapshot(blocks, target.up())) {
+            return target.toImmutable();
+        }
+        for (int offset = 1; offset <= 2; offset++) {
+            BlockPos lowered = target.down(offset);
+            if (hasSupportSnapshot(blocks, lowered.down())
+                    && isOccupiableSnapshot(blocks, lowered)
+                    && isOccupiableSnapshot(blocks, lowered.up())) {
+                return lowered.toImmutable();
+            }
+        }
+        for (int offset = 1; offset <= 2; offset++) {
+            BlockPos raised = target.up(offset);
+            if (hasSupportSnapshot(blocks, raised.down())
+                    && isOccupiableSnapshot(blocks, raised)
+                    && isOccupiableSnapshot(blocks, raised.up())) {
+                return raised.toImmutable();
+            }
+        }
+        return target.toImmutable();
+    }
+
+    private double hazardCostSnapshot(
+            Map<Long, BlockState> blocks, BlockPos pos, NavigationRequest request,
+            List<BlockPos> hostilePositions, boolean isNight
+    ) {
+        double cost = 0.0D;
+        BlockState feet = snapshotState(blocks, pos);
+        BlockState below = snapshotState(blocks, pos.down());
+        if (feet != null && isSevereDanger(feet) || below != null && isSevereDanger(below)) {
+            cost += request.preferSafePath() ? DANGER_COST_STRONG : DANGER_COST_MEDIUM;
+        }
+        if (feet != null && isModerateDanger(feet) || below != null && isModerateDanger(below)) {
+            cost += DANGER_COST_MEDIUM;
+        }
+        if (feet != null && isLightDanger(feet) || below != null && isLightDanger(below)) {
+            cost += DANGER_COST_LIGHT;
+        }
+        if (request.avoidHostiles()) {
+            long nearbyCount = hostilePositions.stream()
+                    .filter(hp -> hp.getSquaredDistance(pos) <= 9.0D)
+                    .count();
+            cost += nearbyCount * HOSTILE_ENTITY_COST;
+        }
+        // Cliff avoidance (from CliffHesitation): penalize positions with large drops ahead
+        if (request.preferSafePath()) {
+            int cliffDrop = measureCliffDropSnapshot(blocks, pos);
+            if (cliffDrop >= 4) {
+                cost += DANGER_COST_STRONG;
+            } else if (cliffDrop >= 3) {
+                cost += DANGER_COST_MEDIUM;
+            }
+        }
+        // Danger corridor avoidance (from DangerCorridorMapper): penalize narrow passages near hazards
+        if (request.preferSafePath() && isDangerCorridorSnapshot(blocks, pos)) {
+            cost += DANGER_COST_MEDIUM;
+        }
+        if (request.playerCommandPriority()) {
+            cost *= 0.85D;
+        }
+        return cost;
+    }
+
+    /**
+     * Measure cliff drop at a position (from CliffHesitation logic).
+     * Returns the number of consecutive air blocks below, 0 if solid ground.
+     */
+    private int measureCliffDropSnapshot(Map<Long, BlockState> blocks, BlockPos pos) {
+        for (int depth = 1; depth <= MAX_FALL_DEPTH + 2; depth++) {
+            BlockState state = snapshotState(blocks, pos.down(depth));
+            if (state != null && state.blocksMovement()) {
+                return depth - 1;
+            }
+        }
+        return MAX_FALL_DEPTH + 2;
+    }
+
+    /**
+     * Check if position is in a danger corridor (from DangerCorridorMapper).
+     * A danger corridor is a narrow walkable passage (width <= 2) adjacent to hazards.
+     */
+    private boolean isDangerCorridorSnapshot(Map<Long, BlockState> blocks, BlockPos pos) {
+        BlockState state = snapshotState(blocks, pos);
+        if (state == null || !state.isAir()) return false;
+        BlockState belowState = snapshotState(blocks, pos.down());
+        if (belowState == null || !belowState.blocksMovement()) return false;
+
+        // Check if any adjacent block is a hazard
+        boolean hazardNearby = false;
+        for (Direction dir : Direction.values()) {
+            BlockState adjacent = snapshotState(blocks, pos.offset(dir));
+            if (adjacent != null && isSevereDanger(adjacent)) {
+                hazardNearby = true;
+                break;
+            }
+        }
+        if (!hazardNearby) return false;
+
+        // Check corridor width (narrow passage = danger corridor)
+        int widthX = 1;
+        for (Direction dir : List.of(Direction.EAST, Direction.WEST)) {
+            BlockPos check = pos.offset(dir);
+            BlockState checkState = snapshotState(blocks, check);
+            if (checkState != null && checkState.isAir()) widthX++;
+        }
+        int widthZ = 1;
+        for (Direction dir : List.of(Direction.NORTH, Direction.SOUTH)) {
+            BlockPos check = pos.offset(dir);
+            BlockState checkState = snapshotState(blocks, check);
+            if (checkState != null && checkState.isAir()) widthZ++;
+        }
+        return widthX <= 2 || widthZ <= 2;
+    }
 
     public boolean start(CompanionEntity companion, BlockPos target, double speed, String reason) {
         return start(companion, NavigationRequest.basic(target, speed, reason));

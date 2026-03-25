@@ -1,57 +1,102 @@
 package dev.aicompanion.mod.skill.impl;
 
+import dev.aicompanion.mod.build.VeinTracker;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillResult;
+import dev.aicompanion.mod.skill.ControlLane;
+import dev.aicompanion.mod.skill.FailureCode;
+import dev.aicompanion.mod.skill.InterruptPolicy;
+import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillManifest;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.AxeItem;
+import net.minecraft.item.HoeItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.MiningToolItem;
+import net.minecraft.item.PickaxeItem;
+import net.minecraft.item.ShovelItem;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public final class MineBlockSkill implements Skill {
-    private static final double REACH_DISTANCE_SQ = 9.0D; // 3블록 (위쪽도 닿게)
+    private static final double REACH_DISTANCE_SQ = 6.25D; // 2.5 blocks
     private static final int SCAN_RADIUS = 24;
     private static final int SCAN_HEIGHT = 16;
+    private static final int BREAK_STAGES = 10;
+    private static final int MAX_VEIN_SIZE = 64;
+    private static final int VEIN_SCAN_RADIUS = 2;
 
-    // 한국어/영어 일반 명칭 → 실제 블록 ID 매핑
-    private static final java.util.Map<String, List<String>> ALIASES = java.util.Map.ofEntries(
-        // 나무
-        java.util.Map.entry("나무", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
-        java.util.Map.entry("원목", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
-        java.util.Map.entry("wood", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
-        java.util.Map.entry("log", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
-        java.util.Map.entry("참나무", List.of("oak_log")),
-        java.util.Map.entry("자작나무", List.of("birch_log")),
-        java.util.Map.entry("가문비나무", List.of("spruce_log")),
-        java.util.Map.entry("정글나무", List.of("jungle_log")),
-        java.util.Map.entry("아카시아", List.of("acacia_log")),
-        java.util.Map.entry("벚꽃나무", List.of("cherry_log")),
-        // 돌
-        java.util.Map.entry("돌", List.of("stone", "cobblestone", "deepslate")),
-        java.util.Map.entry("석재", List.of("stone", "cobblestone")),
-        java.util.Map.entry("조약돌", List.of("cobblestone")),
-        java.util.Map.entry("stone", List.of("stone", "cobblestone", "deepslate")),
-        // 광석
-        java.util.Map.entry("광석", List.of("coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore", "lapis_ore", "redstone_ore", "copper_ore")),
-        java.util.Map.entry("ore", List.of("coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore", "lapis_ore", "redstone_ore", "copper_ore")),
-        java.util.Map.entry("철", List.of("iron_ore", "deepslate_iron_ore")),
-        java.util.Map.entry("철광석", List.of("iron_ore", "deepslate_iron_ore")),
-        java.util.Map.entry("다이아", List.of("diamond_ore", "deepslate_diamond_ore")),
-        java.util.Map.entry("다이아몬드", List.of("diamond_ore", "deepslate_diamond_ore")),
-        java.util.Map.entry("금", List.of("gold_ore", "deepslate_gold_ore")),
-        java.util.Map.entry("석탄", List.of("coal_ore", "deepslate_coal_ore")),
-        java.util.Map.entry("구리", List.of("copper_ore", "deepslate_copper_ore")),
-        java.util.Map.entry("에메랄드", List.of("emerald_ore", "deepslate_emerald_ore")),
-        java.util.Map.entry("레드스톤", List.of("redstone_ore", "deepslate_redstone_ore")),
-        // 흙/모래
-        java.util.Map.entry("흙", List.of("dirt", "grass_block")),
-        java.util.Map.entry("모래", List.of("sand", "red_sand")),
-        java.util.Map.entry("자갈", List.of("gravel"))
+    // Tool break prevention thresholds (from ToolBreakPreventor)
+    private static final double TOOL_STOP_THRESHOLD = 0.10D;
+    private static final int TOOL_MIN_DURABILITY_RESERVE = 10;
+
+    // Falling block detection (from FallingBlockHandler)
+    private static final int FALLING_BLOCK_CHECK_HEIGHT = 5;
+    private static final Set<String> FALLING_BLOCK_IDS = Set.of("gravel", "sand", "red_sand", "concrete_powder");
+
+    // Enhanced lava/water safety (from MiningSafetyGuard)
+    private static final int LAVA_SCAN_RADIUS = 2;
+
+    // Optimal Y depths for ore types (from OreDepthOptimizer)
+    private static final Map<String, Integer> OPTIMAL_DEPTHS = Map.ofEntries(
+        Map.entry("diamond_ore", -59),
+        Map.entry("iron_ore", 16),
+        Map.entry("gold_ore", -16),
+        Map.entry("lapis_ore", -1),
+        Map.entry("redstone_ore", -59),
+        Map.entry("copper_ore", 48),
+        Map.entry("emerald_ore", 232),
+        Map.entry("coal_ore", 96),
+        Map.entry("nether_quartz_ore", 96)
+    );
+
+    // Korean/English alias -> actual block IDs
+    private static final Map<String, List<String>> ALIASES = Map.ofEntries(
+        // Wood
+        Map.entry("나무", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
+        Map.entry("원목", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
+        Map.entry("wood", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
+        Map.entry("log", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
+        Map.entry("참나무", List.of("oak_log")),
+        Map.entry("자작나무", List.of("birch_log")),
+        Map.entry("가문비나무", List.of("spruce_log")),
+        Map.entry("정글나무", List.of("jungle_log")),
+        Map.entry("아카시아", List.of("acacia_log")),
+        Map.entry("벚꽃나무", List.of("cherry_log")),
+        // Stone
+        Map.entry("돌", List.of("stone", "cobblestone", "deepslate")),
+        Map.entry("석재", List.of("stone", "cobblestone")),
+        Map.entry("조약돌", List.of("cobblestone")),
+        Map.entry("stone", List.of("stone", "cobblestone", "deepslate")),
+        // Ores
+        Map.entry("광석", List.of("coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore", "lapis_ore", "redstone_ore", "copper_ore")),
+        Map.entry("ore", List.of("coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore", "lapis_ore", "redstone_ore", "copper_ore")),
+        Map.entry("철", List.of("iron_ore", "deepslate_iron_ore")),
+        Map.entry("철광석", List.of("iron_ore", "deepslate_iron_ore")),
+        Map.entry("다이아", List.of("diamond_ore", "deepslate_diamond_ore")),
+        Map.entry("다이아몬드", List.of("diamond_ore", "deepslate_diamond_ore")),
+        Map.entry("금", List.of("gold_ore", "deepslate_gold_ore")),
+        Map.entry("석탄", List.of("coal_ore", "deepslate_coal_ore")),
+        Map.entry("구리", List.of("copper_ore", "deepslate_copper_ore")),
+        Map.entry("에메랄드", List.of("emerald_ore", "deepslate_emerald_ore")),
+        Map.entry("레드스톤", List.of("redstone_ore", "deepslate_redstone_ore")),
+        // Dirt/Sand
+        Map.entry("흙", List.of("dirt", "grass_block")),
+        Map.entry("모래", List.of("sand", "red_sand")),
+        Map.entry("자갈", List.of("gravel"))
     );
 
     private final String blockId;
@@ -60,10 +105,44 @@ public final class MineBlockSkill implements Skill {
     private int minedCount;
     private BlockPos currentTarget;
 
+    // Progressive mining state
+    private double miningProgress;
+    private BlockPos progressiveMiningPos;
+
+    // Vein following state
+    private final List<BlockPos> veinQueue = new ArrayList<>();
+
+    // Persistent vein tracker for NBT save/load
+    private final VeinTracker veinTracker = new VeinTracker();
+
     public MineBlockSkill(String blockId, int count) {
         this.blockId = blockId;
         this.resolvedIds = resolveBlockIds(blockId);
         this.targetCount = count;
+    }
+
+    /** Save discovered veins to NBT for persistence across sessions. */
+    public NbtCompound writeNbt() {
+        NbtCompound nbt = new NbtCompound();
+        nbt.putString("BlockId", this.blockId);
+        nbt.putInt("TargetCount", this.targetCount);
+        nbt.putInt("MinedCount", this.minedCount);
+        nbt.put("VeinTracker", this.veinTracker.writeNbt());
+        return nbt;
+    }
+
+    /** Load veins from NBT on startup. */
+    public void readNbt(NbtCompound nbt) {
+        if (nbt == null) return;
+        this.minedCount = nbt.getInt("MinedCount");
+        if (nbt.contains("VeinTracker")) {
+            this.veinTracker.readNbt(nbt.getCompound("VeinTracker"));
+        }
+    }
+
+    /** Check if tracked vein is exhausted. */
+    public boolean isCurrentVeinExhausted() {
+        return this.veinTracker.isVeinComplete();
     }
 
     @Override
@@ -72,70 +151,294 @@ public final class MineBlockSkill implements Skill {
     }
 
     @Override
+    public SkillManifest manifest() {
+        return SkillManifest.builder("mine_block")
+            .controls(ControlLane.MOVE, ControlLane.LOOK, ControlLane.HAND)
+            .timeoutTicks(2400)
+            .preconditions(Precondition.lifecycleReady(), Precondition.hasFreeSlots(1))
+            .knownFailures(FailureCode.STUCK, FailureCode.NO_PATH, FailureCode.TOOL_BROKEN, FailureCode.INVENTORY_FULL, FailureCode.PROTECTED_BLOCK)
+            .build();
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
         }
 
-        // 1. 타겟 없으면 찾기
+        // 1. Find target if none
         if (this.currentTarget == null || !isTargetBlock(serverWorld, this.currentTarget)) {
-            this.currentTarget = findNearestBlock(companion, serverWorld);
-            if (this.currentTarget == null) {
-                if (this.minedCount > 0) {
-                    return SkillResult.success("mined " + this.minedCount + " (no more found)");
+            // Try vein queue first
+            if (!this.veinQueue.isEmpty()) {
+                this.veinQueue.removeIf(pos -> !isTargetBlock(serverWorld, pos));
+                if (!this.veinQueue.isEmpty()) {
+                    this.currentTarget = this.veinQueue.remove(0);
                 }
-                return SkillResult.failed("block_not_found: " + this.blockId);
+            }
+            if (this.currentTarget == null || !isTargetBlock(serverWorld, this.currentTarget)) {
+                resetMiningProgress(companion, serverWorld);
+                this.currentTarget = findNearestBlock(companion, serverWorld);
+                if (this.currentTarget == null) {
+                    if (this.minedCount > 0) {
+                        return SkillResult.success("mined " + this.minedCount + " (no more found)");
+                    }
+                    return SkillResult.failed("block_not_found: " + this.blockId);
+                }
+                // If target is ore, scan vein via BFS
+                if (isOreBlock(serverWorld, this.currentTarget)) {
+                    scanVein(serverWorld, this.currentTarget);
+                }
             }
         }
 
-        // 2. 타겟까지 이동 (수평 거리 기준, 위쪽 블록은 제자리서 캘 수 있음)
-        double horizontalDistSq = horizontalDistanceSq(companion, this.currentTarget);
-        double fullDistSq = companion.squaredDistanceTo(
-            this.currentTarget.getX() + 0.5,
-            this.currentTarget.getY() + 0.5,
-            this.currentTarget.getZ() + 0.5
-        );
+        // 2. Safety checks before mining (lava, water, fall, falling block)
+        if (hasAdjacentLava(serverWorld, this.currentTarget)) {
+            this.currentTarget = null;
+            resetMiningProgress(companion, serverWorld);
+            return SkillResult.running("lava nearby, skipping block " + this.minedCount + "/" + this.targetCount);
+        }
+        if (hasAdjacentWater(serverWorld, this.currentTarget)) {
+            // Water is less dangerous but still risky underground
+            if (this.currentTarget.getY() < 0) {
+                this.currentTarget = null;
+                resetMiningProgress(companion, serverWorld);
+                return SkillResult.running("water flood risk, skipping block " + this.minedCount + "/" + this.targetCount);
+            }
+        }
+        if (hasFallDanger(serverWorld, this.currentTarget)) {
+            this.currentTarget = null;
+            resetMiningProgress(companion, serverWorld);
+            return SkillResult.running("fall danger, skipping block " + this.minedCount + "/" + this.targetCount);
+        }
+        if (hasFallingBlockAbove(serverWorld, this.currentTarget)) {
+            this.currentTarget = null;
+            resetMiningProgress(companion, serverWorld);
+            return SkillResult.running("falling block above, skipping " + this.minedCount + "/" + this.targetCount);
+        }
 
-        if (horizontalDistSq > 4.0D) { // 수평 2블록 이내로 접근
+        // 3. Navigate to target (horizontal distance)
+        double horizontalDistSq = horizontalDistanceSq(companion, this.currentTarget);
+
+        if (horizontalDistSq > 4.0D) { // within 2 blocks horizontal
             companion.getNavigation().startMovingTo(
                 this.currentTarget.getX() + 0.5,
-                companion.getBlockPos().getY(), // 자기 높이로 이동
+                companion.getBlockPos().getY(),
                 this.currentTarget.getZ() + 0.5,
                 1.0
             );
             return SkillResult.running("navigating to " + this.blockId + " " + this.minedCount + "/" + this.targetCount);
         }
 
-        // 위쪽 블록이면 올려다보기
-        if (this.currentTarget.getY() > companion.getBlockPos().getY() + 1) {
-            companion.getLookControl().lookAt(
-                this.currentTarget.getX() + 0.5,
-                this.currentTarget.getY() + 0.5,
-                this.currentTarget.getZ() + 0.5
-            );
+        // Look at target block
+        companion.getLookControl().lookAt(
+            this.currentTarget.getX() + 0.5,
+            this.currentTarget.getY() + 0.5,
+            this.currentTarget.getZ() + 0.5
+        );
+
+        // 3.5 Auto-equip correct tool for the block type
+        autoEquipTool(companion, serverWorld.getBlockState(this.currentTarget));
+
+        // 3.6 Tool break prevention: stop mining if tool is about to break
+        ItemStack heldTool = companion.getMainHandStack();
+        if (!heldTool.isEmpty() && heldTool.isDamageable()) {
+            int remaining = heldTool.getMaxDamage() - heldTool.getDamage();
+            int maxDur = Math.max(1, heldTool.getMaxDamage());
+            if (remaining <= TOOL_MIN_DURABILITY_RESERVE
+                || (double) remaining / maxDur < TOOL_STOP_THRESHOLD) {
+                // Try to switch to another tool instead of breaking this one
+                autoEquipTool(companion, serverWorld.getBlockState(this.currentTarget));
+                ItemStack newTool = companion.getMainHandStack();
+                if (newTool == heldTool) {
+                    // No replacement found, stop mining to preserve tool
+                    return this.minedCount > 0
+                        ? SkillResult.success("mined " + this.minedCount + " (tool low durability)")
+                        : SkillResult.failed("tool_low_durability");
+                }
+            }
         }
 
-        // 3. 채굴
-        companion.swingHand(Hand.MAIN_HAND);
-        serverWorld.breakBlock(this.currentTarget, true, companion);
-        this.minedCount++;
+        // 4. Progressive mining with crack animation
+        BlockState state = serverWorld.getBlockState(this.currentTarget);
+        if (state.isAir()) {
+            this.currentTarget = null;
+            resetMiningProgress(companion, serverWorld);
+            return SkillResult.running("mining " + this.blockId + " " + this.minedCount + "/" + this.targetCount);
+        }
 
-        // 나무면 위로 연속 체크 (통나무 전체 벌목)
+        // Track which block we are progressively mining
+        if (this.progressiveMiningPos == null || !this.progressiveMiningPos.equals(this.currentTarget)) {
+            resetMiningProgress(companion, serverWorld);
+            this.progressiveMiningPos = this.currentTarget.toImmutable();
+            this.miningProgress = 0.0;
+        }
+
+        // Calculate mining speed delta (vanilla formula: speed/hardness/(canHarvest?30:100))
+        double delta = calcMiningDelta(companion, state, serverWorld, this.currentTarget);
+        if (delta <= 0.0) {
+            // Unbreakable block (bedrock etc.)
+            this.currentTarget = null;
+            resetMiningProgress(companion, serverWorld);
+            return SkillResult.running("unbreakable block, skipping " + this.minedCount + "/" + this.targetCount);
+        }
+
+        this.miningProgress += delta;
+        companion.swingHand(Hand.MAIN_HAND);
+
+        // Show crack animation
+        int crackStage = Math.min((int) Math.floor(this.miningProgress * BREAK_STAGES), BREAK_STAGES - 1);
+        serverWorld.setBlockBreakingInfo(companion.getId(), this.currentTarget, Math.max(0, crackStage));
+
+        if (this.miningProgress < 1.0) {
+            return SkillResult.running("mining " + this.blockId + " (crack " + crackStage + "/" + (BREAK_STAGES - 1) + ") " + this.minedCount + "/" + this.targetCount);
+        }
+
+        // 5. Mining complete - collect drops into inventory
+        List<ItemStack> drops = Block.getDroppedStacks(
+            state, serverWorld, this.currentTarget,
+            serverWorld.getBlockEntity(this.currentTarget),
+            companion, companion.getMainHandStack());
+
+        // Clear crack animation
+        serverWorld.setBlockBreakingInfo(companion.getId(), this.currentTarget, -1);
+        companion.swingHand(Hand.MAIN_HAND);
+        serverWorld.breakBlock(this.currentTarget, false, companion); // false = don't drop items (we handle it)
+
+        // Add drops to companion inventory
+        for (ItemStack drop : drops) {
+            companion.getInventoryController().add(drop);
+        }
+
+        // Tool durability damage
+        ItemStack tool = companion.getMainHandStack();
+        if (!tool.isEmpty() && tool.isDamageable()) {
+            tool.damage(1, companion, EquipmentSlot.MAINHAND);
+            if (tool.isEmpty()) {
+                companion.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            }
+        }
+
+        this.minedCount++;
+        this.miningProgress = 0.0;
+        this.veinTracker.markMined(this.currentTarget);
+        this.progressiveMiningPos = null;
+
+        // For logs, check upward continuation (chop entire tree)
         if (isLog(serverWorld, this.currentTarget)) {
             BlockPos above = this.currentTarget.up();
             if (isLog(serverWorld, above)) {
-                this.currentTarget = above; // 다음 틱에 위 블록 캐기
+                this.currentTarget = above;
                 return SkillResult.running("chopping upward " + this.minedCount + "/" + this.targetCount);
             }
         }
 
         this.currentTarget = null;
 
-        // 4. 목표 달성 확인
+        // 6. Check goal reached
         if (this.minedCount >= this.targetCount) {
             return SkillResult.success("mined " + this.minedCount + " " + this.blockId);
         }
         return SkillResult.running("mining " + this.blockId + " " + this.minedCount + "/" + this.targetCount);
+    }
+
+    @Override
+    public void cancel() {
+        // Clean up crack animation if active
+        // Note: we cannot access world here, but the entity renderer will clean up
+        this.currentTarget = null;
+        this.progressiveMiningPos = null;
+        this.miningProgress = 0.0;
+        this.veinQueue.clear();
+    }
+
+    // --- Mining speed calculation (vanilla formula from DigController) ---
+
+    private static double calcMiningDelta(CompanionEntity companion, BlockState state, ServerWorld world, BlockPos pos) {
+        double hardness = state.getHardness(world, pos);
+        if (hardness < 0.0) return 0.0; // unbreakable
+        if (hardness == 0.0) return 1.0; // instant break
+        ItemStack tool = companion.getMainHandStack();
+        double speed = tool.isEmpty() ? 1.0 : tool.getMiningSpeedMultiplier(state);
+        if (!tool.isEmpty() && tool.hasEnchantments()) {
+            speed += 1.0;
+        }
+        boolean canHarvest = !state.isToolRequired() || (!tool.isEmpty() && tool.isSuitableFor(state));
+        return speed / hardness / (canHarvest ? 30.0 : 100.0);
+    }
+
+    // --- Safety checks (from DigController) ---
+
+    private static boolean hasAdjacentLava(ServerWorld world, BlockPos pos) {
+        for (Direction direction : Direction.values()) {
+            if (world.getBlockState(pos.offset(direction)).isOf(Blocks.LAVA)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasFallDanger(ServerWorld world, BlockPos pos) {
+        BlockPos below = pos.down();
+        return world.getBlockState(below).isAir() || world.getBlockState(below).isOf(Blocks.LAVA);
+    }
+
+    /** Check if water is adjacent to the target block (flood risk). From MiningSafetyGuard. */
+    private static boolean hasAdjacentWater(ServerWorld world, BlockPos pos) {
+        for (Direction direction : Direction.values()) {
+            if (world.getBlockState(pos.offset(direction)).isOf(Blocks.WATER)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Check if there is a falling block (sand/gravel) above the mining position. From FallingBlockHandler. */
+    private static boolean hasFallingBlockAbove(ServerWorld world, BlockPos pos) {
+        for (int offset = 1; offset <= FALLING_BLOCK_CHECK_HEIGHT; offset++) {
+            BlockPos above = pos.up(offset);
+            BlockState aboveState = world.getBlockState(above);
+            String blockId = Registries.BLOCK.getId(aboveState.getBlock()).getPath();
+            if (FALLING_BLOCK_IDS.contains(blockId)) {
+                return true;
+            }
+            // Stop scanning if we hit a solid non-falling block
+            if (!aboveState.isAir() && !FALLING_BLOCK_IDS.contains(blockId)) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    // --- Vein scanning BFS (delegates to VeinTracker for persistence) ---
+
+    private void scanVein(ServerWorld world, BlockPos orePos) {
+        this.veinQueue.clear();
+        String oreBlockId = Registries.BLOCK.getId(world.getBlockState(orePos).getBlock()).getPath();
+
+        // Use VeinTracker for persistent tracking
+        List<BlockPos> veinBlocks = this.veinTracker.traceVein(world, orePos, oreBlockId);
+
+        // Add all vein blocks except the first one (which is currentTarget)
+        for (BlockPos pos : veinBlocks) {
+            if (!pos.equals(orePos)) {
+                this.veinQueue.add(pos.toImmutable());
+            }
+        }
+    }
+
+    // --- Helper methods ---
+
+    private void resetMiningProgress(CompanionEntity companion, ServerWorld serverWorld) {
+        if (this.progressiveMiningPos != null) {
+            serverWorld.setBlockBreakingInfo(companion.getId(), this.progressiveMiningPos, -1);
+        }
+        this.miningProgress = 0.0;
+        this.progressiveMiningPos = null;
+    }
+
+    private boolean isOreBlock(ServerWorld world, BlockPos pos) {
+        String id = Registries.BLOCK.getId(world.getBlockState(pos).getBlock()).getPath();
+        return id.contains("ore") || id.contains("debris");
     }
 
     private boolean isLog(ServerWorld world, BlockPos pos) {
@@ -166,6 +469,10 @@ public final class MineBlockSkill implements Skill {
                 for (int dz = -SCAN_RADIUS; dz <= SCAN_RADIUS; dz++) {
                     BlockPos pos = center.add(dx, dy, dz);
                     if (isTargetBlock(world, pos)) {
+                        // Prefer exposed ores (at least one adjacent air face)
+                        if (isOreBlock(world, pos) && !isExposed(world, pos)) {
+                            continue; // skip buried ores
+                        }
                         double distSq = companion.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
                         if (distSq < nearestDistSq) {
                             nearestDistSq = distSq;
@@ -175,7 +482,35 @@ public final class MineBlockSkill implements Skill {
                 }
             }
         }
+
+        // If no exposed ore found, fall back to any target (including buried)
+        if (nearest == null) {
+            for (int dx = -SCAN_RADIUS; dx <= SCAN_RADIUS; dx++) {
+                for (int dy = -SCAN_HEIGHT; dy <= SCAN_HEIGHT; dy++) {
+                    for (int dz = -SCAN_RADIUS; dz <= SCAN_RADIUS; dz++) {
+                        BlockPos pos = center.add(dx, dy, dz);
+                        if (isTargetBlock(world, pos)) {
+                            double distSq = companion.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                            if (distSq < nearestDistSq) {
+                                nearestDistSq = distSq;
+                                nearest = pos;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         return nearest;
+    }
+
+    /** Check if ore has at least one exposed (air) face (from MiningOreDetector) */
+    private static boolean isExposed(ServerWorld world, BlockPos pos) {
+        return world.getBlockState(pos.north()).isAir()
+            || world.getBlockState(pos.south()).isAir()
+            || world.getBlockState(pos.east()).isAir()
+            || world.getBlockState(pos.west()).isAir()
+            || world.getBlockState(pos.up()).isAir()
+            || world.getBlockState(pos.down()).isAir();
     }
 
     private double horizontalDistanceSq(CompanionEntity companion, BlockPos pos) {
@@ -184,18 +519,183 @@ public final class MineBlockSkill implements Skill {
         return dx * dx + dz * dz;
     }
 
+    /**
+     * Auto-equip the correct tool for the target block by checking companion inventory.
+     * Picks the best tool: shovel for dirt/gravel/sand, axe for logs, pickaxe for stone/ore, hoe for leaves.
+     */
+    private void autoEquipTool(CompanionEntity companion, BlockState state) {
+        if (state == null || state.isAir()) return;
+
+        // Determine required tool class
+        Class<? extends MiningToolItem> requiredTool = getRequiredToolClass(state);
+        if (requiredTool == null) return;
+
+        // Check if already holding the correct tool
+        ItemStack mainHand = companion.getStackInHand(Hand.MAIN_HAND);
+        if (!mainHand.isEmpty() && requiredTool.isInstance(mainHand.getItem())) {
+            return; // already holding correct tool
+        }
+
+        // Also check if current tool is suitable (handles enchanted/special tools)
+        if (!mainHand.isEmpty() && mainHand.isSuitableFor(state)) {
+            return;
+        }
+
+        // Search companion inventory for the best matching tool
+        var inventory = companion.getCompanionInventory();
+        int bestSlot = -1;
+        float bestSpeed = 0.0f;
+
+        for (int slot = 0; slot < inventory.size(); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (stack.isEmpty()) continue;
+            if (requiredTool.isInstance(stack.getItem())) {
+                float speed = stack.getMiningSpeedMultiplier(state);
+                if (speed > bestSpeed) {
+                    bestSpeed = speed;
+                    bestSlot = slot;
+                }
+            }
+        }
+
+        if (bestSlot < 0) return; // no matching tool in inventory
+
+        // Stash current hand item back to inventory
+        if (!mainHand.isEmpty()) {
+            companion.getInventoryController().returnStack(mainHand.copy());
+        }
+
+        // Equip the new tool
+        ItemStack toolStack = inventory.getStack(bestSlot).copy();
+        inventory.setStack(bestSlot, ItemStack.EMPTY);
+        companion.equipStack(EquipmentSlot.MAINHAND, toolStack);
+    }
+
+    /**
+     * Returns the required MiningToolItem subclass for a given block state,
+     * or null if fist mining is fine.
+     */
+    private static Class<? extends MiningToolItem> getRequiredToolClass(BlockState state) {
+        Block block = state.getBlock();
+        String blockId = Registries.BLOCK.getId(block).getPath();
+
+        // Shovel: dirt, grass, gravel, sand, clay, soul sand, etc.
+        if (state.isOf(Blocks.DIRT) || state.isOf(Blocks.GRASS_BLOCK) || state.isOf(Blocks.COARSE_DIRT)
+            || state.isOf(Blocks.GRAVEL) || state.isOf(Blocks.SAND) || state.isOf(Blocks.RED_SAND)
+            || state.isOf(Blocks.CLAY) || state.isOf(Blocks.SOUL_SAND) || state.isOf(Blocks.SOUL_SOIL)
+            || state.isOf(Blocks.FARMLAND) || state.isOf(Blocks.DIRT_PATH)
+            || state.isOf(Blocks.MUD) || state.isOf(Blocks.SNOW_BLOCK)) {
+            return ShovelItem.class;
+        }
+
+        // Axe: logs, planks, wood
+        if (blockId.contains("log") || blockId.contains("wood") || blockId.contains("plank")
+            || blockId.contains("stem") || blockId.contains("hyphae")) {
+            return AxeItem.class;
+        }
+
+        // Hoe: leaves, hay, sponge, sculk
+        if (block instanceof net.minecraft.block.LeavesBlock
+            || state.isOf(Blocks.HAY_BLOCK) || state.isOf(Blocks.SPONGE)
+            || blockId.contains("sculk")) {
+            return HoeItem.class;
+        }
+
+        // Pickaxe: stone, ores, and anything requiring a tool
+        if (state.isToolRequired() || blockId.contains("ore") || blockId.contains("stone")
+            || blockId.contains("cobble") || blockId.contains("deepslate")
+            || blockId.contains("obsidian") || blockId.contains("debris")
+            || blockId.contains("brick") || blockId.contains("concrete")) {
+            return PickaxeItem.class;
+        }
+
+        return null; // no specific tool needed
+    }
+
+    /** Get optimal Y level for an ore type. Returns null if unknown. */
+    public static Integer getOptimalDepth(String oreType) {
+        if (oreType == null) return null;
+        String lower = oreType.toLowerCase(java.util.Locale.ROOT);
+        for (Map.Entry<String, Integer> entry : OPTIMAL_DEPTHS.entrySet()) {
+            if (lower.contains(entry.getKey().replace("_ore", ""))) {
+                return entry.getValue();
+            }
+        }
+        return OPTIMAL_DEPTHS.get(lower);
+    }
+
     private static List<String> resolveBlockIds(String input) {
-        // 별칭 확인
         if (ALIASES.containsKey(input)) {
             return ALIASES.get(input);
         }
-        // 별칭에 포함되는지 확인 (부분 매칭)
         for (var entry : ALIASES.entrySet()) {
             if (input.contains(entry.getKey()) || entry.getKey().contains(input)) {
                 return entry.getValue();
             }
         }
-        // 그대로 사용
         return List.of(input);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Y-level targeting (ported from MiningDepthController)
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /** All known ore target Y levels including nether variants. */
+    private static final Map<String, Integer> ALL_TARGET_DEPTHS = Map.ofEntries(
+        Map.entry("diamond", -59),
+        Map.entry("netherite", 15),
+        Map.entry("lapis", -1),
+        Map.entry("redstone", -58),
+        Map.entry("gold", -16),
+        Map.entry("nether_gold", 15),
+        Map.entry("copper", 48),
+        Map.entry("iron", 16),
+        Map.entry("emerald", 232),
+        Map.entry("quartz", 96),
+        Map.entry("coal", 96)
+    );
+
+    /**
+     * Plan the best Y level for mining a specific resource.
+     * Takes nether dimension into account.
+     * (Ported from MiningDepthController)
+     *
+     * @param query the ore/resource name (e.g. "diamond", "netherite", "iron")
+     * @param inNether whether the companion is currently in the nether
+     * @return the recommended Y coordinate, or null if unknown
+     */
+    public static Integer getTargetYLevel(String query, boolean inNether) {
+        if (query == null || query.isBlank()) {
+            return inNether ? 64 : 96; // default: quartz in nether, coal overworld
+        }
+        String normalized = query.toLowerCase(java.util.Locale.ROOT);
+        if (normalized.contains("netherite") || normalized.contains("ancient_debris")) return 15;
+        if (normalized.contains("diamond")) return -59;
+        if (normalized.contains("lapis")) return -1;
+        if (normalized.contains("redstone")) return -58;
+        if (normalized.contains("gold")) return inNether ? 15 : -16;
+        if (normalized.contains("copper")) return 48;
+        if (normalized.contains("iron")) return 16;
+        if (normalized.contains("emerald")) return 232;
+        if (normalized.contains("quartz")) return 96;
+        if (normalized.contains("coal")) return 96;
+        return null;
+    }
+
+    /** Get the resource name normalized for depth lookup. */
+    public static String normalizeResourceForDepth(String query, boolean inNether) {
+        if (query == null || query.isBlank()) return inNether ? "quartz" : "coal";
+        String normalized = query.toLowerCase(java.util.Locale.ROOT);
+        if (normalized.contains("netherite") || normalized.contains("ancient_debris")) return "netherite";
+        if (normalized.contains("diamond")) return "diamond";
+        if (normalized.contains("lapis")) return "lapis";
+        if (normalized.contains("redstone")) return "redstone";
+        if (normalized.contains("gold")) return inNether ? "nether_gold" : "gold";
+        if (normalized.contains("copper")) return "copper";
+        if (normalized.contains("iron")) return "iron";
+        if (normalized.contains("emerald")) return "emerald";
+        if (normalized.contains("quartz")) return "quartz";
+        if (normalized.contains("coal")) return "coal";
+        return normalized;
     }
 }

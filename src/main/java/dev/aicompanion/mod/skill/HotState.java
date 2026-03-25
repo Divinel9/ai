@@ -1,0 +1,202 @@
+package dev.aicompanion.mod.skill;
+
+import com.google.gson.JsonObject;
+import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
+import dev.aicompanion.mod.ai.RuntimeBlackboard;
+import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.gather.InventoryController;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+import java.util.Map;
+
+public record HotState(
+    int x, int y, int z,
+    String dimension, String dayPhase, String weather, String biome,
+    int health, int maxHealth, int hunger,
+    String currentSkill, float skillProgress,
+    String lastFailureCode, String lastFailureSummary,
+    int nearbyHostileCount, String nearestThreat,
+    String inventorySummary, int freeSlots, int reservedSlots, int foodCount,
+    String destination, String stuckPhase, int stuckTicks
+) {
+    /**
+     * Captures the hot state from a companion entity and its runtime blackboard.
+     * This must be CHEAP (under 0.1ms) — uses only cached/pre-computed values.
+     */
+    public static HotState capture(CompanionEntity companion, RuntimeBlackboard bb) {
+        BlockPos pos = companion.getBlockPos();
+        World world = companion.getWorld();
+
+        String dimension = world.getRegistryKey().getValue().toString();
+        String dayPhase = computeDayPhase(world);
+        String weather = computeWeather(world);
+        String biome = computeBiome(companion);
+
+        int hp = (int) companion.getHealth();
+        int maxHp = (int) companion.getMaxHealth();
+
+        CompanionPerceptionSnapshot perception = companion.getPerceptionSnapshot();
+        int hunger = perception != null ? perception.companionFoodLevel() : 20;
+
+        String currentSkill = bb.currentSkillName();
+        float skillProgress = bb.currentSkillProgress();
+        String lastFailureCode = bb.lastFailureCode();
+        String lastFailureSummary = bb.lastFailureSummary();
+
+        int nearbyHostileCount = perception != null ? perception.nearbyHostileCount() : 0;
+        String nearestThreat = extractNearestThreat(perception);
+
+        String inventorySummary = buildInventorySummary(companion);
+        int freeSlots = computeFreeSlots(companion);
+        int reservedSlots = bb.reservedSlots();
+        int foodCnt = computeFoodCount(companion);
+
+        String destination = bb.destination();
+        String stuckPhase = bb.stuckPhase();
+        int stuckTicks = bb.stuckTicks();
+
+        return new HotState(
+            pos.getX(), pos.getY(), pos.getZ(),
+            dimension, dayPhase, weather, biome,
+            hp, maxHp, hunger,
+            currentSkill, skillProgress,
+            lastFailureCode, lastFailureSummary,
+            nearbyHostileCount, nearestThreat,
+            inventorySummary, freeSlots, reservedSlots, foodCnt,
+            destination, stuckPhase, stuckTicks
+        );
+    }
+
+    public JsonObject toJson() {
+        JsonObject json = new JsonObject();
+        json.addProperty("x", x);
+        json.addProperty("y", y);
+        json.addProperty("z", z);
+        json.addProperty("dimension", dimension);
+        json.addProperty("dayPhase", dayPhase);
+        json.addProperty("weather", weather);
+        json.addProperty("biome", biome);
+        json.addProperty("health", health);
+        json.addProperty("maxHealth", maxHealth);
+        json.addProperty("hunger", hunger);
+        json.addProperty("currentSkill", currentSkill);
+        json.addProperty("skillProgress", skillProgress);
+        json.addProperty("lastFailureCode", lastFailureCode);
+        json.addProperty("lastFailureSummary", lastFailureSummary);
+        json.addProperty("nearbyHostileCount", nearbyHostileCount);
+        json.addProperty("nearestThreat", nearestThreat);
+        json.addProperty("inventorySummary", inventorySummary);
+        json.addProperty("freeSlots", freeSlots);
+        json.addProperty("reservedSlots", reservedSlots);
+        json.addProperty("foodCount", foodCount);
+        json.addProperty("destination", destination);
+        json.addProperty("stuckPhase", stuckPhase);
+        json.addProperty("stuckTicks", stuckTicks);
+        return json;
+    }
+
+    private static String computeDayPhase(World world) {
+        long timeOfDay = Math.floorMod(world.getTimeOfDay(), 24000L);
+        if (timeOfDay < 6000L) return "morning";
+        if (timeOfDay < 12000L) return "afternoon";
+        if (timeOfDay < 13000L) return "sunset";
+        if (timeOfDay < 23000L) return "night";
+        return "dawn";
+    }
+
+    private static String computeWeather(World world) {
+        if (world.isThundering()) return "thunder";
+        if (world.isRaining()) return "rain";
+        return "clear";
+    }
+
+    private static String computeBiome(CompanionEntity companion) {
+        try {
+            return companion.getWorld()
+                .getBiome(companion.getBlockPos())
+                .getKey()
+                .map(key -> key.getValue().getPath())
+                .orElse("unknown");
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    private static String extractNearestThreat(CompanionPerceptionSnapshot perception) {
+        if (perception == null || perception.nearbyHostileCount() == 0) {
+            return "none";
+        }
+        if (perception.nearbyEntities() != null && !perception.nearbyEntities().isEmpty()) {
+            for (String entity : perception.nearbyEntities()) {
+                String lower = entity.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("zombie") || lower.contains("skeleton") || lower.contains("creeper")
+                    || lower.contains("spider") || lower.contains("enderman") || lower.contains("witch")
+                    || lower.contains("pillager") || lower.contains("vindicator") || lower.contains("phantom")
+                    || lower.contains("drowned") || lower.contains("blaze") || lower.contains("warden")
+                    || lower.contains("hostile")) {
+                    return entity;
+                }
+            }
+        }
+        return "hostile_nearby";
+    }
+
+    private static String buildInventorySummary(CompanionEntity companion) {
+        try {
+            InventoryController inv = companion.getInventoryController();
+            Map<String, Integer> counts = inv.snapshotStoredItemCounts();
+            if (counts.isEmpty()) {
+                return "empty";
+            }
+            StringBuilder sb = new StringBuilder();
+            int shown = 0;
+            for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+                if (shown >= 8) break;
+                if (shown > 0) sb.append(", ");
+                sb.append(entry.getKey()).append(":").append(entry.getValue());
+                shown++;
+            }
+            int total = counts.size();
+            if (total > 8) {
+                sb.append(" (+").append(total - 8).append(" more)");
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "unavailable";
+        }
+    }
+
+    private static int computeFreeSlots(CompanionEntity companion) {
+        try {
+            return companion.getInventoryController().estimatedFreeCapacity();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static int computeFoodCount(CompanionEntity companion) {
+        try {
+            InventoryController inv = companion.getInventoryController();
+            Map<String, Integer> counts = inv.snapshotStoredItemCounts();
+            int food = 0;
+            for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+                if (isFoodItem(entry.getKey())) {
+                    food += entry.getValue();
+                }
+            }
+            return food;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static boolean isFoodItem(String itemId) {
+        return itemId.contains("apple") || itemId.contains("bread") || itemId.contains("steak")
+            || itemId.contains("porkchop") || itemId.contains("chicken") || itemId.contains("mutton")
+            || itemId.contains("salmon") || itemId.contains("cod") || itemId.contains("carrot")
+            || itemId.contains("potato") || itemId.contains("beetroot") || itemId.contains("melon")
+            || itemId.contains("cookie") || itemId.contains("pie") || itemId.contains("stew")
+            || itemId.contains("rabbit") || itemId.contains("berry") || itemId.contains("dried_kelp");
+    }
+}

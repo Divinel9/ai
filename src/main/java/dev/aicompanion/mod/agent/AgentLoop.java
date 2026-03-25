@@ -9,6 +9,11 @@ import dev.aicompanion.mod.util.StatusCodeBuilder;
 import dev.aicompanion.mod.agent.tool.ToolCall;
 import dev.aicompanion.mod.agent.tool.ToolRegistry;
 import dev.aicompanion.mod.agent.tool.ToolResult;
+import dev.aicompanion.mod.ai.confidence.ConfidenceTracker;
+import dev.aicompanion.mod.ai.emotion.EmotionController;
+import dev.aicompanion.mod.ai.emotion.EmotionParticleSpawner;
+import dev.aicompanion.mod.ai.emotion.EmotionState;
+import dev.aicompanion.mod.ai.personality.PersonalityRiskThreshold;
 import dev.aicompanion.mod.ai.personality.SocialStyle;
 import dev.aicompanion.mod.dialogue.ClaudeRuntimeConfig;
 import dev.aicompanion.mod.dialogue.LlmProviderConfig;
@@ -159,6 +164,8 @@ public final class AgentLoop {
                     synchronized (session) {
                         session.addCompletedResult(result);
                     }
+                    // EVENT-BASED: update emotion/confidence/personality on tool completion
+                    onToolResultEvent(companion, call.toolName(), result);
                     AiCompanionMod.LOGGER.debug("Tool [{}] -> {}", call.toolName(), result.output());
                 },
                 () -> {
@@ -274,6 +281,8 @@ public final class AgentLoop {
                     sendDetailedResponse(companion, player, text);
                     this.sessionManager.setLastTaskResult(companion.getUuid(), "[이전 응답] " + text);
                 }
+                // EVENT-BASED: session complete -> emit HAPPY if confidence is high
+                onSessionComplete(companion);
                 synchronized (session) {
                     session.setStatus(AgentSession.Status.DONE);
                 }
@@ -516,6 +525,83 @@ public final class AgentLoop {
         JsonObject message = choices.get(0).getAsJsonObject().getAsJsonObject("message");
         if (message == null) return null;
         return getString(message, "content");
+    }
+
+    // -----------------------------------------------------------------------
+    // EVENT-BASED: Emotion + Confidence + Personality integration
+    // Only fires on tool completion (NOT per-tick) to update companion state.
+    // -----------------------------------------------------------------------
+
+    private final EmotionParticleSpawner emotionParticleSpawner = new EmotionParticleSpawner();
+    private final PersonalityRiskThreshold personalityRiskThreshold = new PersonalityRiskThreshold();
+
+    /**
+     * Called once per tool result (event-based, NOT per-tick).
+     * Updates emotion, confidence, and personality-influenced behavior.
+     */
+    private void onToolResultEvent(CompanionEntity companion, String toolName, ToolResult result) {
+        if (companion == null) {
+            return;
+        }
+        EmotionController emotion = companion.getEmotionController();
+        ConfidenceTracker confidence = companion.getConfidenceTracker();
+        long gameTick = companion.getWorld() != null ? companion.getWorld().getTime() : 0L;
+
+        if (result.success()) {
+            // ── Success path ──
+            confidence.recordSuccess();
+
+            // Check if consecutive successes should trigger EXCITED emotion
+            EmotionState successEmotion = confidence.checkConsecutiveSuccesses();
+            if (successEmotion == EmotionState.EXCITED) {
+                emotion.requestTransition(EmotionState.EXCITED, "consecutive_success:" + toolName, gameTick);
+            } else if ("attack".equals(toolName)) {
+                emotion.requestTransition(EmotionState.ALERT, "combat_hit:" + toolName, gameTick);
+            }
+
+            // Spawn particle on task success (event-based, not per-tick)
+            if (companion.getWorld() instanceof ServerWorld serverWorld) {
+                this.emotionParticleSpawner.spawnParticle(serverWorld, companion, emotion.getCurrent());
+            }
+        } else {
+            // ── Failure path ──
+            confidence.recordFailure();
+
+            // Personality-influenced failure response
+            boolean shouldAfraid = !this.personalityRiskThreshold.shouldEngage(
+                companion.getPersonalityType(),
+                2, // assume moderate threat on failure
+                companion.getOwnerPlayer() != null
+            );
+
+            if (shouldAfraid && ("attack".equals(toolName) || "flee".equals(toolName))) {
+                emotion.requestTransition(EmotionState.AFRAID, "failure_danger:" + toolName, gameTick);
+            } else if (confidence.getConfidence() <= 0.3D) {
+                emotion.requestTransition(EmotionState.SAD, "low_confidence:" + toolName, gameTick);
+            }
+        }
+    }
+
+    /**
+     * Called once when an agent session finishes (event-based).
+     * Triggers emotion transition based on final confidence state.
+     */
+    private void onSessionComplete(CompanionEntity companion) {
+        if (companion == null) {
+            return;
+        }
+        ConfidenceTracker confidence = companion.getConfidenceTracker();
+        EmotionController emotion = companion.getEmotionController();
+        long gameTick = companion.getWorld() != null ? companion.getWorld().getTime() : 0L;
+
+        if (confidence.getConfidence() >= 0.8D) {
+            emotion.requestTransition(EmotionState.HAPPY, "session_complete_high_confidence", gameTick);
+        }
+
+        // Spawn celebration particle on session success
+        if (companion.getWorld() instanceof ServerWorld serverWorld) {
+            this.emotionParticleSpawner.spawnParticle(serverWorld, companion, emotion.getCurrent());
+        }
     }
 
     // -----------------------------------------------------------------------

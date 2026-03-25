@@ -153,22 +153,15 @@ public final class CompanionInteractionRuntime {
         } catch (RuntimeException e) {
             AiCompanionMod.LOGGER.debug("Conversation state error: {}", e.getMessage());
         }
+        // V1 brain — 기존 작동하는 시스템 (복원)
         companion.getCompanionBrain().interruptForPlayerCommand(companion, "new_player_command");
         if (tryHandleSocialExchange(companion, sender, normalizedText)) {
             recordInteraction(companion, sender, companion.getWorld().getTime());
             return true;
         }
         recordInteraction(companion, sender, companion.getWorld().getTime());
-        companion.getCompanionBrain().getAutoCurriculum().onPlayerFeedback(companion, normalizedText);
-        if ("voice".equals(source)) {
-            companion.getCompanionBrain().getDialogueSkillEvolutionManager().observeVoiceTranscript(
-                new dev.aicompanion.mod.voice.SpeechInput(normalizedText, "ko-KR", 1.0D),
-                DialogueIntent.freeform(normalizedText, 0.8D, "voice")
-            );
-        }
-        // === 새 스킬 플래너로 라우팅 ===
-        // LLM이 스킬을 선택하고 SkillExecutor가 실행한다.
-        AiCompanionMod.LOGGER.info("Dialogue routing: SkillPlanner. message={}", normalizedText);
+        // V1 SkillPlanner로 라우팅 (복원)
+        AiCompanionMod.LOGGER.info("Dialogue routing: V1 SkillPlanner. message={}", normalizedText);
         companion.getCompanionBrain().getSkillPlanner().handlePlayerInput(companion, sender, normalizedText);
         return true;
     }

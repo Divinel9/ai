@@ -84,18 +84,27 @@ public final class PlayerConversationHistory {
 
     public void readNbt(NbtCompound nbt) {
         this.historyByPlayer.clear();
+        if (nbt == null || !nbt.contains(HISTORY_NBT_KEY)) {
+            return;
+        }
         NbtList historyList = nbt.getList(HISTORY_NBT_KEY, NbtElement.COMPOUND_TYPE);
         for (int index = 0; index < historyList.size(); index++) {
-            NbtCompound tag = historyList.getCompound(index);
-            UUID playerUuid = UUID.fromString(tag.getString("player"));
-            addTurn(
-                playerUuid,
-                new ConversationTurn(
-                    tag.getString("player_message"),
-                    tag.getString("companion_response"),
-                    tag.getLong("game_tick")
-                )
-            );
+            try {
+                NbtCompound tag = historyList.getCompound(index);
+                String playerStr = tag.getString("player");
+                if (playerStr == null || playerStr.isEmpty()) continue;
+                UUID playerUuid = UUID.fromString(playerStr);
+                addTurn(
+                    playerUuid,
+                    new ConversationTurn(
+                        tag.getString("player_message"),
+                        tag.getString("companion_response"),
+                        tag.getLong("game_tick")
+                    )
+                );
+            } catch (Exception e) {
+                // Skip corrupted entries silently
+            }
         }
     }
 

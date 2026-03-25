@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.entity;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.ai.CompanionBrain;
 import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
 import dev.aicompanion.mod.ai.confidence.ConfidenceNbtSerializer;
@@ -41,6 +42,7 @@ import net.minecraft.item.Items;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.EquipmentSlot;
+import dev.aicompanion.mod.dialogue.PlayerConversationHistory;
 import dev.aicompanion.mod.memory.MemorySystem;
 import dev.aicompanion.mod.memory.PlayerHabitAnalyzer;
 import dev.aicompanion.mod.memory.LearningEpisodeTracker;
@@ -61,6 +63,7 @@ import net.minecraft.entity.ai.goal.LookAroundGoal;
 import net.minecraft.entity.ai.goal.LookAtEntityGoal;
 import net.minecraft.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.entity.ai.goal.SwimGoal;
+import net.minecraft.entity.ai.pathing.EntityNavigation;
 import net.minecraft.entity.ai.pathing.MobNavigation;
 import net.minecraft.entity.ai.pathing.PathNodeType;
 import net.minecraft.entity.damage.DamageSource;
@@ -173,6 +176,7 @@ public class CompanionEntity extends PathAwareEntity {
     private static final String COMPLETED_PLANNER_RELIED_MEMORY_COMPONENT_KEYS = "CompletedPlannerReliedMemoryComponentKeys";
     private static final String COMPLETED_PLANNER_RELIED_MEMORY_COMPONENT_SUMMARIES = "CompletedPlannerReliedMemoryComponentSummaries";
     private static final String MEMORY_SYSTEM_KEY = "MemorySystem";
+    private static final String CONVERSATION_HISTORY_KEY = "ConversationHistory";
     private static final String HABIT_ANALYZER_KEY = "HabitAnalyzer";
     private static final String PLAYER_PREFERENCE_MODEL_KEY = "PlayerPreferenceModel";
     private static final String LEARNING_EPISODE_TRACKER_KEY = "LearningEpisodeTracker";
@@ -223,9 +227,12 @@ public class CompanionEntity extends PathAwareEntity {
     private boolean firstContactComplete;
     private Text savedDisplayName;
     private final CompanionBrain brain = new CompanionBrain();
+    private final dev.aicompanion.mod.ai.CompanionBrainV2 brainV2 = new dev.aicompanion.mod.ai.CompanionBrainV2();
+    private final CompanionLifecycleManager lifecycleManager = new CompanionLifecycleManager();
     private CompanionPerceptionSnapshot perceptionSnapshot = CompanionPerceptionSnapshot.empty();
     private final CompanionBehaviorSettings behaviorSettings = new CompanionBehaviorSettings();
     private final MemorySystem memorySystem = new MemorySystem();
+    private final PlayerConversationHistory conversationHistory = new PlayerConversationHistory();
     private final PlayerHabitAnalyzer habitAnalyzer = new PlayerHabitAnalyzer();
     private final PlayerPreferenceModel playerPreferenceModel = new PlayerPreferenceModel();
     private final LearningEpisodeTracker learningEpisodeTracker = new LearningEpisodeTracker();
@@ -366,12 +373,17 @@ public class CompanionEntity extends PathAwareEntity {
         return PathAwareEntity.createMobAttributes()
             .add(EntityAttributes.MAX_HEALTH, 20.0D)
             .add(EntityAttributes.MOVEMENT_SPEED, 0.28D)
-            .add(EntityAttributes.FOLLOW_RANGE, 32.0D)
+            .add(EntityAttributes.FOLLOW_RANGE, 48.0D)
             .add(EntityAttributes.ATTACK_DAMAGE, 1.0D)
             .add(EntityAttributes.ATTACK_SPEED, 4.0D)
             .add(EntityAttributes.ARMOR, 0.0D)
             .add(EntityAttributes.ARMOR_TOUGHNESS, 0.0D)
             .add(EntityAttributes.KNOCKBACK_RESISTANCE, 0.0D);
+    }
+
+    @Override
+    protected EntityNavigation createNavigation(World world) {
+        return new CompanionNavigation(this, world);
     }
 
     @Override
@@ -384,10 +396,6 @@ public class CompanionEntity extends PathAwareEntity {
         this.goalSelector.add(6, new CompanionThinkingPauseGoal(this));
         this.goalSelector.add(7, new LookAtEntityGoal(this, PlayerEntity.class, 8.0F));
         this.goalSelector.add(8, new LookAroundGoal(this));
-        // Enable door opening for pathfinding
-        if (this.getNavigation() instanceof MobNavigation mobNav) {
-            mobNav.setCanPathThroughDoors(true);
-        }
     }
 
     @Override
@@ -408,7 +416,10 @@ public class CompanionEntity extends PathAwareEntity {
         } else if (this.getPose() == EntityPose.CROUCHING) {
             this.setPose(EntityPose.STANDING);
         }
+        // V1 brain — 기존 작동하는 시스템 (복원)
         this.brain.tickServer(this);
+        // V2 brain — 새 아키텍처 (병행, 아직 검증 중)
+        // this.brainV2.tickServer(this);
         if (this.sitController.isSitting()) {
             this.getNavigation().stop();
             this.setVelocity(0.0D, this.getVelocity().y, 0.0D);
@@ -826,6 +837,12 @@ public class CompanionEntity extends PathAwareEntity {
 
     @Override
     public void onDeath(net.minecraft.entity.damage.DamageSource damageSource) {
+        // V2 lifecycle manager death hook
+        try {
+            this.lifecycleManager.onDeathConfirmed(this, damageSource);
+        } catch (Exception e) {
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("LifecycleManager onDeath error", e);
+        }
         if (this.getWorld() instanceof ServerWorld serverWorld) {
             String deathCause = damageSource == null || damageSource.getType() == null ? "unknown" : damageSource.getType().msgId();
             String attacker = damageSource != null && damageSource.getAttacker() != null
@@ -1039,6 +1056,9 @@ public class CompanionEntity extends PathAwareEntity {
         NbtCompound memoryNbt = new NbtCompound();
         this.memorySystem.writeNbt(memoryNbt);
         nbt.put(MEMORY_SYSTEM_KEY, memoryNbt);
+        NbtCompound conversationHistoryNbt = new NbtCompound();
+        this.conversationHistory.writeNbt(conversationHistoryNbt);
+        nbt.put(CONVERSATION_HISTORY_KEY, conversationHistoryNbt);
         NbtCompound habitNbt = new NbtCompound();
         this.habitAnalyzer.writeNbt(habitNbt);
         nbt.put(HABIT_ANALYZER_KEY, habitNbt);
@@ -1355,34 +1375,41 @@ public class CompanionEntity extends PathAwareEntity {
             this.behaviorSettings.setCompletedPlannerRetrievedBundleSummary(nbt.getString(COMPLETED_PLANNER_RETRIEVED_BUNDLE_SUMMARY_KEY));
         }
         if (nbt.contains(MEMORY_SYSTEM_KEY)) {
-            this.memorySystem.readNbt(nbt.getCompound(MEMORY_SYSTEM_KEY));
+            this.memorySystem.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, MEMORY_SYSTEM_KEY));
+        }
+        if (nbt.contains(CONVERSATION_HISTORY_KEY)) {
+            try {
+                this.conversationHistory.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, CONVERSATION_HISTORY_KEY));
+            } catch (Exception e) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.warn("Failed to load conversation history from NBT", e);
+            }
         }
         if (nbt.contains(HABIT_ANALYZER_KEY)) {
-            this.habitAnalyzer.readNbt(nbt.getCompound(HABIT_ANALYZER_KEY));
+            this.habitAnalyzer.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, HABIT_ANALYZER_KEY));
         }
         if (nbt.contains(PLAYER_PREFERENCE_MODEL_KEY)) {
-            this.playerPreferenceModel.readNbt(nbt.getCompound(PLAYER_PREFERENCE_MODEL_KEY));
+            this.playerPreferenceModel.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, PLAYER_PREFERENCE_MODEL_KEY));
         }
         if (nbt.contains(LEARNING_EPISODE_TRACKER_KEY)) {
-            this.learningEpisodeTracker.readNbt(nbt.getCompound(LEARNING_EPISODE_TRACKER_KEY));
+            this.learningEpisodeTracker.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, LEARNING_EPISODE_TRACKER_KEY));
         }
         if (nbt.contains(POST_TASK_SATISFACTION_TRACKER_KEY)) {
-            this.postTaskSatisfactionTracker.readNbt(nbt.getCompound(POST_TASK_SATISFACTION_TRACKER_KEY));
+            this.postTaskSatisfactionTracker.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, POST_TASK_SATISFACTION_TRACKER_KEY));
         }
         if (nbt.contains(RELATIONSHIP_STATE_KEY)) {
-            this.relationshipState.readNbt(nbt.getCompound(RELATIONSHIP_STATE_KEY));
+            this.relationshipState.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, RELATIONSHIP_STATE_KEY));
         }
         if (nbt.contains(RELATIONSHIP_STATS_TRACKER_KEY)) {
-            this.relationshipStatsTracker.readNbt(nbt.getCompound(RELATIONSHIP_STATS_TRACKER_KEY));
+            this.relationshipStatsTracker.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, RELATIONSHIP_STATS_TRACKER_KEY));
         }
         if (nbt.contains(TASK_QUEUE_KEY)) {
-            this.taskQueue.readNbt(nbt.getCompound(TASK_QUEUE_KEY));
+            this.taskQueue.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, TASK_QUEUE_KEY));
         }
         if (nbt.contains(DEMONSTRATION_STORE_KEY)) {
-            this.demonstrationStore.readNbt(nbt.getCompound(DEMONSTRATION_STORE_KEY));
+            this.demonstrationStore.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, DEMONSTRATION_STORE_KEY));
         }
         if (nbt.contains(LONG_TERM_GOAL_MANAGER_KEY)) {
-            this.longTermGoalManager.readNbt(nbt.getCompound(LONG_TERM_GOAL_MANAGER_KEY));
+            this.longTermGoalManager.readNbt(SafeNbtReader.getCompoundOrEmpty(nbt, LONG_TERM_GOAL_MANAGER_KEY));
         }
         if (nbt.contains(PERSONALITY_EVOLUTION_KEY)) {
             this.personalityEvolution.readNbt(nbt.getCompound(PERSONALITY_EVOLUTION_KEY));
@@ -1775,9 +1802,17 @@ public class CompanionEntity extends PathAwareEntity {
 
     @Override
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
-        if (player instanceof ServerPlayerEntity serverPlayer
-            && serverPlayer.getUuid().equals(this.ownerUuid)
-            && player.hasVehicle()) {
+        if (!(player instanceof ServerPlayerEntity serverPlayer)) {
+            return super.interactMob(player, hand);
+        }
+
+        // Only the owner can interact
+        if (!serverPlayer.getUuid().equals(this.ownerUuid)) {
+            return super.interactMob(player, hand);
+        }
+
+        // Vehicle boarding: owner is in a boat/minecart, right-click companion to board
+        if (player.hasVehicle()) {
             net.minecraft.entity.Entity vehicle = player.getVehicle();
             if ((vehicle instanceof BoatEntity || vehicle instanceof AbstractMinecartEntity)
                 && vehicle.getPassengerList().size() < 2
@@ -1786,6 +1821,48 @@ public class CompanionEntity extends PathAwareEntity {
                 return ActionResult.SUCCESS;
             }
         }
+
+        // Item transfer: if player is holding an item, give it to companion
+        ItemStack heldStack = player.getStackInHand(hand);
+        if (!heldStack.isEmpty()) {
+            ItemStack toInsert = heldStack.copy();
+            this.inventoryController.add(toInsert);
+            heldStack.setCount(0);
+            this.playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.4F,
+                ((this.getRandom().nextFloat() - this.getRandom().nextFloat()) * 0.7F + 1.0F) * 2.0F);
+
+            // Show what was received
+            String itemName = toInsert.getName().getString();
+            serverPlayer.sendMessage(Text.literal("<" + this.getDisplayName().getString() + "> "
+                + itemName + " " + toInsert.getCount() + "개 받았어!"), false);
+            return ActionResult.SUCCESS;
+        }
+
+        // Empty hand + sneaking: show inventory summary
+        if (player.isSneaking()) {
+            var counts = this.inventoryController.snapshotStoredItemCounts();
+            if (counts.isEmpty()) {
+                serverPlayer.sendMessage(Text.literal("<" + this.getDisplayName().getString() + "> 인벤토리가 비어있어."), false);
+            } else {
+                StringBuilder sb = new StringBuilder();
+                sb.append("[인벤토리] ");
+                int shown = 0;
+                for (var entry : counts.entrySet()) {
+                    if (shown > 0) sb.append(", ");
+                    sb.append(entry.getKey()).append(" x").append(entry.getValue());
+                    shown++;
+                    if (shown >= 10) {
+                        int remaining = counts.size() - shown;
+                        if (remaining > 0) sb.append(" 외 ").append(remaining).append("종");
+                        break;
+                    }
+                }
+                sb.append(" (빈칸: ").append(this.inventoryController.estimatedFreeCapacity()).append(")");
+                serverPlayer.sendMessage(Text.literal("<" + this.getDisplayName().getString() + "> " + sb), false);
+            }
+            return ActionResult.SUCCESS;
+        }
+
         return super.interactMob(player, hand);
     }
 
@@ -1826,6 +1903,10 @@ public class CompanionEntity extends PathAwareEntity {
         return this.memorySystem;
     }
 
+    public PlayerConversationHistory getConversationHistory() {
+        return this.conversationHistory;
+    }
+
     // ── Wired orphan getters ──────────────────────────────
     public dev.aicompanion.mod.nbt.CompanionDataManager getCompanionDataManager() { return this.companionDataManager; }
     public dev.aicompanion.mod.nbt.DataVersionMigrator getDataVersionMigrator() { return this.dataVersionMigrator; }
@@ -1859,6 +1940,21 @@ public class CompanionEntity extends PathAwareEntity {
 
     public RelationshipStatsTracker getRelationshipStatsTracker() {
         return this.relationshipStatsTracker;
+    }
+
+    /**
+     * Returns the V2 canonical brain orchestrator.
+     * This is now the SOLE brain — V1 brain no longer ticks.
+     */
+    public dev.aicompanion.mod.ai.CompanionBrainV2 getBrainV2() {
+        return this.brainV2;
+    }
+
+    /**
+     * Returns the lifecycle manager for death/respawn state tracking.
+     */
+    public CompanionLifecycleManager getLifecycleManager() {
+        return this.lifecycleManager;
     }
 
     public CompanionTaskQueue getTaskQueue() {

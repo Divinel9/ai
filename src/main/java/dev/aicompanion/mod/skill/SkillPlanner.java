@@ -2,20 +2,30 @@ package dev.aicompanion.mod.skill;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.aicompanion.mod.AiCompanionMod;
+import dev.aicompanion.mod.dialogue.LlmProviderConfig;
+import dev.aicompanion.mod.dialogue.RegistryLexicon;
+import dev.aicompanion.mod.dialogue.SseStreamParser;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.impl.*;
+import net.minecraft.block.BedBlock;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.ChestBlock;
+import net.minecraft.block.DoorBlock;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.world.biome.Biome;
 
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -23,17 +33,28 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * LLM 플래너. 비동기로 LLM을 호출하고, 응답에서 스킬을 파싱해서 SkillExecutor에 넣는다.
- * 틱 스레드에서 LLM을 호출하지 않는다.
+ * LLM planner. Calls LLM asynchronously, parses skill from response, sets it on SkillExecutor.
+ * Never blocks the server tick thread.
+ *
+ * Supports OpenAI (default) or Claude (LLM_PROVIDER=claude).
+ * Uses SSE streaming to extract speech early for faster player feedback.
+ * Uses RegistryLexicon to resolve Korean item/block/entity names in LLM args.
  */
 public final class SkillPlanner {
     private static final Gson GSON = new Gson();
-    private static final String DEFAULT_BASE_URL = "https://api.openai.com/v1";
-    private static final String DEFAULT_MODEL = "gpt-4.1-nano";
+
+    private static final String OPENAI_BASE_URL = "https://api.openai.com/v1";
+    private static final String OPENAI_DEFAULT_MODEL = "gpt-4.1-nano";
+
+    private static final String CLAUDE_API_URL = "https://api.anthropic.com/v1/messages";
+    private static final String CLAUDE_DEFAULT_MODEL = "claude-sonnet-4-6";
+    private static final String ANTHROPIC_VERSION = "2023-06-01";
+
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
     private static final int MAX_TOKENS = 80;
 
@@ -43,21 +64,27 @@ public final class SkillPlanner {
 
         Pick one skill and return JSON with skill, args, speech.
 
-        Skills: goto, follow, stay, mine_block, attack, place_block, eat, craft, retreat, explore, pickup_items, say
+        Skills: goto, follow, stay, mine_block, attack, defend, place_block, build_structure, eat, craft, smelt, retreat, explore, pickup_items, harvest_crops, light_area, equip_best_weapon, store, take, scan_area, till_soil, plant_seed, fish, collect_eggs, harvest_honey, feed, breed, shear, milk, tame, trade, find_villager, brew, repair, enchant, sleep, cook, sort_inventory, flee, patrol, guard_area, dig_area, build_bridge, ride, use_portal, say
 
         Rules:
         - Korean speech, 1 sentence
-        - 잡아/처리해=attack, 따라오지마=stay
-        - For mine_block: put what the player said as block (나무,돌,철,다이아 etc). The executor handles translation.
+        - For mine_block: put what the player said as block. The executor handles translation.
+        - For smelt: put what to smelt as item. The executor handles translation.
+        - For build_structure: type can be shelter/wall/tower/house. ONLY for build commands.
+        - For ride: mount nearby horse/pig/strider. args: {"dismount":true} to dismount.
+        - For use_portal: travel to another dimension. args: {"dimension":"the_nether"/"the_end"/"overworld"}
+        - CRITICAL: goto for movement. "enter/go into" is ALWAYS goto, NOT build_structure.
         - ALWAYS fill skill field. Never empty.
-        - "다 캐줘"=count:64
         - Check last_skill in state for context
 
         Examples:
-        "따라와":{"skill":"follow","speech":"따라갈게!"}
-        "나무 캐줘":{"skill":"mine_block","args":{"block":"나무","count":8},"speech":"나무 캐러 갈게!"}
-        "소 잡아":{"skill":"attack","args":{"target":"cow"},"speech":"잡으러 간다!"}
-        "기다려":{"skill":"stay","speech":"여기서 기다릴게."}
+        "follow me":{"skill":"follow","speech":"..."}
+        "mine wood":{"skill":"mine_block","args":{"block":"wood","count":8},"speech":"..."}
+        "attack cow":{"skill":"attack","args":{"target":"cow"},"speech":"..."}
+        "stay":{"skill":"stay","speech":"..."}
+        "build house":{"skill":"build_structure","args":{"type":"house"},"speech":"..."}
+        "smelt iron":{"skill":"smelt","args":{"item":"iron","count":8},"speech":"..."}
+        "defend":{"skill":"defend","speech":"..."}
         """;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -71,120 +98,339 @@ public final class SkillPlanner {
         this.executor = executor;
     }
 
-    /**
-     * 플레이어 입력을 받아 LLM에 비동기 요청. 응답 오면 스킬을 executor에 설정.
-     */
     public void handlePlayerInput(CompanionEntity companion, ServerPlayerEntity player, String message) {
         if (this.inFlight.get()) {
             AiCompanionMod.LOGGER.debug("[PLANNER] Already in flight, skipping");
             return;
         }
 
-        // 플레이어 새 명령이면 현재 스킬 중단
         this.executor.interrupt("player_command");
 
-        String apiKey = System.getenv("OPENAI_API_KEY");
-        if (apiKey == null || apiKey.isBlank()) {
-            AiCompanionMod.LOGGER.warn("[PLANNER] OPENAI_API_KEY not set");
-            player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> API 키가 없어서 응답할 수 없어."), false);
+        LlmProviderConfig providerConfig = LlmProviderConfig.load();
+        boolean useClaude = providerConfig.isClaude();
+
+        String apiKey;
+        if (useClaude) {
+            apiKey = resolveApiKey("ANTHROPIC_API_KEY");
+        } else {
+            apiKey = resolveApiKey("OPENAI_API_KEY");
+        }
+
+        if (apiKey == null) {
+            AiCompanionMod.LOGGER.warn("[PLANNER] {} not set", useClaude ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY");
+            player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> API key missing."), false);
             return;
         }
 
         String stateJson = buildStateJson(companion, player, message);
-        String requestBody = buildRequestBody(stateJson);
+        this.inFlight.set(true);
+        AiCompanionMod.LOGGER.info("[PLANNER] Sending to LLM ({}): {}", useClaude ? "claude" : "openai", message);
+
+        if (useClaude) {
+            sendClaudeStreaming(companion, player, stateJson, apiKey);
+        } else {
+            sendOpenAiStreaming(companion, player, stateJson, apiKey);
+        }
+    }
+
+    public void replan(CompanionEntity companion, SkillResult result) {
+        ServerPlayerEntity owner = companion.getOwnerPlayer();
+        if (owner == null) return;
+        this.lastSkillResult = result.status().name().toLowerCase() + ": " + result.summary();
+        handlePlayerInput(companion, owner, "[replan] " + this.lastSkillResult);
+    }
+
+    // ── OpenAI ──────────────────────────────────────────────────────────────
+
+    private void sendOpenAiStreaming(CompanionEntity companion, ServerPlayerEntity player,
+                                     String stateJson, String apiKey) {
+        String model = envOrDefault("OPENAI_MODEL", OPENAI_DEFAULT_MODEL);
+        String requestBody = buildOpenAiRequestBody(stateJson, model, true);
+
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(OPENAI_BASE_URL + "/chat/completions"))
+            .timeout(REQUEST_TIMEOUT)
+            .header("Authorization", "Bearer " + apiKey)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+            .build();
+
+        AtomicBoolean speechSent = new AtomicBoolean(false);
+
+        this.httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
+            .whenComplete((response, throwable) -> {
+                this.inFlight.set(false);
+                if (throwable != null) {
+                    AiCompanionMod.LOGGER.warn("[PLANNER] OpenAI streaming failed", throwable);
+                    sendErrorChat(companion, player);
+                    return;
+                }
+                if (response.statusCode() != 200) {
+                    AiCompanionMod.LOGGER.warn("[PLANNER] OpenAI streaming status={}", response.statusCode());
+                    sendOpenAiNonStreaming(companion, player, stateJson, apiKey);
+                    return;
+                }
+
+                Optional<String> content = SseStreamParser.parseOpenAiStream(
+                    response.body(),
+                    null /* early speech disabled — full speech sent after parse */
+                );
+                handleStreamedContent(companion, player, content, speechSent.get());
+            });
+    }
+
+    private void sendOpenAiNonStreaming(CompanionEntity companion, ServerPlayerEntity player,
+                                        String stateJson, String apiKey) {
+        String model = envOrDefault("OPENAI_MODEL", OPENAI_DEFAULT_MODEL);
+        String requestBody = buildOpenAiRequestBody(stateJson, model, false);
 
         this.inFlight.set(true);
-        AiCompanionMod.LOGGER.info("[PLANNER] Sending to LLM: {}", message);
-
-        CompletableFuture<HttpResponse<String>> future = this.httpClient.sendAsync(
+        this.httpClient.sendAsync(
             HttpRequest.newBuilder()
-                .uri(URI.create(DEFAULT_BASE_URL + "/chat/completions"))
+                .uri(URI.create(OPENAI_BASE_URL + "/chat/completions"))
                 .timeout(REQUEST_TIMEOUT)
                 .header("Authorization", "Bearer " + apiKey)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                 .build(),
             HttpResponse.BodyHandlers.ofString()
-        );
-
-        future.whenComplete((response, throwable) -> {
+        ).whenComplete((response, throwable) -> {
             this.inFlight.set(false);
-
-            if (throwable != null) {
-                AiCompanionMod.LOGGER.warn("[PLANNER] LLM request failed", throwable);
-                player.getServer().execute(() ->
-                    player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> 잠시만 기다려줘."), false)
-                );
+            if (throwable != null || response.statusCode() != 200) {
+                AiCompanionMod.LOGGER.warn("[PLANNER] OpenAI non-streaming failed");
+                sendErrorChat(companion, player);
                 return;
             }
-
-            if (response.statusCode() != 200) {
-                AiCompanionMod.LOGGER.warn("[PLANNER] LLM status={}, body={}", response.statusCode(), response.body());
-                player.getServer().execute(() ->
-                    player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> 잠시만 기다려줘."), false)
-                );
-                return;
-            }
-
-            // 서버 틱에서 실행
             player.getServer().execute(() -> {
                 try {
-                    processLlmResponse(companion, player, response.body());
+                    JsonObject root = GSON.fromJson(response.body(), JsonObject.class);
+                    JsonArray choices = root.getAsJsonArray("choices");
+                    if (choices != null && !choices.isEmpty()) {
+                        String content = choices.get(0).getAsJsonObject()
+                            .getAsJsonObject("message").get("content").getAsString();
+                        processContentJson(companion, player, content, false);
+                    }
                 } catch (Exception e) {
-                    AiCompanionMod.LOGGER.warn("[PLANNER] Failed to process LLM response", e);
-                    player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> 잘 못 알아들었어."), false);
+                    AiCompanionMod.LOGGER.warn("[PLANNER] Parse failed", e);
+                    sendParseErrorChat(companion, player);
                 }
             });
         });
     }
 
-    /**
-     * 스킬 완료/실패 시 LLM에 리플랜 요청.
-     */
-    public void replan(CompanionEntity companion, SkillResult result) {
-        ServerPlayerEntity owner = companion.getOwnerPlayer();
-        if (owner == null) return;
+    // ── Claude ──────────────────────────────────────────────────────────────
 
-        this.lastSkillResult = result.status().name().toLowerCase() + ": " + result.summary();
-        handlePlayerInput(companion, owner, "[replan] " + this.lastSkillResult);
+    private void sendClaudeStreaming(CompanionEntity companion, ServerPlayerEntity player,
+                                     String stateJson, String apiKey) {
+        String model = envOrDefault("ANTHROPIC_MODEL", CLAUDE_DEFAULT_MODEL);
+        String requestBody = buildClaudeRequestBody(stateJson, model, true);
+
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(CLAUDE_API_URL))
+            .timeout(REQUEST_TIMEOUT)
+            .header("x-api-key", apiKey)
+            .header("anthropic-version", ANTHROPIC_VERSION)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+            .build();
+
+        AtomicBoolean speechSent = new AtomicBoolean(false);
+
+        this.httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
+            .whenComplete((response, throwable) -> {
+                this.inFlight.set(false);
+                if (throwable != null) {
+                    AiCompanionMod.LOGGER.warn("[PLANNER] Claude streaming failed", throwable);
+                    sendErrorChat(companion, player);
+                    return;
+                }
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    AiCompanionMod.LOGGER.warn("[PLANNER] Claude streaming status={}", response.statusCode());
+                    sendClaudeNonStreaming(companion, player, stateJson, apiKey);
+                    return;
+                }
+
+                Optional<String> content = SseStreamParser.parseClaudeStream(
+                    response.body(),
+                    null /* early speech disabled — full speech sent after parse */
+                );
+                handleStreamedContent(companion, player, content, speechSent.get());
+            });
     }
 
-    private void processLlmResponse(CompanionEntity companion, ServerPlayerEntity player, String rawBody) {
-        AiCompanionMod.LOGGER.info("[PLANNER] LLM response: {}", rawBody.length() > 300 ? rawBody.substring(0, 300) : rawBody);
+    private void sendClaudeNonStreaming(CompanionEntity companion, ServerPlayerEntity player,
+                                        String stateJson, String apiKey) {
+        String model = envOrDefault("ANTHROPIC_MODEL", CLAUDE_DEFAULT_MODEL);
+        String requestBody = buildClaudeRequestBody(stateJson, model, false);
 
-        JsonObject root = GSON.fromJson(rawBody, JsonObject.class);
-        JsonArray choices = root.getAsJsonArray("choices");
-        if (choices == null || choices.isEmpty()) {
-            AiCompanionMod.LOGGER.warn("[PLANNER] No choices in response");
+        this.inFlight.set(true);
+        this.httpClient.sendAsync(
+            HttpRequest.newBuilder()
+                .uri(URI.create(CLAUDE_API_URL))
+                .timeout(REQUEST_TIMEOUT)
+                .header("x-api-key", apiKey)
+                .header("anthropic-version", ANTHROPIC_VERSION)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                .build(),
+            HttpResponse.BodyHandlers.ofString()
+        ).whenComplete((response, throwable) -> {
+            this.inFlight.set(false);
+            if (throwable != null || response.statusCode() < 200 || response.statusCode() >= 300) {
+                AiCompanionMod.LOGGER.warn("[PLANNER] Claude non-streaming failed");
+                sendErrorChat(companion, player);
+                return;
+            }
+            player.getServer().execute(() -> {
+                try {
+                    JsonObject root = GSON.fromJson(response.body(), JsonObject.class);
+                    JsonArray contentArray = root.getAsJsonArray("content");
+                    if (contentArray != null) {
+                        for (var element : contentArray) {
+                            if (!element.isJsonObject()) continue;
+                            JsonObject item = element.getAsJsonObject();
+                            if ("text".equals(getStr(item, "type")) && item.has("text")) {
+                                processContentJson(companion, player, item.get("text").getAsString(), false);
+                                return;
+                            }
+                        }
+                    }
+                    AiCompanionMod.LOGGER.warn("[PLANNER] No text in Claude response");
+                } catch (Exception e) {
+                    AiCompanionMod.LOGGER.warn("[PLANNER] Parse failed", e);
+                    sendParseErrorChat(companion, player);
+                }
+            });
+        });
+    }
+
+    // ── Shared Response Handling ─────────────────────────────────────────────
+
+    private void deliverEarlySpeech(CompanionEntity companion, ServerPlayerEntity player,
+                                    String speech, AtomicBoolean speechSent) {
+        if (speechSent.compareAndSet(false, true) && !speech.isBlank()) {
+            player.getServer().execute(() ->
+                player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + speech), false)
+            );
+        }
+    }
+
+    private void handleStreamedContent(CompanionEntity companion, ServerPlayerEntity player,
+                                        Optional<String> content, boolean speechAlreadySent) {
+        if (content.isEmpty()) {
+            AiCompanionMod.LOGGER.warn("[PLANNER] Streaming produced no content");
+            sendErrorChat(companion, player);
             return;
         }
+        player.getServer().execute(() -> {
+            try {
+                processContentJson(companion, player, content.get(), speechAlreadySent);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.warn("[PLANNER] Failed to process streamed response", e);
+                sendParseErrorChat(companion, player);
+            }
+        });
+    }
 
-        String content = choices.get(0).getAsJsonObject()
-            .getAsJsonObject("message")
-            .get("content").getAsString();
+    private void processContentJson(CompanionEntity companion, ServerPlayerEntity player,
+                                     String contentJson, boolean speechAlreadySent) {
+        AiCompanionMod.LOGGER.info("[PLANNER] Content: {}",
+            contentJson.length() > 200 ? contentJson.substring(0, 200) : contentJson);
 
-        JsonObject parsed = GSON.fromJson(content, JsonObject.class);
-        String skillName = parsed.has("skill") ? parsed.get("skill").getAsString() : "";
-        String speech = parsed.has("speech") ? parsed.get("speech").getAsString() : "";
+        String cleaned = stripCodeFences(contentJson);
+        JsonObject parsed = GSON.fromJson(cleaned, JsonObject.class);
+
+        String skillName = getStr(parsed, "skill");
+        String speech = getStr(parsed, "speech");
         JsonObject args = parsed.has("args") && parsed.get("args").isJsonObject()
             ? parsed.getAsJsonObject("args") : new JsonObject();
 
         AiCompanionMod.LOGGER.info("[PLANNER] Parsed: skill={}, speech={}, args={}", skillName, speech, args);
 
-        // speech 전달
-        if (!speech.isBlank()) {
+        if (!speechAlreadySent && !speech.isBlank()) {
             player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + speech), false);
         }
 
-        // 스킬 생성 + 실행기에 설정
+        // Resolve Korean/English names to canonical Minecraft IDs via RegistryLexicon
+        resolveArgsNames(args);
+
         Skill skill = createSkill(skillName, args, companion);
         if (skill != null) {
             this.executor.setSkill(skill);
             AiCompanionMod.LOGGER.info("[PLANNER] Skill set: {}", skill.name());
-        } else {
+        } else if (!"say".equals(skillName) && !"report_status".equals(skillName) && !"check_inventory".equals(skillName)) {
             AiCompanionMod.LOGGER.warn("[PLANNER] Unknown skill: {}", skillName);
         }
     }
+
+    // ── RegistryLexicon Integration ─────────────────────────────────────────
+
+    private void resolveArgsNames(JsonObject args) {
+        resolveArgField(args, "target");
+        resolveArgField(args, "block");
+        resolveArgField(args, "item");
+        resolveArgField(args, "food");
+        resolveArgField(args, "potion");
+    }
+
+    private void resolveArgField(JsonObject args, String fieldName) {
+        if (!args.has(fieldName)) return;
+        String raw = args.get(fieldName).getAsString();
+        if (raw.isBlank()) return;
+        String resolved = RegistryLexicon.resolveAny(raw);
+        if (!resolved.isEmpty() && !resolved.equals(raw)) {
+            AiCompanionMod.LOGGER.debug("[PLANNER] Resolved '{}' -> '{}' ({})", raw, resolved, fieldName);
+            args.addProperty(fieldName, resolved);
+        }
+    }
+
+    // ── Request Body Builders ───────────────────────────────────────────────
+
+    private String buildOpenAiRequestBody(String stateJson, String model, boolean stream) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("model", model);
+        payload.addProperty("temperature", 0.3);
+        payload.addProperty("max_completion_tokens", MAX_TOKENS);
+        if (stream) payload.addProperty("stream", true);
+
+        JsonObject responseFormat = new JsonObject();
+        responseFormat.addProperty("type", "json_object");
+        payload.add("response_format", responseFormat);
+
+        JsonArray messages = new JsonArray();
+        JsonObject systemMsg = new JsonObject();
+        systemMsg.addProperty("role", "system");
+        systemMsg.addProperty("content", SYSTEM_PROMPT);
+        messages.add(systemMsg);
+        JsonObject userMsg = new JsonObject();
+        userMsg.addProperty("role", "user");
+        userMsg.addProperty("content", stateJson);
+        messages.add(userMsg);
+
+        payload.add("messages", messages);
+        return GSON.toJson(payload);
+    }
+
+    private String buildClaudeRequestBody(String stateJson, String model, boolean stream) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("model", model);
+        payload.addProperty("max_tokens", MAX_TOKENS);
+        if (stream) payload.addProperty("stream", true);
+
+        // Claude: system prompt is a top-level parameter, not in messages
+        payload.addProperty("system", SYSTEM_PROMPT);
+
+        JsonArray messages = new JsonArray();
+        JsonObject userMsg = new JsonObject();
+        userMsg.addProperty("role", "user");
+        userMsg.addProperty("content", stateJson);
+        messages.add(userMsg);
+
+        payload.add("messages", messages);
+        return GSON.toJson(payload);
+    }
+
+    // ── Skill Creation ──────────────────────────────────────────────────────
 
     private Skill createSkill(String skillName, JsonObject args, CompanionEntity companion) {
         return switch (skillName) {
@@ -195,7 +441,6 @@ public final class SkillPlanner {
                 yield new GotoSkill(x, y, z);
             }
             case "follow" -> new FollowSkill();
-            // stay는 아래에서 처리
             case "mine_block" -> {
                 String block = args.has("block") ? args.get("block").getAsString() : "oak_log";
                 int count = args.has("count") ? args.get("count").getAsInt() : 8;
@@ -213,7 +458,30 @@ public final class SkillPlanner {
                 yield new PlaceBlockSkill(block, x, y, z);
             }
             case "stay" -> new StaySkill();
-            case "say", "report_status", "check_inventory" -> null; // speech로 이미 전달됨
+            case "smelt" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                int count = args.has("count") ? args.get("count").getAsInt() : 8;
+                yield new SmeltSkill(item, count);
+            }
+            case "defend" -> new DefendSkill();
+            case "build_structure" -> {
+                String type = args.has("type") ? args.get("type").getAsString() : "shelter";
+                BlockPos origin = new BlockPos(
+                    args.has("x") ? args.get("x").getAsInt() : companion.getBlockPos().getX() + 2,
+                    args.has("y") ? args.get("y").getAsInt() : companion.getBlockPos().getY(),
+                    args.has("z") ? args.get("z").getAsInt() : companion.getBlockPos().getZ() + 2
+                );
+                yield new BuildStructureSkill(type, origin);
+            }
+            case "harvest_crops" -> new HarvestCropsSkill();
+            case "light_area" -> new LightAreaSkill();
+            case "equip_best_weapon" -> new EquipBestWeaponSkill();
+            case "store" -> new StoreSkill();
+            case "take" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                yield new TakeSkill(item);
+            }
+            case "say", "report_status", "check_inventory" -> null;
             case "scan_area" -> new ScanAreaSkill(args.has("radius") ? args.get("radius").getAsInt() : 16);
             case "retreat" -> new GotoSkill(
                 companion.getBlockPos().getX() + (companion.getRandom().nextInt(10) - 5),
@@ -229,13 +497,64 @@ public final class SkillPlanner {
                 yield new CraftSkill(item, count);
             }
             case "pickup_items" -> new PickupItemsSkill();
-            case "equip_best_weapon" -> null; // TODO
+            case "till_soil" -> new TillSoilSkill();
+            case "plant_seed" -> new PlantSeedSkill();
+            case "fish" -> new FishSkill();
+            case "collect_eggs" -> new CollectEggsSkill();
+            case "harvest_honey" -> new HarvestHoneySkill();
+            case "feed" -> new FeedSkill();
+            case "breed" -> new BreedSkill();
+            case "shear" -> new ShearSkill();
+            case "milk" -> new MilkSkill();
+            case "tame" -> new TameSkill();
+            case "trade" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                int count = args.has("count") ? args.get("count").getAsInt() : 1;
+                yield new TradeSkill(item, count);
+            }
+            case "find_villager" -> {
+                String profession = args.has("profession") ? args.get("profession").getAsString() : "";
+                yield new FindVillagerSkill(profession);
+            }
+            case "brew" -> {
+                String potion = args.has("potion") ? args.get("potion").getAsString() : "healing";
+                yield new BrewSkill(potion);
+            }
+            case "repair" -> new RepairSkill();
+            case "enchant" -> new EnchantSkill();
+            case "sleep" -> new SleepSkill();
+            case "cook" -> {
+                String food = args.has("food") ? args.get("food").getAsString() : "";
+                yield new CookSkill(food);
+            }
+            case "sort_inventory" -> new SortInventorySkill();
+            case "flee" -> new FleeSkill();
+            case "patrol" -> {
+                int radius = args.has("radius") ? args.get("radius").getAsInt() : 16;
+                yield new PatrolSkill(companion.getBlockPos(), radius);
+            }
+            case "guard_area" -> {
+                int radius = args.has("radius") ? args.get("radius").getAsInt() : 8;
+                yield new GuardAreaSkill(companion.getBlockPos(), radius);
+            }
+            case "dig_area" -> new DigAreaSkill();
+            case "build_bridge" -> new BuildBridgeSkill();
+            case "ride" -> {
+                boolean dismount = args.has("dismount") && args.get("dismount").getAsBoolean();
+                yield new RideSkill(dismount);
+            }
+            case "use_portal" -> {
+                String dimension = args.has("dimension") ? args.get("dimension").getAsString() : "";
+                yield new UsePortalSkill(dimension);
+            }
             default -> {
                 AiCompanionMod.LOGGER.info("[PLANNER] Skill '{}' not yet implemented", skillName);
                 yield null;
             }
         };
     }
+
+    // ── State Builder ───────────────────────────────────────────────────────
 
     private String buildStateJson(CompanionEntity companion, ServerPlayerEntity player, String message) {
         JsonObject state = new JsonObject();
@@ -244,17 +563,48 @@ public final class SkillPlanner {
 
         BlockPos pos = companion.getBlockPos();
         state.addProperty("pos", pos.getX() + "," + pos.getY() + "," + pos.getZ());
-        state.addProperty("health", Math.round(companion.getHealth()));
+        state.addProperty("health", (int) companion.getHealth() + "/" + (int) companion.getMaxHealth());
         state.addProperty("current_skill", this.executor.currentSkillName());
         if (!this.lastSkillResult.isBlank()) {
             state.addProperty("last_skill", this.lastSkillResult);
         }
 
-        // 주변 엔티티 간단히
+        try {
+            var inv = companion.getInventoryController();
+            if (inv != null) {
+                var counts = inv.snapshotStoredItemCounts();
+                if (!counts.isEmpty()) {
+                    List<String> itemList = new ArrayList<>();
+                    int foodCount = 0;
+                    for (var entry : counts.entrySet()) {
+                        itemList.add(entry.getKey() + ":" + entry.getValue());
+                        String key = entry.getKey().toLowerCase();
+                        if (key.contains("cooked") || key.contains("bread") || key.contains("apple")
+                            || key.contains("carrot") || key.contains("potato") || key.contains("stew")
+                            || key.contains("melon") || key.contains("cookie") || key.contains("pie")) {
+                            foodCount += entry.getValue();
+                        }
+                    }
+                    state.addProperty("inventory", String.join(",", itemList));
+                    state.addProperty("food_count", foodCount);
+                }
+                state.addProperty("free_slots", inv.estimatedFreeCapacity());
+            }
+        } catch (Exception ignored) {}
+
+        try {
+            var snap = companion.getPerceptionSnapshot();
+            if (snap != null) {
+                state.addProperty("hunger", snap.companionFoodLevel());
+                state.addProperty("weather", snap.weather());
+            }
+        } catch (Exception ignored) {}
+
         if (companion.getWorld() instanceof ServerWorld serverWorld) {
             List<String> nearby = new ArrayList<>();
             Box box = companion.getBoundingBox().expand(12.0);
-            for (LivingEntity entity : serverWorld.getEntitiesByClass(LivingEntity.class, box, e -> e.isAlive() && e != companion && !(e instanceof ServerPlayerEntity))) {
+            for (LivingEntity entity : serverWorld.getEntitiesByClass(LivingEntity.class, box,
+                    e -> e.isAlive() && e != companion && !(e instanceof ServerPlayerEntity))) {
                 String id = Registries.ENTITY_TYPE.getId(entity.getType()).getPath();
                 int dist = (int) companion.distanceTo(entity);
                 nearby.add(id + "(d=" + dist + ")");
@@ -264,34 +614,82 @@ public final class SkillPlanner {
 
             long timeOfDay = serverWorld.getTimeOfDay() % 24000;
             state.addProperty("time", timeOfDay < 12000 ? "day" : "night");
+
+            try {
+                RegistryEntry<Biome> biomeEntry = serverWorld.getBiome(pos);
+                biomeEntry.getKey().ifPresent(key ->
+                    state.addProperty("biome", key.getValue().getPath()));
+            } catch (Exception ignored) {}
+
+            try {
+                List<String> nearbyBlocks = new ArrayList<>();
+                int scanRadius = 12;
+                int verticalRadius = 4;
+                for (BlockPos bp : BlockPos.iterateOutwards(pos, scanRadius, verticalRadius, scanRadius)) {
+                    if (nearbyBlocks.size() >= 8) break;
+                    if (!serverWorld.isChunkLoaded(bp.getX() >> 4, bp.getZ() >> 4)) continue;
+                    BlockState bs = serverWorld.getBlockState(bp);
+                    if (bs.isAir()) continue;
+                    Block block = bs.getBlock();
+                    boolean notable = block instanceof DoorBlock
+                        || block instanceof ChestBlock
+                        || block == Blocks.CRAFTING_TABLE || block == Blocks.FURNACE
+                        || block == Blocks.BLAST_FURNACE || block == Blocks.SMOKER
+                        || block == Blocks.ANVIL || block == Blocks.ENCHANTING_TABLE
+                        || block == Blocks.BARREL || block instanceof BedBlock
+                        || block == Blocks.CAMPFIRE;
+                    if (notable) {
+                        String blockId = Registries.BLOCK.getId(block).getPath();
+                        int dist = (int) Math.round(Math.sqrt(pos.getSquaredDistance(bp)));
+                        nearbyBlocks.add(blockId + "(d=" + dist + ",pos=" + bp.getX() + "," + bp.getY() + "," + bp.getZ() + ")");
+                    }
+                }
+                if (!nearbyBlocks.isEmpty()) {
+                    state.addProperty("nearby_blocks", String.join(",", nearbyBlocks));
+                }
+            } catch (Exception ignored) {}
         }
 
         return GSON.toJson(state);
     }
 
-    private String buildRequestBody(String stateJson) {
-        JsonObject payload = new JsonObject();
-        payload.addProperty("model", DEFAULT_MODEL);
-        payload.addProperty("temperature", 0.3);
-        payload.addProperty("max_completion_tokens", MAX_TOKENS);
+    // ── Utilities ───────────────────────────────────────────────────────────
 
-        JsonObject responseFormat = new JsonObject();
-        responseFormat.addProperty("type", "json_object");
-        payload.add("response_format", responseFormat);
+    private static String resolveApiKey(String envKey) {
+        String value = System.getenv(envKey);
+        if (value != null && !value.isBlank()) return value.trim();
+        String propKey = envKey.toLowerCase().replace('_', '.');
+        String sysProp = System.getProperty(propKey);
+        if (sysProp != null && !sysProp.isBlank()) return sysProp.trim();
+        return null;
+    }
 
-        JsonArray messages = new JsonArray();
+    private static String envOrDefault(String envKey, String defaultValue) {
+        String value = System.getenv(envKey);
+        return (value != null && !value.isBlank()) ? value.trim() : defaultValue;
+    }
 
-        JsonObject systemMsg = new JsonObject();
-        systemMsg.addProperty("role", "system");
-        systemMsg.addProperty("content", SYSTEM_PROMPT);
-        messages.add(systemMsg);
+    private static String stripCodeFences(String text) {
+        if (text == null) return "";
+        String trimmed = text.trim();
+        if (trimmed.startsWith("```json")) trimmed = trimmed.substring(7);
+        else if (trimmed.startsWith("```")) trimmed = trimmed.substring(3);
+        if (trimmed.endsWith("```")) trimmed = trimmed.substring(0, trimmed.length() - 3);
+        return trimmed.trim();
+    }
 
-        JsonObject userMsg = new JsonObject();
-        userMsg.addProperty("role", "user");
-        userMsg.addProperty("content", stateJson);
-        messages.add(userMsg);
+    private static String getStr(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull()) return "";
+        return obj.get(key).getAsString();
+    }
 
-        payload.add("messages", messages);
-        return GSON.toJson(payload);
+    private void sendErrorChat(CompanionEntity companion, ServerPlayerEntity player) {
+        player.getServer().execute(() ->
+            player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> ..."), false)
+        );
+    }
+
+    private void sendParseErrorChat(CompanionEntity companion, ServerPlayerEntity player) {
+        player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> ???"), false);
     }
 }

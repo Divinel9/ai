@@ -3,14 +3,118 @@ package dev.aicompanion.mod.skill.impl;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillResult;
+import dev.aicompanion.mod.skill.ControlLane;
+import dev.aicompanion.mod.skill.FailureCode;
+import dev.aicompanion.mod.skill.InterruptPolicy;
+import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillManifest;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.CampfireBlock;
+import net.minecraft.block.StairsBlock;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 
+/**
+ * 정지 스킬.
+ * - 기본: 현재 위치에서 정지
+ * - 계단/캠프파이어 근처면 앉기 (from SitBehavior)
+ * - 앉은 후 주인 바라보기
+ */
 public final class StaySkill implements Skill {
+    private static final int SIT_SEARCH_RANGE = 4;
+    private static final double APPROACH_SPEED = 0.8D;
+
+    private BlockPos seatTarget;
+    private boolean seated;
+    private int tickCount;
+
     @Override
     public String name() { return "stay"; }
 
     @Override
+    public SkillManifest manifest() {
+        return SkillManifest.builder("stay")
+            .timeoutTicks(Integer.MAX_VALUE)
+            .preconditions(Precondition.lifecycleReady())
+            .build();
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
+        this.tickCount++;
+
+        // First tick: try to find a seat (stairs/campfire)
+        if (this.tickCount == 1 && !this.seated) {
+            this.seatTarget = findSeatBlock(companion);
+        }
+
+        // If we found a seat, approach it
+        if (this.seatTarget != null && !this.seated) {
+            double distance = Math.sqrt(companion.getBlockPos().getSquaredDistance(this.seatTarget));
+            if (distance > 1.5D) {
+                companion.getNavigation().startMovingTo(
+                    this.seatTarget.getX() + 0.5D, this.seatTarget.getY(),
+                    this.seatTarget.getZ() + 0.5D, APPROACH_SPEED);
+                return SkillResult.running("approaching seat");
+            }
+            // Arrived at seat - sit down
+            this.seated = true;
+            companion.getNavigation().stop();
+            companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+        }
+
         companion.getNavigation().stop();
-        return SkillResult.running("staying");
+
+        // Look at owner while staying
+        ServerPlayerEntity owner = companion.getOwnerPlayer();
+        if (owner != null) {
+            companion.getLookControl().lookAt(owner, 18.0F, 18.0F);
+        }
+
+        return SkillResult.running(this.seated ? "sitting" : "staying");
+    }
+
+    @Override
+    public void cancel() {
+        this.seatTarget = null;
+        this.seated = false;
+        this.tickCount = 0;
+    }
+
+    /**
+     * Find a stairs or campfire block to sit on (from SitBehavior).
+     */
+    private BlockPos findSeatBlock(CompanionEntity companion) {
+        World world = companion.getWorld();
+        if (world == null) return null;
+
+        BlockPos center = companion.getBlockPos();
+        for (BlockPos candidate : BlockPos.iterateOutwards(center, SIT_SEARCH_RANGE, 1, SIT_SEARCH_RANGE)) {
+            BlockState state = world.getBlockState(candidate);
+            if (!(state.getBlock() instanceof StairsBlock) && !(state.getBlock() instanceof CampfireBlock)) {
+                continue;
+            }
+            // Check standing spots around the seat block
+            for (BlockPos standPos : standingSpots(candidate)) {
+                if (center.getSquaredDistance(standPos) > SIT_SEARCH_RANGE * SIT_SEARCH_RANGE) continue;
+                if (canStandAt(world, standPos)) {
+                    return standPos.toImmutable();
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean canStandAt(World world, BlockPos pos) {
+        return !world.getBlockState(pos).blocksMovement()
+            && !world.getBlockState(pos.up()).blocksMovement()
+            && world.getBlockState(pos.down()).blocksMovement();
+    }
+
+    private static BlockPos[] standingSpots(BlockPos source) {
+        return new BlockPos[] {
+            source.up(), source.north(), source.south(), source.east(), source.west()
+        };
     }
 }

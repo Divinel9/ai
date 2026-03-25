@@ -70,6 +70,7 @@ public final class AiCompanionMod implements ModInitializer {
         CompanionCommand.register();
         CompanionStatusData.registerCommonNetworking();
         VoiceNetworking.registerCommon();
+        dev.aicompanion.mod.network.CompanionHudNetworking.registerCommon();
 
         // ── Event bus orphan ──────────────────────────────
         try { CompanionEventBus.getInstance(); } catch (Exception e) { LOGGER.debug("EventBus init failed", e); }

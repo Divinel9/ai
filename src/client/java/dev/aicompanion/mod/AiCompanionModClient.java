@@ -22,5 +22,6 @@ public final class AiCompanionModClient implements ClientModInitializer {
         VoiceClientNetworking.register();
         VoiceInputKeybinds.register();
         CompanionStatusHudRenderer.register();
+        dev.aicompanion.mod.client.CompanionDevHud.register();
     }
 }

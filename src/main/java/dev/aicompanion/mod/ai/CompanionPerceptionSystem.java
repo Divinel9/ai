@@ -762,4 +762,104 @@ public final class CompanionPerceptionSystem {
         Optional<BlockPos> nearestHazardPos
     ) {
     }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Environment status (ported from EnvironmentStatusResolver)
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /**
+     * Collect a list of environment status strings for the companion's current position.
+     * Includes biome, altitude, light level, underwater, and hazard statuses.
+     * (Ported from EnvironmentStatusResolver.collectStatuses)
+     */
+    public static List<String> collectEnvironmentStatuses(CompanionEntity companion) {
+        if (companion == null || companion.getWorld() == null) return List.of();
+        if (!(companion.getWorld() instanceof net.minecraft.server.world.ServerWorld world)) return List.of();
+        BlockPos pos = companion.getBlockPos();
+        List<String> statuses = new ArrayList<>();
+
+        // Biome detection
+        String biomePath = world.getBiome(pos)
+            .getKey()
+            .map(key -> key.getValue().getPath())
+            .orElse("unknown");
+        statuses.add("env:biome:" + biomePath);
+
+        // Altitude
+        int y = pos.getY();
+        if (y < -32) statuses.add("env:altitude:deep_underground");
+        else if (y < 0) statuses.add("env:altitude:underground");
+        else if (y < 63) statuses.add("env:altitude:low");
+        else if (y < 128) statuses.add("env:altitude:normal");
+        else if (y < 200) statuses.add("env:altitude:high");
+        else statuses.add("env:altitude:extreme_high");
+
+        // Light level
+        int blockLight = world.getLightLevel(net.minecraft.world.LightType.BLOCK, pos);
+        int skyLight = world.getLightLevel(net.minecraft.world.LightType.SKY, pos);
+        int effectiveLight = Math.max(blockLight, skyLight);
+        if (effectiveLight <= 4) statuses.add("env:light:very_dark");
+        else if (effectiveLight <= 7) statuses.add("env:light:dark");
+        else statuses.add("env:light:bright");
+
+        // Underwater
+        if (world.getBlockState(pos).isOf(Blocks.WATER)) {
+            statuses.add("env:underwater:submerged");
+        }
+
+        // Weather
+        if (world.isThundering()) statuses.add("env:weather:thunder");
+        else if (world.isRaining()) statuses.add("env:weather:rain");
+        else statuses.add("env:weather:clear");
+
+        // Time of day
+        long timeOfDay = world.getTimeOfDay() % 24000;
+        if (timeOfDay < 6000) statuses.add("env:time:morning");
+        else if (timeOfDay < 12000) statuses.add("env:time:afternoon");
+        else if (timeOfDay < 18000) statuses.add("env:time:evening");
+        else statuses.add("env:time:night");
+
+        // Fire hazard nearby
+        for (BlockPos nearby : BlockPos.iterate(pos.add(-2, -1, -2), pos.add(2, 2, 2))) {
+            BlockState nearbyState = world.getBlockState(nearby);
+            if (nearbyState.isOf(Blocks.FIRE) || nearbyState.isOf(Blocks.LAVA)) {
+                statuses.add("env:hazard:fire_nearby");
+                break;
+            }
+        }
+
+        // Temperature simulation
+        int temperature = simulateTemperature(biomePath, timeOfDay, y);
+        statuses.add("env:temperature:" + temperature);
+
+        return statuses;
+    }
+
+    /**
+     * Simulate temperature based on biome, time, and altitude.
+     * (Ported from EnvironmentStatusResolver.simulateTemperature)
+     */
+    public static int simulateTemperature(String biomeId, long worldTimeTicks, int altitude) {
+        String normalizedBiome = biomeId == null ? "" : biomeId.toLowerCase(Locale.ROOT);
+        int baseTemperature;
+        if (normalizedBiome.contains("desert") || normalizedBiome.contains("badlands")) {
+            baseTemperature = 40;
+        } else if (normalizedBiome.contains("snow") || normalizedBiome.contains("frozen") || normalizedBiome.contains("ice")) {
+            baseTemperature = -2;
+        } else if (normalizedBiome.contains("nether")) {
+            baseTemperature = 8;
+        } else if (normalizedBiome.contains("jungle")) {
+            baseTemperature = 30;
+        } else {
+            baseTemperature = 20;
+        }
+        long timeOfDay = Math.floorMod(worldTimeTicks, 24000L);
+        if (timeOfDay >= 12000) {
+            baseTemperature -= 6; // night
+        } else if (timeOfDay > 6000) {
+            baseTemperature += 2; // afternoon
+        }
+        baseTemperature -= Math.max(0, altitude / 10);
+        return baseTemperature;
+    }
 }

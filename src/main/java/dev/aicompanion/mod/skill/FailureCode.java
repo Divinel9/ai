@@ -1,0 +1,26 @@
+package dev.aicompanion.mod.skill;
+
+public enum FailureCode {
+    STUCK,
+    NO_ITEM,
+    TARGET_GONE,
+    TARGET_TOO_FAR,
+    NO_LINE_OF_SIGHT,
+    PROTECTED_BLOCK,
+    NO_PATH,
+    OUT_OF_RANGE,
+    INVENTORY_FULL,
+    TOOL_BROKEN,
+    NO_RECIPE,
+    DIMENSION_MISMATCH,
+    TIMEOUT,
+    CANCELLED,
+    EXCEPTION,
+    PRECONDITION_FAILED,
+    POSTCONDITION_FAILED,
+    THROTTLED,
+    BUSY,
+    STALE_PLAN,
+    RECEIVER_NOT_CONFIRMED,
+    LIFECYCLE_LOCKED
+}

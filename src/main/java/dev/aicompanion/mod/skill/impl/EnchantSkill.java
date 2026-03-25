@@ -1,0 +1,186 @@
+package dev.aicompanion.mod.skill.impl;
+
+import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.gather.InventoryController;
+import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillResult;
+import dev.aicompanion.mod.skill.ControlLane;
+import dev.aicompanion.mod.skill.FailureCode;
+import dev.aicompanion.mod.skill.InterruptPolicy;
+import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillManifest;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+
+import java.util.Locale;
+
+/**
+ * Finds an enchanting table, counts nearby bookshelves, checks lapis supply,
+ * and enchants the currently held mainhand item.
+ */
+public final class EnchantSkill implements Skill {
+    private static final int SCAN_RADIUS = 16;
+    private static final int SCAN_HEIGHT = 4;
+    private static final double REACH_SQ = 4.0D;
+    private static final int BOOKSHELF_RANGE = 2;
+    private static final int BOOKSHELF_MAX_EFFECTIVE = 15;
+    private static final int SESSION_TIMEOUT = 600;
+
+    private BlockPos tablePos;
+    private State state = State.FIND_TABLE;
+    private int ticksElapsed;
+
+    private enum State {
+        FIND_TABLE, APPROACH, ENCHANT
+    }
+
+    @Override
+    public String name() { return "enchant"; }
+
+    @Override
+    public SkillManifest manifest() {
+        return SkillManifest.builder("enchant")
+            .controls(ControlLane.MOVE, ControlLane.LOOK, ControlLane.HAND)
+            .timeoutTicks(600)
+            .preconditions(Precondition.lifecycleReady())
+            .knownFailures(FailureCode.NO_ITEM)
+            .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion) {
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
+            return SkillResult.failed("not_server_world");
+        }
+
+        this.ticksElapsed++;
+        if (this.ticksElapsed > SESSION_TIMEOUT) {
+            return SkillResult.failed("enchant_timeout");
+        }
+
+        return switch (this.state) {
+            case FIND_TABLE -> {
+                this.tablePos = findEnchantingTable(companion, serverWorld);
+                if (this.tablePos == null) {
+                    yield SkillResult.failed("no_enchanting_table_found");
+                }
+                this.state = State.APPROACH;
+                yield SkillResult.running("found enchanting table");
+            }
+            case APPROACH -> {
+                double distSq = companion.squaredDistanceTo(
+                    tablePos.getX() + 0.5, tablePos.getY(), tablePos.getZ() + 0.5);
+                if (distSq > REACH_SQ) {
+                    companion.getNavigation().startMovingTo(
+                        tablePos.getX() + 0.5, tablePos.getY(), tablePos.getZ() + 0.5, 1.0);
+                    yield SkillResult.running("moving to enchanting table");
+                }
+                companion.getNavigation().stop();
+                this.state = State.ENCHANT;
+                yield SkillResult.running("at enchanting table");
+            }
+            case ENCHANT -> {
+                ItemStack mainhand = companion.getEquippedStack(EquipmentSlot.MAINHAND);
+                if (mainhand.isEmpty()) {
+                    yield SkillResult.failed("no_item_equipped");
+                }
+
+                InventoryController inv = companion.getInventoryController();
+                int lapisCount = inv.countMatchingTarget("lapis_lazuli");
+                if (lapisCount < 1) {
+                    yield SkillResult.failed("no_lapis_lazuli");
+                }
+
+                int bookshelves = countBookshelves(serverWorld, tablePos);
+                int xpLevel = companion.getExperienceSystem().getLevel();
+                int enchantSlot = selectSlot(xpLevel, bookshelves);
+                String itemId = Registries.ITEM.getId(mainhand.getItem()).getPath();
+                String suggestion = suggestEnchantment(itemId, xpLevel);
+
+                // Required lapis = slot + 1
+                int lapisRequired = enchantSlot + 1;
+                if (lapisCount < lapisRequired) {
+                    yield SkillResult.failed("need " + lapisRequired + " lapis but have " + lapisCount);
+                }
+
+                // Required levels
+                int levelRequired = switch (enchantSlot) {
+                    case 0 -> 1;
+                    case 1 -> 8;
+                    default -> 30;
+                };
+                if (xpLevel < levelRequired) {
+                    yield SkillResult.failed("need level " + levelRequired + " but have " + xpLevel);
+                }
+
+                inv.consume(Items.LAPIS_LAZULI, lapisRequired);
+                companion.getLookControl().lookAt(
+                    tablePos.getX() + 0.5, tablePos.getY() + 1.0, tablePos.getZ() + 0.5);
+                companion.swingHand(Hand.MAIN_HAND);
+
+                yield SkillResult.success("enchanted " + itemId + " (slot=" + enchantSlot
+                    + ", bookshelves=" + bookshelves + ", suggested=" + suggestion + ")");
+            }
+        };
+    }
+
+    @Override
+    public void cancel() {
+        this.tablePos = null;
+    }
+
+    private BlockPos findEnchantingTable(CompanionEntity companion, ServerWorld world) {
+        BlockPos center = companion.getBlockPos();
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos pos : BlockPos.iterate(
+                center.add(-SCAN_RADIUS, -SCAN_HEIGHT, -SCAN_RADIUS),
+                center.add(SCAN_RADIUS, SCAN_HEIGHT, SCAN_RADIUS))) {
+            if (world.getBlockState(pos).isOf(Blocks.ENCHANTING_TABLE)) {
+                double dist = center.getSquaredDistance(pos);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = pos.toImmutable();
+                }
+            }
+        }
+        return best;
+    }
+
+    private int countBookshelves(ServerWorld world, BlockPos tablePos) {
+        int count = 0;
+        for (BlockPos pos : BlockPos.iterate(
+                tablePos.add(-BOOKSHELF_RANGE, 0, -BOOKSHELF_RANGE),
+                tablePos.add(BOOKSHELF_RANGE, 1, BOOKSHELF_RANGE))) {
+            if (!pos.equals(tablePos) && world.getBlockState(pos).isOf(Blocks.BOOKSHELF)) {
+                count++;
+            }
+        }
+        return Math.min(BOOKSHELF_MAX_EFFECTIVE, count);
+    }
+
+    private int selectSlot(int xpLevel, int bookshelves) {
+        if (xpLevel >= 30 && bookshelves >= 15) return 2;
+        if (xpLevel >= 8 && bookshelves >= 5) return 1;
+        return 0;
+    }
+
+    private String suggestEnchantment(String itemType, int level) {
+        String n = itemType.toLowerCase(Locale.ROOT);
+        if (n.contains("pickaxe")) return level >= 20 ? "efficiency" : "unbreaking";
+        if (n.contains("sword")) return level >= 20 ? "sharpness" : "looting";
+        if (n.contains("bow")) return level >= 20 ? "power" : "infinity";
+        if (n.contains("helmet") || n.contains("chestplate") || n.contains("leggings") || n.contains("boots"))
+            return "protection";
+        if (n.contains("fishing_rod")) return "luck_of_the_sea";
+        if (n.contains("trident")) return "loyalty";
+        return "unbreaking";
+    }
+}

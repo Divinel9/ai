@@ -3,6 +3,11 @@ package dev.aicompanion.mod.skill.impl;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillResult;
+import dev.aicompanion.mod.skill.ControlLane;
+import dev.aicompanion.mod.skill.FailureCode;
+import dev.aicompanion.mod.skill.InterruptPolicy;
+import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -26,6 +31,16 @@ public final class PlaceBlockSkill implements Skill {
     @Override
     public String name() {
         return "place_block";
+    }
+
+    @Override
+    public SkillManifest manifest() {
+        return SkillManifest.builder("place_block")
+            .controls(ControlLane.MOVE, ControlLane.LOOK, ControlLane.HAND)
+            .timeoutTicks(200)
+            .preconditions(Precondition.lifecycleReady())
+            .knownFailures(FailureCode.NO_ITEM, FailureCode.PROTECTED_BLOCK)
+            .build();
     }
 
     @Override
