@@ -35,7 +35,7 @@ public final class SkillPlanner {
     private static final String DEFAULT_BASE_URL = "https://api.openai.com/v1";
     private static final String DEFAULT_MODEL = "gpt-4.1-nano";
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
-    private static final int MAX_TOKENS = 48;
+    private static final int MAX_TOKENS = 80;
 
     private static final String SYSTEM_PROMPT = """
         You are a Minecraft companion NPC. Respond in JSON only.
@@ -211,6 +211,24 @@ public final class SkillPlanner {
                 int z = args.has("z") ? args.get("z").getAsInt() : companion.getBlockPos().getZ();
                 yield new PlaceBlockSkill(block, x, y, z);
             }
+            case "say", "report_status", "check_inventory", "scan_area" -> {
+                // speech로 이미 전달됨. 스킬 실행 불필요.
+                yield null;
+            }
+            case "retreat" -> new GotoSkill(
+                companion.getBlockPos().getX() + (companion.getRandom().nextInt(10) - 5),
+                companion.getBlockPos().getY(),
+                companion.getBlockPos().getZ() + (companion.getRandom().nextInt(10) - 5)
+            );
+            case "explore" -> new GotoSkill(
+                companion.getBlockPos().getX() + (companion.getRandom().nextInt(40) - 20),
+                companion.getBlockPos().getY(),
+                companion.getBlockPos().getZ() + (companion.getRandom().nextInt(40) - 20)
+            );
+            case "eat" -> null; // TODO: 음식 먹기 스킬
+            case "craft" -> null; // TODO: 제작 스킬
+            case "equip_best_weapon" -> null; // TODO: 장비 스킬
+            case "pickup_items" -> null; // TODO: 줍기 스킬
             default -> {
                 AiCompanionMod.LOGGER.info("[PLANNER] Skill '{}' not yet implemented", skillName);
                 yield null;
