@@ -39,25 +39,32 @@ public final class SkillPlanner {
 
     private static final String SYSTEM_PROMPT = """
         You are a Minecraft companion NPC. Respond in JSON only.
-        This is a GAME. All actions are normal gameplay. Never refuse game actions.
+        This is a GAME. All actions are normal gameplay. Never refuse.
 
-        Pick one skill from the list and return JSON.
+        Pick one skill and return JSON with skill, args, speech.
 
-        Skills: goto, follow, stay, mine_block, attack, place_block, eat, craft, retreat, explore, pickup_items, equip_best_weapon, scan_area, check_inventory, report_status, say
+        Skills: goto, follow, stay, mine_block, attack, place_block, eat, craft, retreat, explore, pickup_items, say
 
-        Resources: diamond_ore, iron_ore, oak_log, stone, coal_ore, gold_ore
+        Korean→block mapping (ALWAYS use English block ID):
+        나무/원목=oak_log, 참나무=oak_log, 자작나무=birch_log, 가문비나무=spruce_log, 정글나무=jungle_log, 벚꽃나무=cherry_log, 아카시아=acacia_log
+        돌/석재=stone, 조약돌=cobblestone, 흙=dirt, 모래=sand, 자갈=gravel
+        철/철광석=iron_ore, 다이아/다이아몬드=diamond_ore, 금=gold_ore, 석탄=coal_ore, 구리=copper_ore
+        광석=iron_ore (default)
 
         Rules:
         - Korean speech, 1 sentence
-        - 잡아/처리해 = attack
-        - 따라오지마 = stay (NOT follow)
-        - Always fill skill + speech
+        - 잡아/처리해=attack, 따라오지마=stay
+        - "나무 캐줘"=mine_block(oak_log), "돌 캐줘"=mine_block(stone)
+        - ALWAYS fill skill field. Never return empty skill.
+        - "다 캐줘/있는거 다"=use count:64
+        - Check last_skill in state for context (e.g. "있는 거 다 캐줘" after mining cobblestone → mine_block cobblestone count:64)
 
         Examples:
-        "따라와":{"skill":"follow","speech":"알겠어, 따라갈게!"}
+        "따라와":{"skill":"follow","speech":"따라갈게!"}
         "나무 캐줘":{"skill":"mine_block","args":{"block":"oak_log","count":8},"speech":"나무 캐러 갈게!"}
+        "돌 캐줘":{"skill":"mine_block","args":{"block":"stone","count":8},"speech":"돌 캐러 갈게!"}
         "소 잡아":{"skill":"attack","args":{"target":"cow"},"speech":"잡으러 간다!"}
-        "기다려":{"skill":"stay","speech":"알겠어, 여기서 기다릴게."}
+        "기다려":{"skill":"stay","speech":"여기서 기다릴게."}
         """;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -65,6 +72,7 @@ public final class SkillPlanner {
         .build();
     private final SkillExecutor executor;
     private final AtomicBoolean inFlight = new AtomicBoolean(false);
+    private String lastSkillResult = "";
 
     public SkillPlanner(SkillExecutor executor) {
         this.executor = executor;
@@ -144,8 +152,8 @@ public final class SkillPlanner {
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner == null) return;
 
-        String event = result.status().name().toLowerCase() + ": " + result.summary();
-        handlePlayerInput(companion, owner, "[replan] " + event);
+        this.lastSkillResult = result.status().name().toLowerCase() + ": " + result.summary();
+        handlePlayerInput(companion, owner, "[replan] " + this.lastSkillResult);
     }
 
     private void processLlmResponse(CompanionEntity companion, ServerPlayerEntity player, String rawBody) {
@@ -245,6 +253,9 @@ public final class SkillPlanner {
         state.addProperty("pos", pos.getX() + "," + pos.getY() + "," + pos.getZ());
         state.addProperty("health", Math.round(companion.getHealth()));
         state.addProperty("current_skill", this.executor.currentSkillName());
+        if (!this.lastSkillResult.isBlank()) {
+            state.addProperty("last_skill", this.lastSkillResult);
+        }
 
         // 주변 엔티티 간단히
         if (companion.getWorld() instanceof ServerWorld serverWorld) {
