@@ -18,15 +18,40 @@ public final class MineBlockSkill implements Skill {
     private static final int SCAN_RADIUS = 24;
     private static final int SCAN_HEIGHT = 16;
 
-    // "나무" 같은 일반 명칭 → 실제 블록 ID 매핑
-    private static final java.util.Map<String, List<String>> ALIASES = java.util.Map.of(
-        "나무", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log"),
-        "wood", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log"),
-        "log", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log"),
-        "ore", List.of("coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore", "lapis_ore", "redstone_ore", "copper_ore"),
-        "광석", List.of("coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore", "lapis_ore", "redstone_ore", "copper_ore"),
-        "돌", List.of("stone", "cobblestone", "deepslate"),
-        "stone", List.of("stone", "cobblestone", "deepslate")
+    // 한국어/영어 일반 명칭 → 실제 블록 ID 매핑
+    private static final java.util.Map<String, List<String>> ALIASES = java.util.Map.ofEntries(
+        // 나무
+        java.util.Map.entry("나무", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
+        java.util.Map.entry("원목", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
+        java.util.Map.entry("wood", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
+        java.util.Map.entry("log", List.of("oak_log", "birch_log", "spruce_log", "jungle_log", "acacia_log", "dark_oak_log", "cherry_log", "mangrove_log")),
+        java.util.Map.entry("참나무", List.of("oak_log")),
+        java.util.Map.entry("자작나무", List.of("birch_log")),
+        java.util.Map.entry("가문비나무", List.of("spruce_log")),
+        java.util.Map.entry("정글나무", List.of("jungle_log")),
+        java.util.Map.entry("아카시아", List.of("acacia_log")),
+        java.util.Map.entry("벚꽃나무", List.of("cherry_log")),
+        // 돌
+        java.util.Map.entry("돌", List.of("stone", "cobblestone", "deepslate")),
+        java.util.Map.entry("석재", List.of("stone", "cobblestone")),
+        java.util.Map.entry("조약돌", List.of("cobblestone")),
+        java.util.Map.entry("stone", List.of("stone", "cobblestone", "deepslate")),
+        // 광석
+        java.util.Map.entry("광석", List.of("coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore", "lapis_ore", "redstone_ore", "copper_ore")),
+        java.util.Map.entry("ore", List.of("coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore", "lapis_ore", "redstone_ore", "copper_ore")),
+        java.util.Map.entry("철", List.of("iron_ore", "deepslate_iron_ore")),
+        java.util.Map.entry("철광석", List.of("iron_ore", "deepslate_iron_ore")),
+        java.util.Map.entry("다이아", List.of("diamond_ore", "deepslate_diamond_ore")),
+        java.util.Map.entry("다이아몬드", List.of("diamond_ore", "deepslate_diamond_ore")),
+        java.util.Map.entry("금", List.of("gold_ore", "deepslate_gold_ore")),
+        java.util.Map.entry("석탄", List.of("coal_ore", "deepslate_coal_ore")),
+        java.util.Map.entry("구리", List.of("copper_ore", "deepslate_copper_ore")),
+        java.util.Map.entry("에메랄드", List.of("emerald_ore", "deepslate_emerald_ore")),
+        java.util.Map.entry("레드스톤", List.of("redstone_ore", "deepslate_redstone_ore")),
+        // 흙/모래
+        java.util.Map.entry("흙", List.of("dirt", "grass_block")),
+        java.util.Map.entry("모래", List.of("sand", "red_sand")),
+        java.util.Map.entry("자갈", List.of("gravel"))
     );
 
     private final String blockId;
