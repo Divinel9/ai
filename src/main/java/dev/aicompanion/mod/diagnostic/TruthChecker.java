@@ -4,6 +4,7 @@ import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.ai.RuntimeBlackboard;
 import dev.aicompanion.mod.skill.ControlArbiter;
 import dev.aicompanion.mod.skill.ControlLane;
+import dev.aicompanion.mod.skill.SharedTruth;
 import dev.aicompanion.mod.skill.SkillResult;
 
 import java.util.ArrayList;
@@ -24,7 +25,10 @@ public final class TruthChecker {
         CLAIMED_GAVE_BUT_DIDNT,           // "드렸어요" but no give_item skill
         CLAIMED_DESTINATION_NO_POI,       // "집으로 갑니다" but no home POI
         PROMISED_BUT_NO_ACTION,           // said something but no skill started
-        FALSE_SUCCESS_REPORT              // "성공!" but result was FAILED
+        FALSE_SUCCESS_REPORT,             // "성공!" but result was FAILED
+        CLAIMED_ITEM_NOT_IN_INVENTORY,    // referenced item but inventory doesn't have it
+        CONTRADICTS_EVIDENCE,             // speech contradicts recent evidence
+        CONFIDENCE_MISMATCH               // high-confidence speech when confidence is low
     }
 
     // ── Korean pattern groups ───────────────────────────────────────────────
@@ -140,6 +144,69 @@ public final class TruthChecker {
             stats.recordSpeech(false);
         }
         return false;
+    }
+
+    // ── Korean pattern groups for enhanced checks ─────────────────────────
+
+    private static final String[] ITEM_CLAIM_PATTERNS = {
+        "있어", "갖고 있", "가지고", "인벤토리에"
+    };
+
+    private static final String[] HIGH_CONFIDENCE_PATTERNS = {
+        "확실해", "반드시", "꼭", "100%", "분명히", "틀림없이"
+    };
+
+    // ── Enhanced check with SharedTruth ─────────────────────────────────────
+
+    /**
+     * Enhanced truth-check that uses SharedTruth for deeper violation detection.
+     * Falls back to the basic check if truth is null.
+     */
+    public List<Violation> checkWithTruth(
+            String speechText,
+            SharedTruth truth,
+            SkillResult lastResult,
+            RuntimeBlackboard bb,
+            Map<ControlLane, ControlArbiter.LaneClaim> laneClaims) {
+
+        String currentSkill = truth != null ? truth.currentSkill() : (bb != null ? bb.currentSkillName() : "");
+        List<Violation> violations = new ArrayList<>(check(speechText, currentSkill, lastResult, bb, laneClaims));
+
+        if (truth == null || speechText == null || speechText.isBlank()) {
+            return violations;
+        }
+
+        // Rule 6: Claims having item but inventory doesn't show it
+        if (containsAny(speechText, ITEM_CLAIM_PATTERNS)) {
+            String inv = truth.inventorySummary();
+            if ("empty".equals(inv) || "unknown".equals(inv)) {
+                violations.add(Violation.CLAIMED_ITEM_NOT_IN_INVENTORY);
+            }
+        }
+
+        // Rule 7: High-confidence speech when confidence is actually low
+        if (containsAny(speechText, HIGH_CONFIDENCE_PATTERNS)) {
+            String confidence = truth.confidenceHint();
+            if ("low".equals(confidence)) {
+                violations.add(Violation.CONFIDENCE_MISMATCH);
+            }
+        }
+
+        // Rule 8: Claims contradicting recent evidence
+        List<String> evidence = truth.recentEvidence();
+        if (evidence != null && !evidence.isEmpty()) {
+            // If speech claims success but evidence shows failure
+            if (containsAny(speechText, DONE_PATTERNS)) {
+                for (String ev : evidence) {
+                    if (ev.startsWith("failure:")) {
+                        violations.add(Violation.CONTRADICTS_EVIDENCE);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return violations;
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

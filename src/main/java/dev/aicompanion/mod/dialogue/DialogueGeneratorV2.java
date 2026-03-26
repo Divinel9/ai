@@ -337,9 +337,17 @@ public final class DialogueGeneratorV2 {
             try {
                 String currentSkill = latestTruth != null ? latestTruth.currentSkill() : "";
                 var bb = companion.getBrainV2() != null ? companion.getBrainV2().runtimeBlackboard() : null;
-                java.util.List<TruthChecker.Violation> violations = truthChecker.check(
-                    text, currentSkill, lastKnownResult, bb, lastLaneClaims
-                );
+                // Use enhanced check with SharedTruth when available
+                java.util.List<TruthChecker.Violation> violations;
+                if (latestTruth != null) {
+                    violations = truthChecker.checkWithTruth(
+                        text, latestTruth, lastKnownResult, bb, lastLaneClaims
+                    );
+                } else {
+                    violations = truthChecker.check(
+                        text, currentSkill, lastKnownResult, bb, lastLaneClaims
+                    );
+                }
                 truthChecker.logAndRecord(violations, text, currentSkill, lastKnownResult, runtimeStats);
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.debug("[TRUTH-CHECK] Check failed: {}", e.getMessage());
@@ -402,10 +410,29 @@ public final class DialogueGeneratorV2 {
     }
 
     private String groundedAck(String speechKey, SharedTruth truth) {
+        if (truth == null) return null;
         return switch (speechKey) {
-            case "goto.ack" -> truth != null && truth.destination() != null && !truth.destination().isBlank()
+            case "goto.ack" -> truth.destination() != null && !truth.destination().isBlank()
                 ? truth.destination() + " 쪽으로 갈게!"
                 : null;
+            case "mine_block.ack", "mine.ack" -> {
+                String target = truth.currentTargetPos();
+                yield (target != null && !target.isEmpty())
+                    ? "그쪽으로 가서 캘게! (" + target + ")"
+                    : null;
+            }
+            case "guard_area.ack" -> {
+                String poi = truth.nearbyPoiSummary();
+                yield (poi != null && !poi.isEmpty())
+                    ? "이 근처 지킬게! (" + poi.split(";")[0].trim() + ")"
+                    : null;
+            }
+            case "explore.ack" -> {
+                String conf = truth.confidenceHint();
+                yield "low".equals(conf)
+                    ? "조심하면서 탐험해볼게..."
+                    : null;
+            }
             default -> null;
         };
     }

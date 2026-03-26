@@ -5,14 +5,25 @@ import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
 import dev.aicompanion.mod.ai.RuntimeBlackboard;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
+import dev.aicompanion.mod.memory.MemorySystem;
+import dev.aicompanion.mod.memory.PointOfInterestMemory;
+import net.minecraft.util.math.BlockPos;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * Minimal read-only snapshot of runtime state that speech and planning can share.
- * Captured cheaply from BrainV2's existing fields — no new computation.
+ * Read-only snapshot of runtime state that speech, planning, and truth-checking can share.
+ * Captured cheaply from BrainV2's existing fields — no new computation beyond POI summary.
+ * <p>
+ * SharedTruth 2.0: single source of truth for dialogue and behavior.
+ * All new fields are populated best-effort with safe defaults.
  */
 public record SharedTruth(
+    // ── Original fields ─────────────────────────────────────────────────────
     String currentSkill,
     long currentPlanId,
     String lastFailure,
@@ -24,7 +35,26 @@ public record SharedTruth(
     String lastPlayerMessage,
     String lastSpeechText,
     String lastCompletedSkill,
-    String lastCompletedSummary
+    String lastCompletedSummary,
+
+    // ── NEW: Plan awareness ─────────────────────────────────────────────────
+    String currentGoal,
+    String currentStep,
+    String currentTargetEntity,
+    String currentTargetPos,
+
+    // ── NEW: Promise tracking ───────────────────────────────────────────────
+    List<String> activePromises,
+
+    // ── NEW: Evidence ───────────────────────────────────────────────────────
+    List<String> recentEvidence,
+    String confidenceHint,
+
+    // ── NEW: POI awareness ──────────────────────────────────────────────────
+    String nearbyPoiSummary,
+
+    // ── NEW: Reserved items ─────────────────────────────────────────────────
+    String reservedItems
 ) {
     /**
      * Captures a SharedTruth snapshot from the companion's BrainV2 runtime state.
@@ -44,6 +74,18 @@ public record SharedTruth(
         String lastCompletedSkill = "";
         String lastCompletedSummary = "";
 
+        // New fields defaults
+        String currentGoal = "";
+        String currentStep = "";
+        String currentTargetEntity = "";
+        String currentTargetPos = "";
+        List<String> activePromises = List.of();
+        List<String> recentEvidence = List.of();
+        String confidenceHint = "unknown";
+        String nearbyPoiSummary = "";
+        String reservedItems = "";
+
+        // ── Brain & Blackboard state ────────────────────────────────────────
         try {
             CompanionBrainV2 brain = companion.getBrainV2();
             if (brain != null) {
@@ -57,12 +99,58 @@ public record SharedTruth(
                     lastSpeechText = bb.lastSpeechText();
                     lastCompletedSkill = bb.lastCompletedSkill();
                     lastCompletedSummary = bb.lastCompletedSummary();
+
+                    // Plan awareness
+                    currentGoal = !dest.isEmpty() ? dest : skill;
+                    currentStep = skill;
+
+                    // Reserved items from resource reservations
+                    Map<String, RuntimeBlackboard.Reservation> reservations = bb.snapshotReservations();
+                    if (!reservations.isEmpty()) {
+                        StringBuilder resSb = new StringBuilder();
+                        int shown = 0;
+                        for (String key : reservations.keySet()) {
+                            if (shown >= 5) break;
+                            if (shown > 0) resSb.append(", ");
+                            resSb.append(key);
+                            shown++;
+                        }
+                        reservedItems = resSb.toString();
+                    }
+
+                    // Evidence from recent completions and failures
+                    recentEvidence = buildRecentEvidence(bb);
+
+                    // Confidence hint based on failure state and stuck status
+                    confidenceHint = deriveConfidence(bb);
                 }
+
+                // Promise count
                 promiseCount = brain.dialogueGenerator() != null
                     ? brain.dialogueGenerator().pendingCount() : 0;
+
+                // Active execution context for target entity/pos
+                try {
+                    SkillExecutorV2 executor = brain.skillExecutor();
+                    if (executor != null) {
+                        Map<UUID, SkillExecutorV2.SkillExecution> active = executor.activeExecutions();
+                        if (!active.isEmpty()) {
+                            SkillExecutorV2.SkillExecution first = active.values().iterator().next();
+                            SkillContext ctx = first.context();
+                            if (ctx.hasTargetEntity()) {
+                                currentTargetEntity = ctx.targetEntityId().toString();
+                            }
+                            if (ctx.hasTargetPos()) {
+                                BlockPos tp = ctx.targetPos();
+                                currentTargetPos = tp.getX() + "," + tp.getY() + "," + tp.getZ();
+                            }
+                        }
+                    }
+                } catch (Exception ignored) { /* safety */ }
             }
         } catch (Exception ignored) { /* safety */ }
 
+        // ── Inventory ───────────────────────────────────────────────────────
         try {
             InventoryController inv = companion.getInventoryController();
             if (inv != null) {
@@ -83,6 +171,7 @@ public record SharedTruth(
             }
         } catch (Exception ignored) { /* safety */ }
 
+        // ── Perception ──────────────────────────────────────────────────────
         try {
             CompanionPerceptionSnapshot perception = companion.getPerceptionSnapshot();
             if (perception != null) {
@@ -101,7 +190,100 @@ public record SharedTruth(
             }
         } catch (Exception ignored) { /* safety */ }
 
-        return new SharedTruth(skill, planId, failure, promiseCount, inventory, dest, threatCount, threat,
-            lastPlayerMessage, lastSpeechText, lastCompletedSkill, lastCompletedSummary);
+        // ── POI awareness ───────────────────────────────────────────────────
+        try {
+            MemorySystem mem = companion.getMemorySystem();
+            if (mem != null) {
+                BlockPos companionPos = companion.getBlockPos();
+                nearbyPoiSummary = buildNearbyPoiSummary(mem, companionPos);
+            }
+        } catch (Exception ignored) { /* safety */ }
+
+        // ── Active promises (from pending speech queue as proxy) ─────────────
+        // Real promise tracking would come from a PromiseLedger; for now
+        // we treat pending speech items and active plan as implicit promises.
+        try {
+            if (promiseCount > 0 || !skill.isEmpty()) {
+                List<String> promises = new ArrayList<>();
+                if (!skill.isEmpty()) {
+                    promises.add("executing:" + skill);
+                }
+                if (!dest.isEmpty()) {
+                    promises.add("heading:" + dest);
+                }
+                activePromises = Collections.unmodifiableList(promises);
+            }
+        } catch (Exception ignored) { /* safety */ }
+
+        return new SharedTruth(
+            skill, planId, failure, promiseCount, inventory, dest, threatCount, threat,
+            lastPlayerMessage, lastSpeechText, lastCompletedSkill, lastCompletedSummary,
+            currentGoal, currentStep, currentTargetEntity, currentTargetPos,
+            activePromises, recentEvidence, confidenceHint, nearbyPoiSummary, reservedItems
+        );
+    }
+
+    // ── Private helpers ─────────────────────────────────────────────────────
+
+    private static List<String> buildRecentEvidence(RuntimeBlackboard bb) {
+        List<String> evidence = new ArrayList<>(5);
+        try {
+            String lastSkill = bb.lastCompletedSkill();
+            String lastSummary = bb.lastCompletedSummary();
+            String lastFailCode = bb.lastFailureCode();
+
+            if (!lastSkill.isEmpty()) {
+                evidence.add("completed:" + lastSkill + "=" + (lastSummary.isEmpty() ? "ok" : lastSummary));
+            }
+            if (!"NONE".equals(lastFailCode)) {
+                evidence.add("failure:" + lastFailCode + "=" + bb.lastFailureSummary());
+            }
+            String lastReplan = bb.lastReplanReason();
+            if (!"NONE".equals(lastReplan)) {
+                evidence.add("replan:" + lastReplan);
+            }
+            String safetyRejection = bb.lastSafetyRejection();
+            if (!"NONE".equals(safetyRejection)) {
+                evidence.add("safety:" + safetyRejection);
+            }
+        } catch (Exception ignored) { /* safety */ }
+        return Collections.unmodifiableList(evidence);
+    }
+
+    private static String deriveConfidence(RuntimeBlackboard bb) {
+        try {
+            String failCode = bb.lastFailureCode();
+            String stuckPhase = bb.stuckPhase();
+            int stuckTicks = bb.stuckTicks();
+
+            if (stuckTicks > 100) return "low";
+            if (!"NONE".equals(stuckPhase) && !"NONE".equals(failCode)) return "low";
+            if (!"NONE".equals(failCode)) return "medium";
+            if (bb.lastSkillSuccessTick() > 0) return "high";
+            return "medium";
+        } catch (Exception ignored) {
+            return "unknown";
+        }
+    }
+
+    private static String buildNearbyPoiSummary(MemorySystem mem, BlockPos origin) {
+        List<PointOfInterestMemory> allPois = mem.snapshotPointsOfInterest();
+        if (allPois.isEmpty()) return "";
+
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        double maxDist = 64.0;
+
+        for (PointOfInterestMemory poi : allPois) {
+            if (shown >= 5) break;
+            double dist = Math.sqrt(poi.position().getSquaredDistance(origin));
+            if (dist > maxDist) continue;
+            if (shown > 0) sb.append("; ");
+            sb.append(poi.kind()).append(":").append(poi.label())
+              .append("@").append(String.format("%.0f", dist)).append("m");
+            shown++;
+        }
+
+        return sb.toString();
     }
 }

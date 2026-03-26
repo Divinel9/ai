@@ -16,6 +16,8 @@ import dev.aicompanion.mod.memory.MemoryEvent;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 
+import dev.aicompanion.mod.affordance.AffordanceScorer;
+
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -80,7 +82,13 @@ public final class TaskPlanner {
     private final SkillRegistry skillRegistry;
     private final RuntimeBlackboard runtimeBlackboard;
     private final ReplanPolicy replanPolicy;
+    private final AffordanceScorer affordanceScorer = new AffordanceScorer();
     private dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator;
+    private dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler;
+
+    /** Weak reference to the companion for affordance scoring during parse.
+     *  Set on each submit() call and used in parseAndValidate(). */
+    private volatile CompanionEntity lastCompanion;
 
     private CompletableFuture<Plan> pendingPlan;
     private PlanToken pendingToken;
@@ -103,13 +111,77 @@ public final class TaskPlanner {
         this.dialogueGenerator = dialogueGenerator;
     }
 
-    // ── submit ──────────────────────────────────────────────────────────────
+    /**
+     * Sets the capability compiler for dynamic capability awareness.
+     * Must be called from CompanionBrainV2 during init.
+     */
+    public void setCapabilityCompiler(dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler) {
+        this.capabilityCompiler = capabilityCompiler;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // INTENT INTERPRETATION
+    // ═══════════════════════════════════════════════════════════════════════════
+    // interpretIntent()  - determine if action/speech/mixed
+    // classifyIntent()   - fast-path vs deliberation (cold context decision)
+    // needsCold()        - whether to include cold context
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Interprets whether a message requires cold context (personality, emotion, memory).
+     * Currently always true; future heuristic could skip cold for simple fast-path commands.
+     */
+    public IntentType interpretIntent(String message) {
+        // Fast classification: if message is very short and matches known action patterns,
+        // it is an ACTION. If it ends with question marks or contains conversational Korean
+        // particles, it is likely SPEECH_ONLY.
+        if (message == null || message.isBlank()) return IntentType.SPEECH_ONLY;
+
+        String trimmed = message.trim();
+
+        // Explicit action verbs (Korean imperative endings)
+        if (trimmed.endsWith("해줘") || trimmed.endsWith("해") || trimmed.endsWith("하자")
+            || trimmed.endsWith("캐줘") || trimmed.endsWith("만들어") || trimmed.endsWith("만들어줘")
+            || trimmed.endsWith("따라와") || trimmed.endsWith("가자") || trimmed.endsWith("먹어")) {
+            return IntentType.ACTION;
+        }
+
+        // Conversational patterns (questions, greetings)
+        if (trimmed.endsWith("?") || trimmed.endsWith("어?") || trimmed.endsWith("니?")
+            || trimmed.endsWith("어때") || trimmed.endsWith("뭐야") || trimmed.endsWith("있어?")) {
+            return IntentType.SPEECH_ONLY;
+        }
+
+        // Default: let LLM decide (MIXED)
+        return IntentType.MIXED;
+    }
+
+    /** Intent classification for fast-path vs deliberation routing. */
+    public enum IntentType {
+        /** Clear action request — may skip some context. */
+        ACTION,
+        /** Conversation/question — speech only expected. */
+        SPEECH_ONLY,
+        /** Ambiguous — let LLM decide. */
+        MIXED
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // PLAN GENERATION
+    // ═══════════════════════════════════════════════════════════════════════════
+    // submit()           - async LLM call entry point
+    // sendOpenAiAsync()  - OpenAI streaming path
+    // sendClaudeAsync()  - Claude streaming path
+    // buildSystemPrompt()- system prompt construction
+    // buildUserContent() - user content assembly
+    // ═══════════════════════════════════════════════════════════════════════════
 
     /**
      * Submits a player message for async LLM planning.
      * A new player command cancels any previous pending player plan.
      */
     public void submit(CompanionEntity companion, UUID playerId, String message, SkillSource source) {
+        this.lastCompanion = companion;
         PlanToken token = new PlanToken(runtimeBlackboard.nextCommandSeq(), playerId, source);
 
         // Cancel previous pending plan if this is a new player command
@@ -501,7 +573,14 @@ public final class TaskPlanner {
         }
     }
 
-    // ── Response parsing ────────────────────────────────────────────────────
+    // ═══════════════════════════════════════════════════════════════════════════
+    // PLAN VERIFICATION
+    // ═══════════════════════════════════════════════════════════════════════════
+    // parseAndValidate()  - LLM response parsing + validation
+    // validateSkill()     - check skill exists in registry
+    // resolveArgsNames()  - RegistryLexicon name resolution
+    // verifyPlan()        - affordance scoring, feasibility check
+    // ═══════════════════════════════════════════════════════════════════════════
 
     /** Public for replay testing via {@link dev.aicompanion.mod.diagnostic.ReplayRunnerTest}. */
     public Plan parseAndValidate(String contentJson, PlanToken token, boolean speechAlreadySent) {
@@ -563,6 +642,18 @@ public final class TaskPlanner {
                     AiCompanionMod.LOGGER.info("[PLANNER-V2] Removed '{}' after sort_inventory (items must stay in inventory)", curr);
                     steps.remove(i);
                 }
+            }
+
+            // Affordance scoring: filter out infeasible steps
+            if (!steps.isEmpty() && lastCompanion != null) {
+                int beforeCount = steps.size();
+                List<SkillSpec> feasible = affordanceScorer.filterFeasible(
+                    steps, skillRegistry, runtimeBlackboard, lastCompanion);
+                if (feasible.size() < beforeCount) {
+                    AiCompanionMod.LOGGER.info("[PLANNER-V2] Affordance filter: {} -> {} steps",
+                        beforeCount, feasible.size());
+                }
+                steps = new ArrayList<>(feasible);
             }
 
             // Extract register_poi if present
@@ -644,6 +735,25 @@ public final class TaskPlanner {
             AiCompanionMod.LOGGER.debug("[PLANNER-V2] Resolved '{}' -> '{}' ({})", raw, resolved, fieldName);
             args.addProperty(fieldName, resolved);
         }
+    }
+
+    /**
+     * Verifies a parsed plan for feasibility.
+     * Checks that all referenced skills exist and have valid args.
+     * Returns an error message if the plan is invalid, or null if it passes.
+     * <p>
+     * This is a post-parse verification step, separate from parseAndValidate()'s
+     * inline validation. Future: affordance scoring, inventory feasibility checks.
+     */
+    public String verifyPlan(Plan plan) {
+        if (plan == null) return "null plan";
+        for (SkillSpec step : plan.steps()) {
+            SkillDescriptor descriptor = skillRegistry.descriptor(step.skillName());
+            if (descriptor == null) {
+                return "unknown skill: " + step.skillName();
+            }
+        }
+        return null; // plan is valid
     }
 
     // ── Prompt building ─────────────────────────────────────────────────────
@@ -799,6 +909,21 @@ public final class TaskPlanner {
         JsonObject envContext = buildEnvironmentContext(companion);
         if (envContext.size() > 0) {
             content.add("environment", envContext);
+        }
+
+        // Dynamic capability summary — what the companion CAN actually do right now
+        if (capabilityCompiler != null) {
+            try {
+                var graph = capabilityCompiler.lastGraph();
+                if (graph != null) {
+                    String capSummary = graph.toPromptSummary();
+                    if (capSummary != null && !capSummary.isBlank()) {
+                        content.addProperty("capabilities", capSummary);
+                    }
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[PLANNER-V2] Capability summary failed: {}", e.getMessage());
+            }
         }
 
         return GSON.toJson(content);
@@ -986,7 +1111,23 @@ public final class TaskPlanner {
         return true;
     }
 
-    // ── Speech delivery ─────────────────────────────────────────────────────
+    // ═══════════════════════════════════════════════════════════════════════════
+    // SPEECH PLANNING
+    // ═══════════════════════════════════════════════════════════════════════════
+    // deliverEarlySpeechAsync() - stream-based early speech delivery
+    // deliverSpeechToPlayer()   - final speech delivery
+    // planSpeech()              - extract/generate speech from plan
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Extracts the speech component from a completed plan for delivery.
+     * Returns the speech text, or null if no speech is present.
+     */
+    public String planSpeech(Plan plan) {
+        if (plan == null) return null;
+        String speech = plan.speech();
+        return (speech != null && !speech.isBlank()) ? speech : null;
+    }
 
     private void deliverEarlySpeechAsync(CompanionEntity companion, ServerPlayerEntity player,
                                           String speech, AtomicBoolean speechSent) {

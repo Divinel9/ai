@@ -77,6 +77,7 @@ public final class CompanionBrainV2 {
     private final SafetyPostCheck safetyPostCheck;
     private final DayNightReactionController dayNightController;
     private final HungerReactionController hungerController;
+    private final dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler;
 
     // ── Diagnostic systems ──────────────────────────────────────────────────
 
@@ -122,6 +123,11 @@ public final class CompanionBrainV2 {
     private static final int HABIT_ANALYZER_INTERVAL = 2400;
     private long nextHabitAnalyzerTick = HABIT_ANALYZER_INTERVAL;
 
+    // ── Capability refresh (every 200 ticks = ~10 seconds) ─────────────────
+
+    private static final int CAPABILITY_REFRESH_INTERVAL = 200;
+    private long nextCapabilityRefreshTick = CAPABILITY_REFRESH_INTERVAL;
+
     // ── Performance tracking ────────────────────────────────────────────────
 
     private long lastTickDurationNanos;
@@ -147,6 +153,9 @@ public final class CompanionBrainV2 {
         this.sessionRecorder = new SessionRecorder();
 
         this.skillRegistry = new DefaultSkillRegistry();
+        this.capabilityCompiler = new dev.aicompanion.mod.capability.CapabilityCompiler(
+            (DefaultSkillRegistry) this.skillRegistry
+        );
         this.skillExecutor = new SkillExecutorV2(
             controlArbiter, new ReplanPolicy(), runtimeBlackboard, skillRegistry
         );
@@ -157,6 +166,7 @@ public final class CompanionBrainV2 {
         this.dialogueGenerator.setDiagnostics(this.truthChecker, this.runtimeStats);
         this.taskPlanner = new TaskPlanner(skillRegistry, runtimeBlackboard, new ReplanPolicy());
         this.taskPlanner.setDialogueGenerator(this.dialogueGenerator);
+        this.taskPlanner.setCapabilityCompiler(this.capabilityCompiler);
         this.skillExecutor.setDialogueGenerator(this.dialogueGenerator);
         this.skillExecutor.setReplanCallback(
             (companion, execution, reason) -> taskPlanner.submitReplan(companion, execution, reason)
@@ -202,6 +212,8 @@ public final class CompanionBrainV2 {
                 var serverRecipeManager = companion.getServer().getRecipeManager();
                 dev.aicompanion.mod.data.RecipeGraphBuilder.build(serverRecipeManager);
                 dev.aicompanion.mod.data.TranslationAliasBuilder.build();
+                dev.aicompanion.mod.capability.ItemAffordanceIndex.build();
+                dev.aicompanion.mod.capability.EntityInteractionIndex.build();
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.warn("[BrainV2] Data systems init failed: {}", e.getMessage());
             }
@@ -332,6 +344,16 @@ public final class CompanionBrainV2 {
                 }
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.debug("CompanionBrainV2: PlayerHabitAnalyzer tick failed", e);
+            }
+        }
+
+        // Phase 10f: Capability graph refresh (every 200 ticks)
+        if (worldTick >= nextCapabilityRefreshTick) {
+            nextCapabilityRefreshTick = worldTick + CAPABILITY_REFRESH_INTERVAL;
+            try {
+                capabilityCompiler.refresh(companion, worldTick);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: CapabilityCompiler refresh failed", e);
             }
         }
 
@@ -666,4 +688,5 @@ public final class CompanionBrainV2 {
     public FeelScoreCalculator feelScoreCalculator() { return feelScoreCalculator; }
     public TruthChecker truthChecker() { return truthChecker; }
     public SessionRecorder sessionRecorder() { return sessionRecorder; }
+    public dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler() { return capabilityCompiler; }
 }
