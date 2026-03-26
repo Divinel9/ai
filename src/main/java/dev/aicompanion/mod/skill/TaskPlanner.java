@@ -59,13 +59,17 @@ public final class TaskPlanner {
 
     public record SkillSpec(String skillName, JsonObject args) {}
 
+    public record PoiRegistration(String kind, String label) {}
+
     public record Plan(
         long planId,
         PlanToken token,
         List<SkillSpec> steps,
         String speech,
-        ReplanPolicy policy
+        ReplanPolicy policy,
+        PoiRegistration poiRegistration
     ) {}
+
 
     // ── State ───────────────────────────────────────────────────────────────
 
@@ -183,6 +187,11 @@ public final class TaskPlanner {
                 return;
             }
 
+            // Handle POI registration at the PLAYER's current position
+            if (plan.poiRegistration() != null) {
+                handlePoiRegistration(companion, plan.poiRegistration());
+            }
+
             if (!plan.steps().isEmpty()) {
                 executor.acceptPlan(companion, plan);
             }
@@ -207,6 +216,29 @@ public final class TaskPlanner {
         } finally {
             int latencyMs = (int) (System.currentTimeMillis() - plannerStartTimeMs);
             runtimeBlackboard.onPlannerFinish(companion.getWorld().getTime(), latencyMs);
+        }
+    }
+
+    // ── POI Registration ────────────────────────────────────────────────────
+
+    /**
+     * Registers a POI at the PLAYER's current position.
+     * Called when LLM returns a register_poi field in the response.
+     */
+    private void handlePoiRegistration(CompanionEntity companion, PoiRegistration poi) {
+        try {
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) {
+                AiCompanionMod.LOGGER.warn("[PLANNER-V2] Cannot register POI: no owner player");
+                return;
+            }
+            net.minecraft.util.math.BlockPos playerPos = owner.getBlockPos();
+            long gameTime = companion.getWorld().getTime();
+            companion.getMemorySystem().rememberPointOfInterest(poi.kind(), poi.label(), playerPos, gameTime);
+            AiCompanionMod.LOGGER.info("[PLANNER-V2] Registered POI: kind={} label={} pos={}",
+                poi.kind(), poi.label(), playerPos.toShortString());
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.warn("[PLANNER-V2] POI registration failed: {}", e.getMessage());
         }
     }
 
@@ -533,7 +565,19 @@ public final class TaskPlanner {
                 }
             }
 
-            if (steps.isEmpty() && (speech == null || speech.isBlank())) {
+            // Extract register_poi if present
+            PoiRegistration poiRegistration = null;
+            if (parsed.has("register_poi") && parsed.get("register_poi").isJsonObject()) {
+                JsonObject poiObj = parsed.getAsJsonObject("register_poi");
+                String poiKind = getStr(poiObj, "kind");
+                String poiLabel = getStr(poiObj, "label");
+                if (!poiKind.isEmpty() && !poiLabel.isEmpty()) {
+                    poiRegistration = new PoiRegistration(poiKind, poiLabel);
+                    AiCompanionMod.LOGGER.info("[PLANNER-V2] POI registration requested: kind={} label={}", poiKind, poiLabel);
+                }
+            }
+
+            if (steps.isEmpty() && (speech == null || speech.isBlank()) && poiRegistration == null) {
                 AiCompanionMod.LOGGER.warn("[PLANNER-V2] Plan has no steps and no speech");
                 return null;
             }
@@ -541,7 +585,7 @@ public final class TaskPlanner {
             long planId = runtimeBlackboard.activePlanId() + 1;
             runtimeBlackboard.setActivePlanId(planId);
 
-            Plan plan = new Plan(planId, token, List.copyOf(steps), speech, replanPolicy);
+            Plan plan = new Plan(planId, token, List.copyOf(steps), speech, replanPolicy, poiRegistration);
             AiCompanionMod.LOGGER.info("[PLANNER-V2] Parsed plan: id={} steps={} speech={}",
                 planId, steps.size(), speech != null ? speech.length() + "ch" : "none");
             return plan;
@@ -661,6 +705,35 @@ public final class TaskPlanner {
         sb.append("- For harvest_crops with a specific crop requested: pass the crop type in args like {\"crop\":\"wheat\"}.\n");
         sb.append("- For plant_seed: pass seed type in args like {\"seed\":\"wheat_seeds\"}.\n");
         sb.append("- steps[] always, even for a single step. Empty steps[] for speech-only responses.\n");
+        sb.append("- NEVER repeat previous speech. Each response must be a NEW sentence about the CURRENT command. Do NOT copy from memory or previous responses.\n");
+        sb.append("- POI REGISTRATION: When the player marks a location (\"여기가 집이야\", \"여기를 농장으로 기억해\", \"이곳이 기지야\", \"여기가 창고야\"), respond with empty steps and include a \"register_poi\" field. ");
+        sb.append("Format: {\"steps\":[],\"speech\":\"여기를 [장소]로 기억했어요.\",\"register_poi\":{\"kind\":\"<type>\",\"label\":\"<name>\"}}. ");
+        sb.append("kind values: shelter(집/기지/은신처), farm(농장), container(창고/상자방), village(마을), portal(포탈), workstation(작업대). label is the player's name for it.\n");
+
+        // Compound command handling
+        sb.append("- COMPOUND COMMANDS: Korean connectors '해서', '하고', '한 다음에', '한 후에' chain multiple actions.\n");
+        sb.append("  Break them into sequential steps. Examples:\n");
+        sb.append("  - \"나무 캐서 곡괭이 만들어줘\" → [{\"skill\":\"mine_block\",\"args\":{\"block\":\"oak_log\",\"count\":4}},{\"skill\":\"craft\",\"args\":{\"item\":\"wooden_pickaxe\",\"count\":1}}]\n");
+        sb.append("  - \"돌 캐서 상자에 넣어\" → [{\"skill\":\"mine_block\",\"args\":{\"block\":\"stone\",\"count\":3}},{\"skill\":\"store\",\"args\":{}}]\n");
+        sb.append("  - \"밀 수확해서 나한테 줘\" → [{\"skill\":\"harvest_crops\",\"args\":{\"crop\":\"wheat\"}},{\"skill\":\"give_item\",\"args\":{}}]\n");
+        sb.append("  - \"철 캐서 검 만들어\" → [{\"skill\":\"mine_block\",\"args\":{\"block\":\"iron_ore\",\"count\":2}},{\"skill\":\"craft\",\"args\":{\"item\":\"iron_sword\"}}]\n");
+
+        // Inventory awareness
+        sb.append("- INVENTORY AWARENESS: When the player asks about inventory (\"인벤토리에 뭐 있어?\", \"뭐 갖고 있어?\", \"아이템 보여줘\"),\n");
+        sb.append("  read state.inventorySummary or shared_truth.inventorySummary and list the EXACT items in speech.\n");
+        sb.append("  Be specific (e.g. \"참나무 원목 12개, 조약돌 34개, 철 주괴 5개 있어!\"). NEVER give vague answers like \"음식과 목재가 있어요\".\n");
+        sb.append("  Return EMPTY steps[] with specific inventory speech.\n");
+
+        // Context-aware failure explanations
+        sb.append("- FAILURE CONTEXT: When the player asks why something failed (\"왜 안 돼?\", \"왜 실패했어?\", \"뭐가 문제야?\"),\n");
+        sb.append("  reference shared_truth.lastCompletedSkill and shared_truth.lastCompletedSummary to give a specific explanation.\n");
+        sb.append("  Example: if lastCompletedSkill=\"mine_block\" and lastCompletedSummary=\"NO_PATH\", say \"아까 캐려고 했는데 길을 못 찾았어!\".\n");
+        sb.append("  Return EMPTY steps[] with explanation speech.\n");
+
+        // Strengthen conversation-only rule
+        sb.append("- CRITICAL CONVERSATION RULE: CONVERSATION responses MUST have empty steps[]. If uncertain whether the player wants action or conversation, ALWAYS prefer conversation (empty steps).\n");
+        sb.append("  \"오늘 어때?\" → {\"steps\":[],\"speech\":\"좋아! 오늘 날씨가 맑아서 기분 좋아~\"}\n");
+        sb.append("  \"뭐하고 있어?\" → read currentSkill from state and describe it. NEVER generate explore or other skill steps.\n");
 
         return sb.toString();
     }
@@ -687,7 +760,7 @@ public final class TaskPlanner {
             truthJson.addProperty("visibleThreatCount", truth.visibleThreatCount());
             truthJson.addProperty("nearestThreat", truth.nearestThreat());
             truthJson.addProperty("lastPlayerMessage", truth.lastPlayerMessage());
-            truthJson.addProperty("lastSpeechText", truth.lastSpeechText());
+            // lastSpeechText intentionally excluded — LLM copies it verbatim causing repetition
             truthJson.addProperty("lastCompletedSkill", truth.lastCompletedSkill());
             truthJson.addProperty("lastCompletedSummary", truth.lastCompletedSummary());
             content.add("shared_truth", truthJson);

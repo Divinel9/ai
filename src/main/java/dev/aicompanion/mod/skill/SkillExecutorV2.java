@@ -103,6 +103,7 @@ public final class SkillExecutorV2 {
     private final RuntimeBlackboard runtimeBlackboard;
     private final SkillRegistry skillRegistry;
     private ReplanCallback replanCallback;
+    private dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator;
 
     public SkillExecutorV2(
             ControlArbiter arbiter,
@@ -113,6 +114,14 @@ public final class SkillExecutorV2 {
         this.replanPolicy = replanPolicy;
         this.runtimeBlackboard = runtimeBlackboard;
         this.skillRegistry = skillRegistry;
+    }
+
+    /**
+     * Sets the dialogue generator for failure speech delivery.
+     * Must be called from CompanionBrainV2 during init.
+     */
+    public void setDialogueGenerator(dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator) {
+        this.dialogueGenerator = dialogueGenerator;
     }
 
     /**
@@ -316,6 +325,12 @@ public final class SkillExecutorV2 {
                 String category = classifyFailureCategory(result.failureCode());
                 AiCompanionMod.LOGGER.info("[TRACE] final skill={} status={} code={} category={}",
                     execution.skill().name(), result.status(), result.failureCode(), category);
+
+                // Deliver failure speech to the player for player-initiated skills
+                // Skip CANCELLED (intentional interruption) and idle/reactive behaviors
+                if (result.failureCode() != FailureCode.CANCELLED && execution.context().planId() >= 0) {
+                    enqueueFailureSpeech(companion, execution, result);
+                }
             }
 
             // Trigger replan only for plan-originated skills (not idle/reactive behaviors)
@@ -754,6 +769,46 @@ public final class SkillExecutorV2 {
         } catch (Exception ignored) {
             return "";
         }
+    }
+
+    // ── Failure speech ────────────────────────────────────────────────────
+
+    /**
+     * Enqueues a player-facing speech message when a skill fails,
+     * so the companion explains what went wrong instead of silently failing.
+     */
+    private void enqueueFailureSpeech(CompanionEntity companion, SkillExecution execution, SkillResult result) {
+        if (dialogueGenerator == null) return;
+        try {
+            String speech = buildFailureSpeech(execution.skill().name(), result.failureCode(), result.summary());
+            if (speech != null && !speech.isBlank()) {
+                dialogueGenerator.enqueueSpeech(speech, companion);
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[EXEC-V2] Failed to enqueue failure speech: {}", e.getMessage());
+        }
+    }
+
+    private String buildFailureSpeech(String skillName, FailureCode code, String summary) {
+        if (code == null) return "잘 안 됐어...";
+        return switch (code) {
+            case NO_PATH -> "길을 못 찾겠어!";
+            case NO_ITEM -> "필요한 아이템이 없어!";
+            case NO_RECIPE -> "만드는 방법을 모르겠어...";
+            case INVENTORY_FULL -> "인벤토리가 가득 찼어!";
+            case TARGET_GONE -> "대상이 사라졌어!";
+            case TARGET_TOO_FAR -> "너무 멀어서 못 가!";
+            case OUT_OF_RANGE -> "너무 먼 곳이야!";
+            case STUCK -> "막혀서 더 못 하겠어...";
+            case TIMEOUT -> "시간이 너무 오래 걸려서 그만뒀어.";
+            case TOOL_BROKEN -> "도구가 부서졌어!";
+            case NO_LINE_OF_SIGHT -> "보이지 않아서 못 하겠어!";
+            case PROTECTED_BLOCK -> "그건 부술 수 없어!";
+            case PRECONDITION_FAILED, POSTCONDITION_FAILED -> "조건이 안 맞아서 못 했어.";
+            case DIMENSION_MISMATCH -> "여기서는 못 해!";
+            case EXCEPTION -> "뭔가 잘못됐어...";
+            default -> "할 수 없었어...";
+        };
     }
 
     // ── Context builder from plan ───────────────────────────────────────────

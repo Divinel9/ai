@@ -13,6 +13,7 @@ import dev.aicompanion.mod.skill.SkillResult;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -158,7 +159,7 @@ public final class BuildStructureSkill implements Skill {
         companion.getLookControl().lookAt(step.pos.getX() + 0.5, step.pos.getY() + 0.5, step.pos.getZ() + 0.5);
 
         InventoryController inv = companion.getInventoryController();
-        if (!consumeBlockFromInventory(inv, step.state)) {
+        if (!consumeBlockFromInventory(companion, inv, step.state)) {
             this.skippedNoMaterial++;
             this.stepIndex++;
             if (this.skippedNoMaterial >= this.steps.size()) {
@@ -226,12 +227,13 @@ public final class BuildStructureSkill implements Skill {
     }
 
     private BlockPos defaultBuildOrigin(CompanionEntity companion) {
-        BlockPos preferred = companion.getBlockPos().down().offset(companion.getHorizontalFacing(), 2);
-        BlockPos best = resolveApproachPos(companion.getWorld(), preferred);
-        return best.down().toImmutable();
+        // Build origin = ground level, 2 blocks in front of companion
+        // companion.getBlockPos() is feet level; .down() = ground; offset forward 2 blocks
+        BlockPos groundInFront = companion.getBlockPos().down().offset(companion.getHorizontalFacing(), 2);
+        return groundInFront.toImmutable();
     }
 
-    private boolean consumeBlockFromInventory(InventoryController inv, BlockState state) {
+    private boolean consumeBlockFromInventory(CompanionEntity companion, InventoryController inv, BlockState state) {
         if (inv == null) {
             return false;
         }
@@ -239,7 +241,29 @@ public final class BuildStructureSkill implements Skill {
         if (blockItem == Items.AIR) {
             return true;
         }
-        return inv.consume(blockItem, 1);
+
+        // First try virtual inventory (InventoryController tracking)
+        if (inv.consume(blockItem, 1)) {
+            return true;
+        }
+
+        // Fallback: try consuming from the real companion inventory directly
+        var realInv = companion.getCompanionInventory();
+        if (realInv != null) {
+            for (int slot = 0; slot < realInv.size(); slot++) {
+                ItemStack stack = realInv.getStack(slot);
+                if (!stack.isEmpty() && stack.getItem() == blockItem) {
+                    stack.decrement(1);
+                    if (stack.isEmpty()) {
+                        realInv.setStack(slot, ItemStack.EMPTY);
+                    }
+                    return true;
+                }
+            }
+        }
+
+        // Also try consumeBuildingMaterial which does fuzzy matching
+        return inv.consumeBuildingMaterial(state);
     }
 
     private boolean hasPlacementSupport(ServerWorld world, BlockPos pos, BlockState state) {

@@ -57,6 +57,7 @@ public final class GotoSkill implements Skill {
     private int stationaryTicks;
     private int repathCount;
     private int totalTicks;
+    private double initialDistanceSq = -1.0;
 
     private BlockPos openedDoorPos;
     private int doorCloseCountdown;
@@ -154,8 +155,17 @@ public final class GotoSkill implements Skill {
         }
 
         double horizDistSq = horizontalDistanceSq(companion, navPos);
-        return SkillResult.running("moving to " + targetPos.toShortString()
-            + " dist=" + Math.round(Math.sqrt(horizDistSq)));
+        if (this.initialDistanceSq < 0) {
+            this.initialDistanceSq = horizDistSq;
+        }
+        float progress = -1f;
+        if (this.initialDistanceSq > 1.0) {
+            progress = Math.max(0f, Math.min(1f,
+                1f - (float)(Math.sqrt(horizDistSq) / Math.sqrt(this.initialDistanceSq))));
+        }
+        return new SkillResult(SkillResult.Status.RUNNING, null,
+            "moving to " + targetPos.toShortString() + " dist=" + Math.round(Math.sqrt(horizDistSq)),
+            progress, false);
     }
 
     @Override
@@ -319,9 +329,8 @@ public final class GotoSkill implements Skill {
             case "village", "마을" -> java.util.List.of("village");
             default -> java.util.List.of();
         };
-        if (kinds.isEmpty()) {
-            return null;
-        }
+
+        // Search by kind mapping first
         for (String kind : kinds) {
             try {
                 var poi = companion.getMemorySystem().findNearestPointOfInterest(kind, companion.getBlockPos(), 192.0D);
@@ -331,6 +340,37 @@ public final class GotoSkill implements Skill {
             } catch (Exception ignored) {
             }
         }
+
+        // Fallback: search all POIs by label match (supports user-registered custom labels)
+        try {
+            var allPois = companion.getMemorySystem().snapshotPointsOfInterest();
+            BlockPos best = null;
+            double bestDist = Double.MAX_VALUE;
+            for (var poi : allPois) {
+                String poiLabel = poi.label().toLowerCase(java.util.Locale.ROOT);
+                String poiKind = poi.kind().toLowerCase(java.util.Locale.ROOT);
+                if (poiLabel.contains(lower) || lower.contains(poiLabel)
+                        || poiKind.contains(lower) || lower.contains(poiKind)) {
+                    double dist = poi.position().getSquaredDistance(companion.getBlockPos());
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        best = poi.position().toImmutable();
+                    }
+                }
+            }
+            if (best != null) {
+                return best;
+            }
+        } catch (Exception ignored) {
+        }
+
+        // Also try the static PointOfInterestMemory registry
+        Optional<PointOfInterestMemory.PoiMatch> staticMatch =
+            PointOfInterestMemory.findNearestPoi(companion.getBlockPos(), lower);
+        if (staticMatch.isPresent()) {
+            return staticMatch.get().position().toImmutable();
+        }
+
         return null;
     }
 

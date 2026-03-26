@@ -101,6 +101,7 @@ public final class CompanionBrainV2 {
         this.dialogueGenerator = new DialogueGeneratorV2();
         this.taskPlanner = new TaskPlanner(skillRegistry, runtimeBlackboard, new ReplanPolicy());
         this.taskPlanner.setDialogueGenerator(this.dialogueGenerator);
+        this.skillExecutor.setDialogueGenerator(this.dialogueGenerator);
         this.skillExecutor.setReplanCallback(
             (companion, execution, reason) -> taskPlanner.submitReplan(companion, execution, reason)
         );

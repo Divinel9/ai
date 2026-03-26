@@ -14,6 +14,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.MiningToolItem;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -34,16 +35,19 @@ import java.util.List;
  * </ul>
  */
 public final class DigAreaSkill implements Skill {
-    private static final double REACH_SQ = 6.25D;
+    private static final double REACH_SQ = 6.25D;   // 2.5 blocks
+    private static final double APPROACH_SQ = 16.0D; // 4 blocks — start navigating if further
     private static final int SEARCH_RADIUS = 8;
     private static final int SEARCH_VERTICAL = 4;
     private static final int BREAK_STAGES = 10;
+    private static final int NAV_STUCK_THRESHOLD = 60; // ticks before skipping unreachable block
 
     private final List<BlockPos> plannedTargets = new ArrayList<>();
     private boolean planInitialized;
     private BlockPos currentMiningPos;
     private double miningProgress;
     private int minedCount;
+    private int navStuckTicks;
 
     @Override
     public String name() {
@@ -110,6 +114,13 @@ public final class DigAreaSkill implements Skill {
             this.currentMiningPos.getY() + 0.5,
             this.currentMiningPos.getZ() + 0.5);
         if (distSq > REACH_SQ) {
+            this.navStuckTicks++;
+            if (this.navStuckTicks > NAV_STUCK_THRESHOLD) {
+                // Can't reach this block — skip it
+                this.navStuckTicks = 0;
+                this.currentMiningPos = null;
+                return SkillResult.running("block unreachable, skipping");
+            }
             companion.getNavigation().startMovingTo(
                 this.currentMiningPos.getX() + 0.5,
                 this.currentMiningPos.getY(),
@@ -118,8 +129,12 @@ public final class DigAreaSkill implements Skill {
             );
             return SkillResult.running("approaching block");
         }
+        this.navStuckTicks = 0;
 
-        double delta = calcMiningDelta(state, serverWorld);
+        // Auto-equip best tool for this block
+        autoEquipBestTool(companion, state);
+
+        double delta = calcMiningDelta(companion, state, serverWorld);
         if (delta <= 0.0D) {
             this.currentMiningPos = null;
             return SkillResult.running("unbreakable block, skipping");
@@ -174,6 +189,7 @@ public final class DigAreaSkill implements Skill {
         this.miningProgress = 0.0D;
         this.plannedTargets.clear();
         this.planInitialized = false;
+        this.navStuckTicks = 0;
     }
 
     private void ensureDigPlan(CompanionEntity companion, SkillContext ctx) {
@@ -259,10 +275,10 @@ public final class DigAreaSkill implements Skill {
             Iterator<BlockPos> iterator = this.plannedTargets.iterator();
             while (iterator.hasNext()) {
                 BlockPos pos = iterator.next();
+                iterator.remove(); // always remove — we'll mine it or skip it
                 BlockState state = world.getBlockState(pos);
                 if (state.isAir() || isUnbreakable(state) || state.isOf(Blocks.BEDROCK)
                     || state.isOf(Blocks.WATER) || state.isOf(Blocks.LAVA)) {
-                    iterator.remove();
                     continue;
                 }
                 return pos.toImmutable();
@@ -301,11 +317,56 @@ public final class DigAreaSkill implements Skill {
         return state.getHardness(null, BlockPos.ORIGIN) < 0;
     }
 
-    private double calcMiningDelta(BlockState state, ServerWorld world) {
+    /**
+     * Auto-equip the best tool for the target block from companion inventory.
+     */
+    private void autoEquipBestTool(CompanionEntity companion, BlockState state) {
+        if (state == null || state.isAir()) return;
+        ItemStack mainHand = companion.getStackInHand(Hand.MAIN_HAND);
+        // Already holding a suitable tool?
+        if (!mainHand.isEmpty() && mainHand.isSuitableFor(state)) {
+            return;
+        }
+        var inventory = companion.getCompanionInventory();
+        if (inventory == null) return;
+        int bestSlot = -1;
+        float bestSpeed = mainHand.isEmpty() ? 1.0f : mainHand.getMiningSpeedMultiplier(state);
+
+        for (int slot = 0; slot < inventory.size(); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (stack.isEmpty()) continue;
+            if (stack.getItem() instanceof MiningToolItem) {
+                float speed = stack.getMiningSpeedMultiplier(state);
+                if (speed > bestSpeed) {
+                    bestSpeed = speed;
+                    bestSlot = slot;
+                }
+            }
+        }
+        if (bestSlot < 0) return;
+
+        // Stash current hand item
+        if (!mainHand.isEmpty()) {
+            var inv = companion.getInventoryController();
+            if (inv != null) inv.returnStack(mainHand.copy());
+        }
+        // Equip
+        ItemStack toolStack = inventory.getStack(bestSlot).copy();
+        inventory.setStack(bestSlot, ItemStack.EMPTY);
+        companion.equipStack(EquipmentSlot.MAINHAND, toolStack);
+    }
+
+    private double calcMiningDelta(CompanionEntity companion, BlockState state, ServerWorld world) {
         float hardness = state.getHardness(world, this.currentMiningPos);
         if (hardness < 0) return 0.0D;
         if (hardness == 0) return 1.0D;
-        return 1.0D / (hardness * 30.0D);
+        ItemStack tool = companion.getMainHandStack();
+        double speed = tool.isEmpty() ? 1.0D : tool.getMiningSpeedMultiplier(state);
+        if (!tool.isEmpty() && tool.hasEnchantments()) {
+            speed += 1.0D;
+        }
+        boolean canHarvest = !state.isToolRequired() || (!tool.isEmpty() && tool.isSuitableFor(state));
+        return speed / hardness / (canHarvest ? 30.0D : 100.0D);
     }
 
     private boolean hasAdjacentLava(ServerWorld world, BlockPos pos) {
