@@ -136,7 +136,8 @@ public final class DialogueGeneratorV2 {
      * @param companion the companion speaking
      */
     public void enqueueAck(String speechKey, CompanionEntity companion) {
-        pending.addLast(SpeechEnvelope.template(speechKey, companion.getUuid()));
+        String text = chooseAckText(speechKey, companion);
+        pending.addLast(new SpeechEnvelope(text, text, "neutral", true, true, "TEMPLATE", speechKey));
     }
 
     /**
@@ -275,12 +276,13 @@ public final class DialogueGeneratorV2 {
     // ── Internal delivery ───────────────────────────────────────────────────
 
     private void deliverChat(CompanionEntity companion, String text) {
-        ServerPlayerEntity owner = companion.getOwnerPlayer();
-        if (owner == null) {
+        ServerPlayerEntity owner = resolveAudience(companion);
+        if (owner == null || text == null || text.isBlank()) {
             return;
         }
         String displayName = companion.getDisplayName().getString();
         owner.sendMessage(Text.literal("<" + displayName + "> " + text), false);
+        recordDeliveredSpeech(companion, owner, text, "chat");
     }
 
     private void deliverVoice(CompanionEntity companion, SpeechEnvelope envelope) {
@@ -288,7 +290,7 @@ public final class DialogueGeneratorV2 {
         if (voiceSystem == null) {
             return;
         }
-        ServerPlayerEntity owner = companion.getOwnerPlayer();
+        ServerPlayerEntity owner = resolveAudience(companion);
         if (owner == null) {
             return;
         }
@@ -300,6 +302,87 @@ public final class DialogueGeneratorV2 {
             voiceSystem.queueReply(companion, owner, ttsText, false);
         } catch (Exception e) {
             AiCompanionMod.LOGGER.warn("[DialogueGeneratorV2] Voice delivery failed: {}", e.getMessage());
+        }
+    }
+
+    private String chooseAckText(String speechKey, CompanionEntity companion) {
+        if (speechKey == null || speechKey.isBlank()) {
+            return "알겠어!";
+        }
+
+        SharedTruth truth = latestTruth != null ? latestTruth : SharedTruth.capture(companion);
+        String grounded = groundedAck(speechKey, truth);
+        if (grounded != null) {
+            return grounded;
+        }
+
+        List<String> variants = SPEECH_TEMPLATES.get(speechKey);
+        if (variants == null || variants.isEmpty()) {
+            return speechKey;
+        }
+
+        String lastSpeech = truth != null ? truth.lastSpeechText() : "";
+        if (variants.size() == 1) {
+            return variants.getFirst();
+        }
+
+        for (int attempt = 0; attempt < Math.min(variants.size(), 4); attempt++) {
+            String candidate = variants.get(ThreadLocalRandom.current().nextInt(variants.size()));
+            if (!candidate.equals(lastSpeech)) {
+                return candidate;
+            }
+        }
+        return variants.getFirst();
+    }
+
+    private String groundedAck(String speechKey, SharedTruth truth) {
+        return switch (speechKey) {
+            case "goto.ack" -> truth != null && truth.destination() != null && !truth.destination().isBlank()
+                ? truth.destination() + " 쪽으로 갈게!"
+                : null;
+            default -> null;
+        };
+    }
+
+    private ServerPlayerEntity resolveAudience(CompanionEntity companion) {
+        ServerPlayerEntity owner = companion.getOwnerPlayer();
+        if (owner != null) {
+            return owner;
+        }
+        try {
+            if (companion.getBrainV2() != null && companion.getBrainV2().runtimeBlackboard() != null) {
+                UUID activeOwner = companion.getBrainV2().runtimeBlackboard().activeOwnerPlayerId();
+                if (activeOwner != null && companion.getServer() != null) {
+                    return companion.getServer().getPlayerManager().getPlayer(activeOwner);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private void recordDeliveredSpeech(CompanionEntity companion, ServerPlayerEntity owner, String text, String source) {
+        try {
+            if (companion.getBrainV2() != null && companion.getBrainV2().runtimeBlackboard() != null) {
+                companion.getBrainV2().runtimeBlackboard().recordSpeech(text, source);
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            if (owner != null && companion.getConversationHistory() != null) {
+                String playerMessage = "";
+                try {
+                    if (companion.getBrainV2() != null && companion.getBrainV2().runtimeBlackboard() != null) {
+                        playerMessage = companion.getBrainV2().runtimeBlackboard().lastPlayerMessage();
+                    }
+                } catch (Exception ignored) {
+                }
+                if (playerMessage != null && !playerMessage.isBlank()) {
+                    companion.getConversationHistory().recordExchange(owner.getUuid(), playerMessage, text, companion.getWorld().getTime());
+                }
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] Conversation history update failed: {}", e.getMessage());
         }
     }
 

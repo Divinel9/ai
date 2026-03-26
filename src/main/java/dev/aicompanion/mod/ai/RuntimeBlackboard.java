@@ -199,6 +199,11 @@ public final class RuntimeBlackboard {
     private String destination = "";
     private String stuckPhase = "NONE";
     private int stuckTicks = 0;
+    private String lastPlayerMessage = "";
+    private String lastSpeechText = "";
+    private String lastSpeechSource = "NONE";
+    private String lastCompletedSkill = "";
+    private String lastCompletedSummary = "";
 
     public String currentSkillName() { return currentSkillName; }
     public void setCurrentSkillName(String name) { this.currentSkillName = name != null ? name : ""; }
@@ -217,6 +222,23 @@ public final class RuntimeBlackboard {
 
     public int stuckTicks() { return stuckTicks; }
     public void setStuckTicks(int ticks) { this.stuckTicks = ticks; }
+
+    public String lastPlayerMessage() { return lastPlayerMessage; }
+    public void recordPlayerMessage(String message) { this.lastPlayerMessage = message != null ? message : ""; }
+
+    public String lastSpeechText() { return lastSpeechText; }
+    public String lastSpeechSource() { return lastSpeechSource; }
+    public void recordSpeech(String text, String source) {
+        this.lastSpeechText = text != null ? text : "";
+        this.lastSpeechSource = source != null ? source : "NONE";
+    }
+
+    public String lastCompletedSkill() { return lastCompletedSkill; }
+    public String lastCompletedSummary() { return lastCompletedSummary; }
+    public void recordCompletion(String skillName, String summary) {
+        this.lastCompletedSkill = skillName != null ? skillName : "";
+        this.lastCompletedSummary = summary != null ? summary : "";
+    }
 
     // ── Lifecycle reset ─────────────────────────────────────────────────────
 
@@ -252,5 +274,10 @@ public final class RuntimeBlackboard {
         this.destination = "";
         this.stuckPhase = "NONE";
         this.stuckTicks = 0;
+        this.lastPlayerMessage = "";
+        this.lastSpeechText = "";
+        this.lastSpeechSource = "NONE";
+        this.lastCompletedSkill = "";
+        this.lastCompletedSummary = "";
     }
 }

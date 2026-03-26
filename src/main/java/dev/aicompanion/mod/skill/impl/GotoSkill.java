@@ -254,6 +254,10 @@ public final class GotoSkill implements Skill {
             if (entityPos != null) {
                 return entityPos;
             }
+            BlockPos poiTarget = findNamedPoiTarget(companion, named);
+            if (poiTarget != null) {
+                return poiTarget;
+            }
             GotoSkill waypoint = fromWaypoint(named, companion.getBlockPos());
             if (waypoint != null) {
                 return waypoint.requestedTarget;
@@ -299,6 +303,35 @@ public final class GotoSkill implements Skill {
             }
         }
         return closest != null ? closest.getBlockPos().toImmutable() : null;
+    }
+
+    private BlockPos findNamedPoiTarget(CompanionEntity companion, String targetName) {
+        if (targetName == null || targetName.isBlank()) {
+            return null;
+        }
+        String lower = targetName.toLowerCase(java.util.Locale.ROOT).trim();
+        java.util.List<String> kinds = switch (lower) {
+            case "home", "house", "집", "집안", "inside", "indoors", "기지", "은신처", "shelter" -> java.util.List.of("shelter", "container", "workstation");
+            case "farm", "농장" -> java.util.List.of("farm", "farm_storage");
+            case "portal", "포탈", "문" -> java.util.List.of("portal", "workstation");
+            case "chest", "storage", "상자", "창고", "상자방" -> java.util.List.of("container");
+            case "bed", "침대" -> java.util.List.of("shelter");
+            case "village", "마을" -> java.util.List.of("village");
+            default -> java.util.List.of();
+        };
+        if (kinds.isEmpty()) {
+            return null;
+        }
+        for (String kind : kinds) {
+            try {
+                var poi = companion.getMemorySystem().findNearestPointOfInterest(kind, companion.getBlockPos(), 192.0D);
+                if (poi.isPresent()) {
+                    return poi.get().position().toImmutable();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
     }
 
     private BlockPos resolveNavigationTarget(World world, BlockPos targetPos) {

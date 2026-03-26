@@ -20,7 +20,11 @@ public record SharedTruth(
     String inventorySummary,
     String destination,
     int visibleThreatCount,
-    String nearestThreat
+    String nearestThreat,
+    String lastPlayerMessage,
+    String lastSpeechText,
+    String lastCompletedSkill,
+    String lastCompletedSummary
 ) {
     /**
      * Captures a SharedTruth snapshot from the companion's BrainV2 runtime state.
@@ -35,6 +39,10 @@ public record SharedTruth(
         String dest = "";
         int threatCount = 0;
         String threat = "none";
+        String lastPlayerMessage = "";
+        String lastSpeechText = "";
+        String lastCompletedSkill = "";
+        String lastCompletedSummary = "";
 
         try {
             CompanionBrainV2 brain = companion.getBrainV2();
@@ -45,6 +53,10 @@ public record SharedTruth(
                     planId = bb.activePlanId();
                     failure = bb.lastFailureCode();
                     dest = bb.destination();
+                    lastPlayerMessage = bb.lastPlayerMessage();
+                    lastSpeechText = bb.lastSpeechText();
+                    lastCompletedSkill = bb.lastCompletedSkill();
+                    lastCompletedSummary = bb.lastCompletedSummary();
                 }
                 promiseCount = brain.dialogueGenerator() != null
                     ? brain.dialogueGenerator().pendingCount() : 0;
@@ -89,6 +101,7 @@ public record SharedTruth(
             }
         } catch (Exception ignored) { /* safety */ }
 
-        return new SharedTruth(skill, planId, failure, promiseCount, inventory, dest, threatCount, threat);
+        return new SharedTruth(skill, planId, failure, promiseCount, inventory, dest, threatCount, threat,
+            lastPlayerMessage, lastSpeechText, lastCompletedSkill, lastCompletedSummary);
     }
 }

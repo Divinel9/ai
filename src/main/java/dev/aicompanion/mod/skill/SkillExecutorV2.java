@@ -3,6 +3,7 @@ package dev.aicompanion.mod.skill;
 import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.ai.RuntimeBlackboard;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.memory.MemoryEventType;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -163,6 +164,7 @@ public final class SkillExecutorV2 {
         );
         active.put(executionId, execution);
         runtimeBlackboard.setCurrentSkillName(skill.name());
+        runtimeBlackboard.setDestination(describeDestination(skill, ctx));
         AiCompanionMod.LOGGER.info("[EXEC-V2] Started: {} (id={})", skill.name(), executionId);
         return StartDecision.started(executionId);
     }
@@ -192,6 +194,9 @@ public final class SkillExecutorV2 {
             planSteps.add(new QueuedExecution(skill, ctx, priority));
         }
         this.activePlan = new PlanCursor(plan.planId(), List.copyOf(planSteps), 0);
+        if (!planSteps.isEmpty()) {
+            runtimeBlackboard.setDestination(describeDestination(planSteps.getFirst().skill(), planSteps.getFirst().context()));
+        }
         AiCompanionMod.LOGGER.info("[EXEC-V2] Accepted plan {} with {} steps", plan.planId(), planSteps.size());
     }
 
@@ -297,6 +302,8 @@ public final class SkillExecutorV2 {
         SkillResult result = execution.result();
         if (result != null) {
             runtimeBlackboard.recordFailure(result.failureCode(), result.summary());
+            runtimeBlackboard.recordCompletion(execution.skill().name(), result.summary());
+            recordOutcomeMemory(companion, execution, result);
 
             if (result.status() == SkillResult.Status.SUCCESS) {
                 runtimeBlackboard.recordSkillSuccess(companion.getWorld().getTime());
@@ -342,6 +349,9 @@ public final class SkillExecutorV2 {
         if (active.isEmpty()) {
             runtimeBlackboard.setCurrentSkillName("");
             runtimeBlackboard.setCurrentSkillProgress(0f);
+            if (pendingQueue.isEmpty() && (activePlan == null || activePlan.isDone())) {
+                runtimeBlackboard.setDestination("");
+            }
             if (pendingQueue.isEmpty()) {
                 runtimeBlackboard.recordIdleTransition(companion.getWorld().getTime());
             }
@@ -386,6 +396,8 @@ public final class SkillExecutorV2 {
         SkillResult result = withInterrupt.result();
         if (result != null) {
             runtimeBlackboard.recordFailure(result.failureCode(), result.summary());
+            runtimeBlackboard.recordCompletion(execution.skill().name(), result.summary());
+            recordOutcomeMemory(companion, withInterrupt, result);
         }
 
         AiCompanionMod.LOGGER.info("[EXEC-V2] Interrupted: {} reason={} summary={}",
@@ -395,6 +407,9 @@ public final class SkillExecutorV2 {
         if (active.isEmpty()) {
             runtimeBlackboard.setCurrentSkillName("");
             runtimeBlackboard.setCurrentSkillProgress(0f);
+            if (pendingQueue.isEmpty() && (activePlan == null || activePlan.isDone())) {
+                runtimeBlackboard.setDestination("");
+            }
         }
     }
 
@@ -528,6 +543,7 @@ public final class SkillExecutorV2 {
                             );
                             active.put(executionId, execution);
                             runtimeBlackboard.setCurrentSkillName(queued.skill().name());
+                            runtimeBlackboard.setDestination(describeDestination(queued.skill(), queued.context()));
                             AiCompanionMod.LOGGER.info("[EXEC-V2] Started plan step: {} (id={})", queued.skill().name(), executionId);
                             activePlan = activePlan.advance();
                         }
@@ -574,6 +590,7 @@ public final class SkillExecutorV2 {
             );
             active.put(executionId, execution);
             runtimeBlackboard.setCurrentSkillName(queued.skill().name());
+            runtimeBlackboard.setDestination(describeDestination(queued.skill(), queued.context()));
             AiCompanionMod.LOGGER.info("[EXEC-V2] Started from queue: {} (id={})", queued.skill().name(), executionId);
             drained++;
         }
@@ -656,8 +673,6 @@ public final class SkillExecutorV2 {
         );
     }
 
-    // ── Context builder from plan ───────────────────────────────────────────
-
     // ── Failure category classification for trace logging ─────────────────
 
     private static String classifyFailureCategory(FailureCode code) {
@@ -674,6 +689,71 @@ public final class SkillExecutorV2 {
             // CANCELLED is a special case
             case CANCELLED -> "EXECUTION";
         };
+    }
+
+    // ── Outcome memory recording ─────────────────────────────────────────
+
+    private void recordOutcomeMemory(CompanionEntity companion, SkillExecution execution, SkillResult result) {
+        try {
+            String outcome = result.status() == SkillResult.Status.SUCCESS ? "success" : "failure";
+            String code = result.failureCode() != null ? result.failureCode().name() : "NONE";
+            String summary = result.summary() != null ? result.summary() : "";
+            String event = "skill:" + execution.skill().name()
+                + ":outcome=" + outcome
+                + ":code=" + code
+                + ":summary=" + summary;
+            companion.getMemorySystem().record(
+                MemoryEventType.ACTION_OUTCOME,
+                event,
+                result.status() == SkillResult.Status.SUCCESS ? 2 : 3,
+                companion.getWorld().getTime(),
+                companion.getBlockPos()
+            );
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[EXEC-V2] Failed to record action outcome memory", e);
+        }
+    }
+
+    // ── Destination description ──────────────────────────────────────────
+
+    private String describeDestination(Skill skill, SkillContext ctx) {
+        if (skill == null) {
+            return "";
+        }
+        if (ctx != null) {
+            if (ctx.targetPos() != null) {
+                return ctx.targetPos().toShortString();
+            }
+            if (ctx.args() != null) {
+                if (ctx.args().has("target")) {
+                    return safeJsonString(ctx.args(), "target");
+                }
+                if (ctx.args().has("destination")) {
+                    return safeJsonString(ctx.args(), "destination");
+                }
+                if (ctx.args().has("block")) {
+                    return safeJsonString(ctx.args(), "block");
+                }
+                if (ctx.args().has("item")) {
+                    return safeJsonString(ctx.args(), "item");
+                }
+                if (ctx.args().has("type")) {
+                    return safeJsonString(ctx.args(), "type");
+                }
+                if (ctx.args().has("x") && ctx.args().has("y") && ctx.args().has("z")) {
+                    return ctx.args().get("x").getAsInt() + "," + ctx.args().get("y").getAsInt() + "," + ctx.args().get("z").getAsInt();
+                }
+            }
+        }
+        return skill.name();
+    }
+
+    private String safeJsonString(com.google.gson.JsonObject args, String key) {
+        try {
+            return args.get(key).getAsString();
+        } catch (Exception ignored) {
+            return "";
+        }
     }
 
     // ── Context builder from plan ───────────────────────────────────────────

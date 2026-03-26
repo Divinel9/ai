@@ -23,7 +23,7 @@ public final class ModEntities {
             .entityFactory(CompanionEntity::new)
             .spawnGroup(SpawnGroup.CREATURE)
             .dimensions(EntityDimensions.fixed(0.6F, 1.8F))
-            .trackRangeBlocks(10)
+            .trackRangeBlocks(64)
             .build(COMPANION_KEY)
     );
 

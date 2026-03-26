@@ -10,6 +10,9 @@ import dev.aicompanion.mod.dialogue.LlmProviderConfig;
 import dev.aicompanion.mod.dialogue.RegistryLexicon;
 import dev.aicompanion.mod.dialogue.SseStreamParser;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.memory.PointOfInterestMemory;
+import dev.aicompanion.mod.memory.MemoryEventType;
+import dev.aicompanion.mod.memory.MemoryEvent;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 
@@ -126,7 +129,7 @@ public final class TaskPlanner {
         ColdContext cold = needsCold(message) ? ColdContext.capture(companion) : null;
 
         String systemPrompt = buildSystemPrompt(skillRegistry.promptCatalog());
-        String userContent = buildUserContent(hot, cold, message);
+        String userContent = buildUserContent(companion, hot, cold, message);
 
         // Determine provider
         LlmProviderConfig providerConfig = LlmProviderConfig.load();
@@ -662,7 +665,7 @@ public final class TaskPlanner {
         return sb.toString();
     }
 
-    private String buildUserContent(HotState hot, ColdContext cold, String message) {
+    private String buildUserContent(CompanionEntity companion, HotState hot, ColdContext cold, String message) {
         JsonObject content = new JsonObject();
         content.addProperty("player_message", message);
         content.add("state", hot.toJson());
@@ -683,10 +686,57 @@ public final class TaskPlanner {
             truthJson.addProperty("destination", truth.destination());
             truthJson.addProperty("visibleThreatCount", truth.visibleThreatCount());
             truthJson.addProperty("nearestThreat", truth.nearestThreat());
+            truthJson.addProperty("lastPlayerMessage", truth.lastPlayerMessage());
+            truthJson.addProperty("lastSpeechText", truth.lastSpeechText());
+            truthJson.addProperty("lastCompletedSkill", truth.lastCompletedSkill());
+            truthJson.addProperty("lastCompletedSummary", truth.lastCompletedSummary());
             content.add("shared_truth", truthJson);
         }
 
+        JsonObject plannerMemory = buildPlannerMemory(companion);
+        if (plannerMemory.size() > 0) {
+            content.add("planner_memory", plannerMemory);
+        }
+
         return GSON.toJson(content);
+    }
+
+    private JsonObject buildPlannerMemory(CompanionEntity companion) {
+        JsonObject memory = new JsonObject();
+        try {
+            var system = companion.getMemorySystem();
+            if (system == null) {
+                return memory;
+            }
+
+            JsonArray recentCommands = new JsonArray();
+            for (MemoryEvent event : system.findRecentEvents(MemoryEventType.COMMAND, 3)) {
+                recentCommands.add(event.summary());
+            }
+            if (recentCommands.size() > 0) {
+                memory.add("recent_commands", recentCommands);
+            }
+
+            JsonArray recentOutcomes = new JsonArray();
+            for (MemoryEvent event : system.findRecentEvents(MemoryEventType.ACTION_OUTCOME, 4)) {
+                recentOutcomes.add(event.summary());
+            }
+            if (recentOutcomes.size() > 0) {
+                memory.add("recent_outcomes", recentOutcomes);
+            }
+
+            JsonArray nearbyPois = new JsonArray();
+            for (String kind : java.util.List.of("shelter", "container", "farm", "workstation", "portal", "death_location")) {
+                system.findNearestPointOfInterest(kind, companion.getBlockPos(), 96.0D)
+                    .ifPresent(poi -> nearbyPois.add(kind + ":" + poi.label() + ":" + poi.position().toShortString()));
+            }
+            if (nearbyPois.size() > 0) {
+                memory.add("nearby_poi", nearbyPois);
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[PLANNER-V2] planner_memory capture failed: {}", e.getMessage());
+        }
+        return memory;
     }
 
     // ── Replan payload ──────────────────────────────────────────────────────
@@ -719,11 +769,15 @@ public final class TaskPlanner {
     private void deliverEarlySpeechAsync(CompanionEntity companion, ServerPlayerEntity player,
                                           String speech, AtomicBoolean speechSent) {
         if (player == null) return;
-        if (speechSent.compareAndSet(false, true) && !speech.isBlank()) {
-            player.getServer().execute(() ->
-                player.sendMessage(
-                    Text.literal("<" + companion.getDisplayName().getString() + "> " + speech), false)
-            );
+        if (speechSent.compareAndSet(false, true) && speech != null && !speech.isBlank()) {
+            player.getServer().execute(() -> {
+                if (dialogueGenerator != null) {
+                    dialogueGenerator.enqueueSpeech(speech, companion);
+                } else {
+                    player.sendMessage(
+                        Text.literal("<" + companion.getDisplayName().getString() + "> " + speech), false);
+                }
+            });
         }
     }
 
@@ -731,10 +785,14 @@ public final class TaskPlanner {
         if (playerId == null || speech == null || speech.isBlank()) return;
         ServerPlayerEntity player = findPlayer(companion, playerId);
         if (player != null) {
-            player.getServer().execute(() ->
-                player.sendMessage(
-                    Text.literal("<" + companion.getDisplayName().getString() + "> " + speech), false)
-            );
+            player.getServer().execute(() -> {
+                if (dialogueGenerator != null) {
+                    dialogueGenerator.enqueueSpeech(speech, companion);
+                } else {
+                    player.sendMessage(
+                        Text.literal("<" + companion.getDisplayName().getString() + "> " + speech), false);
+                }
+            });
         }
     }
 

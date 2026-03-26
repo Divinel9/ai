@@ -5,6 +5,7 @@ import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.diagnostic.StartupSelfCheck;
 import dev.aicompanion.mod.dialogue.DialogueGeneratorV2;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.memory.MemoryEventType;
 import dev.aicompanion.mod.entity.CompanionLifecycleManager;
 import dev.aicompanion.mod.network.CompanionHudPayload;
 import dev.aicompanion.mod.observation.ObserverHub;
@@ -195,6 +196,20 @@ public final class CompanionBrainV2 {
             return;
         }
 
+        runtimeBlackboard.setActiveOwnerPlayerId(player.getUuid());
+        runtimeBlackboard.recordPlayerMessage(message);
+        try {
+            companion.getMemorySystem().record(
+                MemoryEventType.COMMAND,
+                "player_command:" + message,
+                2,
+                companion.getWorld().getTime(),
+                player.getBlockPos()
+            );
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CompanionBrainV2: failed to record command memory", e);
+        }
+
         // New player command interrupts current player-owned skills
         skillExecutor.interruptPlayerSkills(companion);
         taskPlanner.cancelPending();
@@ -259,6 +274,15 @@ public final class CompanionBrainV2 {
         nextHudSendTick = worldTick + HUD_SEND_INTERVAL;
 
         ServerPlayerEntity owner = companion.getOwnerPlayer();
+        if (owner == null) {
+            try {
+                UUID activeOwner = runtimeBlackboard.activeOwnerPlayerId();
+                if (activeOwner != null && companion.getServer() != null) {
+                    owner = companion.getServer().getPlayerManager().getPlayer(activeOwner);
+                }
+            } catch (Exception ignored) {
+            }
+        }
         if (owner == null) {
             return;
         }
