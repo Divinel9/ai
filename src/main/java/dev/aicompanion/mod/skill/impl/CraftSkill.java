@@ -384,14 +384,34 @@ public final class CraftSkill implements Skill {
 
         AiCompanionMod.LOGGER.info("[CRAFT] resolvedId='{}' targetItem='{}' attempted={}", this.resolvedId, Registries.ITEM.getId(targetItem).getPath(), this.attempted);
 
-        // Use FALLBACK_RECIPES first (reliable), then RecipeManager as last resort
+        // 1. Try RecipeGraphBuilder first (auto-built from MC RecipeManager, most accurate)
+        dev.aicompanion.mod.data.RecipeGraphBuilder recipeGraph = dev.aicompanion.mod.data.RecipeGraphBuilder.getInstance();
+        if (recipeGraph != null && recipeGraph.isReady()) {
+            var graphNode = recipeGraph.findRecipe(this.resolvedId);
+            if (graphNode.isPresent()) {
+                var node = graphNode.get();
+                // Convert RecipeGraphBuilder format to fallback format for execution
+                List<String> graphIngredients = new ArrayList<>();
+                for (var ing : node.ingredients()) {
+                    graphIngredients.add(ing.itemId() + " x" + ing.count());
+                }
+                // Override crafting table check with graph data
+                if (node.needsCraftingTable() && !hasCraftingTableNearby(companion)) {
+                    return SkillResult.failed("crafting_table_required: need a crafting table within " + CRAFTING_TABLE_RANGE + " blocks");
+                }
+                AiCompanionMod.LOGGER.info("[CRAFT] Using RecipeGraph for '{}': {}", this.resolvedId, graphIngredients);
+                return executeCraftWithFallback(companion, targetItem, graphIngredients);
+            }
+        }
+
+        // 2. Fallback: hardcoded FALLBACK_RECIPES (backup for when graph isn't available)
         List<String> fallbackIngredients = FALLBACK_RECIPES.get(this.resolvedId);
         if (fallbackIngredients != null) {
             AiCompanionMod.LOGGER.info("[CRAFT] Using fallback recipe for '{}': {}", this.resolvedId, fallbackIngredients);
             return executeCraftWithFallback(companion, targetItem, fallbackIngredients);
         }
 
-        // Try RecipeManager reflection (less reliable, can return wrong recipe)
+        // 3. Last resort: RecipeManager reflection
         RecipeManager recipeManager = serverWorld.getServer().getRecipeManager();
         Optional<RecipeMatch> recipeMatch = findRecipe(recipeManager, companion, targetItem);
 

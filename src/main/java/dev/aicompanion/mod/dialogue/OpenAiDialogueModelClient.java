@@ -402,11 +402,9 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
     }
 
     private String buildUserPrompt(DialogueContext context) {
-        // Speed-optimized: only send essential fields to minimize token count
-        JsonObject root = new JsonObject();
-        root.addProperty("player_message", context.message());
-        root.addProperty("player_name", context.player().getName().getString());
-        // Minimal game state
+        // Use the full prompt builder that includes routine, goals, and runtime context
+        JsonObject root = DialoguePromptPayloadSupport.createPromptRoot(context);
+        // Also include minimal game state for fast inference
         CompanionPerceptionSnapshot snapshot = context.companion().getPerceptionSnapshot();
         root.addProperty("directive", context.companion().getBehaviorSettings().getCurrentDirective().name());
         root.addProperty("hostiles", snapshot.nearbyHostileCount());

@@ -46,8 +46,17 @@ public record OpenAiRuntimeConfig(
     }
 
     private static Value resolveLlmBaseUrl(CompanionConfig config) {
-        // 강제 OpenAI — 환경변수 무시
-        return new Value("", "forced-openai-default");
+        // Priority: env OPENAI_BASE_URL > system property > config file
+        Optional<Value> envOrProp = resolve("OPENAI_BASE_URL", "openai.base_url");
+        if (envOrProp.isPresent()) {
+            return envOrProp.get();
+        }
+        // Fallback to saved config
+        String configUrl = config.getOpenaiBaseUrl();
+        if (configUrl != null && !configUrl.isBlank()) {
+            return new Value(configUrl, "config:ai-companion.json");
+        }
+        return new Value("", "default");
     }
 
     private static boolean isLocalUrl(String url) {

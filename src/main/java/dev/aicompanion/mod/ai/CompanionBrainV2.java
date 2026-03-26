@@ -85,9 +85,10 @@ public final class CompanionBrainV2 {
     private final TruthChecker truthChecker;
     private final SessionRecorder sessionRecorder;
 
-    // ── Self-check (run once globally) ─────────────────────────────────────
+    // ── Self-check and data init (run once globally) ──────────────────────
 
     private static volatile boolean selfCheckDone = false;
+    private static volatile boolean dataSystemsInitialized = false;
 
     private static final Gson RECORDER_GSON = new Gson();
 
@@ -193,6 +194,19 @@ public final class CompanionBrainV2 {
         if (this.lifecycleManager == null) {
             this.lifecycleManager = companion.getLifecycleManager();
         }
+
+        // One-time data system initialization (needs server to be available)
+        if (!dataSystemsInitialized && companion.getServer() != null) {
+            dataSystemsInitialized = true;
+            try {
+                var serverRecipeManager = companion.getServer().getRecipeManager();
+                dev.aicompanion.mod.data.RecipeGraphBuilder.build(serverRecipeManager);
+                dev.aicompanion.mod.data.TranslationAliasBuilder.build();
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.warn("[BrainV2] Data systems init failed: {}", e.getMessage());
+            }
+        }
+
         long tickStart = System.nanoTime();
         long worldTick = companion.getWorld().getTime();
 

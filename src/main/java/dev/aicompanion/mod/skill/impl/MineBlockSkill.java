@@ -630,35 +630,23 @@ public final class MineBlockSkill implements Skill {
     /**
      * Returns the required MiningToolItem subclass for a given block state,
      * or null if fist mining is fine.
+     * Uses TagResolver (block tags) first, falls back to string matching.
      */
     private static Class<? extends MiningToolItem> getRequiredToolClass(BlockState state) {
+        // Primary: use Minecraft's block tags via TagResolver
+        Class<? extends MiningToolItem> tagResult = dev.aicompanion.mod.data.TagResolver.requiredToolClass(state);
+        if (tagResult != null) return tagResult;
+
+        // Fallback: string-based matching for modded blocks or edge cases
         Block block = state.getBlock();
         String blockId = Registries.BLOCK.getId(block).getPath();
 
-        // Shovel: dirt, grass, gravel, sand, clay, soul sand, etc.
-        if (state.isOf(Blocks.DIRT) || state.isOf(Blocks.GRASS_BLOCK) || state.isOf(Blocks.COARSE_DIRT)
-            || state.isOf(Blocks.GRAVEL) || state.isOf(Blocks.SAND) || state.isOf(Blocks.RED_SAND)
-            || state.isOf(Blocks.CLAY) || state.isOf(Blocks.SOUL_SAND) || state.isOf(Blocks.SOUL_SOIL)
-            || state.isOf(Blocks.FARMLAND) || state.isOf(Blocks.DIRT_PATH)
-            || state.isOf(Blocks.MUD) || state.isOf(Blocks.SNOW_BLOCK)) {
-            return ShovelItem.class;
-        }
-
-        // Axe: logs, planks, wood
         if (blockId.contains("log") || blockId.contains("wood") || blockId.contains("plank")
             || blockId.contains("stem") || blockId.contains("hyphae")) {
             return AxeItem.class;
         }
 
-        // Hoe: leaves, hay, sponge, sculk
-        if (block instanceof net.minecraft.block.LeavesBlock
-            || state.isOf(Blocks.HAY_BLOCK) || state.isOf(Blocks.SPONGE)
-            || blockId.contains("sculk")) {
-            return HoeItem.class;
-        }
-
-        // Pickaxe: stone, ores, and anything requiring a tool
-        if (state.isToolRequired() || blockId.contains("ore") || blockId.contains("stone")
+        if (blockId.contains("ore") || blockId.contains("stone")
             || blockId.contains("cobble") || blockId.contains("deepslate")
             || blockId.contains("obsidian") || blockId.contains("debris")
             || blockId.contains("brick") || blockId.contains("concrete")) {

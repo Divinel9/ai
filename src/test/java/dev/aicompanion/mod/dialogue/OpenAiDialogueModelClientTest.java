@@ -9,6 +9,7 @@ import dev.aicompanion.mod.ai.CompanionBrain;
 import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
 import dev.aicompanion.mod.ai.PlayerStateSnapshot;
 import dev.aicompanion.mod.ai.emotion.EmotionState;
+import dev.aicompanion.mod.ai.personality.PersonalityType;
 import dev.aicompanion.mod.ai.personality.SocialStyle;
 import dev.aicompanion.mod.behavior.CompanionBehaviorSettings;
 import dev.aicompanion.mod.entity.CompanionEntity;
@@ -469,6 +470,7 @@ final class OpenAiDialogueModelClientTest {
         Mockito.when(companion.getRelationshipState()).thenReturn(new RelationshipState());
         Mockito.when(companion.getPerceptionSnapshot()).thenReturn(perception);
         Mockito.when(companion.getMemorySystem()).thenReturn(new MemorySystem());
+        Mockito.when(companion.getPersonalityType()).thenReturn(PersonalityType.CURIOUS);
 
         DialogueContext context = new DialogueContext(companion, player, "오늘 뭐 할래")
             .withRuntimeContext(List.of(

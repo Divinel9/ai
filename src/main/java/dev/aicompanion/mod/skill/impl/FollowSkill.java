@@ -27,10 +27,12 @@ import java.util.Comparator;
  */
 public final class FollowSkill implements Skill {
 
-    // --- distance thresholds ---
-    private static final double CLOSE_DISTANCE_SQ = 9.0D;   // 3 blocks - stop
-    private static final double FAR_DISTANCE_SQ = 144.0D;    // 12 blocks - sprint
-    private static final double TELEPORT_DISTANCE_SQ = 576.0D; // 24 blocks - teleport
+    // --- distance thresholds (adapted dynamically based on player speed) ---
+    private static final double CLOSE_DISTANCE_SQ_WALK = 9.0D;      // 3 blocks - player walking
+    private static final double CLOSE_DISTANCE_SQ_SNEAK = 4.0D;     // 2 blocks - player sneaking
+    private static final double CLOSE_DISTANCE_SQ_SPRINT = 49.0D;   // 7 blocks - player sprinting
+    private static final double FAR_DISTANCE_SQ = 144.0D;           // 12 blocks - sprint
+    private static final double TELEPORT_DISTANCE_SQ = 576.0D;      // 24 blocks - teleport
 
     // --- formation ---
     private static final float FORMATION_ANGLE_OFFSET = -135.0F; // behind-left
@@ -54,6 +56,8 @@ public final class FollowSkill implements Skill {
     private int formationCooldown;
     private int boatCheckCooldown;
     private int minecartCheckCooldown;
+    private Vec3d lastOwnerPos = Vec3d.ZERO;
+    private double ownerSpeedSq;
 
     @Override
     public String name() {
@@ -87,6 +91,29 @@ public final class FollowSkill implements Skill {
             return SkillResult.running("riding minecart with owner");
         }
 
+        // --- detect player movement speed ---
+        Vec3d ownerPos = owner.getPos();
+        this.ownerSpeedSq = ownerPos.squaredDistanceTo(this.lastOwnerPos);
+        this.lastOwnerPos = ownerPos;
+        boolean ownerSprinting = owner.isSprinting();
+        boolean ownerSneaking = owner.isSneaking();
+
+        // Adapt close distance based on player movement
+        double closeDistSq;
+        if (ownerSneaking) {
+            closeDistSq = CLOSE_DISTANCE_SQ_SNEAK;
+            companion.setSneaking(true);
+            companion.setSprinting(false);
+        } else if (ownerSprinting) {
+            closeDistSq = CLOSE_DISTANCE_SQ_SPRINT;
+            companion.setSneaking(false);
+            companion.setSprinting(true);
+        } else {
+            closeDistSq = CLOSE_DISTANCE_SQ_WALK;
+            companion.setSneaking(false);
+            companion.setSprinting(false);
+        }
+
         double distSq = companion.squaredDistanceTo(owner);
 
         // --- teleport when too far ---
@@ -96,7 +123,7 @@ public final class FollowSkill implements Skill {
         }
 
         // --- close enough: idle but stay in follow ---
-        if (distSq <= CLOSE_DISTANCE_SQ) {
+        if (distSq <= closeDistSq) {
             companion.getNavigation().stop();
             resetStuck(companion);
             return SkillResult.running("near owner");
@@ -139,12 +166,26 @@ public final class FollowSkill implements Skill {
             Vec3d formPos = computeFormationTarget(owner);
             double formDistSq = companion.getPos().squaredDistanceTo(formPos);
             if (formDistSq > 2.25) { // 1.5^2
-                double speed = distSq > FAR_DISTANCE_SQ ? 1.3 : (formDistSq > 36.0 ? 1.0 : 0.7);
+                double speed;
+                if (ownerSprinting) {
+                    speed = 1.4; // sprint to keep up
+                } else if (ownerSneaking) {
+                    speed = 0.5; // slow sneak
+                } else {
+                    speed = distSq > FAR_DISTANCE_SQ ? 1.3 : (formDistSq > 36.0 ? 1.0 : 0.7);
+                }
                 companion.getNavigation().startMovingTo(formPos.x, formPos.y, formPos.z, speed);
             }
         } else {
             // fallback: just move toward owner
-            double speed = distSq > FAR_DISTANCE_SQ ? 1.3 : 1.0;
+            double speed;
+            if (ownerSprinting) {
+                speed = 1.4;
+            } else if (ownerSneaking) {
+                speed = 0.5;
+            } else {
+                speed = distSq > FAR_DISTANCE_SQ ? 1.3 : 1.0;
+            }
             companion.getNavigation().startMovingTo(owner, speed);
         }
 

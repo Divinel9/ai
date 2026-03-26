@@ -319,6 +319,7 @@ public final class DigAreaSkill implements Skill {
 
     /**
      * Auto-equip the best tool for the target block from companion inventory.
+     * Uses TagResolver for tag-based tool type detection, then picks best by speed.
      */
     private void autoEquipBestTool(CompanionEntity companion, BlockState state) {
         if (state == null || state.isAir()) return;
@@ -327,6 +328,10 @@ public final class DigAreaSkill implements Skill {
         if (!mainHand.isEmpty() && mainHand.isSuitableFor(state)) {
             return;
         }
+
+        // Use TagResolver to determine required tool class
+        Class<? extends MiningToolItem> requiredClass = dev.aicompanion.mod.data.TagResolver.requiredToolClass(state);
+
         var inventory = companion.getCompanionInventory();
         if (inventory == null) return;
         int bestSlot = -1;
@@ -336,6 +341,8 @@ public final class DigAreaSkill implements Skill {
             ItemStack stack = inventory.getStack(slot);
             if (stack.isEmpty()) continue;
             if (stack.getItem() instanceof MiningToolItem) {
+                // If we know the required class, prefer tools of that class
+                if (requiredClass != null && !requiredClass.isInstance(stack.getItem())) continue;
                 float speed = stack.getMiningSpeedMultiplier(state);
                 if (speed > bestSpeed) {
                     bestSpeed = speed;
@@ -343,6 +350,22 @@ public final class DigAreaSkill implements Skill {
                 }
             }
         }
+
+        // If no matching tool of the required class, try any tool with good speed
+        if (bestSlot < 0 && requiredClass != null) {
+            for (int slot = 0; slot < inventory.size(); slot++) {
+                ItemStack stack = inventory.getStack(slot);
+                if (stack.isEmpty()) continue;
+                if (stack.getItem() instanceof MiningToolItem) {
+                    float speed = stack.getMiningSpeedMultiplier(state);
+                    if (speed > bestSpeed) {
+                        bestSpeed = speed;
+                        bestSlot = slot;
+                    }
+                }
+            }
+        }
+
         if (bestSlot < 0) return;
 
         // Stash current hand item

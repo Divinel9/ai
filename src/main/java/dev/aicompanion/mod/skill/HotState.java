@@ -5,6 +5,7 @@ import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
 import dev.aicompanion.mod.ai.RuntimeBlackboard;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
@@ -157,27 +158,110 @@ public record HotState(
 
     private static String buildInventorySummary(CompanionEntity companion) {
         try {
+            StringBuilder sb = new StringBuilder();
+
+            // Equipped items section
+            String equipped = buildEquippedSection(companion);
+            if (!equipped.isEmpty()) {
+                sb.append("[equipped] ").append(equipped);
+            }
+
+            // Inventory items section
             InventoryController inv = companion.getInventoryController();
             Map<String, Integer> counts = inv.snapshotStoredItemCounts();
-            if (counts.isEmpty()) {
+            if (counts.isEmpty() && sb.isEmpty()) {
                 return "empty";
             }
-            StringBuilder sb = new StringBuilder();
-            int shown = 0;
+
+            // Separate food, tools with durability, and other items
+            StringBuilder foodSb = new StringBuilder();
+            StringBuilder toolSb = new StringBuilder();
+            StringBuilder otherSb = new StringBuilder();
+            int foodShown = 0;
+            int toolShown = 0;
+            int otherShown = 0;
+
             for (Map.Entry<String, Integer> entry : counts.entrySet()) {
-                if (shown >= 8) break;
-                if (shown > 0) sb.append(", ");
-                sb.append(entry.getKey()).append(":").append(entry.getValue());
-                shown++;
+                String name = entry.getKey();
+                int count = entry.getValue();
+                if (isFoodItem(name)) {
+                    if (foodShown > 0) foodSb.append(", ");
+                    foodSb.append(name).append(":").append(count);
+                    foodShown++;
+                } else if (isToolOrWeapon(name)) {
+                    if (toolShown > 0) toolSb.append(", ");
+                    toolSb.append(name).append(":").append(count);
+                    toolShown++;
+                } else {
+                    if (otherShown < 10) {
+                        if (otherShown > 0) otherSb.append(", ");
+                        otherSb.append(name).append(":").append(count);
+                    }
+                    otherShown++;
+                }
             }
-            int total = counts.size();
-            if (total > 8) {
-                sb.append(" (+").append(total - 8).append(" more)");
+
+            if (!sb.isEmpty() && (!counts.isEmpty())) {
+                sb.append(" | ");
+            }
+
+            if (foodShown > 0) {
+                sb.append("[food] ").append(foodSb);
+            }
+            if (toolShown > 0) {
+                if (foodShown > 0) sb.append(" | ");
+                sb.append("[tools] ").append(toolSb);
+            }
+            if (otherShown > 0) {
+                if (foodShown > 0 || toolShown > 0) sb.append(" | ");
+                sb.append(otherSb);
+                if (otherShown > 10) {
+                    sb.append(" (+").append(otherShown - 10).append(" more)");
+                }
             }
             return sb.toString();
         } catch (Exception e) {
             return "unavailable";
         }
+    }
+
+    private static String buildEquippedSection(CompanionEntity companion) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            // Main hand
+            ItemStack mainHand = companion.getMainHandStack();
+            if (mainHand != null && !mainHand.isEmpty()) {
+                sb.append("hand=").append(itemDescription(mainHand));
+            }
+            // Armor
+            for (ItemStack armor : companion.getArmorItems()) {
+                if (armor != null && !armor.isEmpty()) {
+                    if (!sb.isEmpty()) sb.append(", ");
+                    sb.append(itemDescription(armor));
+                }
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String itemDescription(ItemStack stack) {
+        String name = stack.getItem().toString();
+        if (stack.isDamageable()) {
+            int maxDmg = stack.getMaxDamage();
+            int remaining = maxDmg - stack.getDamage();
+            int pct = maxDmg > 0 ? (remaining * 100 / maxDmg) : 100;
+            return name + "(" + pct + "%)";
+        }
+        return name;
+    }
+
+    private static boolean isToolOrWeapon(String itemId) {
+        return itemId.contains("sword") || itemId.contains("axe") || itemId.contains("pickaxe")
+            || itemId.contains("shovel") || itemId.contains("hoe") || itemId.contains("bow")
+            || itemId.contains("crossbow") || itemId.contains("trident") || itemId.contains("shield")
+            || itemId.contains("shears") || itemId.contains("fishing_rod") || itemId.contains("flint_and_steel");
     }
 
     private static int computeFreeSlots(CompanionEntity companion) {

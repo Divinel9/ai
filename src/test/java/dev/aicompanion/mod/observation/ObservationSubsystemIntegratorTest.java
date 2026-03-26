@@ -42,6 +42,10 @@ final class ObservationSubsystemIntegratorTest {
                 .filter(path -> path.toString().endsWith(".java"))
                 .filter(path -> !path.getFileName().toString().equals("ObservationSubsystemIntegrator.java"))
                 .filter(path -> !path.getFileName().toString().equals("ObservationSystem.java"))
+                // Exclude non-observer utility types (interface + data records)
+                .filter(path -> !path.getFileName().toString().equals("EnvironmentObserver.java"))
+                .filter(path -> !path.getFileName().toString().equals("ObservationBundle.java"))
+                .filter(path -> !path.getFileName().toString().equals("ObservationResult.java"))
                 .count();
             assertEquals(expectedManagedFiles, integrator.managedInvokerCountForTest());
         }
