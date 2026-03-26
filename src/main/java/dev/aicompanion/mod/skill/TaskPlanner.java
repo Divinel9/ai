@@ -503,8 +503,8 @@ public final class TaskPlanner {
 
     // ── Response parsing ────────────────────────────────────────────────────
 
-    /* package-private for PlannerReplayFixtureTest */
-    Plan parseAndValidate(String contentJson, PlanToken token, boolean speechAlreadySent) {
+    /** Public for replay testing via {@link dev.aicompanion.mod.diagnostic.ReplayRunnerTest}. */
+    public Plan parseAndValidate(String contentJson, PlanToken token, boolean speechAlreadySent) {
         try {
             String cleaned = stripCodeFences(contentJson);
             AiCompanionMod.LOGGER.info("[PLANNER-V2] Raw response: {}",

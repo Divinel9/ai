@@ -1,8 +1,13 @@
 package dev.aicompanion.mod.dialogue;
 
 import dev.aicompanion.mod.AiCompanionMod;
+import dev.aicompanion.mod.diagnostic.RuntimeStats;
+import dev.aicompanion.mod.diagnostic.TruthChecker;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.skill.ControlArbiter;
+import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.SharedTruth;
+import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.voice.VoiceSystem;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -108,6 +113,12 @@ public final class DialogueGeneratorV2 {
     private final DialogueModelClient llmClient;
     private volatile SharedTruth latestTruth;
 
+    // ── Diagnostic systems (optional, set from BrainV2) ─────────────────────
+    private TruthChecker truthChecker;
+    private RuntimeStats runtimeStats;
+    private SkillResult lastKnownResult;
+    private Map<ControlLane, ControlArbiter.LaneClaim> lastLaneClaims;
+
     // ── Construction ────────────────────────────────────────────────────────
 
     /**
@@ -124,6 +135,24 @@ public final class DialogueGeneratorV2 {
      */
     public DialogueGeneratorV2() {
         this(null);
+    }
+
+    /**
+     * Attaches diagnostic systems for truth-checking speech.
+     * Must be called from CompanionBrainV2 during init.
+     */
+    public void setDiagnostics(TruthChecker truthChecker, RuntimeStats runtimeStats) {
+        this.truthChecker = truthChecker;
+        this.runtimeStats = runtimeStats;
+    }
+
+    /**
+     * Updates the latest skill result and lane claims for truth-checking.
+     * Called from CompanionBrainV2 before speech delivery tick.
+     */
+    public void updateDiagnosticState(SkillResult lastResult, Map<ControlLane, ControlArbiter.LaneClaim> laneClaims) {
+        this.lastKnownResult = lastResult;
+        this.lastLaneClaims = laneClaims;
     }
 
     // ── Enqueue methods ─────────────────────────────────────────────────────
@@ -280,6 +309,21 @@ public final class DialogueGeneratorV2 {
         if (owner == null || text == null || text.isBlank()) {
             return;
         }
+
+        // Truth-check BEFORE delivery (diagnostic only, never blocks)
+        if (truthChecker != null) {
+            try {
+                String currentSkill = latestTruth != null ? latestTruth.currentSkill() : "";
+                var bb = companion.getBrainV2() != null ? companion.getBrainV2().runtimeBlackboard() : null;
+                java.util.List<TruthChecker.Violation> violations = truthChecker.check(
+                    text, currentSkill, lastKnownResult, bb, lastLaneClaims
+                );
+                truthChecker.logAndRecord(violations, text, currentSkill, lastKnownResult, runtimeStats);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[TRUTH-CHECK] Check failed: {}", e.getMessage());
+            }
+        }
+
         String displayName = companion.getDisplayName().getString();
         owner.sendMessage(Text.literal("<" + displayName + "> " + text), false);
         recordDeliveredSpeech(companion, owner, text, "chat");

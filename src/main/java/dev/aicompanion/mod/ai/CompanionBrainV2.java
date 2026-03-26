@@ -1,8 +1,13 @@
 package dev.aicompanion.mod.ai;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import dev.aicompanion.mod.AiCompanionMod;
+import dev.aicompanion.mod.diagnostic.FeelScoreCalculator;
+import dev.aicompanion.mod.diagnostic.RuntimeStats;
+import dev.aicompanion.mod.diagnostic.SessionRecorder;
 import dev.aicompanion.mod.diagnostic.StartupSelfCheck;
+import dev.aicompanion.mod.diagnostic.TruthChecker;
 import dev.aicompanion.mod.dialogue.DialogueGeneratorV2;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
@@ -20,12 +25,16 @@ import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillExecutorV2;
 import dev.aicompanion.mod.skill.SkillRegistry;
+import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.SkillSource;
+import dev.aicompanion.mod.skill.SharedTruth;
 import dev.aicompanion.mod.skill.TaskPlanner;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.network.ServerPlayerEntity;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -67,14 +76,33 @@ public final class CompanionBrainV2 {
     private final SkillRegistry skillRegistry;
     private final SafetyPostCheck safetyPostCheck;
 
+    // ── Diagnostic systems ──────────────────────────────────────────────────
+
+    private final RuntimeStats runtimeStats;
+    private final FeelScoreCalculator feelScoreCalculator;
+    private final TruthChecker truthChecker;
+    private final SessionRecorder sessionRecorder;
+
     // ── Self-check (run once globally) ─────────────────────────────────────
 
     private static volatile boolean selfCheckDone = false;
+
+    private static final Gson RECORDER_GSON = new Gson();
 
     // ── HUD cadence ─────────────────────────────────────────────────────────
 
     private static final int HUD_SEND_INTERVAL = 5;
     private long nextHudSendTick = 0L;
+
+    // ── FeelScore periodic logging (every 6000 ticks = ~5 minutes) ─────────
+
+    private static final int FEEL_SCORE_INTERVAL = 6000;
+    private long nextFeelScoreTick = FEEL_SCORE_INTERVAL;
+
+    // ── SessionRecorder flush (every 12000 ticks = ~10 minutes) ─────────
+
+    private static final int RECORDER_FLUSH_INTERVAL = 12000;
+    private long nextRecorderFlushTick = RECORDER_FLUSH_INTERVAL;
 
     // ── Performance tracking ────────────────────────────────────────────────
 
@@ -93,12 +121,19 @@ public final class CompanionBrainV2 {
         this.controlArbiter = new ControlArbiter();
         this.safetyPostCheck = new SafetyPostCheck();
 
+        this.runtimeStats = new RuntimeStats();
+        this.feelScoreCalculator = new FeelScoreCalculator();
+        this.truthChecker = new TruthChecker();
+        this.sessionRecorder = new SessionRecorder();
+
         this.skillRegistry = new DefaultSkillRegistry();
         this.skillExecutor = new SkillExecutorV2(
             controlArbiter, new ReplanPolicy(), runtimeBlackboard, skillRegistry
         );
+        this.skillExecutor.setRuntimeStats(this.runtimeStats);
         this.commandRouter = new CommandIntentRouter(skillRegistry);
         this.dialogueGenerator = new DialogueGeneratorV2();
+        this.dialogueGenerator.setDiagnostics(this.truthChecker, this.runtimeStats);
         this.taskPlanner = new TaskPlanner(skillRegistry, runtimeBlackboard, new ReplanPolicy());
         this.taskPlanner.setDialogueGenerator(this.dialogueGenerator);
         this.skillExecutor.setDialogueGenerator(this.dialogueGenerator);
@@ -173,6 +208,15 @@ public final class CompanionBrainV2 {
 
         // Phase 7: Dialogue / voice delivery
         dialogueGenerator.refreshTruth(companion);
+        // Feed diagnostic state for truth-checking
+        {
+            SkillResult lastResult = null;
+            var activeExecs = skillExecutor.activeExecutions();
+            if (!activeExecs.isEmpty()) {
+                lastResult = activeExecs.values().iterator().next().result();
+            }
+            dialogueGenerator.updateDiagnosticState(lastResult, controlArbiter.snapshotClaims());
+        }
         dialogueGenerator.tickPendingSpeech(companion);
 
         // Phase 8: Lifecycle maintenance
@@ -181,7 +225,24 @@ public final class CompanionBrainV2 {
         // Phase 9: HUD packet to owner (internal cadence, not raw modulo)
         sendHudIfDue(companion, worldTick);
 
-        // Phase 10: Record tick duration
+        // Phase 10: FeelScore periodic logging
+        if (worldTick >= nextFeelScoreTick) {
+            nextFeelScoreTick = worldTick + FEEL_SCORE_INTERVAL;
+            try {
+                FeelScoreCalculator.FeelScore score = feelScoreCalculator.calculate(runtimeStats);
+                feelScoreCalculator.logScore(score);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[FEEL-SCORE] Calculation failed: {}", e.getMessage());
+            }
+        }
+
+        // Phase 11: SessionRecorder periodic flush
+        if (worldTick >= nextRecorderFlushTick) {
+            nextRecorderFlushTick = worldTick + RECORDER_FLUSH_INTERVAL;
+            sessionRecorder.flush();
+        }
+
+        // Phase 12: Record tick duration
         recordTickDuration(tickStart);
     }
 
@@ -199,6 +260,7 @@ public final class CompanionBrainV2 {
 
         runtimeBlackboard.setActiveOwnerPlayerId(player.getUuid());
         runtimeBlackboard.recordPlayerMessage(message);
+        runtimeStats.recordCommandStart(companion.getWorld().getTime());
         try {
             companion.getMemorySystem().record(
                 MemoryEventType.COMMAND,
@@ -233,6 +295,8 @@ public final class CompanionBrainV2 {
                 if (skill == null) {
                     runtimeBlackboard.recordFailure(FailureCode.EXCEPTION, "unknown_skill:" + fast.skillName());
                     dialogueGenerator.enqueueAck("error.unknown_skill", companion);
+                    recordReplayEntry(companion, message, "FAST_PATH", fast.skillName(),
+                        null, List.of(), fast.speechKey(), "TEMPLATE", "FAILED", "EXCEPTION");
                     return;
                 }
 
@@ -242,10 +306,14 @@ public final class CompanionBrainV2 {
 
                 if (decision.started()) {
                     dialogueGenerator.enqueueAck(fast.speechKey(), companion);
+                    recordReplayEntry(companion, message, "FAST_PATH", fast.skillName(),
+                        null, List.of(fast.skillName()), fast.speechKey(), "TEMPLATE", "DISPATCHED", "");
                 } else {
                     runtimeBlackboard.recordFailure(
                         FailureCode.BUSY, "fast_path_blocked:" + fast.skillName());
                     dialogueGenerator.enqueueAck("busy.ack", companion);
+                    recordReplayEntry(companion, message, "FAST_PATH", fast.skillName(),
+                        null, List.of(), "busy.ack", "TEMPLATE", "FAILED", "BUSY");
                 }
             }
 
@@ -258,10 +326,16 @@ public final class CompanionBrainV2 {
                     runtimeBlackboard.suppressBehaviorTree(companion.getWorld().getTime() + 100);
                 }
                 dialogueGenerator.enqueueAck(reject.reasonKey(), companion);
+                recordReplayEntry(companion, message, "REJECT", "",
+                    null, List.of(), reject.reasonKey(), "TEMPLATE", "DISPATCHED", "");
             }
 
             case CommandIntentRouter.FallbackRoute ignored -> {
                 taskPlanner.submit(companion, player.getUuid(), message, SkillSource.PLAYER_PLAN);
+                // Planner entries are recorded when the plan completes (see below).
+                // Record a placeholder at dispatch time.
+                recordReplayEntry(companion, message, "PLANNER", "",
+                    null, List.of(), "", "LLM_PLAN", "DISPATCHED", "");
             }
         }
     }
@@ -396,6 +470,66 @@ public final class CompanionBrainV2 {
         );
     }
 
+    // ── Replay recording ─────────────────────────────────────────────────────
+
+    private void recordReplayEntry(
+            CompanionEntity companion,
+            String inputText,
+            String routeResult,
+            String routeSkill,
+            String plannerRawResponse,
+            List<String> planSkills,
+            String speechEmitted,
+            String speechSource,
+            String finalStatus,
+            String failureCode) {
+        try {
+            String hotJson = "";
+            try {
+                HotState hot = HotState.capture(companion, runtimeBlackboard);
+                hotJson = RECORDER_GSON.toJson(hot);
+            } catch (Exception ignored) {}
+
+            String truthJson = "";
+            try {
+                SharedTruth truth = SharedTruth.capture(companion);
+                truthJson = RECORDER_GSON.toJson(truth);
+            } catch (Exception ignored) {}
+
+            String failureCategory = categorizeFailure(routeResult, failureCode);
+
+            SessionRecorder.ReplayEntry entry = new SessionRecorder.ReplayEntry(
+                System.currentTimeMillis(),
+                inputText,
+                routeResult,
+                routeSkill != null ? routeSkill : "",
+                plannerRawResponse,
+                planSkills != null ? planSkills : List.of(),
+                speechEmitted != null ? speechEmitted : "",
+                speechSource != null ? speechSource : "",
+                finalStatus != null ? finalStatus : "DISPATCHED",
+                failureCode != null ? failureCode : "",
+                failureCategory,
+                hotJson,
+                truthJson
+            );
+            sessionRecorder.record(entry);
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[SESSION-RECORDER] Failed to record entry: {}", e.getMessage());
+        }
+    }
+
+    private static String categorizeFailure(String routeResult, String failureCode) {
+        if (failureCode == null || failureCode.isEmpty()) return "";
+        if ("REJECT".equals(routeResult)) return "ROUTING";
+        return switch (failureCode) {
+            case "EXCEPTION" -> "CONTRACT";
+            case "BUSY", "STALE_PLAN", "THROTTLED" -> "ROUTING";
+            case "STUCK", "TIMEOUT", "NO_PATH", "NO_ITEM", "TARGET_GONE" -> "EXECUTION";
+            default -> "EXECUTION";
+        };
+    }
+
     // ── Component accessors (for other systems) ─────────────────────────────
 
     public CompanionSafetySystem safetySystem() { return safetySystem; }
@@ -410,4 +544,8 @@ public final class CompanionBrainV2 {
     public DialogueGeneratorV2 dialogueGenerator() { return dialogueGenerator; }
     public SkillRegistry skillRegistry() { return skillRegistry; }
     public SafetyPostCheck safetyPostCheck() { return safetyPostCheck; }
+    public RuntimeStats runtimeStats() { return runtimeStats; }
+    public FeelScoreCalculator feelScoreCalculator() { return feelScoreCalculator; }
+    public TruthChecker truthChecker() { return truthChecker; }
+    public SessionRecorder sessionRecorder() { return sessionRecorder; }
 }

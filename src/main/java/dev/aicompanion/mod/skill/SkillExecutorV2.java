@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill;
 
 import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.ai.RuntimeBlackboard;
+import dev.aicompanion.mod.diagnostic.RuntimeStats;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
 
@@ -104,6 +105,7 @@ public final class SkillExecutorV2 {
     private final SkillRegistry skillRegistry;
     private ReplanCallback replanCallback;
     private dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator;
+    private RuntimeStats runtimeStats;
 
     public SkillExecutorV2(
             ControlArbiter arbiter,
@@ -122,6 +124,13 @@ public final class SkillExecutorV2 {
      */
     public void setDialogueGenerator(dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator) {
         this.dialogueGenerator = dialogueGenerator;
+    }
+
+    /**
+     * Sets the RuntimeStats for diagnostic recording.
+     */
+    public void setRuntimeStats(RuntimeStats stats) {
+        this.runtimeStats = stats;
     }
 
     /**
@@ -238,6 +247,11 @@ public final class SkillExecutorV2 {
                 continue;
             }
 
+            // Record first action for latency tracking
+            if (current.elapsedTicks() == 0 && runtimeStats != null) {
+                runtimeStats.recordFirstAction(worldTick);
+            }
+
             // Tick the skill
             SkillResult raw;
             try {
@@ -316,10 +330,19 @@ public final class SkillExecutorV2 {
 
             if (result.status() == SkillResult.Status.SUCCESS) {
                 runtimeBlackboard.recordSkillSuccess(companion.getWorld().getTime());
+                if (runtimeStats != null) {
+                    runtimeStats.recordCompletion(companion.getWorld().getTime(), true);
+                }
                 AiCompanionMod.LOGGER.info("[EXEC-V2] Completed: {} -> {}", execution.skill().name(), result.summary());
                 AiCompanionMod.LOGGER.info("[TRACE] final skill={} status=SUCCESS category=EXECUTION",
                     execution.skill().name());
             } else {
+                if (runtimeStats != null) {
+                    runtimeStats.recordCompletion(companion.getWorld().getTime(), false);
+                    if (result.failureCode() == FailureCode.STUCK) {
+                        runtimeStats.recordStuck();
+                    }
+                }
                 AiCompanionMod.LOGGER.info("[EXEC-V2] Finalized: {} status={} code={} summary={}",
                     execution.skill().name(), result.status(), result.failureCode(), result.summary());
                 String category = classifyFailureCategory(result.failureCode());
