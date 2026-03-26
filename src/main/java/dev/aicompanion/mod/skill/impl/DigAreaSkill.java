@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.worldmodel.ManipulationEngine;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.Precondition;
@@ -131,8 +132,13 @@ public final class DigAreaSkill implements Skill {
         }
         this.navStuckTicks = 0;
 
-        // Auto-equip best tool for this block
-        autoEquipBestTool(companion, state);
+        // Auto-equip best tool for this block (ManipulationEngine preferred)
+        ManipulationEngine manipEngine = getManipulationEngine(companion);
+        if (manipEngine != null) {
+            manipEngine.autoEquipBestTool(companion, state);
+        } else {
+            autoEquipBestTool(companion, state);
+        }
 
         double delta = calcMiningDelta(companion, state, serverWorld);
         if (delta <= 0.0D) {
@@ -190,6 +196,16 @@ public final class DigAreaSkill implements Skill {
         this.plannedTargets.clear();
         this.planInitialized = false;
         this.navStuckTicks = 0;
+    }
+
+    /** Returns the ManipulationEngine from the companion's brain, or null if unavailable. */
+    private static ManipulationEngine getManipulationEngine(CompanionEntity companion) {
+        try {
+            var brain = companion.getBrainV2();
+            return brain != null ? brain.manipulationEngine() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void ensureDigPlan(CompanionEntity companion, SkillContext ctx) {

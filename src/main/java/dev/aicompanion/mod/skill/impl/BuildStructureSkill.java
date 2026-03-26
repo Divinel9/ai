@@ -1,8 +1,14 @@
 package dev.aicompanion.mod.skill.impl;
 
 import com.google.gson.JsonObject;
+import dev.aicompanion.mod.build.compiler.BuildSchedule;
+import dev.aicompanion.mod.build.compiler.DesignIntent;
+import dev.aicompanion.mod.build.compiler.LayoutGenerator;
+import dev.aicompanion.mod.build.compiler.MaterialResolver;
+import dev.aicompanion.mod.data.RecipeGraphBuilder;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
+import dev.aicompanion.mod.worldmodel.ManipulationEngine;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.Precondition;
@@ -59,6 +65,10 @@ public final class BuildStructureSkill implements Skill {
     private final BlockPos requestedOrigin;
     private final List<BuildStep> steps = new ArrayList<>();
 
+    /** Build compiler pipeline results (null until initialized). */
+    private DesignIntent designIntent;
+    private MaterialResolver.MaterialPlan materialPlan;
+
     private boolean blueprintInitialized;
     private boolean materialCheckDone;
     private int stepIndex;
@@ -108,22 +118,38 @@ public final class BuildStructureSkill implements Skill {
         // Pre-build material check: run ONCE before any placement starts
         if (!this.materialCheckDone && this.stepIndex == 0 && this.placedCount == 0 && !this.steps.isEmpty()) {
             this.materialCheckDone = true;
-            Map<String, Integer> required = estimateMaterials();
-            Map<String, Integer> missing = checkMissingMaterials(companion);
-            if (!missing.isEmpty()) {
-                int totalRequired = required.values().stream().mapToInt(Integer::intValue).sum();
-                int totalMissing = missing.values().stream().mapToInt(Integer::intValue).sum();
-                // If missing more than 80% of materials, fail early instead of wasting time
-                if (totalMissing * 5 > totalRequired * 4) {
+
+            // Use build compiler's MaterialPlan if available
+            if (this.materialPlan != null) {
+                if (!this.materialPlan.missing().isEmpty() && this.materialPlan.availability() < 0.2f) {
                     StringBuilder sb = new StringBuilder("insufficient_materials: need ");
                     int count = 0;
-                    for (Map.Entry<String, Integer> entry : missing.entrySet()) {
+                    for (String m : this.materialPlan.missing()) {
                         if (count > 0) sb.append(", ");
-                        sb.append(entry.getKey()).append(" x").append(entry.getValue());
+                        sb.append(m);
                         count++;
                         if (count >= 5) { sb.append("..."); break; }
                     }
                     return SkillResult.failed(sb.toString());
+                }
+            } else {
+                // Legacy material check
+                Map<String, Integer> required = estimateMaterials();
+                Map<String, Integer> missing = checkMissingMaterials(companion);
+                if (!missing.isEmpty()) {
+                    int totalRequired = required.values().stream().mapToInt(Integer::intValue).sum();
+                    int totalMissing = missing.values().stream().mapToInt(Integer::intValue).sum();
+                    if (totalMissing * 5 > totalRequired * 4) {
+                        StringBuilder sb = new StringBuilder("insufficient_materials: need ");
+                        int count = 0;
+                        for (Map.Entry<String, Integer> entry : missing.entrySet()) {
+                            if (count > 0) sb.append(", ");
+                            sb.append(entry.getKey()).append(" x").append(entry.getValue());
+                            count++;
+                            if (count >= 5) { sb.append("..."); break; }
+                        }
+                        return SkillResult.failed(sb.toString());
+                    }
                 }
             }
         }
@@ -198,10 +224,18 @@ public final class BuildStructureSkill implements Skill {
             return SkillResult.running("no material for block, skipping " + this.stepIndex + "/" + this.steps.size());
         }
 
-        // Validate placement support: block below must be solid for non-air blocks
-        BlockState belowState = serverWorld.getBlockState(step.pos.down());
-        if (step.pos.getY() > serverWorld.getBottomY() && !belowState.isSolidBlock(serverWorld, step.pos.down())
-                && !hasPlacementSupport(serverWorld, step.pos, step.state)) {
+        // Validate placement support (ManipulationEngine + fallback)
+        ManipulationEngine buildEngine = getManipulationEngine(companion);
+        boolean supported;
+        if (buildEngine != null) {
+            supported = buildEngine.canPlaceAt(serverWorld, step.pos, step.state);
+        } else {
+            BlockState belowState = serverWorld.getBlockState(step.pos.down());
+            supported = !(step.pos.getY() > serverWorld.getBottomY()
+                && !belowState.isSolidBlock(serverWorld, step.pos.down())
+                && !hasPlacementSupport(serverWorld, step.pos, step.state));
+        }
+        if (!supported) {
             this.stepIndex++;
             return SkillResult.running("skipped unsupported pos " + this.stepIndex + "/" + this.steps.size());
         }
@@ -240,15 +274,90 @@ public final class BuildStructureSkill implements Skill {
             return;
         }
         this.steps.clear();
+
+        // ─── Build Compiler Pipeline (4 stages) ───────────────────
+        if (companion.getWorld() instanceof ServerWorld serverWorld) {
+            try {
+                // Stage 1: Parse design intent from args
+                JsonObject args = ctx != null ? ctx.args() : null;
+                if (args == null) args = new com.google.gson.JsonObject();
+                if (!args.has("type") && this.requestedType != null && !this.requestedType.isBlank()) {
+                    args.addProperty("type", this.requestedType);
+                }
+                if (!args.has("x") && !isDefaultPlaceholderOrigin(this.requestedOrigin)) {
+                    args.addProperty("x", this.requestedOrigin.getX());
+                    args.addProperty("y", this.requestedOrigin.getY());
+                    args.addProperty("z", this.requestedOrigin.getZ());
+                }
+                this.designIntent = DesignIntent.fromArgs(args, companion);
+
+                // Stage 2: Generate layout
+                List<LayoutGenerator.PlacementStep> placementSteps =
+                    LayoutGenerator.generate(this.designIntent, serverWorld);
+
+                // Stage 3: Resolve materials and apply substitutions
+                InventoryController inv = companion.getInventoryController();
+                this.materialPlan = MaterialResolver.resolve(placementSteps, inv, null);
+                if (!this.materialPlan.substitutions().isEmpty()) {
+                    placementSteps = MaterialResolver.applySubstitutions(
+                        placementSteps, this.materialPlan.substitutions());
+                }
+
+                // Stage 4: Schedule by dependency order
+                placementSteps = BuildSchedule.schedule(placementSteps);
+
+                // Convert to BuildStep format
+                for (LayoutGenerator.PlacementStep ps : placementSteps) {
+                    this.steps.add(new BuildStep(ps.pos(), ps.block().getDefaultState()));
+                }
+
+                // Check build site viability
+                int blockedCount = 0;
+                int checked = 0;
+                for (BuildStep s : this.steps) {
+                    BlockState existing = serverWorld.getBlockState(s.pos);
+                    if (!existing.isAir() && !existing.isReplaceable()) {
+                        blockedCount++;
+                    }
+                    checked++;
+                    if (checked >= 24) break;
+                }
+                if (checked > 0 && blockedCount * 2 >= checked) {
+                    BlockPos shifted = findOpenBuildSite(companion, this.designIntent.anchor());
+                    if (shifted != null && !shifted.equals(this.designIntent.anchor())) {
+                        // Re-run pipeline with shifted anchor
+                        JsonObject shiftedArgs = args.deepCopy();
+                        shiftedArgs.addProperty("x", shifted.getX());
+                        shiftedArgs.addProperty("y", shifted.getY());
+                        shiftedArgs.addProperty("z", shifted.getZ());
+                        this.designIntent = DesignIntent.fromArgs(shiftedArgs, companion);
+                        placementSteps = LayoutGenerator.generate(this.designIntent, serverWorld);
+                        this.materialPlan = MaterialResolver.resolve(placementSteps, inv, null);
+                        if (!this.materialPlan.substitutions().isEmpty()) {
+                            placementSteps = MaterialResolver.applySubstitutions(
+                                placementSteps, this.materialPlan.substitutions());
+                        }
+                        placementSteps = BuildSchedule.schedule(placementSteps);
+                        this.steps.clear();
+                        for (LayoutGenerator.PlacementStep ps : placementSteps) {
+                            this.steps.add(new BuildStep(ps.pos(), ps.block().getDefaultState()));
+                        }
+                    }
+                }
+
+                this.blueprintInitialized = true;
+                return;
+            } catch (Exception e) {
+                // Fall through to legacy blueprint generation
+                this.steps.clear();
+            }
+        }
+
+        // Legacy fallback: direct blueprint generation (non-ServerWorld or compiler exception)
         BlockPos origin = resolveOrigin(companion, ctx);
         generateBlueprint(origin);
-
-        // Foundation-first sorting: sort steps by Y-level (bottom to top),
-        // then by structural priority (solid walls before decorative elements).
-        // This ensures foundations and walls are placed before roofs and details.
         sortForStructuralIntegrity();
 
-        // Check build site viability (from BuildController)
         if (companion.getWorld() instanceof ServerWorld serverWorld) {
             int blockedCount = 0;
             int checked = 0;
@@ -261,7 +370,6 @@ public final class BuildStructureSkill implements Skill {
                 if (checked >= 24) break;
             }
             if (checked > 0 && blockedCount * 2 >= checked) {
-                // Site is mostly blocked, shift origin to try to find open space
                 BlockPos shifted = findOpenBuildSite(companion, origin);
                 if (shifted != null && !shifted.equals(origin)) {
                     this.steps.clear();
@@ -436,6 +544,16 @@ public final class BuildStructureSkill implements Skill {
 
         // Also try consumeBuildingMaterial which does fuzzy matching
         return inv.consumeBuildingMaterial(state);
+    }
+
+    /** Returns the ManipulationEngine from the companion's brain, or null if unavailable. */
+    private static ManipulationEngine getManipulationEngine(CompanionEntity companion) {
+        try {
+            var brain = companion.getBrainV2();
+            return brain != null ? brain.manipulationEngine() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private boolean hasPlacementSupport(ServerWorld world, BlockPos pos, BlockState state) {

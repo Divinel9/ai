@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.build.VeinTracker;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.worldmodel.ManipulationEngine;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
@@ -245,8 +246,13 @@ public final class MineBlockSkill implements Skill {
             this.currentTarget.getZ() + 0.5
         );
 
-        // 3.5 Auto-equip correct tool for the block type
-        autoEquipTool(companion, serverWorld.getBlockState(this.currentTarget));
+        // 3.5 Auto-equip correct tool for the block type (ManipulationEngine preferred)
+        ManipulationEngine engine = getManipulationEngine(companion);
+        if (engine != null) {
+            engine.autoEquipBestTool(companion, serverWorld.getBlockState(this.currentTarget));
+        } else {
+            autoEquipTool(companion, serverWorld.getBlockState(this.currentTarget));
+        }
 
         // 3.6 Tool break prevention: stop mining if tool is about to break
         ItemStack heldTool = companion.getMainHandStack();
@@ -256,7 +262,11 @@ public final class MineBlockSkill implements Skill {
             if (remaining <= TOOL_MIN_DURABILITY_RESERVE
                 || (double) remaining / maxDur < TOOL_STOP_THRESHOLD) {
                 // Try to switch to another tool instead of breaking this one
-                autoEquipTool(companion, serverWorld.getBlockState(this.currentTarget));
+                if (engine != null) {
+                    engine.autoEquipBestTool(companion, serverWorld.getBlockState(this.currentTarget));
+                } else {
+                    autoEquipTool(companion, serverWorld.getBlockState(this.currentTarget));
+                }
                 ItemStack newTool = companion.getMainHandStack();
                 if (newTool == heldTool) {
                     // No replacement found, stop mining to preserve tool
@@ -358,6 +368,16 @@ public final class MineBlockSkill implements Skill {
         this.progressiveMiningPos = null;
         this.miningProgress = 0.0;
         this.veinQueue.clear();
+    }
+
+    /** Returns the ManipulationEngine from the companion's brain, or null if unavailable. */
+    private static ManipulationEngine getManipulationEngine(CompanionEntity companion) {
+        try {
+            var brain = companion.getBrainV2();
+            return brain != null ? brain.manipulationEngine() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // --- Mining speed calculation (vanilla formula from DigController) ---

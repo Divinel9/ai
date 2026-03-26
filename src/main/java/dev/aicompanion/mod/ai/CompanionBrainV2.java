@@ -11,7 +11,9 @@ import dev.aicompanion.mod.diagnostic.TruthChecker;
 import dev.aicompanion.mod.dialogue.DialogueGeneratorV2;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
+import dev.aicompanion.mod.memory.runtime.MemoryFacade;
 import dev.aicompanion.mod.entity.CompanionLifecycleManager;
+import dev.aicompanion.mod.worldmodel.ManipulationEngine;
 import dev.aicompanion.mod.network.CompanionHudPayload;
 import dev.aicompanion.mod.observation.ObserverHub;
 import dev.aicompanion.mod.skill.CommandIntentRouter;
@@ -78,6 +80,8 @@ public final class CompanionBrainV2 {
     private final DayNightReactionController dayNightController;
     private final HungerReactionController hungerController;
     private final dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler;
+    private final ManipulationEngine manipulationEngine;
+    private volatile MemoryFacade memoryFacade; // lazy-init: needs companion's MemorySystem
 
     // ── Diagnostic systems ──────────────────────────────────────────────────
 
@@ -172,6 +176,7 @@ public final class CompanionBrainV2 {
             (companion, execution, reason) -> taskPlanner.submitReplan(companion, execution, reason)
         );
         this.localBehaviorTree = new LocalBehaviorTree();
+        this.manipulationEngine = new ManipulationEngine();
 
         this.observerHub.registerDefaults();
 
@@ -216,6 +221,18 @@ public final class CompanionBrainV2 {
                 dev.aicompanion.mod.capability.EntityInteractionIndex.build();
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.warn("[BrainV2] Data systems init failed: {}", e.getMessage());
+            }
+        }
+
+        // Lazy-init MemoryFacade once MemorySystem is available
+        if (this.memoryFacade == null) {
+            try {
+                var mem = companion.getMemorySystem();
+                if (mem != null) {
+                    this.memoryFacade = new MemoryFacade(mem);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: MemoryFacade init deferred", e);
             }
         }
 
@@ -689,4 +706,6 @@ public final class CompanionBrainV2 {
     public TruthChecker truthChecker() { return truthChecker; }
     public SessionRecorder sessionRecorder() { return sessionRecorder; }
     public dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler() { return capabilityCompiler; }
+    public ManipulationEngine manipulationEngine() { return manipulationEngine; }
+    public MemoryFacade memoryFacade() { return memoryFacade; }
 }

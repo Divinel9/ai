@@ -363,6 +363,20 @@ public final class SkillExecutorV2 {
             runtimeBlackboard.recordCompletion(execution.skill().name(), result.summary());
             recordOutcomeMemory(companion, execution, result);
 
+            // Record to MemoryFacade skill stats + failure atlas
+            try {
+                var brain = companion.getBrainV2();
+                if (brain != null && brain.memoryFacade() != null) {
+                    var facade = brain.memoryFacade();
+                    boolean success = result.status() == SkillResult.Status.SUCCESS;
+                    facade.recordSkillOutcome(execution.skill().name(), success, (int) execution.elapsedTicks());
+                    if (!success && result.summary() != null) {
+                        facade.recordFailure(execution.skill().name(), result.summary(),
+                            companion.getBlockPos(), companion.getWorld().getTime());
+                    }
+                }
+            } catch (Exception ignored) {}
+
             if (result.status() == SkillResult.Status.SUCCESS) {
                 runtimeBlackboard.recordSkillSuccess(companion.getWorld().getTime());
                 if (runtimeStats != null) {

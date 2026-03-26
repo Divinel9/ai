@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.worldmodel.ManipulationEngine;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
@@ -84,7 +85,10 @@ public final class PlaceBlockSkill implements Skill {
         }
 
         // 1. 목표 위치 ADJACENT로 이동 (블록 위에 서지 않도록)
-        BlockPos navTarget = findAdjacentStandPos(serverWorld, this.targetPos);
+        ManipulationEngine engine = getManipulationEngine(companion);
+        BlockPos navTarget = engine != null
+            ? engine.findPlacementAnchor(serverWorld, this.targetPos, companion)
+            : findAdjacentStandPos(serverWorld, this.targetPos);
         double distSq = companion.squaredDistanceTo(
             navTarget.getX() + 0.5,
             navTarget.getY(),
@@ -112,25 +116,41 @@ public final class PlaceBlockSkill implements Skill {
             return SkillResult.failed("pos_occupied");
         }
 
-        // 4. 인벤토리에서 블록 소비
-        var inv = companion.getInventoryController();
-        if (inv != null) {
-            Item blockItem = block.asItem();
-            if (blockItem != Items.AIR && inv.getCount(blockItem) <= 0) {
+        // 4. Place block (ManipulationEngine preferred)
+        if (engine != null) {
+            if (!engine.placeBlock(companion, serverWorld, this.targetPos, block)) {
                 return SkillResult.failed("no_block_in_inventory: " + this.blockId);
             }
-            if (blockItem != Items.AIR) {
-                inv.consume(blockItem, 1);
+        } else {
+            var inv = companion.getInventoryController();
+            if (inv != null) {
+                Item blockItem = block.asItem();
+                if (blockItem != Items.AIR && inv.getCount(blockItem) <= 0) {
+                    return SkillResult.failed("no_block_in_inventory: " + this.blockId);
+                }
+                if (blockItem != Items.AIR) {
+                    inv.consume(blockItem, 1);
+                }
             }
-        }
 
-        companion.swingHand(Hand.MAIN_HAND);
-        companion.getLookControl().lookAt(
-            this.targetPos.getX() + 0.5,
-            this.targetPos.getY() + 0.5,
-            this.targetPos.getZ() + 0.5);
-        serverWorld.setBlockState(this.targetPos, block.getDefaultState());
+            companion.swingHand(Hand.MAIN_HAND);
+            companion.getLookControl().lookAt(
+                this.targetPos.getX() + 0.5,
+                this.targetPos.getY() + 0.5,
+                this.targetPos.getZ() + 0.5);
+            serverWorld.setBlockState(this.targetPos, block.getDefaultState());
+        }
         return SkillResult.success("placed " + this.blockId + " at " + this.targetPos.toShortString());
+    }
+
+    /** Returns the ManipulationEngine from the companion's brain, or null if unavailable. */
+    private static ManipulationEngine getManipulationEngine(CompanionEntity companion) {
+        try {
+            var brain = companion.getBrainV2();
+            return brain != null ? brain.manipulationEngine() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**

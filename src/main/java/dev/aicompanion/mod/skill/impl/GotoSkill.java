@@ -3,6 +3,8 @@ package dev.aicompanion.mod.skill.impl;
 import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.PointOfInterestMemory;
+import dev.aicompanion.mod.navigation.GoalModel;
+import dev.aicompanion.mod.navigation.RecoveryPlanner;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.Precondition;
@@ -54,6 +56,8 @@ public final class GotoSkill implements Skill {
     private final BlockPos requestedTarget;
     private BlockPos resolvedTarget;
     private BlockPos navigationTarget;
+    private GoalModel goalModel;
+    private final RecoveryPlanner recoveryPlanner = new RecoveryPlanner();
 
     private Vec3d lastPos = Vec3d.ZERO;
     private int stationaryTicks;
@@ -132,25 +136,72 @@ public final class GotoSkill implements Skill {
             this.lastPos = companion.getPos();
         }
 
-        if (this.stationaryTicks == STUCK_REROUTE_TICKS) {
-            startNavigation(companion, navPos, 1.08);
-        } else if (this.stationaryTicks == STUCK_JUMP_TICKS) {
-            companion.jump();
-            startNavigation(companion, navPos, 1.12);
-        } else if (this.stationaryTicks == STUCK_BREAK_TICKS) {
-            if (!tryBreakObstacleToward(companion, navPos)) {
-                startNavigation(companion, navPos, 1.16);
+        // Use RecoveryPlanner for stuck-handling when we have a GoalModel and ServerWorld
+        if (this.stationaryTicks > 0 && this.stationaryTicks % 15 == 0
+                && this.goalModel != null && companion.getWorld() instanceof ServerWorld sw) {
+            RecoveryPlanner.RecoveryPlan plan = this.recoveryPlanner.diagnose(
+                companion, this.goalModel, this.stationaryTicks, sw);
+
+            switch (plan.action()) {
+                case REPATH -> startNavigation(companion, navPos, 1.08);
+                case LATERAL_SIDESTEP -> {
+                    if (plan.targetAdjustment() != null) {
+                        startNavigation(companion, plan.targetAdjustment(), 1.1);
+                    }
+                }
+                case VERTICAL_UNSTUCK -> {
+                    companion.jump();
+                    startNavigation(companion, navPos, 1.12);
+                }
+                case BREAK_OBSTACLE -> {
+                    if (plan.targetAdjustment() != null) {
+                        tryBreakBlock(companion, sw, plan.targetAdjustment());
+                    } else {
+                        tryBreakObstacleToward(companion, navPos);
+                    }
+                }
+                case PLACE_BRIDGE -> {
+                    // Future: place block at gap position. For now, try repath.
+                    startNavigation(companion, navPos, 1.16);
+                }
+                case RETREAT_AND_RETRY -> {
+                    this.repathCount++;
+                    if (plan.targetAdjustment() != null) {
+                        startNavigation(companion, plan.targetAdjustment(), 1.12);
+                    }
+                }
+                case GOAL_RELAXATION -> {
+                    // Accept "near" the goal instead of exact
+                    this.goalModel = new GoalModel.GoalNear(
+                        this.goalModel.resolve(companion, sw), 3.0);
+                }
+                case GIVE_UP -> {
+                    return SkillResult.failed(FailureCode.STUCK, plan.reason(), true);
+                }
             }
-        } else if (this.stationaryTicks >= STUCK_SWEEP_TICKS) {
-            this.repathCount++;
-            if (this.repathCount > MAX_REPATH_ATTEMPTS) {
-                return SkillResult.failed(FailureCode.STUCK, "stuck after retries", true);
+        }
+        // Fallback stuck-handling for when GoalModel is not set (legacy path)
+        else if (this.goalModel == null) {
+            if (this.stationaryTicks == STUCK_REROUTE_TICKS) {
+                startNavigation(companion, navPos, 1.08);
+            } else if (this.stationaryTicks == STUCK_JUMP_TICKS) {
+                companion.jump();
+                startNavigation(companion, navPos, 1.12);
+            } else if (this.stationaryTicks == STUCK_BREAK_TICKS) {
+                if (!tryBreakObstacleToward(companion, navPos)) {
+                    startNavigation(companion, navPos, 1.16);
+                }
+            } else if (this.stationaryTicks >= STUCK_SWEEP_TICKS) {
+                this.repathCount++;
+                if (this.repathCount > MAX_REPATH_ATTEMPTS) {
+                    return SkillResult.failed(FailureCode.STUCK, "stuck after retries", true);
+                }
+                if (!sweepToWalkable(companion)) {
+                    return SkillResult.failed(FailureCode.NO_PATH, "stuck_no_walkable_path", true);
+                }
+                this.stationaryTicks = 0;
+                this.lastPos = companion.getPos();
             }
-            if (!sweepToWalkable(companion)) {
-                return SkillResult.failed(FailureCode.NO_PATH, "stuck_no_walkable_path", true);
-            }
-            this.stationaryTicks = 0;
-            this.lastPos = companion.getPos();
         }
 
         if (this.stationaryTicks == 0 || this.stationaryTicks % 10 == 0) {
@@ -193,6 +244,11 @@ public final class GotoSkill implements Skill {
             return this.resolvedTarget;
         }
 
+        // Build GoalModel from context args if possible
+        if (this.goalModel == null) {
+            this.goalModel = buildGoalModel(companion, ctx);
+        }
+
         BlockPos fromContext = resolveTargetFromContext(companion, ctx);
         if (fromContext != null) {
             this.resolvedTarget = clampToGround(companion.getWorld(), fromContext).toImmutable();
@@ -206,6 +262,69 @@ public final class GotoSkill implements Skill {
 
         this.resolvedTarget = clampToGround(companion.getWorld(), this.requestedTarget).toImmutable();
         return this.resolvedTarget;
+    }
+
+    /**
+     * Build a GoalModel from SkillContext args.
+     * Supports: target entity UUID, POI kind/label, escape source, follow player, exact position.
+     */
+    private GoalModel buildGoalModel(CompanionEntity companion, SkillContext ctx) {
+        if (ctx == null) return null;
+        JsonObject args = ctx.args();
+
+        // GoalEntity: target entity by UUID
+        if (ctx.hasTargetEntity()) {
+            double followDist = args != null && args.has("follow_dist")
+                ? args.get("follow_dist").getAsDouble() : 3.0;
+            return new GoalModel.GoalEntity(ctx.targetEntityId(), followDist);
+        }
+
+        if (args != null) {
+            // GoalEscape
+            if (args.has("escape") || args.has("flee_from")) {
+                String escapeKey = args.has("escape") ? "escape" : "flee_from";
+                if (args.has("danger_x") && args.has("danger_y") && args.has("danger_z")) {
+                    BlockPos danger = new BlockPos(
+                        args.get("danger_x").getAsInt(),
+                        args.get("danger_y").getAsInt(),
+                        args.get("danger_z").getAsInt());
+                    double minDist = args.has("min_distance") ? args.get("min_distance").getAsDouble() : 16.0;
+                    return new GoalModel.GoalEscape(danger, minDist);
+                }
+            }
+
+            // GoalFollow
+            if (args.has("follow_player") && ctx.hasInitiator()) {
+                double idealDist = args.has("ideal_distance") ? args.get("ideal_distance").getAsDouble() : 4.0;
+                return new GoalModel.GoalFollow(ctx.initiatorPlayerId(), idealDist);
+            }
+
+            // GoalNear (explicit radius)
+            if (args.has("radius") && args.has("x") && args.has("y") && args.has("z")) {
+                BlockPos target = new BlockPos(
+                    args.get("x").getAsInt(), args.get("y").getAsInt(), args.get("z").getAsInt());
+                return new GoalModel.GoalNear(target, args.get("radius").getAsDouble());
+            }
+
+            // GoalPoi
+            String poiKind = null;
+            String poiLabel = null;
+            if (args.has("poi")) {
+                poiLabel = args.get("poi").getAsString();
+                poiKind = args.has("poi_kind") ? args.get("poi_kind").getAsString() : "any";
+                return new GoalModel.GoalPoi(poiKind, poiLabel);
+            }
+        }
+
+        // Default: GoalPos for exact coordinate target
+        if (ctx.hasTargetPos()) {
+            return new GoalModel.GoalPos(ctx.targetPos());
+        }
+        if (this.requestedTarget != null && !(this.requestedTarget.getX() == 0 && this.requestedTarget.getZ() == 0)) {
+            return new GoalModel.GoalPos(this.requestedTarget);
+        }
+
+        return null;
     }
 
     /**

@@ -3,6 +3,7 @@ package dev.aicompanion.mod.skill.impl;
 import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
+import dev.aicompanion.mod.worldmodel.ManipulationEngine;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
@@ -87,6 +88,12 @@ public final class TakeSkill implements Skill {
             return SkillResult.running("moving to chest");
         }
 
+        // Interact with block (ManipulationEngine animation + validation)
+        ManipulationEngine takeEngine = getManipulationEngine(companion);
+        if (takeEngine != null) {
+            takeEngine.interactWithBlock(companion, serverWorld, this.chestPos);
+        }
+
         // BlockEntity -> Inventory cast
         Inventory containerInventory = toInventory(serverWorld.getBlockEntity(this.chestPos));
         if (containerInventory == null) {
@@ -108,6 +115,16 @@ public final class TakeSkill implements Skill {
         rememberChest(this.chestPos, category, serverWorld.getTime());
 
         return SkillResult.success("took " + (resolvedItem.isEmpty() ? "items" : resolvedItem) + " from " + chestPos.toShortString());
+    }
+
+    /** Returns the ManipulationEngine from the companion's brain, or null if unavailable. */
+    private static ManipulationEngine getManipulationEngine(CompanionEntity companion) {
+        try {
+            var brain = companion.getBrainV2();
+            return brain != null ? brain.manipulationEngine() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private BlockPos findChest(CompanionEntity companion) {
