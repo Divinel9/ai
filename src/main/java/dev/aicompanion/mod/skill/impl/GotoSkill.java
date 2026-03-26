@@ -110,6 +110,7 @@ public final class GotoSkill implements Skill {
         this.totalTicks++;
 
         if (this.totalTicks > EXECUTION_TIMEOUT_TICKS) {
+            recordRouteOutcome(companion, false, "timeout");
             return SkillResult.failed(FailureCode.TIMEOUT, "timeout reaching target", true);
         }
 
@@ -121,6 +122,7 @@ public final class GotoSkill implements Skill {
 
         if (hasArrived(companion, navPos)) {
             companion.getNavigation().stop();
+            recordRouteOutcome(companion, true, null);
             return SkillResult.success("arrived at " + targetPos.toShortString());
         }
 
@@ -176,6 +178,7 @@ public final class GotoSkill implements Skill {
                         this.goalModel.resolve(companion, sw), 3.0);
                 }
                 case GIVE_UP -> {
+                    recordRouteOutcome(companion, false, plan.reason());
                     return SkillResult.failed(FailureCode.STUCK, plan.reason(), true);
                 }
             }
@@ -194,9 +197,11 @@ public final class GotoSkill implements Skill {
             } else if (this.stationaryTicks >= STUCK_SWEEP_TICKS) {
                 this.repathCount++;
                 if (this.repathCount > MAX_REPATH_ATTEMPTS) {
+                    recordRouteOutcome(companion, false, "stuck after retries");
                     return SkillResult.failed(FailureCode.STUCK, "stuck after retries", true);
                 }
                 if (!sweepToWalkable(companion)) {
+                    recordRouteOutcome(companion, false, "no walkable path");
                     return SkillResult.failed(FailureCode.NO_PATH, "stuck_no_walkable_path", true);
                 }
                 this.stationaryTicks = 0;
@@ -228,6 +233,23 @@ public final class GotoSkill implements Skill {
         if (this.openedDoorPos != null) {
             tickDoorClose(companion.getWorld());
         }
+    }
+
+    /**
+     * Records route outcome to MemoryFacade for route heatmap learning.
+     */
+    private void recordRouteOutcome(CompanionEntity companion, boolean success, String failReason) {
+        try {
+            var brain = companion.getBrainV2();
+            if (brain == null || brain.memoryFacade() == null) return;
+            var facade = brain.memoryFacade();
+            if (success) {
+                facade.recordRouteSuccess(companion.getBlockPos(),
+                    this.resolvedTarget != null ? this.resolvedTarget : this.requestedTarget);
+            } else {
+                facade.recordRouteFailure(companion.getBlockPos(), failReason);
+            }
+        } catch (Exception ignored) {}
     }
 
     private void startNavigation(CompanionEntity companion, BlockPos navTarget, double speed) {

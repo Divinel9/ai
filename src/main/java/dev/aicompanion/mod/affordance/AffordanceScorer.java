@@ -10,6 +10,8 @@ import dev.aicompanion.mod.skill.SkillDescriptor;
 import dev.aicompanion.mod.skill.SkillRegistry;
 import dev.aicompanion.mod.skill.TaskPlanner;
 
+import dev.aicompanion.mod.memory.runtime.MemoryFacade;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -86,6 +88,13 @@ public final class AffordanceScorer {
         String lastFailure = bb != null ? bb.lastFailureCode() : "NONE";
         String lastCompletedSkill = bb != null ? bb.lastCompletedSkill() : "";
 
+        // Get MemoryFacade for learning-informed scoring
+        MemoryFacade facade = null;
+        try {
+            var brain = companion.getBrainV2();
+            if (brain != null) facade = brain.memoryFacade();
+        } catch (Exception ignored) {}
+
         for (TaskPlanner.SkillSpec step : steps) {
             float feasibility = scoreFeasibility(step, inventory, perception, workstations, containers, skillRegistry);
             float usefulness = 1.0f; // LLM chose it, trust the choice
@@ -93,12 +102,16 @@ public final class AffordanceScorer {
             float latency = scoreLatency(step);
             float consistency = scoreConsistency(step, lastFailure, lastCompletedSkill, bb);
 
+            // Learning layer adjustments
+            float learningMod = scoreLearning(step, companion, facade);
+
             // Weighted combination: feasibility dominates, risk penalizes
-            float total = feasibility * 0.40f
-                        + usefulness * 0.20f
+            float total = feasibility * 0.35f
+                        + usefulness * 0.15f
                         + (1.0f - risk) * 0.15f
                         + (1.0f - latency) * 0.05f
-                        + consistency * 0.20f;
+                        + consistency * 0.15f
+                        + learningMod * 0.15f;
 
             scored.add(new ScoredAction(
                 step.skillName(), step.args(),
@@ -271,6 +284,73 @@ public final class AffordanceScorer {
             long worldTime = 0; // We don't have world time here, so skip cooldown check
             // Cooldown check requires world time which we don't have in this context
             // The SkillExecutorV2 will handle cooldown enforcement at execution time
+        }
+
+        return Math.max(0f, Math.min(1f, score));
+    }
+
+    // ── Learning-informed scoring ──────────────────────────────────────────
+
+    /**
+     * Scores a step based on learning data: failure atlas, skill priors, preference confidence.
+     * Returns 0-1 where 1.0 = great historical performance, 0.0 = very poor.
+     */
+    private float scoreLearning(
+            TaskPlanner.SkillSpec step,
+            CompanionEntity companion,
+            MemoryFacade facade) {
+
+        if (facade == null) return 0.5f; // neutral if no learning data
+
+        float score = 0.5f; // start neutral
+
+        String skill = step.skillName();
+
+        // 1. Failure Atlas: penalize if this skill has failed at the companion's current location
+        try {
+            net.minecraft.util.math.BlockPos pos = companion.getBlockPos();
+            long worldTick = companion.getWorld().getTime();
+            // Check failures in the last ~10 minutes (12000 ticks)
+            int recentFailures = facade.failureCountNear(skill, pos, 8.0, worldTick - 12000);
+            if (recentFailures > 0) {
+                // Each failure reduces score; 3+ failures = heavy penalty
+                score -= Math.min(0.4f, recentFailures * 0.15f);
+                AiCompanionMod.LOGGER.debug("[AFFORDANCE-LEARN] {} penalized by failure atlas: {} failures nearby",
+                    skill, recentFailures);
+            }
+        } catch (Exception ignored) {}
+
+        // 2. Skill Prior: adjust based on historical success rate
+        float prior = facade.skillPrior(skill);
+        // prior ranges from 0 to 1 (0.5 = no data)
+        // Shift score toward prior: high-success skills get a boost, low-success get penalized
+        score += (prior - 0.5f) * 0.3f;
+
+        // 3. Preference Confidence: penalize if player often corrects this skill
+        float prefConf = facade.preferenceConfidence(skill);
+        if (prefConf < 0.3f) {
+            score -= 0.15f;
+            AiCompanionMod.LOGGER.debug("[AFFORDANCE-LEARN] {} penalized by low preference confidence: {}",
+                skill, String.format("%.2f", prefConf));
+        } else if (prefConf > 0.7f) {
+            score += 0.05f;
+        }
+
+        // 4. Route confidence for movement skills
+        if ("goto".equals(skill) || "explore".equals(skill) || "patrol".equals(skill)) {
+            try {
+                JsonObject args = step.args();
+                if (args != null && args.has("x") && args.has("y") && args.has("z")) {
+                    net.minecraft.util.math.BlockPos target = new net.minecraft.util.math.BlockPos(
+                        args.get("x").getAsInt(), args.get("y").getAsInt(), args.get("z").getAsInt());
+                    float routeConf = facade.routeConfidence(companion.getBlockPos(), target);
+                    if (routeConf < 0.5f) {
+                        score -= (0.5f - routeConf) * 0.3f;
+                        AiCompanionMod.LOGGER.debug("[AFFORDANCE-LEARN] {} penalized by route confidence: {}",
+                            skill, String.format("%.2f", routeConf));
+                    }
+                }
+            } catch (Exception ignored) {}
         }
 
         return Math.max(0f, Math.min(1f, score));

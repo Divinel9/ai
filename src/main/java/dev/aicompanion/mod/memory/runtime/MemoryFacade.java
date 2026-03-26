@@ -45,6 +45,17 @@ public final class MemoryFacade {
     // === Preference Store (in-memory, persisted via NBT) ===
     private final Map<String, String> preferences = new HashMap<>();
 
+    // === Route Heatmap (in-memory, persisted via NBT) ===
+    private final List<RouteRecord> routeRecords = new ArrayList<>();
+    private static final int MAX_ROUTE_RECORDS = 300;
+
+    // === Preference Confidence (in-memory, persisted via NBT) ===
+    private final Map<String, PreferenceConfidence> preferenceConfidence = new HashMap<>();
+
+    // === Reflection Summaries (in-memory, persisted via NBT) ===
+    private final List<ReflectionEntry> reflections = new ArrayList<>();
+    private static final int MAX_REFLECTIONS = 20;
+
     // ── Records ─────────────────────────────────────────────────────────────
 
     public record PromiseEntry(String text, long recordedTick, long fulfilledTick, boolean fulfilled) {
@@ -79,6 +90,24 @@ public final class MemoryFacade {
     public record FailureEntry(String skill, String reason, BlockPos location, long tick) {}
 
     public record PoiEntry(String kind, String label, BlockPos pos, long lastSeenTick, int sightings) {}
+
+    public record RouteRecord(BlockPos from, BlockPos to, boolean success, String reason, long tick) {}
+
+    public record PreferenceConfidence(int approvals, int corrections) {
+        public PreferenceConfidence withApproval() {
+            return new PreferenceConfidence(approvals + 1, corrections);
+        }
+        public PreferenceConfidence withCorrection() {
+            return new PreferenceConfidence(approvals, corrections + 1);
+        }
+        public float confidence() {
+            int total = approvals + corrections;
+            if (total == 0) return 0.5f;
+            return (float) approvals / total;
+        }
+    }
+
+    public record ReflectionEntry(String summary, long tick) {}
 
     // ── Constructor ─────────────────────────────────────────────────────────
 
@@ -256,6 +285,308 @@ public final class MemoryFacade {
     }
 
     // ═════════════════════════════════════════════════════════════════════════
+    // Route Heatmap Learning
+    // ═════════════════════════════════════════════════════════════════════════
+
+    public void recordRouteSuccess(BlockPos from, BlockPos to) {
+        if (from == null || to == null) return;
+        routeRecords.add(new RouteRecord(from.toImmutable(), to.toImmutable(), true, null, 0L));
+        if (routeRecords.size() > MAX_ROUTE_RECORDS) {
+            routeRecords.subList(0, routeRecords.size() - MAX_ROUTE_RECORDS).clear();
+        }
+    }
+
+    public void recordRouteFailure(BlockPos stuckAt, String reason) {
+        if (stuckAt == null) return;
+        routeRecords.add(new RouteRecord(stuckAt.toImmutable(), stuckAt.toImmutable(), false,
+            reason != null ? reason : "stuck", 0L));
+        if (routeRecords.size() > MAX_ROUTE_RECORDS) {
+            routeRecords.subList(0, routeRecords.size() - MAX_ROUTE_RECORDS).clear();
+        }
+    }
+
+    /**
+     * Returns a confidence score (0-1) for routing between two positions.
+     * 1.0 = no known failures nearby, 0.0 = many recent failures on this path.
+     * Checks both endpoints and the midpoint for proximity to known failure spots.
+     */
+    public float routeConfidence(BlockPos from, BlockPos to) {
+        if (from == null || to == null) return 1.0f;
+        int failNear = 0;
+        int successNear = 0;
+        // Check route records near either endpoint or midpoint
+        BlockPos mid = new BlockPos((from.getX() + to.getX()) / 2,
+            (from.getY() + to.getY()) / 2, (from.getZ() + to.getZ()) / 2);
+        for (RouteRecord r : routeRecords) {
+            boolean nearFrom = r.from().isWithinDistance(from, 10.0) || r.to().isWithinDistance(from, 10.0);
+            boolean nearTo = r.from().isWithinDistance(to, 10.0) || r.to().isWithinDistance(to, 10.0);
+            boolean nearMid = r.from().isWithinDistance(mid, 10.0);
+            if (nearFrom || nearTo || nearMid) {
+                if (r.success()) successNear++;
+                else failNear++;
+            }
+        }
+        int total = failNear + successNear;
+        if (total == 0) return 1.0f;
+        return Math.max(0.1f, (float) successNear / total);
+    }
+
+    /**
+     * Returns locations of recent route failures within a given radius.
+     * Useful for alternative path planning.
+     */
+    public List<BlockPos> recentRouteFailures(BlockPos center, double radius, int limit) {
+        if (center == null || radius <= 0) return List.of();
+        List<BlockPos> result = new ArrayList<>();
+        for (int i = routeRecords.size() - 1; i >= 0 && result.size() < limit; i--) {
+            RouteRecord r = routeRecords.get(i);
+            if (!r.success() && r.from().isWithinDistance(center, radius)) {
+                result.add(r.from());
+            }
+        }
+        return result;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Preference Confidence
+    // ═════════════════════════════════════════════════════════════════════════
+
+    public void recordPlayerCorrection(String skillName, String context) {
+        if (skillName == null || skillName.isBlank()) return;
+        preferenceConfidence.merge(skillName,
+            new PreferenceConfidence(0, 1),
+            (old, inc) -> old.withCorrection());
+        // Also record as event for LLM context
+        backend.record(MemoryEventType.EVALUATION,
+            "preference:correction:" + skillName + (context != null ? ":" + context : ""),
+            3, 0L, null);
+    }
+
+    public void recordPlayerApproval(String skillName, String context) {
+        if (skillName == null || skillName.isBlank()) return;
+        preferenceConfidence.merge(skillName,
+            new PreferenceConfidence(1, 0),
+            (old, inc) -> old.withApproval());
+        backend.record(MemoryEventType.EVALUATION,
+            "preference:approval:" + skillName + (context != null ? ":" + context : ""),
+            2, 0L, null);
+    }
+
+    /**
+     * Returns preference confidence for a skill (0-1).
+     * 0.5 = no data, >0.5 = player generally approves, <0.5 = player often corrects.
+     */
+    public float preferenceConfidence(String skillName) {
+        if (skillName == null) return 0.5f;
+        PreferenceConfidence pc = preferenceConfidence.get(skillName);
+        return pc == null ? 0.5f : pc.confidence();
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Skill Prior (Bayesian-like success rate prior)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Returns a Bayesian-like prior for a skill based on historical success rate.
+     * Uses Beta distribution approximation: (successes + 1) / (total + 2).
+     * Returns 0.5 if no data (uninformative prior).
+     */
+    public float skillPrior(String skill) {
+        if (skill == null) return 0.5f;
+        SkillStatsEntry entry = skillStats.get(skill);
+        if (entry == null) return 0.5f;
+        int total = entry.successCount() + entry.failureCount();
+        if (total == 0) return 0.5f;
+        // Beta(a+1, b+1) mean = (a+1)/(a+b+2), Laplace smoothing
+        return (float) (entry.successCount() + 1) / (total + 2);
+    }
+
+    /**
+     * Returns a snapshot of all skill priors for skills with at least minTrials executions.
+     */
+    public Map<String, Float> allSkillPriors(int minTrials) {
+        Map<String, Float> priors = new HashMap<>();
+        skillStats.forEach((skill, entry) -> {
+            int total = entry.successCount() + entry.failureCount();
+            if (total >= minTrials) {
+                priors.put(skill, skillPrior(skill));
+            }
+        });
+        return priors;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Relevant Experience Retrieval
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Returns a concise description of relevant past experience for a skill.
+     * Includes success rate, average duration, and recent failures with reasons.
+     * Used by TaskPlanner to give the LLM context about past attempts.
+     *
+     * @param skillName The skill to look up
+     * @param maxFailures Maximum number of recent failure reasons to include
+     * @return A string summary, or empty if no relevant data
+     */
+    public String relevantExperience(String skillName, int maxFailures) {
+        if (skillName == null || skillName.isBlank()) return "";
+        SkillStatsEntry entry = skillStats.get(skillName);
+        if (entry == null) return "";
+
+        int total = entry.successCount() + entry.failureCount();
+        if (total == 0) return "";
+
+        StringBuilder sb = new StringBuilder();
+        sb.append(skillName).append(": ");
+        sb.append(entry.successCount()).append("/").append(total).append(" success");
+        if (entry.avgDuration() > 0) {
+            sb.append(", avg ").append(entry.avgDuration() / 20).append("s");
+        }
+
+        // Find recent failures for this skill
+        List<String> failures = new ArrayList<>();
+        for (int i = failureAtlas.size() - 1; i >= 0 && failures.size() < maxFailures; i--) {
+            FailureEntry f = failureAtlas.get(i);
+            if (f.skill().equals(skillName) && f.reason() != null && !f.reason().isBlank()) {
+                failures.add(f.reason());
+            }
+        }
+        if (!failures.isEmpty()) {
+            sb.append(". recent issues: ").append(String.join("; ", failures));
+        }
+
+        // Include preference confidence if available
+        float prefConf = preferenceConfidence(skillName);
+        if (prefConf < 0.4f) {
+            sb.append(". player often corrects this");
+        } else if (prefConf > 0.7f && preferenceConfidence.containsKey(skillName)) {
+            sb.append(". player approves");
+        }
+
+        return sb.toString();
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Reflection Summaries
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Records a periodic reflection summary.
+     * Called every 6000 ticks (~5 minutes) by CompanionBrainV2.
+     */
+    public void recordReflection(String summary, long tick) {
+        if (summary == null || summary.isBlank()) return;
+        reflections.add(new ReflectionEntry(summary, tick));
+        if (reflections.size() > MAX_REFLECTIONS) {
+            reflections.subList(0, reflections.size() - MAX_REFLECTIONS).clear();
+        }
+        // Also record in backend for event log retrieval
+        backend.record(MemoryEventType.REFLECTION, summary, 3, tick, null);
+    }
+
+    /**
+     * Returns the most recent reflection summaries.
+     */
+    public List<String> recentReflections(int count) {
+        int size = reflections.size();
+        int from = Math.max(0, size - count);
+        return reflections.subList(from, size).stream()
+            .map(ReflectionEntry::summary)
+            .toList();
+    }
+
+    /**
+     * Builds a reflection summary from recent skill stats.
+     * Returns a brief Korean summary of what happened in the last period.
+     */
+    public String buildReflectionSummary(long currentTick, long periodTicks) {
+        long cutoff = currentTick - periodTicks;
+        int successes = 0;
+        int failures = 0;
+        Map<String, Integer> skillSuccessCounts = new HashMap<>();
+        List<String> failReasons = new ArrayList<>();
+
+        // Count outcomes from failure atlas (failures are always logged there)
+        for (FailureEntry f : failureAtlas) {
+            if (f.tick() >= cutoff) {
+                failures++;
+                if (f.reason() != null && failReasons.size() < 3) {
+                    failReasons.add(f.skill() + ":" + f.reason());
+                }
+            }
+        }
+
+        // Count successes from skill stats difference
+        // Since we don't have per-period deltas, summarize top skills by total volume
+        for (Map.Entry<String, SkillStatsEntry> e : skillStats.entrySet()) {
+            if (e.getValue().successCount() > 0) {
+                skillSuccessCounts.put(e.getKey(), e.getValue().successCount());
+                successes += e.getValue().successCount();
+            }
+        }
+
+        if (successes == 0 && failures == 0) return "";
+
+        StringBuilder sb = new StringBuilder();
+        // Top 3 skills by success count
+        List<Map.Entry<String, Integer>> topSkills = skillSuccessCounts.entrySet().stream()
+            .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+            .limit(3)
+            .toList();
+
+        if (!topSkills.isEmpty()) {
+            sb.append("최근 활동: ");
+            for (int i = 0; i < topSkills.size(); i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(topSkills.get(i).getKey())
+                  .append(" ").append(topSkills.get(i).getValue()).append("회");
+            }
+        }
+
+        if (!failReasons.isEmpty()) {
+            sb.append(". 실패: ");
+            sb.append(String.join(", ", failReasons));
+        }
+
+        return sb.toString();
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Failure Atlas Query (enhanced for learning)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Returns the number of recent failures for a skill at or near a location.
+     * Used by AffordanceScorer to penalize repeat failures.
+     */
+    public int failureCountNear(String skill, BlockPos location, double radius, long minTick) {
+        if (skill == null || location == null) return 0;
+        int count = 0;
+        for (FailureEntry f : failureAtlas) {
+            if (f.skill().equals(skill) && f.tick() >= minTick
+                    && f.location() != null && f.location().isWithinDistance(location, radius)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Returns all failure entries for a given skill, most recent first.
+     */
+    public List<FailureEntry> failuresForSkill(String skill, int limit) {
+        if (skill == null) return List.of();
+        List<FailureEntry> result = new ArrayList<>();
+        for (int i = failureAtlas.size() - 1; i >= 0 && result.size() < limit; i--) {
+            FailureEntry f = failureAtlas.get(i);
+            if (f.skill().equals(skill)) {
+                result.add(f);
+            }
+        }
+        return result;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
     // Event Log (delegate to MemorySystem)
     // ═════════════════════════════════════════════════════════════════════════
 
@@ -288,6 +619,9 @@ public final class MemoryFacade {
     private static final String SKILL_STATS_KEY = "SkillStats";
     private static final String FAILURES_KEY = "Failures";
     private static final String PREFS_KEY = "Preferences";
+    private static final String ROUTES_KEY = "Routes";
+    private static final String PREF_CONFIDENCE_KEY = "PrefConfidence";
+    private static final String REFLECTIONS_KEY = "Reflections";
 
     public void writeNbt(NbtCompound parent) {
         NbtCompound nbt = new NbtCompound();
@@ -346,6 +680,44 @@ public final class MemoryFacade {
         NbtCompound prefs = new NbtCompound();
         preferences.forEach(prefs::putString);
         nbt.put(PREFS_KEY, prefs);
+
+        // Route records (recent subset)
+        NbtList routeList = new NbtList();
+        int routeStart = Math.max(0, routeRecords.size() - 100);
+        for (int i = routeStart; i < routeRecords.size(); i++) {
+            RouteRecord r = routeRecords.get(i);
+            NbtCompound entry = new NbtCompound();
+            entry.putLong("From", r.from().asLong());
+            entry.putLong("To", r.to().asLong());
+            entry.putBoolean("Success", r.success());
+            entry.putString("Reason", r.reason() != null ? r.reason() : "");
+            entry.putLong("Tick", r.tick());
+            routeList.add(entry);
+        }
+        nbt.put(ROUTES_KEY, routeList);
+
+        // Preference confidence
+        NbtList prefConfList = new NbtList();
+        preferenceConfidence.forEach((skill, pc) -> {
+            NbtCompound entry = new NbtCompound();
+            entry.putString("Skill", skill);
+            entry.putInt("Approvals", pc.approvals());
+            entry.putInt("Corrections", pc.corrections());
+            prefConfList.add(entry);
+        });
+        nbt.put(PREF_CONFIDENCE_KEY, prefConfList);
+
+        // Reflections
+        NbtList refList = new NbtList();
+        int refStart = Math.max(0, reflections.size() - 10);
+        for (int i = refStart; i < reflections.size(); i++) {
+            ReflectionEntry r = reflections.get(i);
+            NbtCompound entry = new NbtCompound();
+            entry.putString("Summary", r.summary());
+            entry.putLong("Tick", r.tick());
+            refList.add(entry);
+        }
+        nbt.put(REFLECTIONS_KEY, refList);
 
         parent.put(FACADE_KEY, nbt);
     }
@@ -423,6 +795,43 @@ public final class MemoryFacade {
             NbtCompound prefs = nbt.getCompound(PREFS_KEY);
             for (String key : prefs.getKeys()) {
                 preferences.put(key, prefs.getString(key));
+            }
+        }
+
+        // Route records
+        routeRecords.clear();
+        if (nbt.contains(ROUTES_KEY, NbtElement.LIST_TYPE)) {
+            NbtList list = nbt.getList(ROUTES_KEY, NbtElement.COMPOUND_TYPE);
+            for (int i = 0; i < list.size(); i++) {
+                NbtCompound entry = list.getCompound(i);
+                routeRecords.add(new RouteRecord(
+                    BlockPos.fromLong(entry.getLong("From")),
+                    BlockPos.fromLong(entry.getLong("To")),
+                    entry.getBoolean("Success"),
+                    entry.getString("Reason"),
+                    entry.getLong("Tick")
+                ));
+            }
+        }
+
+        // Preference confidence
+        preferenceConfidence.clear();
+        if (nbt.contains(PREF_CONFIDENCE_KEY, NbtElement.LIST_TYPE)) {
+            NbtList list = nbt.getList(PREF_CONFIDENCE_KEY, NbtElement.COMPOUND_TYPE);
+            for (int i = 0; i < list.size(); i++) {
+                NbtCompound entry = list.getCompound(i);
+                preferenceConfidence.put(entry.getString("Skill"),
+                    new PreferenceConfidence(entry.getInt("Approvals"), entry.getInt("Corrections")));
+            }
+        }
+
+        // Reflections
+        reflections.clear();
+        if (nbt.contains(REFLECTIONS_KEY, NbtElement.LIST_TYPE)) {
+            NbtList list = nbt.getList(REFLECTIONS_KEY, NbtElement.COMPOUND_TYPE);
+            for (int i = 0; i < list.size(); i++) {
+                NbtCompound entry = list.getCompound(i);
+                reflections.add(new ReflectionEntry(entry.getString("Summary"), entry.getLong("Tick")));
             }
         }
     }

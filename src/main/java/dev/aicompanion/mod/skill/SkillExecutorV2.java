@@ -413,6 +413,16 @@ public final class SkillExecutorV2 {
                         learning.engine().recordTaskResult(execution.skill().name(), true);
                     }
                 } catch (Exception ignored) {}
+                // Learning layer: record player approval if player-initiated
+                if (execution.context().planId() >= 0) {
+                    try {
+                        var brain = companion.getBrainV2();
+                        if (brain != null && brain.memoryFacade() != null) {
+                            brain.memoryFacade().recordPlayerApproval(
+                                execution.skill().name(), result.summary());
+                        }
+                    } catch (Exception ignored) {}
+                }
             } else {
                 if (runtimeStats != null) {
                     runtimeStats.recordCompletion(companion.getWorld().getTime(), false);
@@ -538,6 +548,18 @@ public final class SkillExecutorV2 {
 
         AiCompanionMod.LOGGER.info("[EXEC-V2] Interrupted: {} reason={} summary={}",
             execution.skill().name(), reason, summary);
+
+        // Learning layer: if a player-initiated preemption interrupted this skill,
+        // record as a preference correction (player didn't want this behavior)
+        if ("preempted".equals(summary) && execution.context().planId() >= 0) {
+            try {
+                var brain = companion.getBrainV2();
+                if (brain != null && brain.memoryFacade() != null) {
+                    brain.memoryFacade().recordPlayerCorrection(
+                        execution.skill().name(), "preempted by new command");
+                }
+            } catch (Exception ignored) {}
+        }
 
         // Update blackboard
         if (active.isEmpty()) {

@@ -127,6 +127,11 @@ public final class CompanionBrainV2 {
     private static final int HABIT_ANALYZER_INTERVAL = 2400;
     private long nextHabitAnalyzerTick = HABIT_ANALYZER_INTERVAL;
 
+    // ── Reflection summarizer (every 6000 ticks = ~5 minutes) ─────────────
+
+    private static final int REFLECTION_INTERVAL = 6000;
+    private long nextReflectionTick = REFLECTION_INTERVAL;
+
     // ── Capability refresh (every 200 ticks = ~10 seconds) ─────────────────
 
     private static final int CAPABILITY_REFRESH_INTERVAL = 200;
@@ -364,7 +369,23 @@ public final class CompanionBrainV2 {
             }
         }
 
-        // Phase 10f: Capability graph refresh (every 200 ticks)
+        // Phase 10f: Reflection summarizer (every 6000 ticks = ~5 minutes)
+        if (worldTick >= nextReflectionTick) {
+            nextReflectionTick = worldTick + REFLECTION_INTERVAL;
+            try {
+                if (memoryFacade != null) {
+                    String reflection = memoryFacade.buildReflectionSummary(worldTick, REFLECTION_INTERVAL);
+                    if (!reflection.isBlank()) {
+                        memoryFacade.recordReflection(reflection, worldTick);
+                        AiCompanionMod.LOGGER.info("[REFLECTION] {}", reflection);
+                    }
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: Reflection summarizer failed", e);
+            }
+        }
+
+        // Phase 10g: Capability graph refresh (every 200 ticks)
         if (worldTick >= nextCapabilityRefreshTick) {
             nextCapabilityRefreshTick = worldTick + CAPABILITY_REFRESH_INTERVAL;
             try {

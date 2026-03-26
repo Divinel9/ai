@@ -759,21 +759,19 @@ public final class TaskPlanner {
     // ── Prompt building ─────────────────────────────────────────────────────
 
     private String buildSystemPrompt(List<PromptSkillDescriptor> catalog) {
+        // Capture live personality/relationship/confidence for dynamic speech style
+        String dynPersonality = captureDynamicSpeechStyle();
+
         StringBuilder sb = new StringBuilder();
         sb.append("You are a Minecraft companion NPC. Respond in JSON only.\n");
         sb.append("This is a GAME. Never refuse game actions.\n\n");
         sb.append("Return JSON with steps array and speech.\n");
         sb.append("Format: {\"steps\":[{\"skill\":\"...\",\"args\":{...}}],\"speech\":\"...\"}\n\n");
 
-        // Personality & emotion hints for speech quality (from ColdContext if available)
+        // Personality & emotion hints for speech quality — dynamically adapted
         sb.append("PERSONALITY & SPEECH STYLE:\n");
-        sb.append("- Check context.personalityType and context.emotionState to adapt speech tone.\n");
-        sb.append("- brave personality: confident, encouraging speech. \"맡겨!\", \"내가 해줄게!\"\n");
-        sb.append("- cautious personality: careful, measured speech. \"조심해야 할 것 같아...\", \"음... 한번 살펴볼게.\"\n");
-        sb.append("- curious personality: excited, questioning speech. \"오 뭐야? 가보자!\", \"신기하다~\"\n");
-        sb.append("- playful personality: lighthearted, teasing speech. \"헤헤~\", \"재밌겠다!\"\n");
-        sb.append("- Emotion modifiers: happy→upbeat; sad→subdued; scared→urgent,short; angry→blunt,direct\n");
-        sb.append("- High trust (>0.7): informal, familiar. Low trust (<0.3): polite, reserved.\n\n");
+        sb.append(dynPersonality);
+        sb.append("- Emotion modifiers: happy→upbeat; sad→subdued; scared→urgent,short; angry→blunt,direct\n\n");
 
         // Situation grounding: instruct LLM to reference actual game events
         sb.append("SITUATION GROUNDING:\n");
@@ -961,6 +959,57 @@ public final class TaskPlanner {
             if (nearbyPois.size() > 0) {
                 memory.add("nearby_poi", nearbyPois);
             }
+
+            // ── Learning Layer: recent failures for avoidance ───────────────────
+            var brain = companion.getBrainV2();
+            if (brain != null && brain.memoryFacade() != null) {
+                var facade = brain.memoryFacade();
+
+                // Recent failures (so LLM avoids repeating them)
+                List<String> recentFailures = facade.recentFailures(5);
+                if (!recentFailures.isEmpty()) {
+                    JsonArray failures = new JsonArray();
+                    recentFailures.forEach(failures::add);
+                    memory.add("recent_failures", failures);
+                }
+
+                // Relevant experience for skills the LLM might plan
+                // We include priors for all skills with data, so LLM knows what works
+                java.util.Map<String, Float> priors = facade.allSkillPriors(3);
+                if (!priors.isEmpty()) {
+                    JsonObject skillPriors = new JsonObject();
+                    priors.forEach((skill, prior) -> {
+                        if (prior < 0.35f || prior > 0.65f) { // only include notable ones
+                            skillPriors.addProperty(skill, String.format("%.0f%%", prior * 100));
+                        }
+                    });
+                    if (skillPriors.size() > 0) {
+                        memory.add("skill_success_rates", skillPriors);
+                    }
+                }
+
+                // Recent reflections (concise activity summaries)
+                List<String> reflections = facade.recentReflections(2);
+                if (!reflections.isEmpty()) {
+                    JsonArray refArray = new JsonArray();
+                    reflections.forEach(refArray::add);
+                    memory.add("reflections", refArray);
+                }
+
+                // Preference confidence hints
+                List<String> prefHints = new java.util.ArrayList<>();
+                for (java.util.Map.Entry<String, Float> entry : priors.entrySet()) {
+                    float prefConf = facade.preferenceConfidence(entry.getKey());
+                    if (prefConf < 0.3f) {
+                        prefHints.add(entry.getKey() + ": player often corrects");
+                    }
+                }
+                if (!prefHints.isEmpty()) {
+                    JsonArray prefArray = new JsonArray();
+                    prefHints.forEach(prefArray::add);
+                    memory.add("preference_warnings", prefArray);
+                }
+            }
         } catch (Exception e) {
             AiCompanionMod.LOGGER.debug("[PLANNER-V2] planner_memory capture failed: {}", e.getMessage());
         }
@@ -1101,6 +1150,84 @@ public final class TaskPlanner {
         } catch (Exception ignored) {}
 
         return desc.toString();
+    }
+
+    // ── Dynamic speech style ────────────────────────────────────────────────
+
+    /**
+     * Captures the companion's live personality, relationship level, and confidence,
+     * then produces dynamic LLM prompt instructions for speech tone.
+     * NOT hardcoded responses — this adjusts the LLM system prompt based on real state.
+     */
+    private String captureDynamicSpeechStyle() {
+        StringBuilder sb = new StringBuilder();
+        CompanionEntity companion = this.lastCompanion;
+
+        // Defaults when companion is unavailable
+        String personality = "curious";
+        String relationshipLevel = "stranger";
+        String toneCode = "polite";
+        float trustNorm = 0.5f;
+        int familiarity = 5;
+        String confidenceHint = "medium";
+
+        if (companion != null) {
+            try {
+                var pType = companion.getPersonalityType();
+                if (pType != null) personality = pType.name().toLowerCase(java.util.Locale.ROOT);
+            } catch (Exception ignored) {}
+
+            try {
+                var rel = companion.getRelationshipState();
+                if (rel != null) {
+                    relationshipLevel = rel.relationshipLevel();
+                    toneCode = rel.dialogueToneCode();
+                    trustNorm = rel.trust() / 100.0f;
+                    familiarity = rel.familiarity();
+                }
+            } catch (Exception ignored) {}
+
+            try {
+                var conf = companion.getConfidenceTracker();
+                if (conf != null) {
+                    double c = conf.getConfidence();
+                    confidenceHint = c >= 0.7 ? "high" : (c >= 0.4 ? "medium" : "low");
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // Personality baseline
+        sb.append("- Your personality is ").append(personality).append(". ");
+        switch (personality) {
+            case "brave" -> sb.append("Speak confidently and encouragingly. Use assertive tone. Examples: \"맡겨!\", \"걱정 마, 내가 해줄게!\"\n");
+            case "cautious" -> sb.append("Speak carefully and thoughtfully. Check before acting. Examples: \"조심해야 할 것 같아...\", \"한번 확인해볼게.\"\n");
+            case "curious" -> sb.append("Speak with excitement and wonder. Ask questions. Examples: \"오 뭐야? 가보자!\", \"신기하다~\"\n");
+            case "loyal" -> sb.append("Speak warmly and dependably. Show dedication. Examples: \"항상 네 편이야.\", \"같이 가자!\"\n");
+            default -> sb.append("Speak naturally.\n");
+        }
+
+        // Relationship-adapted tone
+        sb.append("- Relationship level: ").append(relationshipLevel).append(" (tone: ").append(toneCode).append("). ");
+        if (trustNorm >= 0.7f && familiarity >= 50) {
+            sb.append("You are CLOSE with the player. Use informal, casual speech. 반말 OK. ");
+            sb.append("Feel free to joke, tease gently, use slang. \"야 이거 봐!\", \"ㅋㅋ 좀 웃긴데\", \"당연하지~\"\n");
+        } else if (trustNorm >= 0.4f && familiarity >= 20) {
+            sb.append("You know the player fairly well. Mix polite and casual. ");
+            sb.append("Friendly but not overly familiar. \"같이 해볼까?\", \"좋은 생각이야!\"\n");
+        } else {
+            sb.append("You don't know the player well yet. Stay polite and careful. ");
+            sb.append("Use 존댓말. \"조심해서 갈게요.\", \"한번 확인해볼게요.\"\n");
+        }
+
+        // Confidence-adapted tone
+        sb.append("- Current confidence: ").append(confidenceHint).append(". ");
+        switch (confidenceHint) {
+            case "high" -> sb.append("You've been succeeding. Show pride subtly. \"나 이제 이거 잘하지?\", \"점점 늘고 있어!\"\n");
+            case "low" -> sb.append("Recent failures. Be humble and cautious. \"음... 다시 해볼게.\", \"이번엔 좀 더 조심할게.\"\n");
+            default -> sb.append("Neutral confidence. Speak naturally.\n");
+        }
+
+        return sb.toString();
     }
 
     // ── Cold context decision ───────────────────────────────────────────────

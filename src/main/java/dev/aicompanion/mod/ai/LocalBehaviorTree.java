@@ -150,6 +150,11 @@ public final class LocalBehaviorTree {
         // COMFORT (night shelter)
         register(new NightShelter());
 
+        // COMFORT — proximity etiquette
+        register(new KeepPersonalSpace());
+        register(new IdlePositioning());
+        register(new StayOutOfBuildWay());
+
         // COSMETIC
         register(new MorningGreet());
         register(new DuskSunsetReaction());
@@ -161,6 +166,15 @@ public final class LocalBehaviorTree {
         register(new WaveEmote());
         register(new ProactiveSpeech());
         register(new IdleBanter());
+
+        // COSMETIC — initiative suggestions
+        register(new SuggestFoodForPlayer());
+        register(new SuggestActivityWhenIdle());
+
+        // COSMETIC — context-aware idle social behavior
+        register(new LookAtPlayerTarget());
+        register(new CuriousGlanceAround());
+        register(new ReactToPlayerAction());
     }
 
     // ── Registration ────────────────────────────────────────────────────────
@@ -1301,5 +1315,370 @@ public final class LocalBehaviorTree {
             tickCount = 0;
             delivered = false;
         }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // P9: PROXIMITY ETIQUETTE (COMFORT)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Keeps personal space — moves away when overlapping or too close to the player.
+     * Prevents the companion from clipping through or standing on top of the player.
+     */
+    static final class KeepPersonalSpace implements BehaviorNode {
+        private static final double TOO_CLOSE_SQ = 1.5; // ~1.2 blocks
+
+        @Override public String id() { return "keep_personal_space"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COMFORT; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.IDLE; }
+        @Override public long cooldownTicks() { return 40; }
+        @Override public boolean suppressIfPlayerTaskActive() { return false; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return false;
+            // Only activate when idle — don't interrupt active skills
+            if (!"".equals(state.currentSkill())) return false;
+            return companion.squaredDistanceTo(owner) < TOO_CLOSE_SQ;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return null;
+            // Move 2 blocks away from player, perpendicular to player's facing
+            Vec3d playerPos = owner.getPos();
+            Vec3d companionPos = companion.getPos();
+            Vec3d away = companionPos.subtract(playerPos).normalize();
+            if (away.lengthSquared() < 0.01) {
+                // Directly overlapping — pick a random perpendicular direction
+                away = new Vec3d(1, 0, 0);
+            }
+            BlockPos target = companion.getBlockPos().add(
+                (int) Math.round(away.x * 2),
+                0,
+                (int) Math.round(away.z * 2)
+            );
+            return new InlineGotoSkill("keep_personal_space", target, 40);
+        }
+    }
+
+    /**
+     * When idle near the player, positions slightly behind or beside them rather than in front.
+     * Makes the companion feel like a companion, not an obstacle.
+     */
+    static final class IdlePositioning implements BehaviorNode {
+        @Override public String id() { return "idle_positioning"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COMFORT; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.IDLE; }
+        @Override public long cooldownTicks() { return 200; }
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return false;
+            double distSq = companion.squaredDistanceTo(owner);
+            // Only reposition when close enough to matter (4-16 blocks range doesn't need it)
+            if (distSq > 16.0 || distSq < 2.0) return false;
+            // Check if companion is directly in front of the player
+            Vec3d ownerLook = owner.getRotationVector().multiply(1, 0, 1).normalize();
+            Vec3d toCompanion = companion.getPos().subtract(owner.getPos()).multiply(1, 0, 1).normalize();
+            // Dot product > 0.8 means we're right in front of the player's face
+            return ownerLook.dotProduct(toCompanion) > 0.8;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return null;
+            // Move to behind-right of the player
+            Vec3d facing = owner.getRotationVector().multiply(1, 0, 1).normalize();
+            // Behind = negative facing, offset to the right
+            Vec3d behind = facing.multiply(-2);
+            Vec3d right = new Vec3d(-facing.z, 0, facing.x); // perpendicular
+            Vec3d target = owner.getPos().add(behind).add(right);
+            BlockPos targetPos = new BlockPos(
+                (int) Math.round(target.x),
+                owner.getBlockY(),
+                (int) Math.round(target.z)
+            );
+            return new InlineGotoSkill("idle_positioning", targetPos, 80);
+        }
+    }
+
+    /**
+     * Detects when the player is building (placing blocks rapidly) and moves away
+     * to avoid being in the way.
+     */
+    static final class StayOutOfBuildWay implements BehaviorNode {
+        @Override public String id() { return "stay_out_of_build_way"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COMFORT; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.IDLE; }
+        @Override public long cooldownTicks() { return 200; }
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return false;
+            // Check if companion is very close to player (within 3 blocks)
+            if (companion.squaredDistanceTo(owner) > 9.0) return false;
+            // Detect building: player is holding blocks and looking at nearby block
+            var mainHand = owner.getMainHandStack();
+            if (mainHand.isEmpty()) return false;
+            // Check if item is a placeable block
+            var item = mainHand.getItem();
+            if (!(item instanceof net.minecraft.item.BlockItem)) return false;
+            // Player is holding blocks and nearby — move away
+            return true;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return null;
+            // Move 4 blocks away from the player, behind them
+            Vec3d facing = owner.getRotationVector().multiply(1, 0, 1).normalize();
+            Vec3d behind = owner.getPos().add(facing.multiply(-4));
+            BlockPos targetPos = new BlockPos(
+                (int) Math.round(behind.x),
+                owner.getBlockY(),
+                (int) Math.round(behind.z)
+            );
+            return new InlineGotoSkill("stay_out_build_way", targetPos, 100);
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // P9: INITIATIVE SUGGESTIONS (COSMETIC)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Suggests giving food to the player when their health is low.
+     * "체력이 낮아, 먹을 거 줄까?"
+     */
+    static final class SuggestFoodForPlayer implements BehaviorNode {
+        @Override public String id() { return "suggest_food_for_player"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COSMETIC; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.EMOTE; }
+        @Override public long cooldownTicks() { return 1200; } // 60 seconds
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            if (companion.isInCombat()) return false;
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return false;
+            if (companion.squaredDistanceTo(owner) > 100.0) return false; // within 10 blocks
+            // Player health below 60%
+            float healthRatio = owner.getHealth() / owner.getMaxHealth();
+            if (healthRatio >= 0.6f) return false;
+            // Companion has food
+            return state.foodCount() > 0;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            return new DialogueSpeechSkill("suggest_food",
+                "체력이 낮아 보이는데, 먹을 거 줄까?", companion);
+        }
+    }
+
+    /**
+     * Suggests an activity when idle for a long time.
+     * "뭐 할까? 탐험이라도 갈래?"
+     */
+    static final class SuggestActivityWhenIdle implements BehaviorNode {
+        private static final long LONG_IDLE_TICKS = 1200; // 60 seconds
+
+        @Override public String id() { return "suggest_activity_when_idle"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COSMETIC; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.EMOTE; }
+        @Override public long cooldownTicks() { return 2400; } // 2 minutes
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            if (companion.isInCombat()) return false;
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return false;
+            if (companion.squaredDistanceTo(owner) > 225.0) return false; // within 15 blocks
+            long idleTick = bb.lastIdleTransitionTick();
+            if (idleTick < 0) return false;
+            return (companion.getWorld().getTime() - idleTick) >= LONG_IDLE_TICKS;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            // Pick a contextual suggestion based on time/biome
+            String suggestion;
+            String dayPhase = HotState.capture(companion, bb).dayPhase();
+            if ("night".equals(dayPhase)) {
+                suggestion = "밤이니까 조심해야겠다... 횃불이라도 놓을까?";
+            } else if (companion.getWorld().isRaining()) {
+                suggestion = "비가 오네... 실내에서 정리라도 할까?";
+            } else {
+                List<String> suggestions = List.of(
+                    "뭐 할까? 탐험이라도 갈래?",
+                    "심심한데... 뭐 만들어볼까?",
+                    "주변에 뭐 재밌는 거 없나 살펴볼까?"
+                );
+                suggestion = suggestions.get(ThreadLocalRandom.current().nextInt(suggestions.size()));
+            }
+            return new DialogueSpeechSkill("suggest_activity", suggestion, companion);
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // P9: CONTEXT-AWARE IDLE SOCIAL BEHAVIOR (COSMETIC)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * When idle near the player, looks at what the player is looking at.
+     * Creates the feeling of shared attention.
+     */
+    static final class LookAtPlayerTarget implements BehaviorNode {
+        @Override public String id() { return "look_at_player_target"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COSMETIC; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.EMOTE; }
+        @Override public long cooldownTicks() { return 800; } // 40 seconds
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            if (companion.isInCombat()) return false;
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return false;
+            // Only when close
+            return companion.squaredDistanceTo(owner) < 64.0; // within 8 blocks
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return null;
+            // Calculate the point the player is looking at (8 blocks ahead)
+            Vec3d lookTarget = owner.getEyePos().add(owner.getRotationVector().multiply(8));
+            return new LookAtPositionSkill("look_at_player_target", lookTarget, 60);
+        }
+    }
+
+    /**
+     * Occasionally looks around curiously when idle.
+     * Makes the companion feel alive rather than standing still staring.
+     */
+    static final class CuriousGlanceAround implements BehaviorNode {
+        @Override public String id() { return "curious_glance_around"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COSMETIC; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.EMOTE; }
+        @Override public long cooldownTicks() { return 800; } // 40 seconds
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            if (companion.isInCombat()) return false;
+            // Random chance — not every eval
+            return ThreadLocalRandom.current().nextFloat() < 0.3f;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            // Look at a random nearby position
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            Vec3d pos = companion.getPos().add(
+                rng.nextDouble(-6, 6),
+                rng.nextDouble(0, 3),
+                rng.nextDouble(-6, 6)
+            );
+            return new LookAtPositionSkill("curious_glance", pos, 40);
+        }
+    }
+
+    /**
+     * Reacts when the player starts attacking something nearby.
+     * Offers to help: "도와줄까?"
+     */
+    static final class ReactToPlayerAction implements BehaviorNode {
+        @Override public String id() { return "react_to_player_action"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COSMETIC; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.EMOTE; }
+        @Override public long cooldownTicks() { return 1200; } // 60 seconds
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            if (companion.isInCombat()) return false;
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return false;
+            if (companion.squaredDistanceTo(owner) > 100.0) return false; // within 10 blocks
+            // Check if player is attacking something
+            return owner.getAttacking() != null;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner == null) return null;
+            var target = owner.getAttacking();
+            String suggestion;
+            if (target instanceof HostileEntity) {
+                suggestion = "적이다! 도와줄까?";
+            } else {
+                suggestion = "뭔가 싸우고 있네... 도와줄까?";
+            }
+            return new DialogueSpeechSkill("react_to_player_action", suggestion, companion);
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // LookAtPositionSkill — looks at a specific world position for a duration
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Looks at a specific position in the world for a brief duration.
+     * Used by LookAtPlayerTarget and CuriousGlanceAround.
+     */
+    static final class LookAtPositionSkill implements Skill {
+        private final String skillName;
+        private final Vec3d target;
+        private final int duration;
+        private int tickCount;
+
+        LookAtPositionSkill(String name, Vec3d target, int duration) {
+            this.skillName = name;
+            this.target = target;
+            this.duration = duration;
+        }
+
+        @Override public String name() { return skillName; }
+
+        @Override
+        public SkillResult tick(CompanionEntity companion) {
+            tickCount++;
+            if (tickCount > duration) {
+                return SkillResult.success("looked_at_position");
+            }
+            companion.getLookControl().lookAt(target.x, target.y, target.z);
+            return SkillResult.running("looking");
+        }
+
+        @Override public void cancel() { tickCount = 0; }
     }
 }
