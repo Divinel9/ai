@@ -381,18 +381,24 @@ public final class DialogueGeneratorV2 {
 
     private String chooseAckText(String speechKey, CompanionEntity companion) {
         if (speechKey == null || speechKey.isBlank()) {
-            return "알겠어!";
+            // Extract skill name from key pattern "xxx.ack" if possible
+            return "알겠어.";
         }
 
         SharedTruth truth = latestTruth != null ? latestTruth : SharedTruth.capture(companion);
+
+        // 1) Prefer grounded ack from actual game state
         String grounded = groundedAck(speechKey, truth);
         if (grounded != null) {
             return grounded;
         }
 
+        // 2) Fall back to templates as low-latency backup
         List<String> variants = SPEECH_TEMPLATES.get(speechKey);
         if (variants == null || variants.isEmpty()) {
-            return speechKey;
+            // No template for this key — build a minimal grounded fallback from the key itself
+            String skillPart = speechKey.contains(".") ? speechKey.substring(0, speechKey.indexOf('.')) : speechKey;
+            return skillPart.replace('_', ' ') + " 시작.";
         }
 
         String lastSpeech = truth != null ? truth.lastSpeechText() : "";
@@ -409,28 +415,99 @@ public final class DialogueGeneratorV2 {
         return variants.getFirst();
     }
 
+    /**
+     * Generates a grounded acknowledgment from actual game state in SharedTruth.
+     * Returns null if no grounded ack can be composed (falls back to template).
+     */
     private String groundedAck(String speechKey, SharedTruth truth) {
         if (truth == null) return null;
         return switch (speechKey) {
-            case "goto.ack" -> truth.destination() != null && !truth.destination().isBlank()
-                ? truth.destination() + " 쪽으로 갈게!"
-                : null;
+            // Movement
+            case "follow.ack" -> {
+                String dest = truth.destination();
+                yield (dest != null && !dest.isBlank())
+                    ? "따라갈게, " + dest + " 쪽이지?"
+                    : null;
+            }
+            case "goto.ack" -> {
+                String dest = truth.destination();
+                yield (dest != null && !dest.isBlank())
+                    ? dest + " 쪽으로 갈게!"
+                    : null;
+            }
+            // Mining
             case "mine_block.ack", "mine.ack" -> {
                 String target = truth.currentTargetPos();
                 yield (target != null && !target.isEmpty())
-                    ? "그쪽으로 가서 캘게! (" + target + ")"
+                    ? target + " 쪽으로 가서 캘게!"
                     : null;
             }
+            // Combat & defense
+            case "attack.ack", "defend.ack" -> {
+                String threat = truth.nearestThreat();
+                int count = truth.visibleThreatCount();
+                if (threat != null && !"none".equals(threat)) {
+                    yield threat + (count > 1 ? " 외 " + (count - 1) + "마리" : "") + " 상대할게!";
+                }
+                yield null;
+            }
+            case "flee.ack" -> {
+                String threat = truth.nearestThreat();
+                yield (threat != null && !"none".equals(threat))
+                    ? threat + " 있어, 도망가자!"
+                    : null;
+            }
+            // Guard
             case "guard_area.ack" -> {
                 String poi = truth.nearbyPoiSummary();
                 yield (poi != null && !poi.isEmpty())
                     ? "이 근처 지킬게! (" + poi.split(";")[0].trim() + ")"
                     : null;
             }
+            // Exploration
             case "explore.ack" -> {
                 String conf = truth.confidenceHint();
                 yield "low".equals(conf)
                     ? "조심하면서 탐험해볼게..."
+                    : null;
+            }
+            // Inventory state-aware
+            case "eat.ack" -> {
+                String inv = truth.inventorySummary();
+                int food = 0;
+                if (inv != null && inv.contains("[food]")) {
+                    food = 1; // at least some food
+                }
+                yield food > 0 ? "먹을 거 있으니까 먹을게!" : null;
+            }
+            case "store.ack" -> {
+                String inv = truth.inventorySummary();
+                yield (inv != null && !inv.equals("empty") && !inv.equals("unknown"))
+                    ? "정리할게, 인벤토리에 좀 있어."
+                    : null;
+            }
+            // Morning greet — use actual time/weather/health data
+            case "morning.greet" -> {
+                String failure = truth.lastFailure();
+                boolean hadTrouble = failure != null && !"NONE".equals(failure);
+                yield hadTrouble
+                    ? "아침이야... 어젯밤에 좀 힘들었어."
+                    : null;
+            }
+            // Patrol with nearby info
+            case "patrol.ack" -> {
+                String poi = truth.nearbyPoiSummary();
+                int threats = truth.visibleThreatCount();
+                if (threats > 0) yield "주변에 적이 있어, 순찰하면서 살펴볼게.";
+                yield (poi != null && !poi.isEmpty())
+                    ? "이 근처 순찰할게."
+                    : null;
+            }
+            // Scan with threat info
+            case "scan.ack" -> {
+                int threats = truth.visibleThreatCount();
+                yield threats > 0
+                    ? "주변에 적 " + threats + "마리 감지, 살펴볼게."
                     : null;
             }
             default -> null;

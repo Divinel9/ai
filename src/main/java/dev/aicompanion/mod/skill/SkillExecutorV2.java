@@ -1012,27 +1012,45 @@ public final class SkillExecutorV2 {
         }
     }
 
+    /**
+     * Builds failure speech from actual skill data: skill name + failure code + summary.
+     * Grounded in real failure data instead of hardcoded canned responses.
+     */
     private String buildFailureSpeech(String skillName, FailureCode code, String summary) {
-        if (code == null) return "잘 안 됐어...";
-        return switch (code) {
-            case NO_PATH -> "길을 못 찾겠어!";
-            case NO_ITEM -> "필요한 아이템이 없어!";
-            case NO_RECIPE -> "만드는 방법을 모르겠어...";
-            case INVENTORY_FULL -> "인벤토리가 가득 찼어!";
-            case TARGET_GONE -> "대상이 사라졌어!";
-            case TARGET_TOO_FAR -> "너무 멀어서 못 가!";
-            case OUT_OF_RANGE -> "너무 먼 곳이야!";
-            case STUCK -> "막혀서 더 못 하겠어...";
-            case TIMEOUT -> "시간이 너무 오래 걸려서 그만뒀어.";
-            case TOOL_BROKEN -> "도구가 부서졌어!";
-            case NO_LINE_OF_SIGHT -> "보이지 않아서 못 하겠어!";
-            case PROTECTED_BLOCK -> "그건 부술 수 없어!";
-            case PRECONDITION_FAILED, POSTCONDITION_FAILED -> "조건이 안 맞아서 못 했어.";
-            case VERIFICATION_FAILED -> "한 것 같았는데... 확인해 보니 안 됐어.";
-            case DIMENSION_MISMATCH -> "여기서는 못 해!";
-            case EXCEPTION -> "뭔가 잘못됐어...";
-            default -> "할 수 없었어...";
-        };
+        // Compose from actual failure data: what skill + why it failed + details
+        String skillLabel = (skillName != null && !skillName.isBlank()) ? skillName : "작업";
+        String reason = "";
+        if (code != null) {
+            reason = switch (code) {
+                case NO_PATH -> "길 없음";
+                case NO_ITEM -> "아이템 없음";
+                case NO_RECIPE -> "레시피 없음";
+                case INVENTORY_FULL -> "인벤토리 가득";
+                case TARGET_GONE -> "대상 사라짐";
+                case TARGET_TOO_FAR, OUT_OF_RANGE -> "범위 밖";
+                case STUCK -> "막힘";
+                case TIMEOUT -> "시간 초과";
+                case TOOL_BROKEN -> "도구 파손";
+                case NO_LINE_OF_SIGHT -> "시야 확보 불가";
+                case PROTECTED_BLOCK -> "보호된 블록";
+                case PRECONDITION_FAILED, POSTCONDITION_FAILED -> "조건 불충족";
+                case VERIFICATION_FAILED -> "검증 실패";
+                case DIMENSION_MISMATCH -> "차원 불일치";
+                case EXCEPTION -> "오류 발생";
+                default -> code.name();
+            };
+        }
+        // Include the actual summary from the skill result if available
+        String detail = (summary != null && !summary.isBlank()) ? summary : "";
+        StringBuilder sb = new StringBuilder();
+        sb.append(skillLabel).append(" 실패");
+        if (!reason.isEmpty()) {
+            sb.append(" - ").append(reason);
+        }
+        if (!detail.isEmpty() && !detail.equals(reason)) {
+            sb.append(": ").append(detail);
+        }
+        return sb.toString();
     }
 
     // ── Context builder from plan ───────────────────────────────────────────

@@ -581,11 +581,98 @@ public final class ProactiveDialogueTrigger {
         if (candidate == null || candidate.type().isBlank()) {
             return "";
         }
-        if (TYPE_MOOD_CONVERSATION.equals(candidate.type())) {
-            return buildProactivePrompt(candidate, EmotionState.CALM, SocialStyle.ADAPTIVE);
-        }
-        String key = "proactive." + candidate.type();
-        return ResponseTemplateLoader.get(key, proactiveStatusCode(candidate));
+        // Build grounded speech from the trigger type and context — never use LLM prompts as speech
+        return buildGroundedProactiveSpeech(candidate);
+    }
+
+    /**
+     * Builds a grounded, factual proactive speech from the trigger type and context data.
+     * Reads actual game state from the candidate's contextCode instead of using templates or LLM prompts.
+     */
+    private String buildGroundedProactiveSpeech(TriggerCandidate candidate) {
+        String type = candidate.type();
+        String ctx = candidate.contextCode();
+        return switch (type) {
+            case TYPE_ENEMY_WARNING -> {
+                String enemy = extractValue(ctx, "enemy=");
+                int count = parseTrailingInt(ctx, "count=");
+                yield (enemy.isEmpty() ? "적" : enemy)
+                    + (count > 1 ? " " + count + "마리" : "")
+                    + " 근처에 있어!";
+            }
+            case TYPE_NIGHT_APPROACH -> "해가 지고 있어, 곧 밤이야.";
+            case TYPE_HEALTH_WARNING -> {
+                String hp = extractValue(ctx, "hp=");
+                yield "체력이 " + (hp.isEmpty() ? "낮아" : hp) + "... 조심해야 해.";
+            }
+            case TYPE_IDLE_BOREDOM -> "한동안 할 일이 없네.";
+            case TYPE_RARE_ITEM -> {
+                String item = extractValue(ctx, "item=");
+                yield (item.isEmpty() ? "희귀한 아이템" : item) + " 발견!";
+            }
+            case TYPE_WEATHER_CHANGE -> {
+                String weather = extractValue(ctx, "weather=");
+                if (weather.contains("thunder")) yield "천둥이 치고 있어!";
+                else if (weather.contains("rain")) yield "비가 오기 시작했어.";
+                else yield "날씨가 바뀌었어.";
+            }
+            case TYPE_BIOME_ENTER -> {
+                String biome = extractValue(ctx, "biome=");
+                yield (biome.isEmpty() ? "새로운 지역" : biome) + "에 들어왔어.";
+            }
+            case TYPE_PLAYER_RETURN -> "다시 만났다!";
+            case TYPE_POST_COMBAT -> "전투가 끝났어.";
+            case TYPE_MORNING_GREETING -> "아침이야.";
+            case TYPE_DANGER_ZONE -> {
+                String danger = extractValue(ctx, "danger=");
+                yield (danger.isEmpty() ? "위험한 곳" : danger) + " 근처야, 조심하자.";
+            }
+            case TYPE_PLAYER_DEATH -> "안 돼...!";
+            case TYPE_INVENTORY_FULL -> "인벤토리가 거의 다 찼어.";
+            case TYPE_FIRST_MEETING -> "만나서 반가워!";
+            case TYPE_MILESTONE -> {
+                String milestone = extractValue(ctx, "milestone=");
+                yield (milestone.isEmpty() ? "무언가를 달성" : milestone) + "했어!";
+            }
+            case TYPE_MINING_CHATTER -> "계속 캐는 중...";
+            case TYPE_STRUCTURE_FOUND -> {
+                String structure = extractValue(ctx, "structure=");
+                yield (structure.isEmpty() ? "건물" : structure) + " 발견!";
+            }
+            case TYPE_FOOD_OFFER -> "음식 있으면 나눠줄까?";
+            case TYPE_TIME_TOGETHER -> {
+                int days = parseTrailingInt(ctx, "days=");
+                yield days > 0 ? "벌써 " + days + "일째 같이 다니고 있네." : "같이 다닌 지 꽤 됐다.";
+            }
+            case TYPE_LEVELUP -> "레벨업!";
+            case TYPE_MOOD_CONVERSATION -> {
+                String emotion = extractValue(ctx, "emotion=");
+                yield switch (emotion) {
+                    case "happy", "excited" -> "기분 좋다!";
+                    case "afraid", "alert" -> "좀 불안해...";
+                    case "bored" -> "심심하다...";
+                    case "tired" -> "좀 쉬고 싶어...";
+                    default -> "";
+                };
+            }
+            case TYPE_MEMORY_RECALL -> {
+                String memType = extractValue(ctx, "memory=");
+                yield (memType.isEmpty() ? "여기" : "이 근처에서 " + memType) + " 기억나.";
+            }
+            case TYPE_BUILD_COMPLETE -> "건축 끝!";
+            default -> "";
+        };
+    }
+
+    private static String extractValue(String ctx, String prefix) {
+        if (ctx == null || ctx.isEmpty() || prefix == null) return "";
+        int start = ctx.indexOf(prefix);
+        if (start < 0) return "";
+        start += prefix.length();
+        int end = ctx.indexOf(':', start);
+        if (end < 0) end = ctx.indexOf(',', start);
+        if (end < 0) end = ctx.length();
+        return ctx.substring(start, end).trim();
     }
 
     public String buildProactivePrompt(TriggerCandidate candidate, EmotionState emotion, SocialStyle style) {
