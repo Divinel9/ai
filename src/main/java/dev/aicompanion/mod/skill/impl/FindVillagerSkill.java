@@ -1,18 +1,18 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
-import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.entity.passive.MerchantEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Box;
-import net.minecraft.village.VillagerProfession;
 
 import java.util.Comparator;
 import java.util.List;
@@ -50,8 +50,20 @@ public final class FindVillagerSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
+        return tick(companion, SkillContext.legacy());
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
+        }
+
+        // Resolve profession from ctx.args if present
+        String resolvedProfession = this.profession;
+        JsonObject args = ctx.args();
+        if (args != null && args.has("profession")) {
+            resolvedProfession = args.get("profession").getAsString().toLowerCase(Locale.ROOT);
         }
 
         this.ticksElapsed++;
@@ -60,8 +72,9 @@ public final class FindVillagerSkill implements Skill {
         }
 
         // Re-search periodically or on first tick
+        final String profToMatch = resolvedProfession;
         if (this.target == null || !this.target.isAlive() || this.ticksElapsed % 100 == 1) {
-            this.target = findVillager(companion, serverWorld);
+            this.target = findVillager(companion, serverWorld, profToMatch);
         }
 
         if (this.target == null) {
@@ -73,7 +86,7 @@ public final class FindVillagerSkill implements Skill {
                 companion.getNavigation().startMovingTo(
                     companion.getX() + dx, companion.getY(), companion.getZ() + dz, 1.0);
             }
-            return SkillResult.running("searching for villager" + (this.profession.isEmpty() ? "" : " (" + this.profession + ")"));
+            return SkillResult.running("searching for villager" + (profToMatch.isEmpty() ? "" : " (" + profToMatch + ")"));
         }
 
         double distSq = companion.squaredDistanceTo(this.target);
@@ -86,6 +99,7 @@ public final class FindVillagerSkill implements Skill {
 
         companion.getNavigation().startMovingTo(
             this.target.getX(), this.target.getY(), this.target.getZ(), 1.0);
+        companion.getLookControl().lookAt(this.target, 30.0F, 30.0F);
         return SkillResult.running("moving to villager (" + (int) Math.sqrt(distSq) + " blocks)");
     }
 
@@ -94,20 +108,20 @@ public final class FindVillagerSkill implements Skill {
         this.target = null;
     }
 
-    private MerchantEntity findVillager(CompanionEntity companion, ServerWorld world) {
+    private MerchantEntity findVillager(CompanionEntity companion, ServerWorld world, String prof) {
         Box searchBox = companion.getBoundingBox().expand(SEARCH_RANGE);
         List<VillagerEntity> villagers = world.getEntitiesByClass(
-            VillagerEntity.class, searchBox, v -> v.isAlive() && matchesProfession(v));
+            VillagerEntity.class, searchBox, v -> v.isAlive() && matchesProfession(v, prof));
         return villagers.stream()
             .sorted(Comparator.comparingDouble(companion::squaredDistanceTo))
             .findFirst()
             .orElse(null);
     }
 
-    private boolean matchesProfession(VillagerEntity villager) {
-        if (this.profession.isEmpty() || "any".equals(this.profession)) return true;
+    private boolean matchesProfession(VillagerEntity villager, String prof) {
+        if (prof == null || prof.isEmpty() || "any".equals(prof)) return true;
         String actual = villager.getVillagerData().getProfession().id().toLowerCase(Locale.ROOT);
-        return actual.contains(this.profession) || this.profession.contains(actual);
+        return actual.contains(prof) || prof.contains(actual);
     }
 
     private String describeTarget() {
@@ -122,13 +136,5 @@ public final class FindVillagerSkill implements Skill {
     private String formatPos() {
         if (this.target == null) return "?";
         return (int) this.target.getX() + "," + (int) this.target.getY() + "," + (int) this.target.getZ();
-    }
-
-    /**
-     * Count total villagers in search area (from VillagerDetector).
-     */
-    private int countVillagers(CompanionEntity companion, ServerWorld world) {
-        Box searchBox = companion.getBoundingBox().expand(SEARCH_RANGE);
-        return world.getEntitiesByClass(VillagerEntity.class, searchBox, VillagerEntity::isAlive).size();
     }
 }

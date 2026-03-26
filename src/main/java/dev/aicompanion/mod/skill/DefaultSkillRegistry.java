@@ -87,6 +87,11 @@ public final class DefaultSkillRegistry implements SkillRegistry {
         return Collections.unmodifiableList(routes);
     }
 
+    @Override
+    public List<String> allSkillNames() {
+        return List.copyOf(entries.keySet());
+    }
+
     // ── Alias resolution ────────────────────────────────────────────────────
 
     private String resolveAlias(String name) {
@@ -119,7 +124,7 @@ public final class DefaultSkillRegistry implements SkillRegistry {
         register(
             new SkillDescriptor("goto", true, true, false,
                 List.of("go", "move", "walk"),
-                List.of("{\"x\":100,\"y\":64,\"z\":-200}")),
+                List.of("{\"x\":100,\"y\":64,\"z\":-200}", "{\"target\":\"home\"}")),
             args -> new GotoSkill(
                 getInt(args, "x", 0),
                 getInt(args, "y", 64),
@@ -231,7 +236,7 @@ public final class DefaultSkillRegistry implements SkillRegistry {
         register(
             new SkillDescriptor("build_structure", true, false, false,
                 List.of("build"),
-                List.of("{\"type\":\"shelter\"}")),
+                List.of("{\"type\":\"shelter\"}", "{\"type\":\"house\",\"x\":120,\"y\":64,\"z\":-32}")),
             args -> new BuildStructureSkill(
                 getStr(args, "type", "shelter"),
                 new BlockPos(getInt(args, "x", 0), getInt(args, "y", 64), getInt(args, "z", 0)))
@@ -240,8 +245,8 @@ public final class DefaultSkillRegistry implements SkillRegistry {
 
         register(
             new SkillDescriptor("dig_area", true, false, false,
-                List.of("excavate"),
-                List.of()),
+                List.of("excavate", "tunnel"),
+                List.of("{\"length\":8,\"width\":1,\"height\":2,\"direction\":\"forward\"}")),
             args -> new DigAreaSkill()
         );
 

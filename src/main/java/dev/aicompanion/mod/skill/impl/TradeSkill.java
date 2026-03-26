@@ -1,29 +1,28 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
-import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.entity.passive.MerchantEntity;
 import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradeOfferList;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Finds a nearby villager/merchant, approaches, reads trade offers,
@@ -66,8 +65,26 @@ public final class TradeSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
+        return tick(companion, SkillContext.legacy());
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
+        }
+
+        // Resolve item/count from ctx.args if present
+        String resolvedItem = this.targetItem;
+        int resolvedCount = this.targetCount;
+        JsonObject args = ctx.args();
+        if (args != null) {
+            if (args.has("item")) resolvedItem = args.get("item").getAsString();
+            if (args.has("count")) resolvedCount = Math.max(1, args.get("count").getAsInt());
+        }
+        if (resolvedItem == null || resolvedItem.isEmpty()) {
+            resolvedItem = this.targetItem;
+            resolvedCount = this.targetCount;
         }
 
         this.ticksElapsed++;
@@ -75,9 +92,21 @@ public final class TradeSkill implements Skill {
             return SkillResult.failed("trade_timeout");
         }
 
+        final String itemForTrade = resolvedItem;
+        final int countForTrade = resolvedCount;
+
         return switch (this.state) {
             case FIND_MERCHANT -> {
-                this.merchant = findNearbyMerchant(companion, serverWorld);
+                // If ctx has a targetEntityId, try to use that specific merchant
+                if (ctx.hasTargetEntity()) {
+                    var entity = serverWorld.getEntity(ctx.targetEntityId());
+                    if (entity instanceof MerchantEntity m && m.isAlive()) {
+                        this.merchant = m;
+                    }
+                }
+                if (this.merchant == null) {
+                    this.merchant = findNearbyMerchant(companion, serverWorld);
+                }
                 if (this.merchant == null) {
                     yield SkillResult.failed("no_merchant_found");
                 }
@@ -92,6 +121,7 @@ public final class TradeSkill implements Skill {
                 if (distSq > TRADE_RANGE_SQ) {
                     companion.getNavigation().startMovingTo(
                         this.merchant.getX(), this.merchant.getY(), this.merchant.getZ(), 1.0);
+                    companion.getLookControl().lookAt(this.merchant, 30.0F, 30.0F);
                     yield SkillResult.running("approaching merchant");
                 }
                 companion.getNavigation().stop();
@@ -113,24 +143,24 @@ public final class TradeSkill implements Skill {
                 }
 
                 InventoryController inv = companion.getInventoryController();
-                TradeOffer bestOffer = findMatchingOffer(offers, inv);
+                TradeOffer bestOffer = findMatchingOffer(offers, inv, itemForTrade);
                 if (bestOffer == null) {
                     if (this.tradedCount > 0) {
-                        yield SkillResult.success("traded " + this.tradedCount + " " + this.targetItem);
+                        yield SkillResult.success("traded " + this.tradedCount + " " + itemForTrade);
                     }
                     yield SkillResult.failed("no_matching_offer_or_insufficient_currency");
                 }
 
                 if (bestOffer.isDisabled()) {
                     if (this.tradedCount > 0) {
-                        yield SkillResult.success("traded " + this.tradedCount + " " + this.targetItem + " (offer depleted)");
+                        yield SkillResult.success("traded " + this.tradedCount + " " + itemForTrade + " (offer depleted)");
                     }
                     yield SkillResult.failed("trade_offer_disabled");
                 }
 
                 // Execute trade: consume cost, give result
                 ItemStack firstBuy = bestOffer.getFirstBuyItem().itemStack();
-                java.util.Optional<net.minecraft.village.TradedItem> secondBuyOpt = bestOffer.getSecondBuyItem();
+                Optional<net.minecraft.village.TradedItem> secondBuyOpt = bestOffer.getSecondBuyItem();
 
                 if (!inv.consume(firstBuy.getItem(), firstBuy.getCount())) {
                     yield SkillResult.failed("cannot_afford_first_buy: " + Registries.ITEM.getId(firstBuy.getItem()).getPath());
@@ -151,10 +181,10 @@ public final class TradeSkill implements Skill {
                 companion.getLookControl().lookAt(this.merchant, 30.0F, 30.0F);
 
                 this.tradedCount += result.getCount();
-                if (this.tradedCount >= this.targetCount || this.tradedCount >= MAX_TRADES_PER_SESSION) {
-                    yield SkillResult.success("traded " + this.tradedCount + " " + this.targetItem);
+                if (this.tradedCount >= countForTrade || this.tradedCount >= MAX_TRADES_PER_SESSION) {
+                    yield SkillResult.success("traded " + this.tradedCount + " " + itemForTrade);
                 }
-                yield SkillResult.running("traded " + this.tradedCount + "/" + this.targetCount);
+                yield SkillResult.running("traded " + this.tradedCount + "/" + countForTrade);
             }
             case DONE -> SkillResult.success("traded " + this.tradedCount + " " + this.targetItem);
         };
@@ -175,18 +205,18 @@ public final class TradeSkill implements Skill {
             .orElse(null);
     }
 
-    private TradeOffer findMatchingOffer(TradeOfferList offers, InventoryController inv) {
+    private TradeOffer findMatchingOffer(TradeOfferList offers, InventoryController inv, String item) {
         for (TradeOffer offer : offers) {
             if (offer.isDisabled()) continue;
             String sellId = Registries.ITEM.getId(offer.getSellItem().getItem()).getPath();
-            if (!sellId.contains(this.targetItem) && !this.targetItem.contains(sellId)
-                && !"any".equals(this.targetItem)) {
+            if (!sellId.contains(item) && !item.contains(sellId)
+                && !"any".equals(item)) {
                 continue;
             }
             // Check if we can afford it
             ItemStack firstBuy = offer.getFirstBuyItem().itemStack();
             if (inv.getCount(firstBuy.getItem()) < firstBuy.getCount()) continue;
-            java.util.Optional<net.minecraft.village.TradedItem> secondBuyOpt = offer.getSecondBuyItem();
+            Optional<net.minecraft.village.TradedItem> secondBuyOpt = offer.getSecondBuyItem();
             if (secondBuyOpt.isPresent()) {
                 ItemStack secondBuy = secondBuyOpt.get().itemStack();
                 if (inv.getCount(secondBuy.getItem()) < secondBuy.getCount()) continue;

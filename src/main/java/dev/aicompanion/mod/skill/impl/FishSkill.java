@@ -7,6 +7,7 @@ import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.EquipmentSlot;
@@ -50,6 +51,11 @@ public final class FishSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.NO_ITEM)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        return tick(companion);
     }
 
     @Override

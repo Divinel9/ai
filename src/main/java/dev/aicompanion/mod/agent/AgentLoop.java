@@ -324,7 +324,12 @@ public final class AgentLoop {
             AiCompanionMod.LOGGER.debug("Suppressed status code from player chat: {}", acknowledgement);
             return;
         }
-        player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + acknowledgement), false);
+        try {
+            companion.getBrainV2().dialogueGenerator().enqueueSpeech(acknowledgement, companion);
+        } catch (Exception e) {
+            // Fallback for V2 not ready
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] agent ack dropped: {}", acknowledgement);
+        }
         if (companion.getBehaviorSettings().isVoiceRepliesEnabled() && !companion.getBehaviorSettings().isSubtitleRepliesEnabled()) {
             AiCompanionMod.VOICE_SYSTEM.queueReply(companion, player, acknowledgement, true);
         }
@@ -342,10 +347,18 @@ public final class AgentLoop {
         String preview = leadingPreview(normalized);
         String remainder = normalized.substring(Math.min(normalized.length(), preview.length())).trim();
         if (!preview.isBlank()) {
-            player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + preview), false);
+            try {
+                companion.getBrainV2().dialogueGenerator().enqueueSpeech(preview, companion);
+            } catch (Exception e) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] agent preview dropped: {}", preview);
+            }
         }
         if (!remainder.isBlank()) {
-            player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + remainder), false);
+            try {
+                companion.getBrainV2().dialogueGenerator().enqueueSpeech(remainder, companion);
+            } catch (Exception e) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] agent remainder dropped: {}", remainder);
+            }
         }
     }
 

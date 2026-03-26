@@ -1,13 +1,14 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
-import dev.aicompanion.mod.skill.Skill;
-import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
-import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
+import dev.aicompanion.mod.skill.SkillResult;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -16,18 +17,21 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 /**
- * 영역을 파는(채굴하는) 스킬.
- * - 주변 블록을 순차적으로 파괴
- * - 점진적 채굴 (miningProgress → 1.0에 도달하면 파괴)
- * - 크랙 애니메이션 표시
- * - 용암/낙하 위험 체크
- * - 드롭 아이템 인벤토리에 수집
- * - 도구 내구도 감소
+ * Digs a configured area or tunnel.
+ *
+ * <p>Fixes applied:
+ * <ul>
+ *   <li>Supports structured dig plans via ctx.args(): length/width/height/direction</li>
+ *   <li>"일자굴" can now become width=1, height=2, forward tunnel instead of hard-coded nearest-block scan</li>
+ *   <li>Falls back to the old local-area scan when no explicit plan args are present</li>
+ * </ul>
  */
 public final class DigAreaSkill implements Skill {
     private static final double REACH_SQ = 6.25D;
@@ -35,12 +39,16 @@ public final class DigAreaSkill implements Skill {
     private static final int SEARCH_VERTICAL = 4;
     private static final int BREAK_STAGES = 10;
 
+    private final List<BlockPos> plannedTargets = new ArrayList<>();
+    private boolean planInitialized;
     private BlockPos currentMiningPos;
     private double miningProgress;
     private int minedCount;
 
     @Override
-    public String name() { return "dig_area"; }
+    public String name() {
+        return "dig_area";
+    }
 
     @Override
     public SkillManifest manifest() {
@@ -54,13 +62,18 @@ public final class DigAreaSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
+        return tick(companion, SkillContext.legacy());
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
         }
 
+        ensureDigPlan(companion, ctx);
         var inv = companion.getInventoryController();
 
-        // Find next target if needed
         if (this.currentMiningPos == null) {
             this.currentMiningPos = findDigTarget(companion, serverWorld);
             if (this.currentMiningPos == null) {
@@ -71,42 +84,41 @@ public final class DigAreaSkill implements Skill {
             this.miningProgress = 0.0D;
         }
 
-        // Check block still exists
         BlockState state = serverWorld.getBlockState(this.currentMiningPos);
         if (state.isAir()) {
             this.currentMiningPos = null;
             return SkillResult.running("block gone, finding next");
         }
 
-        // Safety: check for adjacent lava
         if (hasAdjacentLava(serverWorld, this.currentMiningPos)) {
             this.currentMiningPos = null;
             return SkillResult.running("lava nearby, skipping");
         }
 
-        // Safety: check for fall danger below
         if (hasFallDanger(serverWorld, this.currentMiningPos)) {
             this.currentMiningPos = null;
             return SkillResult.running("fall danger, skipping");
         }
 
-        // Inventory full check
         if (inv != null && inv.estimatedFreeCapacity() <= 0) {
             cancelCrack(companion, serverWorld);
             return SkillResult.success("mined " + this.minedCount + " blocks (inventory full)");
         }
 
-        // Move closer if needed
         double distSq = companion.squaredDistanceTo(
-            this.currentMiningPos.getX() + 0.5, this.currentMiningPos.getY() + 0.5, this.currentMiningPos.getZ() + 0.5);
+            this.currentMiningPos.getX() + 0.5,
+            this.currentMiningPos.getY() + 0.5,
+            this.currentMiningPos.getZ() + 0.5);
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
-                this.currentMiningPos.getX() + 0.5, this.currentMiningPos.getY(),
-                this.currentMiningPos.getZ() + 0.5, 1.0);
+                this.currentMiningPos.getX() + 0.5,
+                this.currentMiningPos.getY(),
+                this.currentMiningPos.getZ() + 0.5,
+                1.0
+            );
             return SkillResult.running("approaching block");
         }
 
-        // Progressive mining
         double delta = calcMiningDelta(state, serverWorld);
         if (delta <= 0.0D) {
             this.currentMiningPos = null;
@@ -120,12 +132,10 @@ public final class DigAreaSkill implements Skill {
             this.currentMiningPos.getY() + 0.5,
             this.currentMiningPos.getZ() + 0.5);
 
-        // Crack animation
         int crackStage = Math.min((int) Math.floor(this.miningProgress * BREAK_STAGES), BREAK_STAGES - 1);
         serverWorld.setBlockBreakingInfo(companion.getId(), this.currentMiningPos, Math.max(0, crackStage));
 
         if (this.miningProgress >= 1.0D) {
-            // Block broken - collect drops
             List<ItemStack> drops = Block.getDroppedStacks(
                 state, serverWorld, this.currentMiningPos,
                 serverWorld.getBlockEntity(this.currentMiningPos),
@@ -141,7 +151,6 @@ public final class DigAreaSkill implements Skill {
                 }
             }
 
-            // Tool durability
             ItemStack tool = companion.getMainHandStack();
             if (!tool.isEmpty() && tool.isDamageable()) {
                 tool.damage(1, companion, EquipmentSlot.MAINHAND);
@@ -163,9 +172,104 @@ public final class DigAreaSkill implements Skill {
     public void cancel() {
         this.currentMiningPos = null;
         this.miningProgress = 0.0D;
+        this.plannedTargets.clear();
+        this.planInitialized = false;
+    }
+
+    private void ensureDigPlan(CompanionEntity companion, SkillContext ctx) {
+        if (this.planInitialized) {
+            return;
+        }
+        this.planInitialized = true;
+        if (ctx == null || ctx.args() == null) {
+            return;
+        }
+
+        JsonObject args = ctx.args();
+        int length = getInt(args, "length", getInt(args, "depth", 0));
+        int width = getInt(args, "width", 0);
+        int height = getInt(args, "height", 0);
+
+        if (length <= 0 && width <= 0 && height <= 0) {
+            return;
+        }
+
+        int finalLength = Math.max(1, length);
+        int finalWidth = Math.max(1, width);
+        int finalHeight = Math.max(1, height == 0 ? 2 : height);
+        Direction forward = parseDirection(companion, getString(args, "direction", "forward"));
+        Direction side = forward.rotateYClockwise();
+        BlockPos origin = companion.getBlockPos().offset(forward);
+
+        int widthOffsetMin = -(finalWidth / 2);
+        int widthOffsetMax = widthOffsetMin + finalWidth - 1;
+
+        // First pass: try horizontal tunnel (feet level + up)
+        for (int step = 0; step < finalLength; step++) {
+            BlockPos segmentBase = origin.offset(forward, step);
+            for (int h = 0; h < finalHeight; h++) {
+                for (int w = widthOffsetMin; w <= widthOffsetMax; w++) {
+                    BlockPos pos = segmentBase.up(h).offset(side, w);
+                    this.plannedTargets.add(pos.toImmutable());
+                }
+            }
+        }
+
+        // If all planned targets are air (open field), switch to digging downward
+        ServerWorld world = companion.getWorld() instanceof ServerWorld sw ? sw : null;
+        if (world != null) {
+            boolean allAir = true;
+            for (BlockPos pos : this.plannedTargets) {
+                if (!world.getBlockState(pos).isAir()) {
+                    allAir = false;
+                    break;
+                }
+            }
+            if (allAir) {
+                this.plannedTargets.clear();
+                BlockPos downOrigin = companion.getBlockPos().down();
+                for (int step = 0; step < finalLength; step++) {
+                    BlockPos segmentBase = downOrigin.offset(forward, step);
+                    for (int h = 0; h < finalHeight; h++) {
+                        for (int w = widthOffsetMin; w <= widthOffsetMax; w++) {
+                            BlockPos pos = segmentBase.down(h).offset(side, w);
+                            this.plannedTargets.add(pos.toImmutable());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private Direction parseDirection(CompanionEntity companion, String raw) {
+        if (raw == null || raw.isBlank() || "forward".equalsIgnoreCase(raw)) {
+            return companion.getHorizontalFacing();
+        }
+        return switch (raw.toLowerCase(java.util.Locale.ROOT)) {
+            case "north", "북", "북쪽" -> Direction.NORTH;
+            case "south", "남", "남쪽" -> Direction.SOUTH;
+            case "east", "동", "동쪽" -> Direction.EAST;
+            case "west", "서", "서쪽" -> Direction.WEST;
+            default -> companion.getHorizontalFacing();
+        };
     }
 
     private BlockPos findDigTarget(CompanionEntity companion, ServerWorld world) {
+        if (!this.plannedTargets.isEmpty()) {
+            Iterator<BlockPos> iterator = this.plannedTargets.iterator();
+            while (iterator.hasNext()) {
+                BlockPos pos = iterator.next();
+                BlockState state = world.getBlockState(pos);
+                if (state.isAir() || isUnbreakable(state) || state.isOf(Blocks.BEDROCK)
+                    || state.isOf(Blocks.WATER) || state.isOf(Blocks.LAVA)) {
+                    iterator.remove();
+                    continue;
+                }
+                return pos.toImmutable();
+            }
+            return null;
+        }
+
         BlockPos center = companion.getBlockPos();
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
@@ -175,9 +279,12 @@ public final class DigAreaSkill implements Skill {
                 for (int dy = -SEARCH_VERTICAL; dy <= SEARCH_VERTICAL; dy++) {
                     BlockPos pos = center.add(dx, dy, dz);
                     BlockState state = world.getBlockState(pos);
-                    if (state.isAir() || isUnbreakable(state)) continue;
-                    // Skip bedrock, water, lava
-                    if (state.isOf(Blocks.BEDROCK) || state.isOf(Blocks.WATER) || state.isOf(Blocks.LAVA)) continue;
+                    if (state.isAir() || isUnbreakable(state)) {
+                        continue;
+                    }
+                    if (state.isOf(Blocks.BEDROCK) || state.isOf(Blocks.WATER) || state.isOf(Blocks.LAVA)) {
+                        continue;
+                    }
 
                     double dist = center.getSquaredDistance(pos);
                     if (dist < bestDist) {
@@ -218,7 +325,9 @@ public final class DigAreaSkill implements Skill {
             if (world.getBlockState(check).isAir()) {
                 airCount++;
                 check = check.down();
-            } else break;
+            } else {
+                break;
+            }
         }
         return airCount >= 3;
     }
@@ -231,20 +340,14 @@ public final class DigAreaSkill implements Skill {
         this.miningProgress = 0.0D;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // Debris cleanup capability (ported from AnimalPenCleaner)
-    // ═══════════════════════════════════════════════════════════════════════
+    private int getInt(JsonObject args, String key, int fallback) {
+        return args.has(key) ? args.get(key).getAsInt() : fallback;
+    }
 
-    /**
-     * Scan an area for vegetation debris (tall grass, ferns, dead bushes).
-     * Useful for cleaning animal pens or preparing build sites.
-     * (Ported from AnimalPenCleaner.assessCleanliness)
-     *
-     * @param areaMin corner of the area to scan
-     * @param areaMax opposite corner
-     * @param world the server world
-     * @return list of debris block positions
-     */
+    private String getString(JsonObject args, String key, String fallback) {
+        return args.has(key) ? args.get(key).getAsString() : fallback;
+    }
+
     public static List<BlockPos> findDebris(BlockPos areaMin, BlockPos areaMax, ServerWorld world) {
         List<BlockPos> debris = new ArrayList<>();
         if (areaMin == null || areaMax == null || world == null) return debris;
@@ -257,9 +360,6 @@ public final class DigAreaSkill implements Skill {
         return debris;
     }
 
-    /**
-     * Check if a block state is considered debris (vegetation clutter).
-     */
     public static boolean isDebris(BlockState state) {
         if (state == null) return false;
         return state.isOf(Blocks.SHORT_GRASS)
@@ -269,11 +369,8 @@ public final class DigAreaSkill implements Skill {
             || state.isOf(Blocks.DEAD_BUSH);
     }
 
-    /**
-     * Plan debris cleanup: returns the number of debris and max actions to take.
-     */
     public static int[] planDebrisCleanup(List<BlockPos> debris) {
         int count = debris == null ? 0 : debris.size();
-        return new int[]{ count, Math.min(count, 16) };
+        return new int[]{count, Math.min(count, 16)};
     }
 }

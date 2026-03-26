@@ -82,8 +82,9 @@ public final class ControlArbiter {
             if (existing.skill().manifest().interruptPolicy() == InterruptPolicy.NO_INTERRUPT) {
                 return false;
             }
-            // Equal or higher priority (lower rank) existing claim blocks acquisition
-            if (existing.priority().rank <= priority.rank) {
+            // Higher priority (strictly lower rank) existing claim blocks acquisition.
+            // Equal priority: new request wins (player's latest command overrides previous)
+            if (existing.priority().rank < priority.rank) {
                 return false;
             }
         }

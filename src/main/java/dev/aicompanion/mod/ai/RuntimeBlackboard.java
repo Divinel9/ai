@@ -141,7 +141,7 @@ public final class RuntimeBlackboard {
         this.lastFailureSummary = summary != null ? summary : "";
     }
 
-    public void recordReplan(ReplanReason reason) {
+    public void recordReplan(dev.aicompanion.mod.skill.ReplanReason reason) {
         this.lastReplanReason = reason != null ? reason.name() : "NONE";
     }
 
@@ -176,6 +176,20 @@ public final class RuntimeBlackboard {
 
     public long lastIdleTransitionTick() { return lastIdleTransitionTick; }
     public void recordIdleTransition(long tick) { this.lastIdleTransitionTick = tick; }
+
+    // ── Behavior tree suppression ─────────────────────────────────────────────
+
+    private long suppressBehaviorTreeUntil = 0L;
+
+    public long suppressBehaviorTreeUntil() { return suppressBehaviorTreeUntil; }
+
+    public void suppressBehaviorTree(long untilTick) {
+        this.suppressBehaviorTreeUntil = untilTick;
+    }
+
+    public boolean isBehaviorTreeSuppressed(long currentTick) {
+        return currentTick < suppressBehaviorTreeUntil;
+    }
 
     // ── Skill execution snapshot (for HotState) ──────────────────────────────
 
@@ -229,6 +243,8 @@ public final class RuntimeBlackboard {
 
         this.lastSkillSuccessTick = -1L;
         this.lastIdleTransitionTick = -1L;
+
+        this.suppressBehaviorTreeUntil = 0L;
 
         this.currentSkillName = "";
         this.currentSkillProgress = 0f;

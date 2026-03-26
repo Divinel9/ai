@@ -416,40 +416,42 @@ public class CompanionEntity extends PathAwareEntity {
         } else if (this.getPose() == EntityPose.CROUCHING) {
             this.setPose(EntityPose.STANDING);
         }
-        // V1 brain — 기존 작동하는 시스템 (복원)
-        this.brain.tickServer(this);
-        // V2 brain — 새 아키텍처 (병행, 아직 검증 중)
-        // this.brainV2.tickServer(this);
+        // V2 brain — canonical runtime (sole authority)
+        this.brainV2.tickServer(this);
+        // V1 brain disabled — V2 is sole runtime authority
         if (this.sitController.isSitting()) {
             this.getNavigation().stop();
             this.setVelocity(0.0D, this.getVelocity().y, 0.0D);
         }
         long entityTickTime = this.getWorld().getTime();
 
-        // Non-critical subsystems: staggered intervals to reduce per-tick load
-        if (entityTickTime % 20 == 0) {
+        // Legacy non-critical subsystems: disabled in V2 canonical mode.
+        // These were V1 staggered subsystems that can interfere with V2 runtime.
+        // Re-enable selectively as needed after V2 stabilization.
+        boolean legacySubsystemsEnabled = false;
+        if (legacySubsystemsEnabled && entityTickTime % 20 == 0) {
             try { this.buildObservationLearner.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("BuildObservationLearner tick failed", ex); }
             try { this.observationTrendAnalyzer.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("ObservationTrendAnalyzer tick failed", ex); }
         }
-        if (entityTickTime % 10 == 1) {
+        if (legacySubsystemsEnabled && entityTickTime % 10 == 1) {
             try { this.signMemoPlacer.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("SignMemoPlacer tick failed", ex); }
         }
-        if (entityTickTime % 20 == 2) {
+        if (legacySubsystemsEnabled && entityTickTime % 20 == 2) {
             try {
                 this.companionMapCreator.recordExploration(this.getBlockPos(), entityTickTime);
                 this.companionMapCreator.tick(this);
             } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionMapCreator tick failed", ex); }
         }
-        if (entityTickTime % 40 == 3) {
+        if (legacySubsystemsEnabled && entityTickTime % 40 == 3) {
             try { this.soloMissionController.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("SoloMissionController tick failed", ex); }
         }
-        if (entityTickTime % 40 == 5) {
+        if (legacySubsystemsEnabled && entityTickTime % 40 == 5) {
             try { this.companionDiary.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionDiary tick failed", ex); }
         }
-        if (entityTickTime % 20 == 7) {
+        if (legacySubsystemsEnabled && entityTickTime % 20 == 7) {
             try { this.companionPetSystem.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionPetSystem tick failed", ex); }
         }
-        if (entityTickTime % 100 == 0) {
+        if (legacySubsystemsEnabled && entityTickTime % 100 == 0) {
             try {
                 ServerPlayerEntity tutOwner = this.getOwnerPlayer();
                 if (tutOwner != null) {
@@ -459,21 +461,22 @@ public class CompanionEntity extends PathAwareEntity {
                 dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("TutorialManager tick failed", exception);
             }
         }
-        if (entityTickTime % 20 == 9) {
+        if (legacySubsystemsEnabled && entityTickTime % 20 == 9) {
             CompanionCommand.tickSurvivalAdvancement(this);
             emitWorkCycleSoundIfNeeded();
         }
-        if (entityTickTime % 5 == 0) {
+        if (legacySubsystemsEnabled && entityTickTime % 5 == 0) {
             try { this.waveController.tick(); } catch (Exception exception) {
                 dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("WaveController tick failed", exception);
             }
         }
-        if (entityTickTime % 20 == 11) {
+        if (legacySubsystemsEnabled && entityTickTime % 20 == 11) {
             try { this.pointController.tick(); } catch (Exception exception) {
                 dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("PointController tick failed", exception);
             }
         }
-        // --- Wired orphan entity subsystem ticks (staggered every 20 ticks) ---
+        // --- Wired orphan entity subsystem ticks (disabled in V2 canonical mode) ---
+        if (legacySubsystemsEnabled) {
         long entityOrphanTick = this.getWorld().getTime();
         int entityOrphanPhase = (int) Math.floorMod(entityOrphanTick, 20);
         switch (entityOrphanPhase) {
@@ -499,6 +502,7 @@ public class CompanionEntity extends PathAwareEntity {
             }
             default -> { }
         }
+        } // end legacySubsystemsEnabled guard for orphan subsystems
 
         // Adjust movement speed based on emotion, personality, and fatigue (every 10 ticks)
         if (entityTickTime % 10 == 0) {

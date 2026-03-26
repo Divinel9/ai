@@ -21,6 +21,7 @@ import net.minecraft.item.PickaxeItem;
 import net.minecraft.item.ShovelItem;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -76,6 +77,14 @@ public final class MineBlockSkill implements Skill {
         Map.entry("정글나무", List.of("jungle_log")),
         Map.entry("아카시아", List.of("acacia_log")),
         Map.entry("벚꽃나무", List.of("cherry_log")),
+        Map.entry("oak", List.of("oak_log")),
+        Map.entry("birch", List.of("birch_log")),
+        Map.entry("spruce", List.of("spruce_log")),
+        Map.entry("jungle", List.of("jungle_log")),
+        Map.entry("acacia", List.of("acacia_log")),
+        Map.entry("dark_oak", List.of("dark_oak_log")),
+        Map.entry("mangrove", List.of("mangrove_log")),
+        Map.entry("cherry", List.of("cherry_log")),
         // Stone
         Map.entry("돌", List.of("stone", "cobblestone", "deepslate")),
         Map.entry("석재", List.of("stone", "cobblestone")),
@@ -450,13 +459,42 @@ public final class MineBlockSkill implements Skill {
     private boolean isTargetBlock(ServerWorld world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
         if (state.isAir()) return false;
+
         String id = Registries.BLOCK.getId(state.getBlock()).getPath();
+        if (isWoodHarvestRequest()) {
+            return state.isIn(BlockTags.LOGS)
+                || id.endsWith("_stem")
+                || id.endsWith("_hyphae")
+                || id.equals("bamboo_block");
+        }
+
         for (String resolved : this.resolvedIds) {
-            if (id.contains(resolved) || resolved.contains(id)) {
+            if (matchesResolvedId(id, resolved)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private boolean isWoodHarvestRequest() {
+        String normalized = this.blockId == null ? "" : this.blockId.toLowerCase(java.util.Locale.ROOT).trim();
+        return normalized.equals("wood")
+            || normalized.equals("log")
+            || normalized.equals("tree")
+            || normalized.equals("나무")
+            || normalized.equals("원목")
+            || this.resolvedIds.stream().anyMatch(resolved -> resolved.endsWith("_log") || resolved.endsWith("_stem") || resolved.endsWith("_hyphae"));
+    }
+
+    private boolean matchesResolvedId(String blockPath, String resolved) {
+        if (blockPath == null || resolved == null || blockPath.isBlank() || resolved.isBlank()) {
+            return false;
+        }
+        if (blockPath.equals(resolved)) {
+            return true;
+        }
+        return blockPath.endsWith("_" + resolved)
+            || blockPath.startsWith(resolved + "_");
     }
 
     private BlockPos findNearestBlock(CompanionEntity companion, ServerWorld world) {
@@ -625,15 +663,19 @@ public final class MineBlockSkill implements Skill {
     }
 
     private static List<String> resolveBlockIds(String input) {
-        if (ALIASES.containsKey(input)) {
-            return ALIASES.get(input);
+        if (input == null || input.isBlank()) {
+            return List.of("oak_log");
+        }
+        String normalized = input.toLowerCase(java.util.Locale.ROOT).trim();
+        if (ALIASES.containsKey(normalized)) {
+            return ALIASES.get(normalized);
         }
         for (var entry : ALIASES.entrySet()) {
-            if (input.contains(entry.getKey()) || entry.getKey().contains(input)) {
+            if (normalized.contains(entry.getKey()) || entry.getKey().contains(normalized)) {
                 return entry.getValue();
             }
         }
-        return List.of(input);
+        return List.of(normalized);
     }
 
     // ═══════════════════════════════════════════════════════════════════════

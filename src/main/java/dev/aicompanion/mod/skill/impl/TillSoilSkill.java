@@ -7,10 +7,14 @@ import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.HoeItem;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -38,6 +42,11 @@ public final class TillSoilSkill implements Skill {
             .timeoutTicks(1200)
             .preconditions(Precondition.lifecycleReady())
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        return tick(companion);
     }
 
     @Override
@@ -69,6 +78,7 @@ public final class TillSoilSkill implements Skill {
             return SkillResult.running("target invalid, finding next");
         }
 
+        equipHoe(companion);
         companion.swingHand(Hand.MAIN_HAND);
         serverWorld.setBlockState(this.currentTarget, Blocks.FARMLAND.getDefaultState());
         this.tilled++;
@@ -98,6 +108,43 @@ public final class TillSoilSkill implements Skill {
             }
         }
         return nearest;
+    }
+
+    /**
+     * Equip a hoe from inventory to main hand, if not already holding one.
+     */
+    private void equipHoe(CompanionEntity companion) {
+        ItemStack mainHand = companion.getStackInHand(Hand.MAIN_HAND);
+        if (!mainHand.isEmpty() && mainHand.getItem() instanceof HoeItem) {
+            return; // already holding a hoe
+        }
+
+        var inventory = companion.getCompanionInventory();
+        if (inventory == null) return;
+
+        int bestSlot = -1;
+        for (int slot = 0; slot < inventory.size(); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (!stack.isEmpty() && stack.getItem() instanceof HoeItem) {
+                bestSlot = slot;
+                break;
+            }
+        }
+
+        if (bestSlot < 0) return; // no hoe found, till with bare hands
+
+        // Stash current hand item back to inventory
+        if (!mainHand.isEmpty()) {
+            var invCtrl = companion.getInventoryController();
+            if (invCtrl != null) {
+                invCtrl.returnStack(mainHand.copy());
+            }
+        }
+
+        // Equip the hoe
+        ItemStack hoeStack = inventory.getStack(bestSlot).copy();
+        inventory.setStack(bestSlot, ItemStack.EMPTY);
+        companion.equipStack(EquipmentSlot.MAINHAND, hoeStack);
     }
 
     private boolean isTillable(BlockState state) {

@@ -3,6 +3,7 @@ package dev.aicompanion.mod.skill.impl;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -144,6 +145,21 @@ public final class SmeltSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.NO_ITEM)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: read item/count from ctx if constructor had none
+        if ((this.itemId == null || this.itemId.isBlank()) && ctx != null) {
+            String ctxItem = ctx.itemId();
+            if (ctxItem == null || ctxItem.isBlank()) {
+                ctxItem = ctx.args().has("item") ? ctx.args().get("item").getAsString() : null;
+            }
+            if (ctxItem != null && !ctxItem.isBlank()) {
+                return new SmeltSkill(ctxItem, ctx.itemCount() > 0 ? ctx.itemCount() : this.targetCount).tick(companion);
+            }
+        }
+        return tick(companion);
     }
 
     @Override

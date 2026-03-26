@@ -7,6 +7,7 @@ import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.HostileEntity;
@@ -35,6 +36,7 @@ public final class TameSkill implements Skill {
 
     private AnimalEntity target;
     private boolean tamed;
+    private String targetAnimalType; // optional: from ctx.args() "target" field
 
     @Override
     public String name() { return "tame"; }
@@ -47,6 +49,14 @@ public final class TameSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.NO_ITEM, FailureCode.TARGET_GONE)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        if (ctx != null && ctx.args() != null && ctx.args().has("target")) {
+            this.targetAnimalType = ctx.args().get("target").getAsString().toLowerCase(java.util.Locale.ROOT);
+        }
+        return tick(companion);
     }
 
     @Override
@@ -133,6 +143,13 @@ public final class TameSkill implements Skill {
     }
 
     private AnimalEntity findTameableAnimal(CompanionEntity companion) {
+        // If a specific target type was requested, try only that type
+        if (this.targetAnimalType != null && !this.targetAnimalType.isEmpty()) {
+            if (this.targetAnimalType.contains("wolf")) return findUntamed(companion, WolfEntity.class);
+            if (this.targetAnimalType.contains("cat")) return findUntamed(companion, CatEntity.class);
+            if (this.targetAnimalType.contains("parrot")) return findUntamedParrot(companion);
+            if (this.targetAnimalType.contains("horse")) return findUntamedHorse(companion);
+        }
         // Try Wolf
         AnimalEntity found = findUntamed(companion, WolfEntity.class);
         if (found != null) return found;

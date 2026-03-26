@@ -135,7 +135,9 @@ public final class LocalBehaviorTree {
 
         // COSMETIC
         register(new MorningGreet());
-        register(new CelebrateSuccess());
+        // CelebrateSuccess disabled: LLM already generates natural speech per plan.
+        // Hardcoded "성공!/해냈다!/야호~!" overwrites LLM speech and feels robotic.
+        // register(new CelebrateSuccess());
         register(new NodEmote());
         register(new ShakeHeadEmote());
         register(new WaveEmote());
@@ -172,6 +174,10 @@ public final class LocalBehaviorTree {
 
         long worldTick = companion.getWorld().getTime();
         if (worldTick < nextEvaluationTick) {
+            return;
+        }
+        // Suppressed after player stop command (cooldown period)
+        if (bb.isBehaviorTreeSuppressed(worldTick)) {
             return;
         }
         nextEvaluationTick = worldTick + BASE_CADENCE_TICKS + deterministicJitter(companion.getUuid());
@@ -221,6 +227,10 @@ public final class LocalBehaviorTree {
 
         long worldTick = companion.getWorld().getTime();
         if (worldTick < nextEvaluationTick) {
+            return;
+        }
+        // Suppressed after player stop command (cooldown period)
+        if (bb.isBehaviorTreeSuppressed(worldTick)) {
             return;
         }
         nextEvaluationTick = worldTick + BASE_CADENCE_TICKS + deterministicJitter(companion.getUuid());
@@ -325,7 +335,7 @@ public final class LocalBehaviorTree {
         @Override public BehaviorGroup group() { return BehaviorGroup.REACTIVE; }
         @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.SAFETY; }
         @Override public long cooldownTicks() { return 40; }
-        @Override public boolean suppressIfPlayerTaskActive() { return false; }
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
 
         @Override
         public boolean shouldActivate(CompanionEntity companion, HotState state,

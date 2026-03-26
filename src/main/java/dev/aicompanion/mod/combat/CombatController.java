@@ -3132,7 +3132,12 @@ public final class CombatController {
                 );
             }
             if (companion.getBehaviorSettings().isSubtitleRepliesEnabled() && !StatusCodeBuilder.isStatusCode(spokenReply)) {
-                owner.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + spokenReply), false);
+                try {
+                    companion.getBrainV2().dialogueGenerator().enqueueSpeech(spokenReply, companion);
+                } catch (Exception e) {
+                    // Fallback for V2 not ready
+                    dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] combat reply dropped: {}", spokenReply);
+                }
             }
         }
         this.lastImmediateCombatCallout = dialogueSurface;

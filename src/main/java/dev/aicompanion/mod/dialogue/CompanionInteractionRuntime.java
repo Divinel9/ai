@@ -153,16 +153,14 @@ public final class CompanionInteractionRuntime {
         } catch (RuntimeException e) {
             AiCompanionMod.LOGGER.debug("Conversation state error: {}", e.getMessage());
         }
-        // V1 brain — 기존 작동하는 시스템 (복원)
-        companion.getCompanionBrain().interruptForPlayerCommand(companion, "new_player_command");
         if (tryHandleSocialExchange(companion, sender, normalizedText)) {
             recordInteraction(companion, sender, companion.getWorld().getTime());
             return true;
         }
         recordInteraction(companion, sender, companion.getWorld().getTime());
-        // V1 SkillPlanner로 라우팅 (복원)
-        AiCompanionMod.LOGGER.info("Dialogue routing: V1 SkillPlanner. message={}", normalizedText);
-        companion.getCompanionBrain().getSkillPlanner().handlePlayerInput(companion, sender, normalizedText);
+        // V2 brain — canonical runtime (sole authority)
+        AiCompanionMod.LOGGER.info("Dialogue routing: V2 BrainV2. message={}", normalizedText);
+        companion.getBrainV2().handlePlayerInput(companion, sender, normalizedText);
         return true;
     }
 
@@ -497,9 +495,12 @@ public final class CompanionInteractionRuntime {
             return;
         }
         companion.getBehaviorSettings().setLastDialogueReply(reply);
-        player.sendMessage(net.minecraft.text.Text.literal("<" + companion.getDisplayName().getString() + "> " + reply), false);
-        if (companion.getBehaviorSettings().isVoiceRepliesEnabled()) {
-            AiCompanionMod.VOICE_SYSTEM.queueReply(companion, player, reply, true);
+        // Speech goes through canonical DialogueGeneratorV2 bus
+        try {
+            companion.getBrainV2().dialogueGenerator().enqueueSpeech(reply, companion);
+        } catch (Exception e) {
+            // Fallback if V2 not ready
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] interaction reply dropped: {}", reply);
         }
     }
 

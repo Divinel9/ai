@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -48,6 +49,16 @@ public final class SleepSkill implements Skill {
             .timeoutTicks(600)
             .preconditions(Precondition.lifecycleReady())
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: if ctx has a target position for the bed, use it
+        if (ctx != null && ctx.hasTargetPos() && this.bedPos == null && this.state == State.FIND_BED) {
+            this.bedPos = ctx.targetPos();
+            this.state = State.APPROACH;
+        }
+        return tick(companion);
     }
 
     @Override

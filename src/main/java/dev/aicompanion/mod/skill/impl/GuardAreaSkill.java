@@ -1,7 +1,9 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -35,8 +37,8 @@ public final class GuardAreaSkill implements Skill {
     private static final int SECURITY_SCAN_INTERVAL = 400;
     private static final int SECURITY_LIGHT_THRESHOLD = 7;
 
-    private final BlockPos anchor;
-    private final double radius;
+    private BlockPos anchor;
+    private double radius;
     private HostileEntity engageTarget;
     private int attackCooldown;
     private int securityScanCooldown;
@@ -59,6 +61,28 @@ public final class GuardAreaSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.STUCK)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // Override anchor/radius from context if provided
+        if (ctx != null && ctx.args() != null) {
+            JsonObject args = ctx.args();
+            if (args.has("x") && args.has("y") && args.has("z")) {
+                this.anchor = new BlockPos(
+                    args.get("x").getAsInt(), args.get("y").getAsInt(), args.get("z").getAsInt());
+            } else if (this.anchor.equals(BlockPos.ORIGIN) && ctx.targetPos() != null) {
+                this.anchor = ctx.targetPos().toImmutable();
+            }
+            if (args.has("radius")) {
+                this.radius = args.get("radius").getAsDouble();
+            }
+        }
+        // If anchor is still ORIGIN, use companion's current position
+        if (this.anchor.equals(BlockPos.ORIGIN)) {
+            this.anchor = companion.getBlockPos().toImmutable();
+        }
+        return tick(companion);
     }
 
     @Override

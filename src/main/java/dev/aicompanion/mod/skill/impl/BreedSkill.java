@@ -7,6 +7,7 @@ import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.ChickenEntity;
@@ -43,6 +44,7 @@ public final class BreedSkill implements Skill {
     private AnimalEntity second;
     private String animalType;
     private int bred;
+    private String targetAnimalType; // optional: from ctx.args() "target" field
 
     @Override
     public String name() { return "breed"; }
@@ -55,6 +57,14 @@ public final class BreedSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.NO_ITEM, FailureCode.TARGET_GONE)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        if (ctx != null && ctx.args() != null && ctx.args().has("target")) {
+            this.targetAnimalType = ctx.args().get("target").getAsString().toLowerCase(java.util.Locale.ROOT);
+        }
+        return tick(companion);
     }
 
     @Override
@@ -93,6 +103,7 @@ public final class BreedSkill implements Skill {
                     && !entity.isInLove()
                     && entity.getBreedingAge() == 0
                     && isSupportedAnimal(entity)
+                    && matchesTargetType(entity)
                     && companion.canSee(entity))
             .stream()
             .sorted(Comparator.comparingDouble(companion::squaredDistanceTo))
@@ -153,6 +164,12 @@ public final class BreedSkill implements Skill {
         target.lovePlayer(null);
         this.phase = nextPhase;
         return SkillResult.running("fed " + this.animalType);
+    }
+
+    private boolean matchesTargetType(AnimalEntity animal) {
+        if (this.targetAnimalType == null || this.targetAnimalType.isEmpty()) return true;
+        String type = getAnimalType(animal);
+        return type.contains(this.targetAnimalType) || this.targetAnimalType.contains(type);
     }
 
     private boolean isSupportedAnimal(AnimalEntity animal) {

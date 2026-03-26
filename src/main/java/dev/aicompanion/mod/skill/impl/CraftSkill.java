@@ -4,6 +4,7 @@ import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -64,7 +65,21 @@ public final class CraftSkill implements Skill {
         Map.entry("판자", "oak_planks"),
         Map.entry("나무판자", "oak_planks"),
         Map.entry("철갑옷", "iron_chestplate"),
-        Map.entry("다이아갑옷", "diamond_chestplate")
+        Map.entry("다이아갑옷", "diamond_chestplate"),
+        // Short aliases for common materials
+        Map.entry("wood", "oak_planks"),
+        Map.entry("wooden", "oak_planks"),
+        Map.entry("나무", "oak_planks"),
+        Map.entry("plank", "oak_planks"),
+        Map.entry("planks", "oak_planks"),
+        Map.entry("log", "oak_log"),
+        Map.entry("나무원목", "oak_log"),
+        Map.entry("원목", "oak_log"),
+        Map.entry("돌", "cobblestone"),
+        Map.entry("stone", "cobblestone"),
+        Map.entry("철", "iron_ingot"),
+        Map.entry("다이아", "diamond"),
+        Map.entry("다이아몬드", "diamond")
     );
 
     // Fallback recipes: item_id -> list of "material xCount"
@@ -123,6 +138,21 @@ public final class CraftSkill implements Skill {
     }
 
     @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: if constructor had no item, try reading from ctx
+        if ((this.resolvedId == null || this.resolvedId.isBlank()) && ctx != null) {
+            String ctxItem = ctx.itemId();
+            if (ctxItem == null || ctxItem.isBlank()) {
+                ctxItem = ctx.args().has("item") ? ctx.args().get("item").getAsString() : null;
+            }
+            if (ctxItem != null && !ctxItem.isBlank()) {
+                return new CraftSkill(ctxItem, ctx.itemCount() > 0 ? ctx.itemCount() : this.count).tick(companion);
+            }
+        }
+        return tick(companion);
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
@@ -145,18 +175,24 @@ public final class CraftSkill implements Skill {
             return SkillResult.failed("crafting_table_required: need a crafting table within " + CRAFTING_TABLE_RANGE + " blocks");
         }
 
-        // Try RecipeManager first (real game recipes)
+        AiCompanionMod.LOGGER.info("[CRAFT] resolvedId='{}' targetItem='{}' attempted={}", this.resolvedId, Registries.ITEM.getId(targetItem).getPath(), this.attempted);
+
+        // Use FALLBACK_RECIPES first (reliable), then RecipeManager as last resort
+        List<String> fallbackIngredients = FALLBACK_RECIPES.get(this.resolvedId);
+        if (fallbackIngredients != null) {
+            AiCompanionMod.LOGGER.info("[CRAFT] Using fallback recipe for '{}': {}", this.resolvedId, fallbackIngredients);
+            return executeCraftWithFallback(companion, targetItem, fallbackIngredients);
+        }
+
+        // Try RecipeManager reflection (less reliable, can return wrong recipe)
         RecipeManager recipeManager = serverWorld.getServer().getRecipeManager();
         Optional<RecipeMatch> recipeMatch = findRecipe(recipeManager, companion, targetItem);
 
         if (recipeMatch.isPresent()) {
-            return executeCraftWithRecipeMatch(companion, targetItem, recipeMatch.get());
-        }
-
-        // Fall back to KnowledgeCraftingDB hardcoded recipes
-        List<String> fallbackIngredients = FALLBACK_RECIPES.get(this.resolvedId);
-        if (fallbackIngredients != null) {
-            return executeCraftWithFallback(companion, targetItem, fallbackIngredients);
+            // Double-check the output matches what we want
+            if (recipeMatch.get().output().getItem() == targetItem) {
+                return executeCraftWithRecipeMatch(companion, targetItem, recipeMatch.get());
+            }
         }
 
         return SkillResult.failed("no_recipe_found: " + this.resolvedId);
@@ -231,12 +267,22 @@ public final class CraftSkill implements Skill {
             return SkillResult.failed("fallback_recipe_parse_failed: " + this.resolvedId);
         }
 
-        // Check availability
+        // Check availability — auto-craft sub-materials if possible
         for (Map.Entry<Item, Integer> entry : required.entrySet()) {
             int available = inv.getCount(entry.getKey());
+            AiCompanionMod.LOGGER.info("[CRAFT] Material check: {} need={} have={}", Registries.ITEM.getId(entry.getKey()).getPath(), entry.getValue(), available);
             if (available < entry.getValue()) {
-                String itemName = Registries.ITEM.getId(entry.getKey()).getPath();
-                missing.add(itemName + " x" + (entry.getValue() - available));
+                int deficit = entry.getValue() - available;
+                String subItemId = Registries.ITEM.getId(entry.getKey()).getPath();
+                // Try to auto-craft the missing sub-material
+                if (FALLBACK_RECIPES.containsKey(subItemId)) {
+                    int crafted = autoCraftSubMaterial(companion, inv, subItemId, deficit);
+                    available += crafted;
+                }
+                if (available < entry.getValue()) {
+                    String itemName = Registries.ITEM.getId(entry.getKey()).getPath();
+                    missing.add(itemName + " x" + (entry.getValue() - available));
+                }
             }
         }
         if (!missing.isEmpty()) {
@@ -252,11 +298,64 @@ public final class CraftSkill implements Skill {
         inv.add(new ItemStack(targetItem, 1));
         companion.swingHand(Hand.MAIN_HAND);
         this.craftedCount++;
+        AiCompanionMod.LOGGER.info("[CRAFT] Successfully crafted {} (resolvedId={}, targetItem={})", this.craftedCount, this.resolvedId, Registries.ITEM.getId(targetItem).getPath());
 
         if (this.craftedCount >= this.count) {
             return SkillResult.success("crafted " + this.craftedCount + " " + this.resolvedId);
         }
         return SkillResult.running("crafting " + this.resolvedId + " " + this.craftedCount + "/" + this.count);
+    }
+
+    /**
+     * Auto-craft a sub-material using FALLBACK_RECIPES (1 level deep).
+     * e.g. need oak_planks but have oak_log → craft oak_planks from oak_log.
+     * Returns the number of items successfully crafted.
+     */
+    private static int autoCraftSubMaterial(CompanionEntity companion, InventoryController inv, String subItemId, int needed) {
+        List<String> subRecipe = FALLBACK_RECIPES.get(subItemId);
+        if (subRecipe == null) return 0;
+
+        int totalCrafted = 0;
+        // Determine output count per craft (e.g. oak_log→oak_planks gives 4)
+        int outputPerCraft = subItemId.endsWith("_planks") ? 4 : subItemId.equals("stick") ? 4 : 1;
+
+        int craftAttempts = (int) Math.ceil((double) needed / outputPerCraft);
+        for (int attempt = 0; attempt < craftAttempts; attempt++) {
+            // Check if we have all sub-materials
+            boolean canCraft = true;
+            Map<Item, Integer> subRequired = new LinkedHashMap<>();
+            for (String ing : subRecipe) {
+                String[] parts = ing.split("\\s+x");
+                if (parts.length != 2) { canCraft = false; break; }
+                String matId = parts[0].trim();
+                int matCount;
+                try { matCount = Integer.parseInt(parts[1].trim()); } catch (NumberFormatException e) { canCraft = false; break; }
+                Identifier matIdentifier = Identifier.of("minecraft", matId);
+                if (!Registries.ITEM.containsId(matIdentifier)) { canCraft = false; break; }
+                Item matItem = Registries.ITEM.get(matIdentifier);
+                subRequired.merge(matItem, matCount, Integer::sum);
+            }
+            if (!canCraft) break;
+
+            // Verify availability
+            for (Map.Entry<Item, Integer> e : subRequired.entrySet()) {
+                if (inv.getCount(e.getKey()) < e.getValue()) { canCraft = false; break; }
+            }
+            if (!canCraft) break;
+
+            // Consume and produce
+            for (Map.Entry<Item, Integer> e : subRequired.entrySet()) {
+                inv.consume(e.getKey(), e.getValue());
+            }
+            Identifier subId = Identifier.of("minecraft", subItemId);
+            if (Registries.ITEM.containsId(subId)) {
+                Item subItem = Registries.ITEM.get(subId);
+                inv.add(new ItemStack(subItem, outputPerCraft));
+                totalCrafted += outputPerCraft;
+            }
+            companion.swingHand(Hand.MAIN_HAND);
+        }
+        return totalCrafted;
     }
 
     // --- Crafting table proximity check (from CraftItemTool) ---
@@ -484,10 +583,14 @@ public final class CraftSkill implements Skill {
         if (lower.startsWith("minecraft:")) {
             lower = lower.substring("minecraft:".length());
         }
-        // Check Korean aliases
+        // 1. Exact alias match first
         String alias = ALIASES.get(lower);
         if (alias != null) return alias;
-        // Partial match
+        // 2. If input looks like a valid Minecraft item ID (contains underscore),
+        //    assume it's already resolved and return as-is to avoid partial-match corruption.
+        //    e.g. "wooden_pickaxe" should NOT partial-match "나무" → "oak_planks"
+        if (lower.contains("_")) return lower;
+        // 3. Partial match as last resort (only for short Korean/English fragments)
         for (Map.Entry<String, String> entry : ALIASES.entrySet()) {
             if (lower.contains(entry.getKey()) || entry.getKey().contains(lower)) {
                 return entry.getValue();

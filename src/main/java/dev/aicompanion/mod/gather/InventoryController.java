@@ -820,11 +820,25 @@ public final class InventoryController {
     public List<ItemStack> extractMatchingStacks(String requestedTarget, int requestedAmount) {
         String normalizedTarget = normalizeTarget(requestedTarget);
         int remaining = normalizeRequestedAmount(requestedAmount);
-        List<ItemStack> extracted = new ArrayList<>();
+
+        // Phase 1: Try exact item ID match first to avoid fuzzy mismatches
+        //          e.g. "cooked_beef" should not match "bee" or "beef_stew" before "cooked_beef"
+        List<Item> exactMatches = new ArrayList<>();
+        List<Item> fuzzyMatches = new ArrayList<>();
         for (Item item : List.copyOf(this.storedItems.keySet())) {
-            if (!matchesTarget(item, normalizedTarget)) {
-                continue;
+            String id = itemId(item);
+            if (id.equals(normalizedTarget)) {
+                exactMatches.add(item);
+            } else if (matchesTarget(item, normalizedTarget)) {
+                fuzzyMatches.add(item);
             }
+        }
+
+        // Use exact matches if available, otherwise fall back to fuzzy
+        List<Item> candidates = exactMatches.isEmpty() ? fuzzyMatches : exactMatches;
+
+        List<ItemStack> extracted = new ArrayList<>();
+        for (Item item : candidates) {
             int available = this.storedItems.getOrDefault(item, 0);
             int moveCount = remaining == Integer.MAX_VALUE ? available : Math.min(available, remaining);
             while (moveCount > 0) {

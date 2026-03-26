@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -17,6 +18,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.util.Hand;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -74,7 +76,28 @@ public final class EatSkill implements Skill {
     }
 
     @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: check if ctx specifies a particular food item
+        String requestedFood = null;
+        if (ctx != null) {
+            String ctxItem = ctx.itemId();
+            if (ctxItem == null || ctxItem.isBlank()) {
+                if (ctx.args().has("item")) ctxItem = ctx.args().get("item").getAsString();
+                else if (ctx.args().has("food")) ctxItem = ctx.args().get("food").getAsString();
+            }
+            if (ctxItem != null && !ctxItem.isBlank()) {
+                requestedFood = ctxItem.toLowerCase(Locale.ROOT).trim().replace("minecraft:", "");
+            }
+        }
+        return tickInternal(companion, requestedFood);
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
+        return tickInternal(companion, null);
+    }
+
+    private SkillResult tickInternal(CompanionEntity companion, String requestedFood) {
         // 이미 먹는 중이면 계속 진행
         if (this.eatingHand != null) {
             this.eatingTicks++;
@@ -91,6 +114,34 @@ public final class EatSkill implements Skill {
             }
             // 먹기 애니메이션 진행 중
             return SkillResult.running("eating " + this.foodName + " " + this.eatingTicks + "/" + EAT_DURATION_TICKS);
+        }
+
+        // If a specific food was requested, try to find it first
+        if (requestedFood != null && companion.getInventoryController() != null) {
+            ItemStack requestedStack = findSpecificFoodInInventory(companion, requestedFood);
+            if (requestedStack != null && !requestedStack.isEmpty()) {
+                companion.setStackInHand(Hand.MAIN_HAND, requestedStack);
+                this.foodName = Registries.ITEM.getId(requestedStack.getItem()).getPath();
+                this.eatingHand = Hand.MAIN_HAND;
+                this.eatingTicks = 0;
+                companion.setCurrentHand(Hand.MAIN_HAND);
+                return SkillResult.running("eating " + this.foodName + " 0/" + EAT_DURATION_TICKS);
+            }
+            // Also check hands for the requested food
+            for (Hand hand : Hand.values()) {
+                ItemStack handStack = companion.getStackInHand(hand);
+                if (isFood(handStack)) {
+                    String handItemId = Registries.ITEM.getId(handStack.getItem()).getPath();
+                    if (handItemId.contains(requestedFood) || requestedFood.contains(handItemId)) {
+                        this.foodName = handItemId;
+                        this.eatingHand = hand;
+                        this.eatingTicks = 0;
+                        companion.setCurrentHand(hand);
+                        return SkillResult.running("eating " + this.foodName + " 0/" + EAT_DURATION_TICKS);
+                    }
+                }
+            }
+            // Requested food not found — fall through to priority-based selection
         }
 
         // 최적 음식 찾기 — 메인핸드 > 오프핸드 > 인벤토리
@@ -175,6 +226,26 @@ public final class EatSkill implements Skill {
             } catch (ReflectiveOperationException ignored) {}
         }
         return 2.0F;
+    }
+
+    /**
+     * 인벤토리에서 특정 음식을 이름으로 찾아 추출.
+     * item ID에 requestedFood가 포함되어 있으면 매치.
+     */
+    private ItemStack findSpecificFoodInInventory(CompanionEntity companion, String requestedFood) {
+        var inv = companion.getInventoryController();
+        if (inv == null || requestedFood == null) return null;
+
+        // Try exact match first via extractMatchingStacks
+        List<ItemStack> extracted = inv.extractMatchingStacks(requestedFood, 1);
+        if (!extracted.isEmpty()) {
+            for (ItemStack stack : extracted) {
+                if (!stack.isEmpty() && isFood(stack)) return stack;
+                // If extracted but not food, return it back
+                if (!stack.isEmpty()) inv.returnStack(stack);
+            }
+        }
+        return null;
     }
 
     /**

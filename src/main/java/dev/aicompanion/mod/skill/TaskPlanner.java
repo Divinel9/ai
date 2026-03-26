@@ -73,6 +73,7 @@ public final class TaskPlanner {
     private final SkillRegistry skillRegistry;
     private final RuntimeBlackboard runtimeBlackboard;
     private final ReplanPolicy replanPolicy;
+    private dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator;
 
     private CompletableFuture<Plan> pendingPlan;
     private PlanToken pendingToken;
@@ -85,6 +86,14 @@ public final class TaskPlanner {
         this.skillRegistry = skillRegistry;
         this.runtimeBlackboard = runtimeBlackboard;
         this.replanPolicy = replanPolicy;
+    }
+
+    /**
+     * Sets the dialogue generator for speech delivery.
+     * Must be called from CompanionBrainV2 during init.
+     */
+    public void setDialogueGenerator(dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator) {
+        this.dialogueGenerator = dialogueGenerator;
     }
 
     // ── submit ──────────────────────────────────────────────────────────────
@@ -171,16 +180,17 @@ public final class TaskPlanner {
                 return;
             }
 
-            if (plan.steps().isEmpty()) {
-                AiCompanionMod.LOGGER.info("[PLANNER-V2] Plan has no steps, skipping");
-                return;
+            if (!plan.steps().isEmpty()) {
+                executor.acceptPlan(companion, plan);
             }
 
-            executor.acceptPlan(companion, plan);
-
-            // Deliver speech to player
+            // Deliver speech via canonical dialogue bus
             if (plan.speech() != null && !plan.speech().isBlank()) {
-                deliverSpeechToPlayer(companion, plan.token().playerId(), plan.speech());
+                if (dialogueGenerator != null) {
+                    dialogueGenerator.enqueueSpeech(plan.speech(), companion);
+                } else {
+                    AiCompanionMod.LOGGER.warn("[PLANNER-V2] No dialogueGenerator set, speech dropped");
+                }
             }
 
             AiCompanionMod.LOGGER.info("[PLANNER-V2] Plan dispatched: {} steps, speech={}",
@@ -281,7 +291,7 @@ public final class TaskPlanner {
 
                 Optional<String> content = SseStreamParser.parseOpenAiStream(
                     response.body(),
-                    speech -> deliverEarlySpeechAsync(companion, player, speech, speechSent)
+                    null // early speech streaming disabled — all speech goes via DialogueGeneratorV2
                 );
 
                 if (content.isEmpty()) {
@@ -391,7 +401,7 @@ public final class TaskPlanner {
 
                 Optional<String> content = SseStreamParser.parseClaudeStream(
                     response.body(),
-                    speech -> deliverEarlySpeechAsync(companion, player, speech, speechSent)
+                    null // early speech streaming disabled — all speech goes via DialogueGeneratorV2
                 );
 
                 if (content.isEmpty()) {
@@ -458,7 +468,8 @@ public final class TaskPlanner {
 
     // ── Response parsing ────────────────────────────────────────────────────
 
-    private Plan parseAndValidate(String contentJson, PlanToken token, boolean speechAlreadySent) {
+    /* package-private for PlannerReplayFixtureTest */
+    Plan parseAndValidate(String contentJson, PlanToken token, boolean speechAlreadySent) {
         try {
             String cleaned = stripCodeFences(contentJson);
             AiCompanionMod.LOGGER.info("[PLANNER-V2] Raw response: {}",
@@ -553,12 +564,18 @@ public final class TaskPlanner {
         resolveArgField(args, "item");
         resolveArgField(args, "food");
         resolveArgField(args, "potion");
+        resolveArgField(args, "crop");
+        resolveArgField(args, "seed");
     }
 
     private void resolveArgField(JsonObject args, String fieldName) {
         if (!args.has(fieldName)) return;
         String raw = args.get(fieldName).getAsString();
         if (raw.isBlank()) return;
+        // If the value already looks like a valid Minecraft item ID (contains underscore),
+        // skip RegistryLexicon resolution to avoid corruption.
+        // e.g. "wooden_pickaxe" should NOT be resolved to "oak_planks"
+        if (raw.contains("_")) return;
         String resolved = RegistryLexicon.resolveAny(raw);
         if (!resolved.isEmpty() && !resolved.equals(raw)) {
             AiCompanionMod.LOGGER.debug("[PLANNER-V2] Resolved '{}' -> '{}' ({})", raw, resolved, fieldName);
@@ -589,16 +606,37 @@ public final class TaskPlanner {
 
         sb.append("\nRules:\n");
         sb.append("- Korean speech, 1 sentence\n");
+        sb.append("- Speech must be PRESENT or FUTURE tense (starting/will do). NEVER past tense. The action has NOT happened yet when speech is delivered. Bad: \"수확했어요\". Good: \"수확할게요\", \"수확하고 있어요\".\n");
+        sb.append("- ONLY use skills listed above. Do NOT invent new skill names. The skill name must EXACTLY match one from the list. NEVER use: pick_up_item, pick_up_items, open_inventory, close_inventory, interact.\n");
+        sb.append("- Maximum 3 steps per plan. Never repeat the same skill in a single plan.\n");
+        sb.append("- CONVERSATION vs ACTION distinction:\n");
+        sb.append("  - If the player is asking a question or making conversation (NOT requesting an action), return EMPTY steps with speech only: {\"steps\":[],\"speech\":\"대답...\"}\n");
+        sb.append("  - Questions like \"오늘 어때?\", \"뭐하고 있어?\", \"어디로 갈까?\", \"잘 지내?\" are CONVERSATION. Do NOT generate skill steps for them.\n");
+        sb.append("  - Complaints or observations like \"나무 없는데\", \"돌이 없어\", \"배고파\" without a verb command are CONVERSATION. Respond with speech only, do NOT invent actions.\n");
+        sb.append("  - Only generate skill steps when the player explicitly requests an action (e.g. \"나무 캐줘\", \"따라와\", \"집 지어줘\").\n");
         sb.append("- For mine_block: put what the player said as block. The executor handles translation.\n");
         sb.append("- For smelt: put what to smelt as item. The executor handles translation.\n");
         sb.append("- For build_structure: type can be shelter/wall/tower/house. ONLY for build commands.\n");
+        sb.append("- For build_structure without explicit coordinates, omit x/y/z and it will build in front of the companion.\n");
         sb.append("- For ride: mount nearby horse/pig/strider. args: {\"dismount\":true} to dismount.\n");
         sb.append("- For use_portal: travel to another dimension. args: {\"dimension\":\"the_nether\"/\"the_end\"/\"overworld\"}\n");
         sb.append("- CRITICAL: goto for movement. \"enter/go into\" is ALWAYS goto, NOT build_structure.\n");
-        sb.append("- ALWAYS fill skill field. Never empty.\n");
+        sb.append("- For goto: use x/y/z when coordinates are known. Do NOT use the companion's own current position as target (causes instant arrival). Use the PLAYER's position or a different location. If you don't know a specific location, use follow instead of goto.\n");
+        sb.append("- For goto: for named places (home, house, farm, chest room), use args like {\"target\":\"home\"}. For entities (소 쪽으로, 주민한테), use args like {\"target\":\"cow\"} or {\"target\":\"villager\"}.\n");
+        sb.append("- For dig_area, specify length/width/height/direction when the player describes a tunnel or lane. Example: straight 1x1 tunnel -> {\"length\":8,\"width\":1,\"height\":2,\"direction\":\"forward\"}.\n");
+        sb.append("- For attack: put what the player said as target. \"닭 잡아\"->target:\"chicken\", \"소 잡아\"->target:\"cow\", \"슬라임\"->target:\"slime\". The executor resolves names.\n");
+        sb.append("- For eat: specify the food in args like {\"item\":\"cooked_beef\"} when the player requests specific food. Do not omit item if the player named a food.\n");
         sb.append("- Check state for context\n");
-        sb.append("- scan_area: ONLY use for explicit information requests (\"what's nearby?\", \"주변에 뭐 있어?\")\n");
-        sb.append("- steps[] always, even for a single step\n");
+        sb.append("- scan_area: use for explicit information/scan requests. Examples:\n");
+        sb.append("  - \"주변에 뭐 있어?\", \"뭐가 보여?\", \"스캔해\", \"주변 탐색\" → MUST use scan_area, NOT empty steps\n");
+        sb.append("  - Never use scan_area more than once per plan.\n");
+        sb.append("- TORCH PLACEMENT: \"횃불 설치\", \"횃불 놔줘\", \"밝혀줘\", \"torch\" → ALWAYS use light_area as a SINGLE step. NEVER use build_structure or place_block for torch requests. light_area automatically finds dark spots and places torches from inventory.\n");
+        sb.append("- For sort_inventory: NEVER follow with store. The player wants items KEPT in companion inventory. sort_inventory reorganizes the companion's own inventory (merges stacks, sorts by category). Do NOT add store, give_item, or drop_item after it.\n");
+        sb.append("- For explore: NEVER hardcode direction to \"north\". Omit the direction arg entirely to let the skill choose the best direction automatically. Only specify direction if the player explicitly says a direction (e.g. \"동쪽으로 탐험해\").\n");
+        sb.append("- For flee: use a SINGLE step [{\"skill\":\"flee\",\"args\":{}}]. NEVER combine flee with stay or other skills.\n");
+        sb.append("- For harvest_crops with a specific crop requested: pass the crop type in args like {\"crop\":\"wheat\"}.\n");
+        sb.append("- For plant_seed: pass seed type in args like {\"seed\":\"wheat_seeds\"}.\n");
+        sb.append("- steps[] always, even for a single step. Empty steps[] for speech-only responses.\n");
 
         return sb.toString();
     }
@@ -610,6 +648,21 @@ public final class TaskPlanner {
 
         if (cold != null) {
             content.add("context", cold.toJson());
+        }
+
+        // Include SharedTruth snapshot if available from dialogue generator
+        if (dialogueGenerator != null && dialogueGenerator.latestTruth() != null) {
+            SharedTruth truth = dialogueGenerator.latestTruth();
+            JsonObject truthJson = new JsonObject();
+            truthJson.addProperty("currentSkill", truth.currentSkill());
+            truthJson.addProperty("currentPlanId", truth.currentPlanId());
+            truthJson.addProperty("lastFailure", truth.lastFailure());
+            truthJson.addProperty("activePromiseCount", truth.activePromiseCount());
+            truthJson.addProperty("inventorySummary", truth.inventorySummary());
+            truthJson.addProperty("destination", truth.destination());
+            truthJson.addProperty("visibleThreatCount", truth.visibleThreatCount());
+            truthJson.addProperty("nearestThreat", truth.nearestThreat());
+            content.add("shared_truth", truthJson);
         }
 
         return GSON.toJson(content);

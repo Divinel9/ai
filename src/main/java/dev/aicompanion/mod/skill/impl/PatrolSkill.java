@@ -1,7 +1,9 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -13,6 +15,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
 
@@ -23,16 +27,20 @@ import java.util.List;
  */
 public final class PatrolSkill implements Skill {
     private static final double DEFAULT_RADIUS = 10.0D;
-    private static final double WAYPOINT_REACH = 1.6D;
-    private static final double RETURN_THRESHOLD = 1.35D;
+    private static final double WAYPOINT_REACH = 2.5D;
+    private static final double RETURN_THRESHOLD = 2.0D;
     private static final double HOSTILE_SCAN_RANGE = 16.0D;
-    private static final int WAYPOINT_HOLD_TICKS = 40;
+    private static final int WAYPOINT_HOLD_TICKS = 15; // brief pause at each waypoint
+    private static final int WAYPOINT_COUNT = 8; // octagonal patrol for smoother circuit
+    private static final int STUCK_THRESHOLD_TICKS = 80;
 
-    private final BlockPos anchor;
-    private final double radius;
+    private BlockPos anchor;
+    private double radius;
     private int waypointIndex;
     private int holdTicks;
     private int totalPatrols;
+    private int movingTicks; // track how long we've been moving toward current waypoint
+    private Vec3d lastPos;
 
     public PatrolSkill(BlockPos anchor, double radius) {
         this.anchor = anchor != null ? anchor : BlockPos.ORIGIN;
@@ -50,6 +58,28 @@ public final class PatrolSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.STUCK, FailureCode.NO_PATH)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // Override anchor/radius from context if provided
+        if (ctx != null && ctx.args() != null) {
+            JsonObject args = ctx.args();
+            if (args.has("x") && args.has("y") && args.has("z")) {
+                this.anchor = new BlockPos(
+                    args.get("x").getAsInt(), args.get("y").getAsInt(), args.get("z").getAsInt());
+            } else if (this.anchor.equals(BlockPos.ORIGIN) && ctx.targetPos() != null) {
+                this.anchor = ctx.targetPos().toImmutable();
+            }
+            if (args.has("radius")) {
+                this.radius = args.get("radius").getAsDouble();
+            }
+        }
+        // If anchor is still ORIGIN, use companion's current position
+        if (this.anchor.equals(BlockPos.ORIGIN)) {
+            this.anchor = companion.getBlockPos().toImmutable();
+        }
+        return tick(companion);
     }
 
     @Override
@@ -84,38 +114,62 @@ public final class PatrolSkill implements Skill {
 
         BlockPos waypoint = waypointFor(this.waypointIndex);
         if (companion.getBlockPos().isWithinDistance(waypoint, WAYPOINT_REACH)) {
+            // Arrived at waypoint — hold briefly
             this.holdTicks++;
+            this.movingTicks = 0;
             companion.getNavigation().stop();
-            // Look around at waypoint
-            ServerPlayerEntity owner = companion.getOwnerPlayer();
-            if (owner != null) {
-                companion.getLookControl().lookAt(owner, 20.0F, (float) companion.getMaxLookPitchChange());
-            }
+            // Look around while holding at waypoint
+            float lookYaw = (this.waypointIndex * (360.0f / WAYPOINT_COUNT)) + (this.holdTicks * 12.0f);
+            float lookRad = lookYaw * ((float) Math.PI / 180.0f);
+            double lx = companion.getX() + MathHelper.sin(lookRad) * 5.0;
+            double lz = companion.getZ() + MathHelper.cos(lookRad) * 5.0;
+            companion.getLookControl().lookAt(lx, companion.getEyeY(), lz);
+
             if (this.holdTicks >= WAYPOINT_HOLD_TICKS) {
                 this.holdTicks = 0;
-                this.waypointIndex = (this.waypointIndex + 1) % 4;
+                this.waypointIndex = (this.waypointIndex + 1) % WAYPOINT_COUNT;
                 if (this.waypointIndex == 0) this.totalPatrols++;
             }
-            return SkillResult.running("patrol:holding wp" + this.waypointIndex + " (lap " + this.totalPatrols + ")");
+            return SkillResult.running("patrol:holding wp" + this.waypointIndex
+                + "/" + WAYPOINT_COUNT + " (lap " + this.totalPatrols + ")");
+        }
+
+        // Stuck detection while moving toward waypoint
+        this.movingTicks++;
+        Vec3d currentPos = companion.getPos();
+        if (this.lastPos != null && this.movingTicks > STUCK_THRESHOLD_TICKS) {
+            if (currentPos.squaredDistanceTo(this.lastPos) < 1.0) {
+                // Skip this waypoint, move to next
+                this.movingTicks = 0;
+                this.waypointIndex = (this.waypointIndex + 1) % WAYPOINT_COUNT;
+                if (this.waypointIndex == 0) this.totalPatrols++;
+            }
+        }
+        if (this.movingTicks % 20 == 0) {
+            this.lastPos = currentPos;
         }
 
         companion.getNavigation().startMovingTo(
             waypoint.getX() + 0.5, waypoint.getY(), waypoint.getZ() + 0.5, 1.0);
-        return SkillResult.running("patrol:moving to wp" + this.waypointIndex + " (lap " + this.totalPatrols + ")");
+        return SkillResult.running("patrol:moving to wp" + this.waypointIndex
+            + "/" + WAYPOINT_COUNT + " (lap " + this.totalPatrols + ")");
     }
 
     @Override
     public void cancel() {
         this.holdTicks = 0;
+        this.movingTicks = 0;
+        this.lastPos = null;
     }
 
+    /**
+     * Generate waypoints in a circular pattern around anchor using the full radius.
+     * WAYPOINT_COUNT points evenly spaced around the circle.
+     */
     private BlockPos waypointFor(int index) {
-        int offset = Math.max(2, (int) Math.round(Math.min(6.0, this.radius * 0.6)));
-        return switch (index) {
-            case 0 -> this.anchor.add(offset, 0, 0);
-            case 1 -> this.anchor.add(0, 0, offset);
-            case 2 -> this.anchor.add(-offset, 0, 0);
-            default -> this.anchor.add(0, 0, -offset);
-        };
+        double angle = (2.0 * Math.PI * index) / WAYPOINT_COUNT;
+        int dx = (int) Math.round(Math.cos(angle) * this.radius);
+        int dz = (int) Math.round(Math.sin(angle) * this.radius);
+        return this.anchor.add(dx, 0, dz);
     }
 }

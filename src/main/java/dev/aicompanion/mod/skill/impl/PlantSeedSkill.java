@@ -7,6 +7,7 @@ import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -30,6 +31,7 @@ public final class PlantSeedSkill implements Skill {
 
     private int planted;
     private BlockPos currentTarget;
+    private String preferredSeed; // optional: from ctx.args() "seed" field
 
     @Override
     public String name() { return "plant_seed"; }
@@ -45,6 +47,14 @@ public final class PlantSeedSkill implements Skill {
     }
 
     @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        if (ctx != null && ctx.args() != null && ctx.args().has("seed")) {
+            this.preferredSeed = ctx.args().get("seed").getAsString();
+        }
+        return tick(companion);
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
@@ -55,9 +65,8 @@ public final class PlantSeedSkill implements Skill {
             return SkillResult.failed("no_inventory");
         }
 
-        // Find a seed in inventory
-        ItemStack seedStack = findSeedInInventory(companion);
-        if (seedStack == null || seedStack.isEmpty()) {
+        // Check if we have seeds before searching for a spot (peek only, don't extract yet)
+        if (!hasSeedInInventory(companion)) {
             return this.planted > 0
                 ? SkillResult.success("planted " + this.planted + " seeds")
                 : SkillResult.failed("no_seeds_in_inventory");
@@ -88,8 +97,8 @@ public final class PlantSeedSkill implements Skill {
             return SkillResult.running("spot invalid, finding next");
         }
 
-        // Find seed again and determine crop block
-        seedStack = findSeedInInventory(companion);
+        // Extract seed ONCE right before planting
+        ItemStack seedStack = findSeedInInventory(companion);
         if (seedStack == null || seedStack.isEmpty()) {
             return this.planted > 0
                 ? SkillResult.success("planted " + this.planted + " seeds")
@@ -98,31 +107,77 @@ public final class PlantSeedSkill implements Skill {
 
         Block cropBlock = seedToCrop(seedStack.getItem());
         if (cropBlock == null) {
+            // Return the extracted seed back to inventory since we can't use it
+            inv.add(seedStack);
             return SkillResult.failed("unsupported_seed_type");
         }
 
         companion.swingHand(Hand.MAIN_HAND);
         serverWorld.setBlockState(cropPos, cropBlock.getDefaultState());
-        seedStack.decrement(1);
+        // seedStack was already extracted from inventory by findSeedInInventory, no need to decrement
         this.planted++;
         this.currentTarget = null;
 
         return SkillResult.running("planting " + this.planted);
     }
 
+    /** All plantable seed items in priority order. */
+    private static final Item[] ALL_SEED_ITEMS = {
+        Items.WHEAT_SEEDS, Items.CARROT, Items.POTATO,
+        Items.BEETROOT_SEEDS, Items.MELON_SEEDS,
+        Items.PUMPKIN_SEEDS, Items.TORCHFLOWER_SEEDS
+    };
+
+    /**
+     * Check if we have any usable seed without extracting it.
+     * Uses exact Item reference comparison via getCount(Item) to avoid
+     * fuzzy string matching (which could match "wheat" crop instead of "wheat_seeds").
+     */
+    private boolean hasSeedInInventory(CompanionEntity companion) {
+        var inv = companion.getInventoryController();
+        if (inv == null) return false;
+        for (Item seedItem : ALL_SEED_ITEMS) {
+            if (inv.getCount(seedItem) > 0) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Consume a single seed from inventory using exact Item reference.
+     * Returns a 1-count ItemStack of the consumed seed, or null if none available.
+     * Uses consume(Item, int) which works with exact Item keys, not fuzzy string matching.
+     * If a preferred seed was specified, try that first.
+     */
     private ItemStack findSeedInInventory(CompanionEntity companion) {
         var inv = companion.getInventoryController();
         if (inv == null) return null;
-        // Try each seed type
-        for (String seedName : new String[]{"wheat_seeds", "carrot", "potato", "beetroot_seeds",
-                "melon_seeds", "pumpkin_seeds", "torchflower_seeds"}) {
-            if (inv.countMatchingTarget(seedName) > 0) {
-                var stacks = inv.extractMatchingStacks(seedName, 1);
-                if (!stacks.isEmpty()) {
-                    return stacks.getFirst();
-                }
+        // Try preferred seed first
+        if (this.preferredSeed != null && !this.preferredSeed.isEmpty()) {
+            Item preferred = seedNameToItem(this.preferredSeed);
+            if (preferred != null && inv.consume(preferred, 1)) {
+                return new ItemStack(preferred, 1);
             }
         }
+        // Fallback: try all seed types
+        for (Item seedItem : ALL_SEED_ITEMS) {
+            if (inv.consume(seedItem, 1)) {
+                return new ItemStack(seedItem, 1);
+            }
+        }
+        return null;
+    }
+
+    /** Map a seed name string (from LLM args) to the exact Item reference. */
+    private static Item seedNameToItem(String name) {
+        if (name == null) return null;
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("wheat")) return Items.WHEAT_SEEDS;
+        if (lower.contains("carrot")) return Items.CARROT;
+        if (lower.contains("potato")) return Items.POTATO;
+        if (lower.contains("beetroot")) return Items.BEETROOT_SEEDS;
+        if (lower.contains("melon")) return Items.MELON_SEEDS;
+        if (lower.contains("pumpkin")) return Items.PUMPKIN_SEEDS;
+        if (lower.contains("torchflower")) return Items.TORCHFLOWER_SEEDS;
         return null;
     }
 

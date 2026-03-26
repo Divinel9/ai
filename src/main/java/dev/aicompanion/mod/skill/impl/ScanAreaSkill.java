@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -46,6 +47,10 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 
+import dev.aicompanion.mod.observation.ObservationBundle;
+import dev.aicompanion.mod.observation.ObservationResult;
+import dev.aicompanion.mod.observation.ObserverHub;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -82,6 +87,26 @@ public final class ScanAreaSkill implements Skill {
     private static final double CLUSTER_RADIUS = 8.0;
     private static final long PHANTOM_INSOMNIA_THRESHOLD = 72000L;
 
+    // Entity name translations (English → Korean)
+    private static final Map<String, String> ENTITY_NAMES = Map.ofEntries(
+        Map.entry("villager", "주민"), Map.entry("zombie", "좀비"), Map.entry("skeleton", "스켈레톤"),
+        Map.entry("creeper", "크리퍼"), Map.entry("spider", "거미"), Map.entry("enderman", "엔더맨"),
+        Map.entry("witch", "마녀"), Map.entry("pillager", "약탈자"),
+        Map.entry("cow", "소"), Map.entry("pig", "돼지"), Map.entry("chicken", "닭"),
+        Map.entry("sheep", "양"), Map.entry("horse", "말"), Map.entry("cat", "고양이"),
+        Map.entry("wolf", "늑대"), Map.entry("rabbit", "토끼"), Map.entry("fox", "여우"),
+        Map.entry("bee", "벌"), Map.entry("iron_golem", "철골렘"), Map.entry("snow_golem", "눈골렘"),
+        Map.entry("bat", "박쥐"), Map.entry("squid", "오징어"), Map.entry("dolphin", "돌고래"),
+        Map.entry("turtle", "거북이"), Map.entry("blaze", "블레이즈"), Map.entry("ghast", "가스트"),
+        Map.entry("piglin", "피글린"), Map.entry("drowned", "드라운드"), Map.entry("phantom", "팬텀"),
+        Map.entry("slime", "슬라임"), Map.entry("warden", "워든"), Map.entry("ender_dragon", "엔더드래곤"),
+        Map.entry("wither", "위더")
+    );
+
+    private static String translateEntityName(String entityId) {
+        return ENTITY_NAMES.getOrDefault(entityId, entityId);
+    }
+
     private final int radius;
 
     public ScanAreaSkill(int radius) {
@@ -102,11 +127,38 @@ public final class ScanAreaSkill implements Skill {
     }
 
     @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: read radius from ctx args if constructor used default
+        if (ctx != null && ctx.args().has("radius")) {
+            int ctxRadius = ctx.args().get("radius").getAsInt();
+            if (ctxRadius > 0 && ctxRadius != this.radius) {
+                return new ScanAreaSkill(ctxRadius).tick(companion);
+            }
+        }
+        return tick(companion);
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
         }
 
+        // === ObserverHub snapshot-first path ===
+        String observerReport = tryObserverSnapshot(companion, serverWorld);
+        if (observerReport != null) {
+            ServerPlayerEntity snapshotOwner = companion.getOwnerPlayer();
+            if (snapshotOwner != null) {
+                try {
+                    companion.getBrainV2().dialogueGenerator().enqueueSpeech(observerReport, companion);
+                } catch (Exception e) {
+                    dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] scan observer report dropped: {}", observerReport);
+                }
+            }
+            return SkillResult.success(observerReport);
+        }
+
+        // === Fallback: direct block/entity scanning ===
         Box box = companion.getBoundingBox().expand(this.radius);
         List<ScanEntry> entityEntries = new ArrayList<>();
         Map<String, Integer> entityCounts = new LinkedHashMap<>();
@@ -155,7 +207,7 @@ public final class ScanAreaSkill implements Skill {
             }
 
             entityEntries.add(new ScanEntry(
-                "entity:" + entityId + " dist=" + (int) Math.round(Math.sqrt(dist))
+                "entity:" + translateEntityName(entityId) + " dist=" + (int) Math.round(Math.sqrt(dist))
                     + " pos=(" + entity.getBlockX() + "," + entity.getBlockY() + "," + entity.getBlockZ() + ")",
                 importance, dist));
         }
@@ -324,7 +376,7 @@ public final class ScanAreaSkill implements Skill {
                 .append(nearestHostilePos.getY()).append(",").append(nearestHostilePos.getZ())
                 .append(") 거리=").append((int) Math.round(Math.sqrt(nearestHostileDist))).append("\n");
         }
-        if (bossDetected) report.append("[보스] ").append(bossType).append(" 감지!\n");
+        if (bossDetected) report.append("[보스] ").append(translateEntityName(bossType)).append(" 감지!\n");
         if (!clusterInfo.isEmpty()) report.append("[군집] ").append(clusterInfo).append("\n");
         if (spawnerCount > 0) report.append("[스포너] ").append(spawnerCount).append("개\n");
         if (portalCount > 0) report.append("[포탈] ").append(portalType).append(" ").append(portalCount).append("개\n");
@@ -340,7 +392,7 @@ public final class ScanAreaSkill implements Skill {
 
         if (!entityCounts.isEmpty()) {
             report.append("[엔티티] ");
-            entityCounts.forEach((name, count) -> report.append(name).append(" ").append(count).append("마리, "));
+            entityCounts.forEach((name, count) -> report.append(translateEntityName(name)).append(" ").append(count).append("마리, "));
             report.setLength(report.length() - 2);
             report.append("\n");
         }
@@ -362,9 +414,115 @@ public final class ScanAreaSkill implements Skill {
 
         String reportStr = report.toString().trim();
         if (owner != null) {
-            owner.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + reportStr), false);
+            try {
+                companion.getBrainV2().dialogueGenerator().enqueueSpeech(reportStr, companion);
+            } catch (Exception e) {
+                // Fallback for V2 not ready
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] scan report dropped: {}", reportStr);
+            }
         }
         return SkillResult.success(reportStr);
+    }
+
+    /**
+     * Tries to build a scan report from ObserverHub cached data.
+     * Returns null if observer data is stale or insufficient.
+     */
+    private String tryObserverSnapshot(CompanionEntity companion, ServerWorld serverWorld) {
+        try {
+            ObserverHub hub = companion.getBrainV2().observerHub();
+            if (hub == null) return null;
+
+            Map<String, ObservationBundle> snapshot = hub.freshSnapshot();
+            if (snapshot.isEmpty()) return null;
+
+            // Check sufficiency: we need at least threat + resource or structure data
+            boolean hasThreatData = snapshot.containsKey("threat") && !snapshot.get("threat").results().isEmpty();
+            boolean hasResourceData = snapshot.containsKey("resource") && !snapshot.get("resource").results().isEmpty();
+            boolean hasStructureData = snapshot.containsKey("structure") && !snapshot.get("structure").results().isEmpty();
+            boolean hasAnimalData = snapshot.containsKey("animal") && !snapshot.get("animal").results().isEmpty();
+
+            // Check freshness: if oldest data is more than 200 ticks old, fall back
+            long worldTick = serverWorld.getServer().getTicks();
+            for (ObservationBundle bundle : snapshot.values()) {
+                if (bundle.producedAtTick() > 0 && worldTick - bundle.producedAtTick() > 200) {
+                    return null; // Stale data, fall back to direct scanning
+                }
+            }
+
+            // Need at least 2 categories of data to be useful
+            int categories = 0;
+            if (hasThreatData) categories++;
+            if (hasResourceData) categories++;
+            if (hasStructureData) categories++;
+            if (hasAnimalData) categories++;
+            if (categories < 2) return null;
+
+            // Build report from observer data
+            StringBuilder report = new StringBuilder();
+            report.append("=== ").append(this.radius).append("블록 스캔 (관측) ===\n");
+
+            List<ObservationResult> threats = hub.getTopThreats(5);
+            List<ObservationResult> resources = hub.getTopResources(5);
+
+            report.append("[위협] ");
+            if (threats.isEmpty()) {
+                report.append("SAFE\n");
+            } else {
+                report.append(threats.size() >= 3 ? "DANGER" : "CAUTION");
+                report.append(" (").append(threats.size()).append("개)\n");
+                for (ObservationResult t : threats) {
+                    report.append("  ").append(t.description()).append("\n");
+                }
+            }
+
+            if (!resources.isEmpty()) {
+                report.append("[자원] ").append(resources.size()).append("개\n");
+                for (ObservationResult r : resources) {
+                    report.append("  ").append(r.description()).append("\n");
+                }
+            }
+
+            // Include structure data
+            if (hasStructureData) {
+                ObservationBundle structBundle = snapshot.get("structure");
+                report.append("[구조물] ").append(structBundle.results().size()).append("개\n");
+                for (ObservationResult s : structBundle.results()) {
+                    report.append("  ").append(s.description()).append("\n");
+                }
+            }
+
+            // Include animal data
+            if (hasAnimalData) {
+                ObservationBundle animalBundle = snapshot.get("animal");
+                report.append("[동물] ").append(animalBundle.results().size()).append("마리\n");
+                for (ObservationResult a : animalBundle.results()) {
+                    report.append("  ").append(a.description()).append("\n");
+                }
+            }
+
+            // Include portal data if available
+            ObservationBundle portalBundle = snapshot.get("portal");
+            if (portalBundle != null && !portalBundle.results().isEmpty()) {
+                report.append("[포탈] ").append(portalBundle.results().size()).append("개\n");
+                for (ObservationResult p : portalBundle.results()) {
+                    report.append("  ").append(p.description()).append("\n");
+                }
+            }
+
+            // Include light data if available
+            ObservationBundle lightBundle = snapshot.get("light");
+            if (lightBundle != null && !lightBundle.results().isEmpty()) {
+                for (ObservationResult l : lightBundle.results()) {
+                    report.append("[조명] ").append(l.description()).append("\n");
+                }
+            }
+
+            return report.toString().trim();
+        } catch (Exception e) {
+            // Any failure falls back to direct scanning
+            return null;
+        }
     }
 
     private boolean isBossMob(String entityId) {

@@ -8,6 +8,7 @@ import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
@@ -19,11 +20,13 @@ import java.util.List;
 
 public final class PickupItemsSkill implements Skill {
     private static final double SCAN_RANGE = 16.0D;
-    private static final double PICKUP_RANGE = 2.0D;
+    private static final double PICKUP_RANGE = 2.5D;
     private static final double PICKUP_RANGE_SQ = PICKUP_RANGE * PICKUP_RANGE;
+    private int staleTicks; // ticks spent moving toward the same target without picking it up
 
     private int pickedUp;
     private ItemEntity currentTarget;
+    private String filterItem; // optional: only pick up specific item type from ctx.args()
 
     /**
      * Compute an item's priority score for pickup ordering.
@@ -54,6 +57,14 @@ public final class PickupItemsSkill implements Skill {
     }
 
     @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        if (ctx != null && ctx.args() != null && ctx.args().has("item")) {
+            this.filterItem = ctx.args().get("item").getAsString();
+        }
+        return tick(companion);
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
@@ -71,6 +82,16 @@ public final class PickupItemsSkill implements Skill {
         if (this.currentTarget != null && (this.currentTarget.isRemoved() || !this.currentTarget.isAlive())) {
             this.pickedUp++;
             this.currentTarget = null;
+            this.staleTicks = 0;
+        }
+
+        // Stale target check: if we've been chasing the same item too long, skip it
+        if (this.currentTarget != null) {
+            this.staleTicks++;
+            if (this.staleTicks > 100) { // ~5 seconds stuck
+                this.currentTarget = null;
+                this.staleTicks = 0;
+            }
         }
 
         // 새 타겟 찾기 (getEntitiesByClass + 거리순 정렬)
@@ -80,6 +101,7 @@ public final class PickupItemsSkill implements Skill {
                 ItemEntity.class,
                 box,
                 item -> item.isAlive() && !item.getStack().isEmpty()
+                    && matchesFilter(item)
             );
 
             if (items.isEmpty()) {
@@ -101,16 +123,30 @@ public final class PickupItemsSkill implements Skill {
             return SkillResult.success("picked up " + this.pickedUp + " items");
         }
 
+        // Validate target is still alive before approaching
+        if (this.currentTarget.isRemoved() || !this.currentTarget.isAlive() || this.currentTarget.getStack().isEmpty()) {
+            this.currentTarget = null;
+            this.staleTicks = 0;
+            return SkillResult.running("target gone, finding next");
+        }
+
         // 이동
         double distSq = companion.squaredDistanceTo(
             this.currentTarget.getX(), this.currentTarget.getY(), this.currentTarget.getZ());
         if (distSq > PICKUP_RANGE_SQ) {
             companion.getNavigation().startMovingTo(this.currentTarget, 1.2);
+            companion.getLookControl().lookAt(this.currentTarget, 30.0F, 30.0F);
             return SkillResult.running("approaching item");
         }
 
         // 줍기 — InventoryController로 추가 후 엔티티 제거
         ItemStack worldStack = this.currentTarget.getStack();
+        if (worldStack.isEmpty()) {
+            this.currentTarget = null;
+            this.staleTicks = 0;
+            return SkillResult.running("item vanished, finding next");
+        }
+
         String itemName = Registries.ITEM.getId(worldStack.getItem()).getPath();
         int count = worldStack.getCount();
 
@@ -118,7 +154,14 @@ public final class PickupItemsSkill implements Skill {
         this.currentTarget.discard();
         this.pickedUp++;
         this.currentTarget = null;
+        this.staleTicks = 0;
 
         return SkillResult.running("picked up " + count + "x " + itemName + " (total " + this.pickedUp + ")");
+    }
+
+    private boolean matchesFilter(ItemEntity item) {
+        if (this.filterItem == null || this.filterItem.isEmpty()) return true;
+        String id = Registries.ITEM.getId(item.getStack().getItem()).getPath();
+        return id.contains(this.filterItem) || this.filterItem.contains(id);
     }
 }

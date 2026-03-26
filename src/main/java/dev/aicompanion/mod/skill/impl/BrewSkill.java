@@ -3,6 +3,7 @@ package dev.aicompanion.mod.skill.impl;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -71,6 +72,21 @@ public final class BrewSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.NO_ITEM)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: read potion type from ctx if constructor had default
+        if ("healing".equals(this.potionType) && ctx != null) {
+            String ctxPotion = ctx.args().has("potion") ? ctx.args().get("potion").getAsString() : null;
+            if (ctxPotion == null || ctxPotion.isBlank()) {
+                ctxPotion = ctx.itemId();
+            }
+            if (ctxPotion != null && !ctxPotion.isBlank() && !ctxPotion.equals("healing")) {
+                return new BrewSkill(ctxPotion).tick(companion);
+            }
+        }
+        return tick(companion);
     }
 
     @Override

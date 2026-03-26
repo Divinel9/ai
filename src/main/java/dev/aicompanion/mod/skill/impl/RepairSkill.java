@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -47,6 +48,16 @@ public final class RepairSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.NO_ITEM)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: if ctx has a target position for the anvil, use it
+        if (ctx != null && ctx.hasTargetPos() && this.anvilPos == null && this.state == State.FIND_ANVIL) {
+            this.anvilPos = ctx.targetPos();
+            this.state = State.APPROACH;
+        }
+        return tick(companion);
     }
 
     @Override

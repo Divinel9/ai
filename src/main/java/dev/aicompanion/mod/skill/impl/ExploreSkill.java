@@ -1,7 +1,9 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -36,10 +38,10 @@ public final class ExploreSkill implements Skill {
 
     // --- exploration parameters ---
     private static final double ARRIVAL_DISTANCE_SQ = 9.0D;
-    private static final int EXPLORE_RANGE = 30;
+    private static final int EXPLORE_RANGE = 50;
     private static final int FRONTIER_CELL_SIZE = 8;
-    private static final int MAX_OWNER_DISTANCE_SQ = 900; // 30 blocks
-    private static final int EXECUTION_TIMEOUT_TICKS = 1200; // 60 seconds
+    private static final int MAX_OWNER_DISTANCE_SQ = 2500; // 50 blocks
+    private static final int EXECUTION_TIMEOUT_TICKS = 2400; // 120 seconds
 
     // --- stuck detection ---
     private static final int STALL_IDLE_TICKS = 40;
@@ -92,6 +94,10 @@ public final class ExploreSkill implements Skill {
     private final Set<String> discoveredLocations = new LinkedHashSet<>();
     private String discoveryEvent;
 
+    // direction rotation for default (no direction specified)
+    private static final String[] CARDINAL_DIRS = {"north", "east", "south", "west", "northeast", "southwest", "northwest", "southeast"};
+    private int lastDirectionIndex = -1;
+
     public ExploreSkill(CompanionEntity companion, String direction) {
         this.direction = direction == null ? "" : direction.toLowerCase();
         this.anchor = companion.getBlockPos().toImmutable();
@@ -127,7 +133,30 @@ public final class ExploreSkill implements Skill {
     }
 
     @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // On first tick, check if ctx provides a direction override
+        if (this.anchor == null && ctx != null && ctx.args() != null) {
+            JsonObject args = ctx.args();
+            if (args.has("direction")) {
+                String dirOverride = args.get("direction").getAsString();
+                if (dirOverride != null && !dirOverride.isBlank()) {
+                    // Re-init with direction from context
+                    this.anchor = companion.getBlockPos().toImmutable();
+                    this.currentTarget = computeDirectionalTarget(companion, dirOverride.toLowerCase());
+                    this.lastProgressPos = companion.getPos();
+                    markVisited(companion.getBlockPos());
+                }
+            }
+        }
+        return tickInternal(companion);
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
+        return tickInternal(companion);
+    }
+
+    private SkillResult tickInternal(CompanionEntity companion) {
         // Deferred initialization for registry-created instances
         if (this.anchor == null) {
             this.anchor = companion.getBlockPos().toImmutable();
@@ -281,16 +310,49 @@ public final class ExploreSkill implements Skill {
                 dz = (int) (MathHelper.cos(rad) * EXPLORE_RANGE);
             }
             default -> {
-                // random direction
-                dx = companion.getRandom().nextInt(EXPLORE_RANGE * 2) - EXPLORE_RANGE;
-                dz = companion.getRandom().nextInt(EXPLORE_RANGE * 2) - EXPLORE_RANGE;
-                // Avoid tiny distances
-                if (Math.abs(dx) + Math.abs(dz) < 10) {
-                    dx = EXPLORE_RANGE;
+                // Try to find a biome boundary direction for interesting exploration
+                String smartDir = findBiomeBoundaryDirection(companion);
+                if (smartDir != null) {
+                    return computeDirectionalTarget(companion, smartDir);
                 }
+                // Rotate through cardinal directions to ensure variety
+                this.lastDirectionIndex = (this.lastDirectionIndex + 1) % CARDINAL_DIRS.length;
+                return computeDirectionalTarget(companion, CARDINAL_DIRS[this.lastDirectionIndex]);
             }
         }
         return companion.getBlockPos().add(dx, 0, dz);
+    }
+
+    /**
+     * Scan for a nearby biome boundary and return the cardinal direction toward it.
+     * Returns null if no boundary found within scan range.
+     */
+    private String findBiomeBoundaryDirection(CompanionEntity companion) {
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld)) return null;
+        BlockPos center = companion.getBlockPos();
+        String originBiome = serverWorld.getBiome(center).getKey()
+            .map(k -> k.getValue().getPath()).orElse("unknown");
+
+        // Sample in 8 directions at medium distance to find a different biome
+        int scanDist = 32;
+        String[][] dirSamples = {
+            {"north", "0", "-1"}, {"south", "0", "1"},
+            {"east", "1", "0"}, {"west", "-1", "0"},
+            {"northeast", "1", "-1"}, {"northwest", "-1", "-1"},
+            {"southeast", "1", "1"}, {"southwest", "-1", "1"}
+        };
+        for (String[] sample : dirSamples) {
+            int sx = Integer.parseInt(sample[1]) * scanDist;
+            int sz = Integer.parseInt(sample[2]) * scanDist;
+            BlockPos probe = center.add(sx, 0, sz);
+            if (!serverWorld.isChunkLoaded(probe)) continue;
+            String probeBiome = serverWorld.getBiome(probe).getKey()
+                .map(k -> k.getValue().getPath()).orElse("unknown");
+            if (!originBiome.equals(probeBiome)) {
+                return sample[0]; // head toward different biome
+            }
+        }
+        return null;
     }
 
     // ──────────────── frontier tracking ────────────────

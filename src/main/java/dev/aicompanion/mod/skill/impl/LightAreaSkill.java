@@ -2,14 +2,17 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
+import dev.aicompanion.mod.gather.InventoryController;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.Hand;
@@ -50,9 +53,26 @@ public final class LightAreaSkill implements Skill {
     }
 
     @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: ctx.targetPos() can provide a specific area center to light
+        // The skill already scans around companion position, so delegate
+        return tick(companion);
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
+        }
+
+        // Check inventory for torches before proceeding
+        InventoryController inv = companion.getInventoryController();
+        int torchCount = inv.getCount(Items.TORCH) + inv.getCount(Items.SOUL_TORCH);
+        if (torchCount <= 0 && this.placed == 0) {
+            return SkillResult.failed("no torches in inventory");
+        }
+        if (torchCount <= 0) {
+            return SkillResult.success("out of torches, placed " + this.placed);
         }
 
         // 어두운 곳 찾기
@@ -74,8 +94,18 @@ public final class LightAreaSkill implements Skill {
             return SkillResult.running("moving to dark spot");
         }
 
-        // 횃불 설치
+        // 횃불 설치 — 인벤토리에서 횃불 소모
         if (serverWorld.getBlockState(this.currentTarget).isAir()) {
+            InventoryController invCtrl = companion.getInventoryController();
+            boolean consumed = invCtrl.consume(Items.TORCH, 1);
+            if (!consumed) {
+                consumed = invCtrl.consume(Items.SOUL_TORCH, 1);
+            }
+            if (!consumed) {
+                return this.placed > 0
+                    ? SkillResult.success("out of torches, placed " + this.placed)
+                    : SkillResult.failed("no torches in inventory");
+            }
             companion.swingHand(Hand.MAIN_HAND);
             serverWorld.setBlockState(this.currentTarget, this.torchState != null ? this.torchState : Blocks.TORCH.getDefaultState());
             this.placed++;

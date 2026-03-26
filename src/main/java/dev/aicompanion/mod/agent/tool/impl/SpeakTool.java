@@ -43,7 +43,12 @@ public final class SpeakTool {
         if (!companion.getDialogueThrottle().trySpeak(companion.getWorld().getTime(), companion.getTarget() != null)) {
             return new ToolResult("", "speak", false, "대화 쿨다운 중");
         }
-        player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + message), false);
+        try {
+            companion.getBrainV2().dialogueGenerator().enqueueSpeech(message, companion);
+        } catch (Exception e) {
+            // Fallback for V2 not ready
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] speak tool dropped: {}", message);
+        }
         return new ToolResult("", "speak", true, "메시지 전송 완료");
     }
 }

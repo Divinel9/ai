@@ -7,6 +7,7 @@ import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -39,6 +40,7 @@ public final class HarvestCropsSkill implements Skill {
     private int harvested;
     private int replanted;
     private BlockPos currentTarget;
+    private String cropFilter; // optional: from ctx.args() "crop" or "item" field
 
     @Override
     public String name() { return "harvest_crops"; }
@@ -50,6 +52,18 @@ public final class HarvestCropsSkill implements Skill {
             .timeoutTicks(1200)
             .preconditions(Precondition.lifecycleReady(), Precondition.hasFreeSlots(1))
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        if (ctx != null && ctx.args() != null) {
+            if (ctx.args().has("crop")) {
+                this.cropFilter = ctx.args().get("crop").getAsString();
+            } else if (ctx.args().has("item")) {
+                this.cropFilter = ctx.args().get("item").getAsString();
+            }
+        }
+        return tick(companion);
     }
 
     @Override
@@ -213,19 +227,19 @@ public final class HarvestCropsSkill implements Skill {
 
                     // 일반 작물 — 다 자란 것만
                     if (state.getBlock() instanceof CropBlock crop && crop.isMature(state)) {
-                        isTarget = true;
+                        isTarget = matchesCropFilter(state);
                     }
                     // 사탕수수 — 2칸 이상이면 밑둥 위치 타겟
                     else if (isSugarCane(state) && isSugarCaneBase(world, pos)) {
-                        isTarget = true;
+                        isTarget = matchesCropFilter(state);
                     }
                     // 대나무 — 2칸 이상이면 밑둥 위치 타겟
                     else if (isBamboo(state) && isBambooBase(world, pos)) {
-                        isTarget = true;
+                        isTarget = matchesCropFilter(state);
                     }
                     // 호박/수박 열매
                     else if (isPumpkinOrMelon(state)) {
-                        isTarget = true;
+                        isTarget = matchesCropFilter(state);
                     }
 
                     if (isTarget) {
@@ -239,6 +253,36 @@ public final class HarvestCropsSkill implements Skill {
             }
         }
         return nearest;
+    }
+
+    /**
+     * Check if the given block state matches the crop filter.
+     * If no filter is set, all crops match.
+     * Maps common crop names (including Korean) to their block types.
+     */
+    private boolean matchesCropFilter(BlockState state) {
+        if (this.cropFilter == null || this.cropFilter.isEmpty()) return true;
+
+        String filter = this.cropFilter.toLowerCase(java.util.Locale.ROOT);
+        Block block = state.getBlock();
+
+        // Map filter string to expected block(s)
+        return switch (filter) {
+            case "wheat", "밀" -> block == Blocks.WHEAT;
+            case "carrot", "carrots", "당근" -> block == Blocks.CARROTS;
+            case "potato", "potatoes", "감자" -> block == Blocks.POTATOES;
+            case "beetroot", "beetroots", "비트", "비트루트" -> block == Blocks.BEETROOTS;
+            case "nether_wart", "네더사마귀" -> block == Blocks.NETHER_WART;
+            case "sugar_cane", "사탕수수" -> block == Blocks.SUGAR_CANE;
+            case "bamboo", "대나무" -> block == Blocks.BAMBOO;
+            case "pumpkin", "호박" -> block == Blocks.PUMPKIN;
+            case "melon", "수박" -> block == Blocks.MELON;
+            default -> {
+                // Fallback: check if the block's registry name contains the filter string
+                String blockId = Registries.BLOCK.getId(block).getPath();
+                yield blockId.contains(filter) || filter.contains(blockId);
+            }
+        };
     }
 
     private boolean isSugarCane(BlockState state) {

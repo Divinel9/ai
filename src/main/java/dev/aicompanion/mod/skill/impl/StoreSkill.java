@@ -1,18 +1,20 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
-import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.entity.BarrelBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -44,51 +46,103 @@ public final class StoreSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
+        return tick(companion, SkillContext.legacy());
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
         }
 
-        // 상자 찾기
+        // Resolve item filter and target pos from ctx
+        String itemFilter = "";
+        int itemCount = 0;
+        JsonObject args = ctx.args();
+        if (args != null) {
+            if (args.has("item")) itemFilter = args.get("item").getAsString();
+            if (args.has("count")) itemCount = args.get("count").getAsInt();
+        }
+
+        // Resolve chest position from ctx.targetPos or scan
         if (this.chestPos == null) {
-            this.chestPos = findChest(companion);
+            if (ctx.hasTargetPos()) {
+                BlockEntity be = serverWorld.getBlockEntity(ctx.targetPos());
+                if (toInventory(be) != null) {
+                    this.chestPos = ctx.targetPos().toImmutable();
+                }
+            }
+            if (this.chestPos == null) {
+                this.chestPos = findChest(companion);
+            }
             if (this.chestPos == null) {
                 return SkillResult.failed("no_chest_nearby");
             }
         }
 
-        // 상자까지 이동
+        // Navigate to chest
         double distSq = companion.squaredDistanceTo(chestPos.getX() + 0.5, chestPos.getY(), chestPos.getZ() + 0.5);
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(chestPos.getX() + 0.5, chestPos.getY(), chestPos.getZ() + 0.5, 1.0);
+            companion.getLookControl().lookAt(chestPos.getX() + 0.5, chestPos.getY() + 0.5, chestPos.getZ() + 0.5);
             return SkillResult.running("moving to chest");
         }
 
-        // BlockEntity → Inventory 캐스트
+        // BlockEntity -> Inventory cast
         Inventory containerInventory = toInventory(serverWorld.getBlockEntity(this.chestPos));
         if (containerInventory == null) {
             return SkillResult.failed("cannot_open_chest");
         }
 
-        // InventoryController를 통해 slot-by-slot 이동 + markDirty()
+        // Move hand items to inventory first so they can be stored
         InventoryController inv = companion.getInventoryController();
-        boolean stored = inv.storeMatchingInInventory(containerInventory, "", 0); // "" = 전부, 0 = 무제한
+        moveHandItemsToInventory(companion, inv);
+
+        // InventoryController: slot-by-slot transfer + markDirty()
+        boolean stored = inv.storeMatchingInInventory(containerInventory, itemFilter, itemCount);
 
         companion.swingHand(Hand.MAIN_HAND);
 
         if (!stored) {
             return SkillResult.failed("nothing_to_store_or_chest_full");
         }
+
+        // Remember this chest location
+        rememberChest(this.chestPos, itemFilter.isEmpty() ? "general" : itemFilter, serverWorld.getTime());
+
         return SkillResult.success("stored items at " + chestPos.toShortString());
     }
 
+    /**
+     * Move items from main hand and off hand into the companion's InventoryController
+     * so they can be included in the store operation.
+     */
+    private void moveHandItemsToInventory(CompanionEntity companion, InventoryController inv) {
+        if (inv == null) return;
+
+        // Main hand
+        ItemStack mainHand = companion.getStackInHand(Hand.MAIN_HAND);
+        if (!mainHand.isEmpty()) {
+            inv.add(mainHand.copy());
+            companion.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+        }
+
+        // Off hand
+        ItemStack offHand = companion.getStackInHand(Hand.OFF_HAND);
+        if (!offHand.isEmpty()) {
+            inv.add(offHand.copy());
+            companion.setStackInHand(Hand.OFF_HAND, ItemStack.EMPTY);
+        }
+    }
+
     private BlockPos findChest(CompanionEntity companion) {
-        // perception에서 먼저 확인
+        // perception first
         BlockPos perceptionPos = companion.getPerceptionSnapshot().nearestContainerPos().orElse(null);
         if (perceptionPos != null) {
             return perceptionPos;
         }
 
-        // 직접 스캔 (BlockEntity 기반으로 정확한 탐지)
+        // Direct scan (BlockEntity-based)
         BlockPos center = companion.getBlockPos();
         BlockPos nearest = null;
         double nearestDist = Double.MAX_VALUE;
@@ -116,10 +170,9 @@ public final class StoreSkill implements Skill {
         return null;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // Persistent chest location memory (ported from StorageLocationMemory)
-    // Shared between StoreSkill and TakeSkill
-    // ═══════════════════════════════════════════════════════════════════════
+    // ================================================================
+    // Persistent chest location memory (shared between StoreSkill and TakeSkill)
+    // ================================================================
 
     private static final int MAX_STORED_LOCATIONS = 50;
 

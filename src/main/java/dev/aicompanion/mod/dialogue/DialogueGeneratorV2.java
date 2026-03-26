@@ -2,6 +2,7 @@ package dev.aicompanion.mod.dialogue;
 
 import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.skill.SharedTruth;
 import dev.aicompanion.mod.voice.VoiceSystem;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -55,12 +56,57 @@ public final class DialogueGeneratorV2 {
         Map.entry("emote.shake", List.of("아니야.", "안 돼.", "음...")),
         Map.entry("morning.greet", List.of("좋은 아침!", "잘 잤어?", "오늘도 화이팅!")),
         Map.entry("celebrate.success", List.of("해냈다!", "성공!", "야호~!")),
-        Map.entry("idle.comment", List.of("심심하다...", "뭐 할까?", "..."))
+        Map.entry("stop.requires_cancel", List.of("알겠어, 멈출게.", "그만두고 기다릴게.", "멈췄어!")),
+        Map.entry("idle.comment", List.of("심심하다...", "뭐 할까?", "...")),
+        // Inventory & utility skills
+        Map.entry("sort.ack", List.of("정리할게!", "인벤토리 정리 중~", "깔끔하게 해줄게!")),
+        Map.entry("sort_inventory.ack", List.of("정리할게!", "인벤토리 정리 중~", "깔끔하게 해줄게!")),
+        Map.entry("drop_item.ack", List.of("버릴게!", "놓을게.", "여기 둘게.")),
+        Map.entry("pickup_items.ack", List.of("주울게!", "가져올게.", "잠깐만!")),
+        Map.entry("accept_item.ack", List.of("고마워!", "받을게!", "잘 쓸게~")),
+        Map.entry("return_item.ack", List.of("돌려줄게!", "여기!", "받아~")),
+        Map.entry("equip_best_weapon.ack", List.of("무장할게!", "좋은 무기로 바꿀게.", "준비 완료!")),
+        // Animal & farming skills
+        Map.entry("breed.ack", List.of("번식시킬게!", "교배 시작~", "알겠어!")),
+        Map.entry("feed.ack", List.of("먹이줄게!", "밥 줄게~", "알겠어!")),
+        Map.entry("tame.ack", List.of("길들일게!", "친해져볼게~", "다가가볼게!")),
+        Map.entry("shear.ack", List.of("깎을게!", "양털 깎기~", "알겠어!")),
+        Map.entry("milk.ack", List.of("우유 짤게!", "잠깐만~", "알겠어!")),
+        Map.entry("collect_eggs.ack", List.of("달걀 모을게!", "주울게~", "알겠어!")),
+        Map.entry("harvest_crops.ack", List.of("수확할게!", "거둘게~", "알겠어!")),
+        Map.entry("harvest_honey.ack", List.of("꿀 딸게!", "조심조심~", "알겠어!")),
+        Map.entry("plant_seed.ack", List.of("심을게!", "씨앗 뿌릴게~", "알겠어!")),
+        Map.entry("till_soil.ack", List.of("밭 갈게!", "경작 시작~", "알겠어!")),
+        Map.entry("fish.ack", List.of("낚시할게!", "물고기 잡아볼게~", "기다려봐!")),
+        // Building & utility skills
+        Map.entry("build_structure.ack", List.of("지을게!", "건축 시작!", "알겠어!")),
+        Map.entry("build_bridge.ack", List.of("다리 놓을게!", "건설 시작~", "알겠어!")),
+        Map.entry("place_block.ack", List.of("놓을게!", "설치할게~", "알겠어!")),
+        Map.entry("dig_area.ack", List.of("파볼게!", "굴착 시작!", "알겠어!")),
+        Map.entry("light_area.ack", List.of("밝힐게!", "횃불 놓을게~", "알겠어!")),
+        Map.entry("mine_block.ack", List.of("캘게!", "채굴 시작!", "열심히 파볼게!")),
+        // Combat & movement skills
+        Map.entry("guard_area.ack", List.of("경비 서겠어!", "지키고 있을게.", "맡겨!")),
+        Map.entry("ride.ack", List.of("타볼게!", "올라탈게~", "알겠어!")),
+        Map.entry("sleep.ack", List.of("잘게~", "굿나잇!", "자야지...")),
+        Map.entry("find_villager.ack", List.of("주민 찾아볼게!", "어디 있을까~", "알겠어!")),
+        Map.entry("trade.ack", List.of("거래할게!", "사러 갈게~", "알겠어!")),
+        Map.entry("use_portal.ack", List.of("포탈 탈게!", "가보자!", "알겠어!")),
+        Map.entry("smelt.ack", List.of("굽는 중!", "제련 시작~", "알겠어!")),
+        Map.entry("cook.ack", List.of("요리할게!", "맛있게 만들어볼게~", "알겠어!")),
+        Map.entry("brew.ack", List.of("양조할게!", "포션 만들게~", "알겠어!")),
+        Map.entry("enchant.ack", List.of("인챈트할게!", "마법 부여 시작~", "알겠어!")),
+        Map.entry("repair.ack", List.of("수리할게!", "고쳐볼게~", "알겠어!")),
+        // System/error keys
+        Map.entry("lifecycle.locked", List.of("잠깐만, 아직 준비 중이야...", "조금만 기다려줘.", "아직 초기화 중...")),
+        Map.entry("error.unknown_skill", List.of("그건 못 하겠어...", "뭘 해야 하는지 모르겠어.", "음... 잘 모르겠어.")),
+        Map.entry("busy.ack", List.of("지금 바빠!", "잠깐만, 하는 중이야.", "조금만 기다려!"))
     );
 
     // ── State ───────────────────────────────────────────────────────────────
     private final Deque<SpeechEnvelope> pending = new ArrayDeque<>();
     private final DialogueModelClient llmClient;
+    private volatile SharedTruth latestTruth;
 
     // ── Construction ────────────────────────────────────────────────────────
 
@@ -134,10 +180,10 @@ public final class DialogueGeneratorV2 {
             if (optionalIntent.isPresent()) {
                 DialogueIntent intent = optionalIntent.get();
                 String reply = intent.generatedReply().orElse(context);
-                pending.addLast(SpeechEnvelope.direct(reply, companion.getUuid()));
+                pending.addLast(new SpeechEnvelope(reply, reply, "neutral", true, true, "LLM_PLAN", null));
             } else {
                 // LLM returned no result; enqueue original context as fallback
-                pending.addLast(SpeechEnvelope.direct(context, companion.getUuid()));
+                pending.addLast(new SpeechEnvelope(context, context, "neutral", true, true, "LLM_FALLBACK", null));
             }
         });
     }
@@ -154,17 +200,31 @@ public final class DialogueGeneratorV2 {
      * @param companion the companion speaking
      */
     public void tickPendingSpeech(CompanionEntity companion) {
-        SpeechEnvelope next = pending.pollFirst();
-        if (next == null) {
-            return;
-        }
+        // Deliver up to 3 pending speeches per tick to prevent queue backup
+        int delivered = 0;
+        while (delivered < 3) {
+            SpeechEnvelope next = pending.pollFirst();
+            if (next == null) break;
 
-        if (next.hasChat()) {
-            deliverChat(companion, next.chatText());
-        }
+            // [TRACE] Speech emission logging
+            if (next.hasChat() && next.chatText() != null) {
+                if ("TEMPLATE".equals(next.source())) {
+                    AiCompanionMod.LOGGER.info("[TRACE] speech text=\"{}\" source=TEMPLATE key={}",
+                        next.chatText(), next.sourceKey());
+                } else {
+                    AiCompanionMod.LOGGER.info("[TRACE] speech text=\"{}\" source={}",
+                        next.chatText(), next.source());
+                }
+            }
 
-        if (next.hasVoice()) {
-            deliverVoice(companion, next);
+            if (next.hasChat()) {
+                deliverChat(companion, next.chatText());
+            }
+
+            if (next.hasVoice()) {
+                deliverVoice(companion, next);
+            }
+            delivered++;
         }
     }
 
@@ -189,6 +249,27 @@ public final class DialogueGeneratorV2 {
      */
     public void clearAll() {
         pending.clear();
+    }
+
+    // ── SharedTruth ─────────────────────────────────────────────────────────
+
+    /**
+     * Refreshes the SharedTruth snapshot from the companion's current state.
+     * Called once per tick from CompanionBrainV2 before speech delivery.
+     */
+    public void refreshTruth(CompanionEntity companion) {
+        try {
+            this.latestTruth = SharedTruth.capture(companion);
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] SharedTruth capture failed: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Returns the latest SharedTruth snapshot, or null if not yet captured.
+     */
+    public SharedTruth latestTruth() {
+        return latestTruth;
     }
 
     // ── Internal delivery ───────────────────────────────────────────────────
@@ -236,7 +317,9 @@ public final class DialogueGeneratorV2 {
         String ttsText,
         String emotionHint,
         boolean hasChat,
-        boolean hasVoice
+        boolean hasVoice,
+        String source,
+        String sourceKey
     ) {
         /**
          * Creates a template-based speech envelope.
@@ -254,7 +337,7 @@ public final class DialogueGeneratorV2 {
             } else {
                 text = key;
             }
-            return new SpeechEnvelope(text, text, "neutral", true, true);
+            return new SpeechEnvelope(text, text, "neutral", true, true, "TEMPLATE", key);
         }
 
         /**
@@ -264,28 +347,28 @@ public final class DialogueGeneratorV2 {
          * @param speakerId companion UUID (reserved for future speaker disambiguation)
          */
         public static SpeechEnvelope direct(String text, UUID speakerId) {
-            return new SpeechEnvelope(text, text, "neutral", true, true);
+            return new SpeechEnvelope(text, text, "neutral", true, true, "DIRECT", null);
         }
 
         /**
          * Creates a chat-only envelope (no TTS).
          */
         public static SpeechEnvelope chatOnly(String text, UUID speakerId) {
-            return new SpeechEnvelope(text, null, "neutral", true, false);
+            return new SpeechEnvelope(text, null, "neutral", true, false, "DIRECT", null);
         }
 
         /**
          * Creates a voice-only envelope (no chat text).
          */
         public static SpeechEnvelope voiceOnly(String ttsText, UUID speakerId) {
-            return new SpeechEnvelope(null, ttsText, "neutral", false, true);
+            return new SpeechEnvelope(null, ttsText, "neutral", false, true, "DIRECT", null);
         }
 
         /**
          * Creates an envelope with explicit emotion hint.
          */
         public static SpeechEnvelope withEmotion(String text, String emotionHint, UUID speakerId) {
-            return new SpeechEnvelope(text, text, emotionHint, true, true);
+            return new SpeechEnvelope(text, text, emotionHint, true, true, "DIRECT", null);
         }
 
         public boolean hasChat() { return hasChat; }

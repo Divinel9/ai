@@ -5,6 +5,7 @@ import dev.aicompanion.mod.ai.RuntimeBlackboard;
 import dev.aicompanion.mod.entity.CompanionEntity;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,19 +63,45 @@ public final class SkillExecutorV2 {
         }
     }
 
+    // ── ReplanCallback ──────────────────────────────────────────────────────
+
+    @FunctionalInterface
+    public interface ReplanCallback {
+        void onReplanNeeded(CompanionEntity companion, SkillExecution execution, ReplanReason reason);
+    }
+
     // ── QueuedExecution ─────────────────────────────────────────────────────
 
     private record QueuedExecution(Skill skill, SkillContext context, ControlArbiter.Priority priority) {}
+
+    // ── PlanCursor for sequential plan execution ─────────────────────────────
+
+    private record PlanCursor(long planId, List<QueuedExecution> steps, int currentIndex) {
+        PlanCursor advance() {
+            return new PlanCursor(planId, steps, currentIndex + 1);
+        }
+
+        boolean isDone() {
+            return currentIndex >= steps.size();
+        }
+
+        QueuedExecution currentStep() {
+            if (isDone()) return null;
+            return steps.get(currentIndex);
+        }
+    }
 
     // ── State ───────────────────────────────────────────────────────────────
 
     private final Map<UUID, SkillExecution> active = new LinkedHashMap<>();
     private final Deque<QueuedExecution> pendingQueue = new ArrayDeque<>();
+    private PlanCursor activePlan;
 
     private final ControlArbiter arbiter;
     private final ReplanPolicy replanPolicy;
     private final RuntimeBlackboard runtimeBlackboard;
     private final SkillRegistry skillRegistry;
+    private ReplanCallback replanCallback;
 
     public SkillExecutorV2(
             ControlArbiter arbiter,
@@ -85,6 +112,13 @@ public final class SkillExecutorV2 {
         this.replanPolicy = replanPolicy;
         this.runtimeBlackboard = runtimeBlackboard;
         this.skillRegistry = skillRegistry;
+    }
+
+    /**
+     * Sets the callback invoked when a completed/failed skill triggers a replan.
+     */
+    public void setReplanCallback(ReplanCallback callback) {
+        this.replanCallback = callback;
     }
 
     // ── enqueueOrStart ──────────────────────────────────────────────────────
@@ -109,9 +143,14 @@ public final class SkillExecutorV2 {
         long currentTick = companion.getWorld().getTime();
         ControlArbiter.AcquireResult acquire = arbiter.tryAcquire(executionId, skill, priority, currentTick);
         if (!acquire.success()) {
+            AiCompanionMod.LOGGER.info("[TRACE] lane_acquire skill={} lanes={} result=BLOCKED",
+                skill.name(), skill.manifest().controls());
             AiCompanionMod.LOGGER.debug("[EXEC-V2] Lane blocked for {}", skill.name());
             return StartDecision.blocked();
         }
+
+        AiCompanionMod.LOGGER.info("[TRACE] lane_acquire skill={} lanes={} result=GRANTED",
+            skill.name(), skill.manifest().controls());
 
         // Preempted executions are cancelled here, not in arbiter
         for (UUID victimId : acquire.preemptedExecutionIds()) {
@@ -131,9 +170,11 @@ public final class SkillExecutorV2 {
     // ── acceptPlan ──────────────────────────────────────────────────────────
 
     /**
-     * Queues all plan steps. The first step will be started on the next drainQueue() call.
+     * Stores plan steps in a PlanCursor for sequential execution.
+     * Only the current step is started; the next step starts after the current one completes.
      */
     public void acceptPlan(CompanionEntity companion, TaskPlanner.Plan plan) {
+        List<QueuedExecution> planSteps = new ArrayList<>();
         long stepIndex = 0;
         for (TaskPlanner.SkillSpec spec : plan.steps()) {
             Skill skill = skillRegistry.create(spec.skillName(), spec.args());
@@ -143,9 +184,15 @@ public final class SkillExecutorV2 {
             }
 
             SkillContext ctx = buildContextFromPlan(plan, spec, stepIndex++);
-            pendingQueue.addLast(new QueuedExecution(skill, ctx, ControlArbiter.Priority.TASK));
+            // Player commands get PLAYER_CMD priority to preempt idle behaviors
+            ControlArbiter.Priority priority = (plan.token().source() == SkillSource.PLAYER_PLAN
+                || plan.token().source() == SkillSource.PLAYER_FAST_PATH)
+                ? ControlArbiter.Priority.PLAYER_CMD
+                : ControlArbiter.Priority.TASK;
+            planSteps.add(new QueuedExecution(skill, ctx, priority));
         }
-        AiCompanionMod.LOGGER.info("[EXEC-V2] Accepted plan {} with {} steps", plan.planId(), plan.steps().size());
+        this.activePlan = new PlanCursor(plan.planId(), List.copyOf(planSteps), 0);
+        AiCompanionMod.LOGGER.info("[EXEC-V2] Accepted plan {} with {} steps", plan.planId(), planSteps.size());
     }
 
     // ── tickAll ─────────────────────────────────────────────────────────────
@@ -187,11 +234,19 @@ public final class SkillExecutorV2 {
             }
 
             // Update progress and stall detection
-            SkillExecution updated = updateProgressAndStall(current, raw, worldTick);
+            SkillExecution updated = updateProgressAndStall(companion, current, raw, worldTick);
             active.put(executionId, updated);
 
             // Update blackboard with current skill state
             runtimeBlackboard.setCurrentSkillProgress(updated.lastProgress());
+
+            // [TRACE] Progress logging every 40 ticks
+            if (updated.elapsedTicks() > 0 && updated.elapsedTicks() % 40 == 0) {
+                AiCompanionMod.LOGGER.info("[TRACE] tick skill={} progress={} elapsed={}",
+                    current.skill().name(),
+                    String.format("%.2f", updated.lastProgress()),
+                    updated.elapsedTicks());
+            }
 
             if (raw.status() == SkillResult.Status.RUNNING) {
                 // Stall detection: if progress unchanged for STALL_THRESHOLD_TICKS ticks
@@ -209,7 +264,21 @@ public final class SkillExecutorV2 {
             }
 
             // Skill completed (SUCCESS, FAILED, or INTERRUPTED)
-            SkillExecution finished = withResult(updated, elapsed, raw);
+            // Postcondition verification on SUCCESS
+            SkillResult finalResult = raw;
+            if (raw.status() == SkillResult.Status.SUCCESS) {
+                for (Postcondition post : current.skill().manifest().postconditions()) {
+                    FailureCode postFail = post.verify(companion, current.context());
+                    if (postFail != null) {
+                        AiCompanionMod.LOGGER.warn("[EXEC-V2] Postcondition failed for {}: {}",
+                            current.skill().name(), postFail);
+                        finalResult = SkillResult.failed(FailureCode.POSTCONDITION_FAILED,
+                            "postcondition: " + postFail, true);
+                        break;
+                    }
+                }
+            }
+            SkillExecution finished = withResult(updated, elapsed, finalResult);
             active.put(executionId, finished);
             finalizeExecution(companion, finished);
         }
@@ -232,12 +301,20 @@ public final class SkillExecutorV2 {
             if (result.status() == SkillResult.Status.SUCCESS) {
                 runtimeBlackboard.recordSkillSuccess(companion.getWorld().getTime());
                 AiCompanionMod.LOGGER.info("[EXEC-V2] Completed: {} -> {}", execution.skill().name(), result.summary());
+                AiCompanionMod.LOGGER.info("[TRACE] final skill={} status=SUCCESS category=EXECUTION",
+                    execution.skill().name());
             } else {
                 AiCompanionMod.LOGGER.info("[EXEC-V2] Finalized: {} status={} code={} summary={}",
                     execution.skill().name(), result.status(), result.failureCode(), result.summary());
+                String category = classifyFailureCategory(result.failureCode());
+                AiCompanionMod.LOGGER.info("[TRACE] final skill={} status={} code={} category={}",
+                    execution.skill().name(), result.status(), result.failureCode(), category);
             }
 
-            // Trigger replan if applicable
+            // Trigger replan only for plan-originated skills (not idle/reactive behaviors)
+            if (execution.context().planId() < 0) {
+                // Idle/reactive behavior — no replan needed
+            } else {
             ReplanReason reason = replanPolicy.classify(result, execution.context().planId(), execution.skill().name());
             if (reason != null) {
                 String normalizedArgs = execution.context().args() != null
@@ -250,12 +327,15 @@ public final class SkillExecutorV2 {
                     normalizedArgs
                 );
                 if (shouldReplan) {
-                    runtimeBlackboard.recordReplan(
-                        dev.aicompanion.mod.ai.ReplanReason.SKILL_FAILED);
+                    runtimeBlackboard.recordReplan(reason);
                     AiCompanionMod.LOGGER.info("[EXEC-V2] Triggering replan for {} reason={}",
                         execution.skill().name(), reason);
+                    if (replanCallback != null) {
+                        replanCallback.onReplanNeeded(companion, execution, reason);
+                    }
                 }
             }
+            } // end planId >= 0 replan block
         }
 
         // Update blackboard skill name
@@ -318,6 +398,27 @@ public final class SkillExecutorV2 {
         }
     }
 
+    // ── interruptPlayerSkills ──────────────────────────────────────────
+
+    /**
+     * Interrupts all active skills that were initiated by the player (PLAYER_CMD or PLAYER_PLAN).
+     * Called when a new player command arrives to clear the way.
+     */
+    public void interruptPlayerSkills(CompanionEntity companion) {
+        for (UUID executionId : List.copyOf(active.keySet())) {
+            SkillExecution exec = active.get(executionId);
+            if (exec == null) continue;
+            SkillSource source = exec.context().source();
+            if (source == SkillSource.PLAYER_FAST_PATH || source == SkillSource.PLAYER_PLAN) {
+                interruptExecution(companion, executionId, FailureCode.CANCELLED, "new_player_command");
+            }
+        }
+        // Also clear active plan (it was player-initiated)
+        if (activePlan != null) {
+            activePlan = null;
+        }
+    }
+
     // ── cancelAll ───────────────────────────────────────────────────────────
 
     /**
@@ -334,10 +435,13 @@ public final class SkillExecutorV2 {
         }
         active.clear();
         pendingQueue.clear();
+        activePlan = null;
         arbiter.clearAll();
 
+        // Full runtime state reset for lifecycle transitions
         runtimeBlackboard.setCurrentSkillName("");
         runtimeBlackboard.setCurrentSkillProgress(0f);
+        runtimeBlackboard.resetTransient();
     }
 
     // ── activeExecutions ────────────────────────────────────────────────────
@@ -371,7 +475,7 @@ public final class SkillExecutorV2 {
      * Returns true if no skills are active and no skills are pending.
      */
     public boolean isIdle() {
-        return active.isEmpty() && pendingQueue.isEmpty();
+        return active.isEmpty() && pendingQueue.isEmpty() && (activePlan == null || activePlan.isDone());
     }
 
     // ── currentSkillName ────────────────────────────────────────────────────
@@ -387,11 +491,55 @@ public final class SkillExecutorV2 {
     // ── drainQueue ──────────────────────────────────────────────────────────
 
     /**
-     * Tries to start pending items from the queue.
+     * Tries to start pending items from the queue and plan cursor.
+     * Plan steps are executed sequentially: only one plan step at a time.
      * Re-validates preconditions before starting.
      */
     public void drainQueue(CompanionEntity companion) {
-        int maxDrain = 5; // prevent infinite loop
+        // 1. Try to advance the plan cursor (sequential: only if no active plan step)
+        if (activePlan != null && !activePlan.isDone()) {
+            boolean hasPlanStepActive = false;
+            for (SkillExecution exec : active.values()) {
+                if (exec.context().planId() == activePlan.planId()) {
+                    hasPlanStepActive = true;
+                    break;
+                }
+            }
+            if (!hasPlanStepActive) {
+                QueuedExecution queued = activePlan.currentStep();
+                if (queued != null) {
+                    FailureCode preconditionFailure = checkPreconditions(companion, queued.skill(), queued.context());
+                    if (preconditionFailure != null) {
+                        AiCompanionMod.LOGGER.info("[EXEC-V2] Plan step precondition failed for {}: {}",
+                            queued.skill().name(), preconditionFailure);
+                        activePlan = activePlan.advance();
+                    } else {
+                        UUID executionId = UUID.randomUUID();
+                        long currentTick = companion.getWorld().getTime();
+                        ControlArbiter.AcquireResult acquire = arbiter.tryAcquire(
+                            executionId, queued.skill(), queued.priority(), currentTick);
+                        if (acquire.success()) {
+                            for (UUID victimId : acquire.preemptedExecutionIds()) {
+                                interruptExecution(companion, victimId, FailureCode.CANCELLED, "preempted_by_plan");
+                            }
+                            SkillExecution execution = new SkillExecution(
+                                executionId, currentTick, queued.skill(), queued.context(), queued.priority(),
+                                0L, 0f, 0, null
+                            );
+                            active.put(executionId, execution);
+                            runtimeBlackboard.setCurrentSkillName(queued.skill().name());
+                            AiCompanionMod.LOGGER.info("[EXEC-V2] Started plan step: {} (id={})", queued.skill().name(), executionId);
+                            activePlan = activePlan.advance();
+                        }
+                    }
+                }
+            }
+        } else if (activePlan != null && activePlan.isDone()) {
+            activePlan = null;
+        }
+
+        // 2. Try non-plan pending queue items
+        int maxDrain = 5;
         int drained = 0;
         while (!pendingQueue.isEmpty() && drained < maxDrain) {
             QueuedExecution queued = pendingQueue.peekFirst();
@@ -411,13 +559,11 @@ public final class SkillExecutorV2 {
                 executionId, queued.skill(), queued.priority(), currentTick);
 
             if (!acquire.success()) {
-                // Cannot start yet, stop draining
                 break;
             }
 
             pendingQueue.pollFirst();
 
-            // Preempt if needed
             for (UUID victimId : acquire.preemptedExecutionIds()) {
                 interruptExecution(companion, victimId, FailureCode.CANCELLED, "preempted_by_queue");
             }
@@ -448,14 +594,33 @@ public final class SkillExecutorV2 {
 
     // ── Progress / stall tracking ───────────────────────────────────────────
 
-    private SkillExecution updateProgressAndStall(SkillExecution current, SkillResult result, long worldTick) {
+    private SkillExecution updateProgressAndStall(CompanionEntity companion, SkillExecution current, SkillResult result, long worldTick) {
         long elapsed = worldTick - current.startedAtTick();
         float newProgress = result.progress();
 
         int newStalledTicks;
         if (newProgress < 0f) {
-            // Progress unknown, use elapsed-based stall detection
-            newStalledTicks = current.stalledTicks() + 1;
+            // Legacy skill with unknown progress — use ProgressProbe from manifest
+            ProgressProbe probe = current.skill().manifest().progressProbe();
+            if (probe != ProgressProbe.NONE) {
+                float probed = probe.measure(companion, current.context());
+                if (probed >= 0f) {
+                    // Probe gave real progress
+                    if (Math.abs(probed - current.lastProgress()) < 0.001f) {
+                        newStalledTicks = current.stalledTicks() + 1;
+                    } else {
+                        newStalledTicks = 0;
+                    }
+                    newProgress = probed;
+                } else {
+                    // Probe also unknown — DON'T increment stall
+                    newStalledTicks = current.stalledTicks(); // hold, don't increment
+                }
+            } else {
+                // No probe, unknown progress — DON'T auto-stall legacy skills
+                // Only stall if elapsed > timeout (handled separately)
+                newStalledTicks = current.stalledTicks(); // hold, don't increment
+            }
         } else if (Math.abs(newProgress - current.lastProgress()) < 0.001f) {
             // Progress hasn't changed
             newStalledTicks = current.stalledTicks() + 1;
@@ -489,6 +654,26 @@ public final class SkillExecutorV2 {
             current.stalledTicks(),
             result
         );
+    }
+
+    // ── Context builder from plan ───────────────────────────────────────────
+
+    // ── Failure category classification for trace logging ─────────────────
+
+    private static String classifyFailureCategory(FailureCode code) {
+        if (code == null) return "EXECUTION";
+        return switch (code) {
+            // CONTRACT: args, manifest, precondition failures
+            case NO_ITEM, NO_RECIPE, PRECONDITION_FAILED, POSTCONDITION_FAILED,
+                 INVENTORY_FULL, TOOL_BROKEN, DIMENSION_MISMATCH -> "CONTRACT";
+            // EXECUTION: runtime failures during tick
+            case STUCK, NO_PATH, OUT_OF_RANGE, TARGET_GONE, TARGET_TOO_FAR,
+                 NO_LINE_OF_SIGHT, PROTECTED_BLOCK, TIMEOUT, EXCEPTION -> "EXECUTION";
+            // ROUTING: not directly observable here, but BUSY/STALE_PLAN hint at it
+            case BUSY, STALE_PLAN, THROTTLED, LIFECYCLE_LOCKED, RECEIVER_NOT_CONFIRMED -> "ROUTING";
+            // CANCELLED is a special case
+            case CANCELLED -> "EXECUTION";
+        };
     }
 
     // ── Context builder from plan ───────────────────────────────────────────

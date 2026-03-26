@@ -3,6 +3,7 @@ package dev.aicompanion.mod.skill.impl;
 import dev.aicompanion.mod.build.CompanionInventoryHolder;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -38,6 +39,12 @@ public final class SortInventorySkill implements Skill {
             .timeoutTicks(60)
             .preconditions(Precondition.lifecycleReady())
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: no extra args needed for sort, delegate to legacy tick
+        return tick(companion);
     }
 
     @Override

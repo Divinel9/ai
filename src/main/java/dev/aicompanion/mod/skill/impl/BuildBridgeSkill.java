@@ -1,11 +1,12 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
-import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.BlockState;
@@ -54,23 +55,49 @@ public final class BuildBridgeSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
+        return tick(companion, SkillContext.legacy());
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
         }
 
-        if (this.blocksPlaced >= this.maxLength) {
-            return SkillResult.success("bridge complete: placed " + this.blocksPlaced + " blocks");
+        // Resolve max length from ctx.args if present
+        int resolvedMaxLength = this.maxLength;
+        JsonObject args = ctx.args();
+        if (args != null && args.has("length")) {
+            int ctxLength = args.get("length").getAsInt();
+            if (ctxLength > 0) {
+                resolvedMaxLength = Math.min(ctxLength, MAX_BRIDGE_LENGTH);
+            }
         }
 
-        // Capture initial facing on first tick
+        // Resolve facing direction from ctx.args or companion facing
         if (this.facing == null) {
-            this.facing = companion.getHorizontalFacing();
+            if (args != null && args.has("direction")) {
+                String dirStr = args.get("direction").getAsString().toLowerCase();
+                this.facing = switch (dirStr) {
+                    case "north" -> Direction.NORTH;
+                    case "south" -> Direction.SOUTH;
+                    case "east" -> Direction.EAST;
+                    case "west" -> Direction.WEST;
+                    default -> companion.getHorizontalFacing();
+                };
+            } else {
+                this.facing = companion.getHorizontalFacing();
+            }
+        }
+
+        if (this.blocksPlaced >= resolvedMaxLength) {
+            return SkillResult.success("bridge complete: placed " + this.blocksPlaced + " blocks");
         }
 
         // Cooldown between placements
         if (this.ticksSincePlace > 0) {
             this.ticksSincePlace--;
-            return SkillResult.running("bridge: placed " + this.blocksPlaced + "/" + this.maxLength + " (cooldown)");
+            return SkillResult.running("bridge: placed " + this.blocksPlaced + "/" + resolvedMaxLength + " (cooldown)");
         }
 
         // Determine next position to bridge
@@ -86,7 +113,7 @@ public final class BuildBridgeSkill implements Skill {
             }
             // Move forward, block already below
             this.blocksPlaced++;
-            return SkillResult.running("bridge: skipped solid block " + this.blocksPlaced + "/" + this.maxLength);
+            return SkillResult.running("bridge: skipped solid block " + this.blocksPlaced + "/" + resolvedMaxLength);
         }
 
         // Find bridge material
@@ -103,16 +130,19 @@ public final class BuildBridgeSkill implements Skill {
             return SkillResult.failed("invalid_material");
         }
 
+        // Look at placement position
+        companion.getLookControl().lookAt(placePos.getX() + 0.5, placePos.getY() + 0.5, placePos.getZ() + 0.5);
+
         serverWorld.setBlockState(placePos, placeState);
         material.decrement(1);
         this.blocksPlaced++;
         this.ticksSincePlace = BUILD_COOLDOWN_TICKS;
         companion.swingHand(Hand.MAIN_HAND);
 
-        if (this.blocksPlaced >= this.maxLength) {
+        if (this.blocksPlaced >= resolvedMaxLength) {
             return SkillResult.success("bridge complete: placed " + this.blocksPlaced + " blocks");
         }
-        return SkillResult.running("bridge: placed " + this.blocksPlaced + "/" + this.maxLength);
+        return SkillResult.running("bridge: placed " + this.blocksPlaced + "/" + resolvedMaxLength);
     }
 
     @Override

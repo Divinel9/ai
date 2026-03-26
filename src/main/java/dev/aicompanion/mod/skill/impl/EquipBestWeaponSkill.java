@@ -1,7 +1,9 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -34,7 +36,7 @@ public final class EquipBestWeaponSkill implements Skill {
 
     private static final double LOW_DURABILITY_THRESHOLD = 0.10D;
 
-    private final String context; // "combat", "mining", "armor", or null (general)
+    private String context; // "combat", "mining", "armor", or null (general)
 
     public EquipBestWeaponSkill() {
         this(null);
@@ -57,6 +59,26 @@ public final class EquipBestWeaponSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.NO_ITEM)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // Read context override from args (e.g. "combat", "mining", "armor")
+        if (ctx != null && ctx.args() != null) {
+            JsonObject args = ctx.args();
+            if (args.has("context")) {
+                String ctxOverride = args.get("context").getAsString();
+                if (ctxOverride != null && !ctxOverride.isBlank()) {
+                    this.context = ctxOverride;
+                }
+            } else if (args.has("type")) {
+                String typeOverride = args.get("type").getAsString();
+                if (typeOverride != null && !typeOverride.isBlank()) {
+                    this.context = typeOverride;
+                }
+            }
+        }
+        return tick(companion);
     }
 
     @Override

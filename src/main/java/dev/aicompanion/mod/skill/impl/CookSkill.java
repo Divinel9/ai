@@ -3,6 +3,7 @@ package dev.aicompanion.mod.skill.impl;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -77,6 +78,21 @@ public final class CookSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.NO_ITEM)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: read food type from ctx if constructor had none
+        if (this.targetFood.isEmpty() && ctx != null) {
+            String ctxFood = ctx.itemId();
+            if (ctxFood == null || ctxFood.isBlank()) {
+                ctxFood = ctx.args().has("food") ? ctx.args().get("food").getAsString() : null;
+            }
+            if (ctxFood != null && !ctxFood.isBlank()) {
+                return new CookSkill(ctxFood).tick(companion);
+            }
+        }
+        return tick(companion);
     }
 
     @Override

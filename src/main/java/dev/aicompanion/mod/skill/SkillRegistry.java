@@ -23,4 +23,7 @@ public interface SkillRegistry {
 
     /** Used by CommandIntentRouter for deterministic fast-path routing. */
     List<RouteDescriptor> fastPathRoutes();
+
+    /** Returns all registered skill names (including non-prompt-visible ones). */
+    List<String> allSkillNames();
 }

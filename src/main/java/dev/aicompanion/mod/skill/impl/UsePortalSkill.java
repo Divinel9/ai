@@ -1,7 +1,9 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -26,7 +28,7 @@ public final class UsePortalSkill implements Skill {
     private static final double APPROACH_SPEED = 0.95;
     private static final int NAV_TIMEOUT_TICKS = 600;
 
-    private final String targetDimension;
+    private String targetDimension;
     private BlockPos targetPortalPos;
     private int ticksSinceNavStart;
 
@@ -46,6 +48,24 @@ public final class UsePortalSkill implements Skill {
             .interruptPolicy(InterruptPolicy.NO_INTERRUPT)
             .preconditions(Precondition.lifecycleReady())
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // Read dimension from context args if available
+        if (ctx != null && ctx.args() != null) {
+            JsonObject args = ctx.args();
+            if (args.has("dimension")) {
+                String dim = args.get("dimension").getAsString();
+                if (dim != null && !dim.isBlank()) {
+                    this.targetDimension = dim.toLowerCase(java.util.Locale.ROOT);
+                }
+            }
+            if (this.targetDimension.isEmpty() && ctx.targetDimension() != null && !ctx.targetDimension().isBlank()) {
+                this.targetDimension = ctx.targetDimension().toLowerCase(java.util.Locale.ROOT);
+            }
+        }
+        return tick(companion);
     }
 
     @Override

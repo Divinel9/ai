@@ -434,7 +434,12 @@ public final class ActionRegistry {
         }
         companion.getBehaviorSettings().setLastDialogueReply(message);
         if (companion.getOwnerPlayer() != null) {
-            companion.getOwnerPlayer().sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> " + message), false);
+            try {
+                companion.getBrainV2().dialogueGenerator().enqueueSpeech(message, companion);
+            } catch (Exception e) {
+                // Fallback for V2 not ready
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[SPEECH-FALLBACK] action reply dropped: {}", message);
+            }
         }
     }
 

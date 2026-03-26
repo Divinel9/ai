@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import com.google.gson.JsonObject;
 import dev.aicompanion.mod.AiCompanionMod;
+import dev.aicompanion.mod.diagnostic.StartupSelfCheck;
 import dev.aicompanion.mod.dialogue.DialogueGeneratorV2;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.entity.CompanionLifecycleManager;
@@ -53,7 +54,7 @@ public final class CompanionBrainV2 {
     // ── Components ──────────────────────────────────────────────────────────
 
     private final CompanionSafetySystem safetySystem;
-    private final CompanionLifecycleManager lifecycleManager;
+    private CompanionLifecycleManager lifecycleManager; // set externally from CompanionEntity
     private final RuntimeBlackboard runtimeBlackboard;
     private final ObserverHub observerHub;
     private final ControlArbiter controlArbiter;
@@ -64,6 +65,10 @@ public final class CompanionBrainV2 {
     private final DialogueGeneratorV2 dialogueGenerator;
     private final SkillRegistry skillRegistry;
     private final SafetyPostCheck safetyPostCheck;
+
+    // ── Self-check (run once globally) ─────────────────────────────────────
+
+    private static volatile boolean selfCheckDone = false;
 
     // ── HUD cadence ─────────────────────────────────────────────────────────
 
@@ -81,7 +86,7 @@ public final class CompanionBrainV2 {
 
     public CompanionBrainV2() {
         this.safetySystem = new CompanionSafetySystem();
-        this.lifecycleManager = new CompanionLifecycleManager();
+        this.lifecycleManager = null; // must be set via setLifecycleManager() from CompanionEntity
         this.runtimeBlackboard = new RuntimeBlackboard();
         this.observerHub = new ObserverHub();
         this.controlArbiter = new ControlArbiter();
@@ -94,9 +99,30 @@ public final class CompanionBrainV2 {
         this.commandRouter = new CommandIntentRouter(skillRegistry);
         this.dialogueGenerator = new DialogueGeneratorV2();
         this.taskPlanner = new TaskPlanner(skillRegistry, runtimeBlackboard, new ReplanPolicy());
+        this.taskPlanner.setDialogueGenerator(this.dialogueGenerator);
+        this.skillExecutor.setReplanCallback(
+            (companion, execution, reason) -> taskPlanner.submitReplan(companion, execution, reason)
+        );
         this.localBehaviorTree = new LocalBehaviorTree();
 
         this.observerHub.registerDefaults();
+
+        // Run startup self-check once (first companion created triggers it)
+        if (!selfCheckDone) {
+            selfCheckDone = true;
+            try {
+                StartupSelfCheck.run(
+                    (DefaultSkillRegistry) skillRegistry,
+                    commandRouter,
+                    taskPlanner,
+                    dialogueGenerator,
+                    skillExecutor,
+                    observerHub
+                );
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.error("[SELF-CHECK] Self-check failed with exception", e);
+            }
+        }
     }
 
     // ── Tick loop ───────────────────────────────────────────────────────────
@@ -106,6 +132,10 @@ public final class CompanionBrainV2 {
      * This is the single entry point for all companion AI processing.
      */
     public void tickServer(CompanionEntity companion) {
+        // Lazy bind lifecycle from entity (single authority)
+        if (this.lifecycleManager == null) {
+            this.lifecycleManager = companion.getLifecycleManager();
+        }
         long tickStart = System.nanoTime();
         long worldTick = companion.getWorld().getTime();
 
@@ -140,6 +170,7 @@ public final class CompanionBrainV2 {
         localBehaviorTree.tickIfDue(companion, hot, runtimeBlackboard, observerHub, skillExecutor);
 
         // Phase 7: Dialogue / voice delivery
+        dialogueGenerator.refreshTruth(companion);
         dialogueGenerator.tickPendingSpeech(companion);
 
         // Phase 8: Lifecycle maintenance
@@ -164,7 +195,21 @@ public final class CompanionBrainV2 {
             return;
         }
 
+        // New player command interrupts current player-owned skills
+        skillExecutor.interruptPlayerSkills(companion);
+        taskPlanner.cancelPending();
+
         CommandIntentRouter.RouteDecision route = commandRouter.tryRoute(message, companion);
+
+        // [TRACE] Route result logging
+        switch (route) {
+            case CommandIntentRouter.ImmediateRoute fast2 ->
+                AiCompanionMod.LOGGER.info("[TRACE] input=\"{}\" route=FAST_PATH skill={}", message, fast2.skillName());
+            case CommandIntentRouter.RejectRoute reject2 ->
+                AiCompanionMod.LOGGER.info("[TRACE] input=\"{}\" route=REJECT reason={}", message, reject2.reasonKey());
+            case CommandIntentRouter.FallbackRoute ignored2 ->
+                AiCompanionMod.LOGGER.info("[TRACE] input=\"{}\" route=PLANNER", message);
+        }
 
         switch (route) {
             case CommandIntentRouter.ImmediateRoute fast -> {
@@ -193,6 +238,8 @@ public final class CompanionBrainV2 {
                 if ("stop.requires_cancel".equals(reject.reasonKey())) {
                     skillExecutor.cancelAll(companion, FailureCode.CANCELLED, "player_stop");
                     taskPlanner.cancelPending();
+                    // Suppress idle behaviors for 5 seconds (100 ticks) after stop
+                    runtimeBlackboard.suppressBehaviorTree(companion.getWorld().getTime() + 100);
                 }
                 dialogueGenerator.enqueueAck(reject.reasonKey(), companion);
             }
@@ -265,7 +312,11 @@ public final class CompanionBrainV2 {
         boolean throttled = "THROTTLED".equals(lastFailureCode);
 
         // Inventory
-        int freeSlots = runtimeBlackboard.reservedSlots();
+        int freeSlots = 0;
+        try {
+            var inv = companion.getInventoryController();
+            if (inv != null) freeSlots = inv.estimatedFreeCapacity();
+        } catch (Exception ignored) {}
         int reservedSlots = runtimeBlackboard.reservedSlots();
 
         // Performance

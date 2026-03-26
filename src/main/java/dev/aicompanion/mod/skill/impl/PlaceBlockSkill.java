@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -11,6 +12,8 @@ import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
@@ -44,22 +47,54 @@ public final class PlaceBlockSkill implements Skill {
     }
 
     @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // V2 path: read block type and position from ctx when constructor had defaults
+        if (ctx != null) {
+            String ctxBlock = this.blockId;
+            BlockPos ctxPos = this.targetPos;
+
+            if (ctx.args().has("block")) {
+                ctxBlock = ctx.args().get("block").getAsString();
+            } else if (ctx.itemId() != null && !ctx.itemId().isBlank()) {
+                ctxBlock = ctx.itemId();
+            }
+
+            if (ctx.hasTargetPos()) {
+                ctxPos = ctx.targetPos();
+            } else if (ctx.args().has("x") && ctx.args().has("y") && ctx.args().has("z")) {
+                ctxPos = new BlockPos(
+                    ctx.args().get("x").getAsInt(),
+                    ctx.args().get("y").getAsInt(),
+                    ctx.args().get("z").getAsInt()
+                );
+            }
+
+            // If ctx provided different values, create a new skill instance
+            if (!ctxBlock.equals(this.blockId) || !ctxPos.equals(this.targetPos)) {
+                return new PlaceBlockSkill(ctxBlock, ctxPos.getX(), ctxPos.getY(), ctxPos.getZ()).tick(companion);
+            }
+        }
+        return tick(companion);
+    }
+
+    @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return SkillResult.failed("not_server_world");
         }
 
-        // 1. 목표 위치까지 이동
+        // 1. 목표 위치 ADJACENT로 이동 (블록 위에 서지 않도록)
+        BlockPos navTarget = findAdjacentStandPos(serverWorld, this.targetPos);
         double distSq = companion.squaredDistanceTo(
-            this.targetPos.getX() + 0.5,
-            this.targetPos.getY(),
-            this.targetPos.getZ() + 0.5
+            navTarget.getX() + 0.5,
+            navTarget.getY(),
+            navTarget.getZ() + 0.5
         );
         if (distSq > REACH_DISTANCE_SQ) {
             companion.getNavigation().startMovingTo(
-                this.targetPos.getX() + 0.5,
-                this.targetPos.getY(),
-                this.targetPos.getZ() + 0.5,
+                navTarget.getX() + 0.5,
+                navTarget.getY(),
+                navTarget.getZ() + 0.5,
                 1.0
             );
             return SkillResult.running("moving to placement pos");
@@ -77,8 +112,54 @@ public final class PlaceBlockSkill implements Skill {
             return SkillResult.failed("pos_occupied");
         }
 
+        // 4. 인벤토리에서 블록 소비
+        var inv = companion.getInventoryController();
+        if (inv != null) {
+            Item blockItem = block.asItem();
+            if (blockItem != Items.AIR && inv.getCount(blockItem) <= 0) {
+                return SkillResult.failed("no_block_in_inventory: " + this.blockId);
+            }
+            if (blockItem != Items.AIR) {
+                inv.consume(blockItem, 1);
+            }
+        }
+
         companion.swingHand(Hand.MAIN_HAND);
+        companion.getLookControl().lookAt(
+            this.targetPos.getX() + 0.5,
+            this.targetPos.getY() + 0.5,
+            this.targetPos.getZ() + 0.5);
         serverWorld.setBlockState(this.targetPos, block.getDefaultState());
         return SkillResult.success("placed " + this.blockId + " at " + this.targetPos.toShortString());
+    }
+
+    /**
+     * Find a position adjacent to the target that the companion can stand on.
+     * Avoids standing ON the target block itself.
+     */
+    private BlockPos findAdjacentStandPos(ServerWorld world, BlockPos target) {
+        BlockPos[] candidates = {
+            target.north(), target.south(), target.east(), target.west()
+        };
+        for (BlockPos candidate : candidates) {
+            BlockState feet = world.getBlockState(candidate);
+            BlockState head = world.getBlockState(candidate.up());
+            BlockState ground = world.getBlockState(candidate.down());
+            if (!feet.blocksMovement() && !head.blocksMovement() && ground.blocksMovement()) {
+                return candidate;
+            }
+        }
+        // Fallback: try one block below target's neighbors (for placing on walls/above)
+        for (BlockPos candidate : candidates) {
+            BlockPos lower = candidate.down();
+            BlockState feet = world.getBlockState(lower);
+            BlockState head = world.getBlockState(lower.up());
+            BlockState ground = world.getBlockState(lower.down());
+            if (!feet.blocksMovement() && !head.blocksMovement() && ground.blocksMovement()) {
+                return lower;
+            }
+        }
+        // Last resort: stand next to target at same Y (even if not ideal)
+        return target.north();
     }
 }

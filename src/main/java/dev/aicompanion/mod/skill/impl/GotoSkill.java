@@ -1,14 +1,15 @@
 package dev.aicompanion.mod.skill.impl;
 
+import com.google.gson.JsonObject;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.PointOfInterestMemory;
-import dev.aicompanion.mod.skill.Skill;
-import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
-import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
+import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
+import dev.aicompanion.mod.skill.SkillResult;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.DoorBlock;
@@ -24,46 +25,46 @@ import net.minecraft.world.World;
 import java.util.Optional;
 
 /**
- * Move to target coordinates with progressive stuck recovery,
- * ladder climbing, door/fence-gate interaction, and re-pathing.
+ * Move to target coordinates or a named waypoint/POI.
+ *
+ * <p>Fixes applied:
+ * <ul>
+ *   <li>Smaller arrival threshold so adjacent blocks do not instantly count as arrived</li>
+ *   <li>Context-aware target resolution ({@code x/y/z}, {@code target}, {@code waypoint}, {@code destination})</li>
+ *   <li>Standable approach-position selection when the requested target block itself is not walkable</li>
+ * </ul>
  */
 public final class GotoSkill implements Skill {
 
-    // --- arrival / timeout ---
-    private static final double ARRIVAL_DISTANCE_SQ = 4.0D;
-    private static final int EXECUTION_TIMEOUT_TICKS = 600; // 30 seconds
+    private static final double ARRIVAL_HORIZONTAL_DISTANCE_SQ = 1.0D; // within 1 block horizontally
+    private static final double ARRIVAL_VERTICAL_DELTA = 1.25D;
+    private static final int EXECUTION_TIMEOUT_TICKS = 600;
 
-    // --- stuck recovery thresholds (ticks stationary) ---
     private static final int STUCK_REROUTE_TICKS = 20;
     private static final int STUCK_JUMP_TICKS = 35;
     private static final int STUCK_BREAK_TICKS = 50;
     private static final int STUCK_SWEEP_TICKS = 80;
     private static final int MAX_REPATH_ATTEMPTS = 2;
 
-    // --- door interaction ---
     private static final int DOOR_CLOSE_DELAY = 30;
-
-    // --- ladder ---
     private static final double LADDER_CLIMB_SPEED = 0.12;
 
-    private final BlockPos target;
+    private final BlockPos requestedTarget;
+    private BlockPos resolvedTarget;
+    private BlockPos navigationTarget;
+
     private Vec3d lastPos = Vec3d.ZERO;
     private int stationaryTicks;
     private int repathCount;
     private int totalTicks;
 
-    // door state
     private BlockPos openedDoorPos;
     private int doorCloseCountdown;
 
     public GotoSkill(int x, int y, int z) {
-        this.target = new BlockPos(x, y, z);
+        this.requestedTarget = new BlockPos(x, y, z);
     }
 
-    /**
-     * Create a GotoSkill from a named waypoint/POI.
-     * Looks up the name in PointOfInterestMemory. Returns null if not found.
-     */
     public static GotoSkill fromWaypoint(String waypointName, BlockPos fromPos) {
         if (waypointName == null || waypointName.isBlank() || fromPos == null) {
             return null;
@@ -86,7 +87,7 @@ public final class GotoSkill implements Skill {
     public SkillManifest manifest() {
         return SkillManifest.builder("goto")
             .controls(ControlLane.MOVE, ControlLane.LOOK)
-            .timeoutTicks(600)
+            .timeoutTicks(EXECUTION_TIMEOUT_TICKS)
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.STUCK, FailureCode.NO_PATH)
             .build();
@@ -94,31 +95,32 @@ public final class GotoSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
+        return tick(companion, SkillContext.legacy());
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         this.totalTicks++;
 
-        // --- timeout ---
         if (this.totalTicks > EXECUTION_TIMEOUT_TICKS) {
-            return SkillResult.failed("timeout reaching " + target.toShortString());
+            return SkillResult.failed(FailureCode.TIMEOUT, "timeout reaching target", true);
         }
 
-        double distSq = companion.squaredDistanceTo(
-                target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
+        BlockPos targetPos = resolveTarget(companion, ctx);
+        if (targetPos == null) {
+            return SkillResult.failed(FailureCode.NO_PATH, "goto_missing_target", false);
+        }
+        BlockPos navPos = resolveNavigationTarget(companion.getWorld(), targetPos);
 
-        // --- arrival ---
-        if (distSq <= ARRIVAL_DISTANCE_SQ) {
-            return SkillResult.success("arrived at " + target.toShortString());
+        if (hasArrived(companion, navPos)) {
+            companion.getNavigation().stop();
+            return SkillResult.success("arrived at " + targetPos.toShortString());
         }
 
-        // --- door maintenance (close behind) ---
         tickDoorClose(companion.getWorld());
-
-        // --- ladder climbing ---
-        tickLadder(companion);
-
-        // --- door / fence-gate detection ahead ---
+        tickLadder(companion, targetPos);
         tickDoorDetection(companion);
 
-        // --- stuck detection ---
         if (companion.getPos().squaredDistanceTo(this.lastPos) < 0.01D) {
             this.stationaryTicks++;
         } else {
@@ -126,66 +128,244 @@ public final class GotoSkill implements Skill {
             this.lastPos = companion.getPos();
         }
 
-        // --- progressive stuck recovery ---
         if (this.stationaryTicks == STUCK_REROUTE_TICKS) {
-            // phase 1: re-navigate at slightly higher speed
-            companion.getNavigation().startMovingTo(
-                    target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.08);
+            startNavigation(companion, navPos, 1.08);
         } else if (this.stationaryTicks == STUCK_JUMP_TICKS) {
-            // phase 2: jump + re-navigate
             companion.jump();
-            companion.getNavigation().startMovingTo(
-                    target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.12);
+            startNavigation(companion, navPos, 1.12);
         } else if (this.stationaryTicks == STUCK_BREAK_TICKS) {
-            // phase 3: break obstacle in front
-            if (!tryBreakObstacleToward(companion, target)) {
-                companion.getNavigation().startMovingTo(
-                        target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.16);
+            if (!tryBreakObstacleToward(companion, navPos)) {
+                startNavigation(companion, navPos, 1.16);
             }
         } else if (this.stationaryTicks >= STUCK_SWEEP_TICKS) {
-            // phase 4: sweep for a walkable position nearby, or re-path
             this.repathCount++;
             if (this.repathCount > MAX_REPATH_ATTEMPTS) {
-                return SkillResult.failed("stuck after " + MAX_REPATH_ATTEMPTS + " retries");
+                return SkillResult.failed(FailureCode.STUCK, "stuck after retries", true);
             }
             if (!sweepToWalkable(companion)) {
-                return SkillResult.failed("stuck, no walkable path found");
+                return SkillResult.failed(FailureCode.NO_PATH, "stuck_no_walkable_path", true);
             }
             this.stationaryTicks = 0;
             this.lastPos = companion.getPos();
         }
 
-        // --- normal navigation ---
         if (this.stationaryTicks == 0 || this.stationaryTicks % 10 == 0) {
-            companion.getNavigation().startMovingTo(
-                    target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.0);
+            startNavigation(companion, navPos, 1.0);
         }
 
-        return SkillResult.running("moving to " + target.toShortString()
-                + " dist=" + Math.round(Math.sqrt(distSq)));
+        double horizDistSq = horizontalDistanceSq(companion, navPos);
+        return SkillResult.running("moving to " + targetPos.toShortString()
+            + " dist=" + Math.round(Math.sqrt(horizDistSq)));
     }
 
     @Override
-    public void cancel() {
-        // nothing to clean up
+    public void cancel(CompanionEntity companion, SkillContext ctx, FailureCode reason) {
+        companion.getNavigation().stop();
+        if (this.openedDoorPos != null) {
+            tickDoorClose(companion.getWorld());
+        }
     }
 
-    // ──────────────── ladder climbing ────────────────
+    private void startNavigation(CompanionEntity companion, BlockPos navTarget, double speed) {
+        companion.getNavigation().startMovingTo(
+            navTarget.getX() + 0.5,
+            navTarget.getY(),
+            navTarget.getZ() + 0.5,
+            speed
+        );
+    }
 
-    private void tickLadder(CompanionEntity companion) {
+    private BlockPos resolveTarget(CompanionEntity companion, SkillContext ctx) {
+        if (this.resolvedTarget != null) {
+            return this.resolvedTarget;
+        }
+
+        BlockPos fromContext = resolveTargetFromContext(companion, ctx);
+        if (fromContext != null) {
+            this.resolvedTarget = clampToGround(companion.getWorld(), fromContext).toImmutable();
+            return this.resolvedTarget;
+        }
+
+        // Fallback: if requestedTarget is the default (0,64,0) from missing args, fail instead
+        if (this.requestedTarget.getX() == 0 && this.requestedTarget.getZ() == 0) {
+            return null; // will trigger "goto_missing_target" failure
+        }
+
+        this.resolvedTarget = clampToGround(companion.getWorld(), this.requestedTarget).toImmutable();
+        return this.resolvedTarget;
+    }
+
+    /**
+     * Clamp the Y coordinate to the actual ground level at the given X/Z.
+     * Searches downward from the requested Y (or world height) to find a standable position.
+     * This prevents the companion from trying to navigate to a Y that's in the air or underground.
+     */
+    private BlockPos clampToGround(World world, BlockPos pos) {
+        // If the position is already standable, use it as-is
+        if (isStandable(world, pos)) {
+            return pos;
+        }
+        // Search from the requested Y upward first (in case underground)
+        for (int dy = 1; dy <= 10; dy++) {
+            BlockPos up = pos.up(dy);
+            if (isStandable(world, up)) {
+                return up;
+            }
+        }
+        // Search downward from the requested Y
+        for (int dy = 1; dy <= 30; dy++) {
+            BlockPos down = pos.down(dy);
+            if (isStandable(world, down)) {
+                return down;
+            }
+        }
+        // If nothing found, search from a high Y down
+        for (int y = 319; y > -64; y--) {
+            BlockPos candidate = new BlockPos(pos.getX(), y, pos.getZ());
+            if (isStandable(world, candidate)) {
+                return candidate;
+            }
+        }
+        return pos; // last resort, return original
+    }
+
+    private BlockPos resolveTargetFromContext(CompanionEntity companion, SkillContext ctx) {
+        if (ctx == null) {
+            return null;
+        }
+        if (ctx.targetPos() != null) {
+            return ctx.targetPos().toImmutable();
+        }
+        JsonObject args = ctx.args();
+        if (args == null) {
+            return null;
+        }
+        if (args.has("x") && args.has("y") && args.has("z")) {
+            return new BlockPos(
+                args.get("x").getAsInt(),
+                args.get("y").getAsInt(),
+                args.get("z").getAsInt());
+        }
+
+        String named = firstNonBlank(args, "target", "destination", "waypoint", "poi", "location", "place", "entity");
+        if (named != null) {
+            // Try entity search first — "소 쪽으로 가봐" → entity:"cow"
+            BlockPos entityPos = findNearbyEntityPos(companion, named);
+            if (entityPos != null) {
+                return entityPos;
+            }
+            GotoSkill waypoint = fromWaypoint(named, companion.getBlockPos());
+            if (waypoint != null) {
+                return waypoint.requestedTarget;
+            }
+        }
+        return null;
+    }
+
+    private String firstNonBlank(JsonObject args, String... keys) {
+        for (String key : keys) {
+            if (!args.has(key)) {
+                continue;
+            }
+            String value = args.get(key).getAsString();
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Search for a nearby entity matching the given name and return its position.
+     * Supports entity type IDs (cow, chicken, villager) and Korean names (소, 닭, 주민).
+     */
+    private BlockPos findNearbyEntityPos(CompanionEntity companion, String entityName) {
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld)) return null;
+        String lower = entityName.toLowerCase(java.util.Locale.ROOT).trim();
+        String resolved = dev.aicompanion.mod.dialogue.RegistryLexicon.resolveEntity(lower);
+        if (resolved.isEmpty()) resolved = lower;
+
+        double closestDist = Double.MAX_VALUE;
+        net.minecraft.entity.Entity closest = null;
+        for (net.minecraft.entity.Entity entity : serverWorld.iterateEntities()) {
+            if (entity == companion || entity == companion.getOwnerPlayer()) continue;
+            String entityId = net.minecraft.registry.Registries.ENTITY_TYPE.getId(entity.getType()).getPath();
+            if (entityId.equals(resolved) || entityId.contains(resolved) || resolved.contains(entityId)) {
+                double dist = companion.squaredDistanceTo(entity);
+                if (dist < closestDist && dist < 2500.0) {
+                    closestDist = dist;
+                    closest = entity;
+                }
+            }
+        }
+        return closest != null ? closest.getBlockPos().toImmutable() : null;
+    }
+
+    private BlockPos resolveNavigationTarget(World world, BlockPos targetPos) {
+        if (this.navigationTarget != null && this.resolvedTarget != null && this.resolvedTarget.equals(targetPos)) {
+            return this.navigationTarget;
+        }
+        this.navigationTarget = findApproachTarget(world, targetPos);
+        return this.navigationTarget;
+    }
+
+    private BlockPos findApproachTarget(World world, BlockPos targetPos) {
+        if (isStandable(world, targetPos)) {
+            return targetPos.toImmutable();
+        }
+
+        BlockPos best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    BlockPos candidate = targetPos.add(dx, dy, dz);
+                    if (!isStandable(world, candidate)) {
+                        continue;
+                    }
+                    double score = candidate.getSquaredDistance(targetPos);
+                    if (score < bestScore) {
+                        best = candidate.toImmutable();
+                        bestScore = score;
+                    }
+                }
+            }
+        }
+        return best != null ? best : targetPos.toImmutable();
+    }
+
+    private boolean isStandable(World world, BlockPos pos) {
+        BlockState feet = world.getBlockState(pos);
+        BlockState head = world.getBlockState(pos.up());
+        BlockState ground = world.getBlockState(pos.down());
+        return !feet.blocksMovement()
+            && !head.blocksMovement()
+            && (ground.blocksMovement() || ground.getBlock() instanceof LadderBlock);
+    }
+
+    private boolean hasArrived(CompanionEntity companion, BlockPos navTarget) {
+        return horizontalDistanceSq(companion, navTarget) <= ARRIVAL_HORIZONTAL_DISTANCE_SQ
+            && Math.abs(companion.getY() - navTarget.getY()) <= ARRIVAL_VERTICAL_DELTA;
+    }
+
+    private double horizontalDistanceSq(CompanionEntity companion, BlockPos pos) {
+        double dx = companion.getX() - (pos.getX() + 0.5);
+        double dz = companion.getZ() - (pos.getZ() + 0.5);
+        return dx * dx + dz * dz;
+    }
+
+    private void tickLadder(CompanionEntity companion, BlockPos targetPos) {
         BlockState feetState = companion.getWorld().getBlockState(companion.getBlockPos());
         if (!(feetState.getBlock() instanceof LadderBlock)) {
             return;
         }
-        boolean climbUp = target.getY() > companion.getY();
+        boolean climbUp = targetPos.getY() > companion.getY();
         double yVel = climbUp ? LADDER_CLIMB_SPEED : -LADDER_CLIMB_SPEED;
         companion.setVelocity(
-                companion.getVelocity().x * 0.2,
-                yVel,
-                companion.getVelocity().z * 0.2);
+            companion.getVelocity().x * 0.2,
+            yVel,
+            companion.getVelocity().z * 0.2);
     }
-
-    // ──────────────── door / fence-gate detection ────────────────
 
     private void tickDoorDetection(CompanionEntity companion) {
         BlockPos pos = companion.getBlockPos();
@@ -196,13 +376,13 @@ public final class GotoSkill implements Skill {
                 BlockState state = world.getBlockState(check);
                 if (state.getBlock() instanceof DoorBlock) {
                     double d = companion.getPos().squaredDistanceTo(
-                            check.getX() + 0.5, check.getY(), check.getZ() + 0.5);
+                        check.getX() + 0.5, check.getY(), check.getZ() + 0.5);
                     if (d < 4.0 && !isIronDoor(state) && !isDoorOpen(state)) {
                         openDoor(world, check, state);
                     }
                 } else if (state.getBlock() instanceof FenceGateBlock) {
                     double d = companion.getPos().squaredDistanceTo(
-                            check.getX() + 0.5, check.getY(), check.getZ() + 0.5);
+                        check.getX() + 0.5, check.getY(), check.getZ() + 0.5);
                     if (d < 4.0) {
                         try {
                             boolean open = state.get(FenceGateBlock.OPEN);
@@ -211,7 +391,8 @@ public final class GotoSkill implements Skill {
                                 this.openedDoorPos = check;
                                 this.doorCloseCountdown = DOOR_CLOSE_DELAY;
                             }
-                        } catch (Exception ignored) {}
+                        } catch (Exception ignored) {
+                        }
                     }
                 }
             }
@@ -233,19 +414,21 @@ public final class GotoSkill implements Skill {
     private void openDoor(World world, BlockPos pos, BlockState state) {
         try {
             world.setBlockState(pos, state.with(DoorBlock.OPEN, true));
-            BlockPos other = state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER
-                    ? pos.up() : pos.down();
+            BlockPos other = state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down();
             BlockState otherState = world.getBlockState(other);
             if (otherState.getBlock() instanceof DoorBlock) {
                 world.setBlockState(other, otherState.with(DoorBlock.OPEN, true));
             }
             this.openedDoorPos = pos;
             this.doorCloseCountdown = DOOR_CLOSE_DELAY;
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
 
     private void tickDoorClose(World world) {
-        if (this.openedDoorPos == null) return;
+        if (this.openedDoorPos == null) {
+            return;
+        }
         this.doorCloseCountdown--;
         if (this.doorCloseCountdown <= 0) {
             closeDoor(world, this.openedDoorPos);
@@ -258,64 +441,55 @@ public final class GotoSkill implements Skill {
             BlockState state = world.getBlockState(pos);
             if (state.getBlock() instanceof DoorBlock && isDoorOpen(state)) {
                 world.setBlockState(pos, state.with(DoorBlock.OPEN, false));
-                BlockPos other = state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER
-                        ? pos.up() : pos.down();
+                BlockPos other = state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down();
                 BlockState otherState = world.getBlockState(other);
                 if (otherState.getBlock() instanceof DoorBlock) {
                     world.setBlockState(other, otherState.with(DoorBlock.OPEN, false));
                 }
             } else if (state.getBlock() instanceof FenceGateBlock) {
-                try {
-                    world.setBlockState(pos, state.with(FenceGateBlock.OPEN, false));
-                } catch (Exception ignored) {}
+                world.setBlockState(pos, state.with(FenceGateBlock.OPEN, false));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
-
-    // ──────────────── obstacle breaking ────────────────
 
     private boolean tryBreakObstacleToward(CompanionEntity companion, BlockPos targetPos) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
             return false;
         }
         Vec3d offset = new Vec3d(
-                targetPos.getX() + 0.5 - companion.getX(),
-                0.0,
-                targetPos.getZ() + 0.5 - companion.getZ());
-        if (offset.lengthSquared() < 0.25) return false;
+            targetPos.getX() + 0.5 - companion.getX(),
+            0.0,
+            targetPos.getZ() + 0.5 - companion.getZ());
+        if (offset.lengthSquared() < 0.25) {
+            return false;
+        }
         Vec3d normalized = offset.normalize();
         BlockPos feetPos = BlockPos.ofFloored(
-                companion.getX() + normalized.x * 0.9,
-                companion.getY(),
-                companion.getZ() + normalized.z * 0.9);
-        if (tryBreakBlock(companion, serverWorld, feetPos)) return true;
+            companion.getX() + normalized.x * 0.9,
+            companion.getY(),
+            companion.getZ() + normalized.z * 0.9);
+        if (tryBreakBlock(companion, serverWorld, feetPos)) {
+            return true;
+        }
         return tryBreakBlock(companion, serverWorld, feetPos.up());
     }
 
     private boolean tryBreakBlock(CompanionEntity companion, ServerWorld world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
-        if (state.isAir() || !state.blocksMovement()
-                || !state.getFluidState().isEmpty()
-                || state.isOf(Blocks.BEDROCK)) {
+        if (state.isAir() || !state.blocksMovement() || !state.getFluidState().isEmpty() || state.isOf(Blocks.BEDROCK)) {
             return false;
         }
         companion.swingHand(Hand.MAIN_HAND);
         return world.breakBlock(pos, false, companion);
     }
 
-    // ──────────────── sweep for walkable position ────────────────
-
     private boolean sweepToWalkable(CompanionEntity companion) {
         BlockPos center = companion.getBlockPos();
         World world = companion.getWorld();
-        for (BlockPos candidate : BlockPos.iterate(
-                center.add(-3, -1, -3), center.add(3, 1, 3))) {
-            BlockState feet = world.getBlockState(candidate);
-            BlockState head = world.getBlockState(candidate.up());
-            BlockState ground = world.getBlockState(candidate.down());
-            if (!feet.blocksMovement() && !head.blocksMovement() && ground.blocksMovement()) {
-                companion.getNavigation().startMovingTo(
-                        candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5, 1.16);
+        for (BlockPos candidate : BlockPos.iterate(center.add(-3, -1, -3), center.add(3, 1, 3))) {
+            if (isStandable(world, candidate)) {
+                startNavigation(companion, candidate.toImmutable(), 1.16);
                 return true;
             }
         }

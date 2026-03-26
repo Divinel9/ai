@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -24,7 +25,7 @@ import net.minecraft.world.World;
  */
 public final class FleeSkill implements Skill {
     private static final double FLEE_SPEED = 1.5D;
-    private static final double SAFE_DISTANCE_SQ = 256.0D;
+    private static final double SAFE_DISTANCE_SQ = 400.0D;
     private static final int MAX_FLEE_TICKS = 200;
 
     private int tickCount;
@@ -42,6 +43,11 @@ public final class FleeSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.STUCK, FailureCode.NO_PATH)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        return tick(companion);
     }
 
     @Override
@@ -88,9 +94,9 @@ public final class FleeSkill implements Skill {
         }
 
         if (!this.started) {
-            Vec3d backward = companion.getRotationVector().multiply(-10.0D);
+            Vec3d backward = companion.getRotationVector().multiply(-20.0D);
             Vec3d target = companion.getPos().add(backward);
-            companion.getNavigation().startMovingTo(target.x, target.y, target.z, 1.2D);
+            companion.getNavigation().startMovingTo(target.x, target.y, target.z, FLEE_SPEED);
             this.started = true;
         }
 
