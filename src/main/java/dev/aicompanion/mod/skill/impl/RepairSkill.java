@@ -116,6 +116,9 @@ public final class RepairSkill implements Skill {
                     anvilPos.getX() + 0.5, anvilPos.getY() + 1.0, anvilPos.getZ() + 0.5);
                 companion.swingHand(Hand.MAIN_HAND);
 
+                // Deduct XP cost
+                companion.getExperienceSystem().spendLevels(cost);
+
                 // Repair the item: restore half the damage
                 int repairAmount = Math.max(1, damage / 2);
                 mainhand.setDamage(Math.max(0, damage - repairAmount));

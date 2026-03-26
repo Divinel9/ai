@@ -8,6 +8,16 @@ public final class CompanionExperienceSystem {
         this.totalXp += Math.max(0, amount);
     }
 
+    /**
+     * Spends XP (reduces total). Returns true if enough XP was available.
+     */
+    public boolean spendLevels(int levels) {
+        int cost = levels * XP_PER_LEVEL;
+        if (this.totalXp < cost) return false;
+        this.totalXp -= cost;
+        return true;
+    }
+
     public int getTotalXp() {
         return this.totalXp;
     }

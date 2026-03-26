@@ -520,6 +520,16 @@ public final class TaskPlanner {
                 }
             }
 
+            // Post-validation: remove store/give_item/drop_item after sort_inventory
+            for (int i = steps.size() - 1; i > 0; i--) {
+                String prev = steps.get(i - 1).skillName();
+                String curr = steps.get(i).skillName();
+                if ("sort_inventory".equals(prev) && ("store".equals(curr) || "give_item".equals(curr) || "drop_item".equals(curr))) {
+                    AiCompanionMod.LOGGER.info("[PLANNER-V2] Removed '{}' after sort_inventory (items must stay in inventory)", curr);
+                    steps.remove(i);
+                }
+            }
+
             if (steps.isEmpty() && (speech == null || speech.isBlank())) {
                 AiCompanionMod.LOGGER.warn("[PLANNER-V2] Plan has no steps and no speech");
                 return null;
@@ -572,10 +582,16 @@ public final class TaskPlanner {
         if (!args.has(fieldName)) return;
         String raw = args.get(fieldName).getAsString();
         if (raw.isBlank()) return;
-        // If the value already looks like a valid Minecraft item ID (contains underscore),
-        // skip RegistryLexicon resolution to avoid corruption.
-        // e.g. "wooden_pickaxe" should NOT be resolved to "oak_planks"
-        if (raw.contains("_")) return;
+        // If the value is already a valid Minecraft registry ID, skip resolution entirely.
+        // This prevents "cobblestone" → "stone", "wooden_pickaxe" → "oak_planks" etc.
+        String lower = raw.toLowerCase(java.util.Locale.ROOT).trim();
+        if (lower.contains("_")) return; // underscore = likely valid ID (wooden_pickaxe, oak_log)
+        net.minecraft.util.Identifier testId = net.minecraft.util.Identifier.of("minecraft", lower);
+        if (net.minecraft.registry.Registries.ITEM.containsId(testId)
+            || net.minecraft.registry.Registries.BLOCK.containsId(testId)
+            || net.minecraft.registry.Registries.ENTITY_TYPE.containsId(testId)) {
+            return; // already a valid MC ID, don't mangle it
+        }
         String resolved = RegistryLexicon.resolveAny(raw);
         if (!resolved.isEmpty() && !resolved.equals(raw)) {
             AiCompanionMod.LOGGER.debug("[PLANNER-V2] Resolved '{}' -> '{}' ({})", raw, resolved, fieldName);
@@ -622,6 +638,11 @@ public final class TaskPlanner {
         sb.append("- For use_portal: travel to another dimension. args: {\"dimension\":\"the_nether\"/\"the_end\"/\"overworld\"}\n");
         sb.append("- CRITICAL: goto for movement. \"enter/go into\" is ALWAYS goto, NOT build_structure.\n");
         sb.append("- For goto: use x/y/z when coordinates are known. Do NOT use the companion's own current position as target (causes instant arrival). Use the PLAYER's position or a different location. If you don't know a specific location, use follow instead of goto.\n");
+        sb.append("- POSITION AWARENESS: state has ownerX/Y/Z and ownerFacing. Calculate positions:\n");
+        sb.append("  - \"여기\" = ownerX, ownerY, ownerZ\n");
+        sb.append("  - \"내 앞\" = ownerFacing 방향으로 +2. north: z-2, south: z+2, east: x+2, west: x-2\n");
+        sb.append("  - \"내 뒤\" = ownerFacing 반대 방향으로 +2\n");
+        sb.append("  - Example: ownerX=-350, ownerZ=-80, ownerFacing=north → \"내 앞\" = x=-350, z=-82\n");
         sb.append("- For goto: for named places (home, house, farm, chest room), use args like {\"target\":\"home\"}. For entities (소 쪽으로, 주민한테), use args like {\"target\":\"cow\"} or {\"target\":\"villager\"}.\n");
         sb.append("- For dig_area, specify length/width/height/direction when the player describes a tunnel or lane. Example: straight 1x1 tunnel -> {\"length\":8,\"width\":1,\"height\":2,\"direction\":\"forward\"}.\n");
         sb.append("- For attack: put what the player said as target. \"닭 잡아\"->target:\"chicken\", \"소 잡아\"->target:\"cow\", \"슬라임\"->target:\"slime\". The executor resolves names.\n");

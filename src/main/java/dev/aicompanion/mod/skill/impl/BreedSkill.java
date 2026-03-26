@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.skill.impl;
 
+import dev.aicompanion.mod.dialogue.RegistryLexicon;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillResult;
@@ -14,6 +15,7 @@ import net.minecraft.entity.passive.ChickenEntity;
 import net.minecraft.entity.passive.CowEntity;
 import net.minecraft.entity.passive.PigEntity;
 import net.minecraft.entity.passive.SheepEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 
@@ -62,7 +64,9 @@ public final class BreedSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (ctx != null && ctx.args() != null && ctx.args().has("target")) {
-            this.targetAnimalType = ctx.args().get("target").getAsString().toLowerCase(java.util.Locale.ROOT);
+            String raw = ctx.args().get("target").getAsString().toLowerCase(java.util.Locale.ROOT);
+            String resolved = RegistryLexicon.resolveEntity(raw);
+            this.targetAnimalType = resolved.isEmpty() ? raw : resolved;
         }
         return tick(companion);
     }
@@ -161,7 +165,8 @@ public final class BreedSkill implements Skill {
 
         inv.extractMatchingStacks(foodItem, 1);
         companion.swingHand(Hand.MAIN_HAND);
-        target.lovePlayer(null);
+        ServerPlayerEntity owner = companion.getOwnerPlayer();
+        target.lovePlayer(owner);
         this.phase = nextPhase;
         return SkillResult.running("fed " + this.animalType);
     }

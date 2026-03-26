@@ -18,7 +18,8 @@ public record HotState(
     String lastFailureCode, String lastFailureSummary,
     int nearbyHostileCount, String nearestThreat,
     String inventorySummary, int freeSlots, int reservedSlots, int foodCount,
-    String destination, String stuckPhase, int stuckTicks
+    String destination, String stuckPhase, int stuckTicks,
+    int ownerX, int ownerY, int ownerZ, String ownerFacing
 ) {
     /**
      * Captures the hot state from a companion entity and its runtime blackboard.
@@ -56,6 +57,13 @@ public record HotState(
         String stuckPhase = bb.stuckPhase();
         int stuckTicks = bb.stuckTicks();
 
+        // Owner (player) position and facing direction
+        var owner = companion.getOwnerPlayer();
+        int ownerX = owner != null ? owner.getBlockPos().getX() : pos.getX();
+        int ownerY = owner != null ? owner.getBlockPos().getY() : pos.getY();
+        int ownerZ = owner != null ? owner.getBlockPos().getZ() : pos.getZ();
+        String ownerFacing = owner != null ? owner.getHorizontalFacing().getName() : "north";
+
         return new HotState(
             pos.getX(), pos.getY(), pos.getZ(),
             dimension, dayPhase, weather, biome,
@@ -64,7 +72,8 @@ public record HotState(
             lastFailureCode, lastFailureSummary,
             nearbyHostileCount, nearestThreat,
             inventorySummary, freeSlots, reservedSlots, foodCnt,
-            destination, stuckPhase, stuckTicks
+            destination, stuckPhase, stuckTicks,
+            ownerX, ownerY, ownerZ, ownerFacing
         );
     }
 
@@ -93,6 +102,10 @@ public record HotState(
         json.addProperty("destination", destination);
         json.addProperty("stuckPhase", stuckPhase);
         json.addProperty("stuckTicks", stuckTicks);
+        json.addProperty("ownerX", ownerX);
+        json.addProperty("ownerY", ownerY);
+        json.addProperty("ownerZ", ownerZ);
+        json.addProperty("ownerFacing", ownerFacing);
         return json;
     }
 

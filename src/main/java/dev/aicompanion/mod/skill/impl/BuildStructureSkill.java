@@ -220,7 +220,9 @@ public final class BuildStructureSkill implements Skill {
     }
 
     private boolean isDefaultPlaceholderOrigin(BlockPos origin) {
-        return origin != null && origin.getX() == 0 && origin.getY() == 64 && origin.getZ() == 0;
+        return origin != null
+            && ((origin.getX() == 0 && origin.getY() == 0 && origin.getZ() == 0)
+                || (origin.getX() == 0 && origin.getY() == 64 && origin.getZ() == 0));
     }
 
     private BlockPos defaultBuildOrigin(CompanionEntity companion) {

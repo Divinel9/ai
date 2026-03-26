@@ -172,16 +172,22 @@ public final class SmeltSkill implements Skill {
             case FIND_FURNACE -> {
                 this.furnacePos = findFurnace(companion, serverWorld);
                 if (this.furnacePos == null) {
-                    // Try to place a furnace nearby
-                    BlockPos placePos = companion.getBlockPos().up();
-                    if (serverWorld.getBlockState(placePos).isAir()) {
-                        companion.swingHand(Hand.MAIN_HAND);
-                        serverWorld.setBlockState(placePos, Blocks.FURNACE.getDefaultState());
-                        this.furnacePos = placePos;
-                        this.state = State.MOVE_TO_FURNACE;
-                        yield SkillResult.running("placed furnace");
+                    // Try to place a furnace from inventory
+                    InventoryController placeInv = companion.getInventoryController();
+                    if (placeInv != null && placeInv.consume(Items.FURNACE, 1)) {
+                        BlockPos placePos = companion.getBlockPos().offset(companion.getHorizontalFacing(), 1);
+                        if (serverWorld.getBlockState(placePos).isAir()) {
+                            companion.swingHand(Hand.MAIN_HAND);
+                            serverWorld.setBlockState(placePos, Blocks.FURNACE.getDefaultState());
+                            this.furnacePos = placePos;
+                            this.state = State.MOVE_TO_FURNACE;
+                            yield SkillResult.running("placed furnace");
+                        } else {
+                            // Return furnace to inventory if placement failed
+                            placeInv.add(new ItemStack(Items.FURNACE, 1));
+                        }
                     }
-                    yield SkillResult.failed("no_furnace_and_cannot_place");
+                    yield SkillResult.failed("no_furnace_nearby (need a furnace block or a placed furnace)");
                 }
                 this.state = State.MOVE_TO_FURNACE;
                 yield SkillResult.running("found furnace");

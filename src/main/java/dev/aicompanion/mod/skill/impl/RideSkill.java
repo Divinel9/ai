@@ -67,6 +67,18 @@ public final class RideSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        // Read dismount flag from ctx.args if present
+        if (ctx != null && ctx.args() != null && ctx.args().has("dismount")) {
+            boolean dismount = ctx.args().get("dismount").getAsBoolean();
+            if (dismount) {
+                if (!companion.hasVehicle()) {
+                    return SkillResult.success("already dismounted");
+                }
+                String vehicle = describeVehicle(companion.getVehicle());
+                companion.stopRiding();
+                return SkillResult.success("dismounted from " + vehicle);
+            }
+        }
         return tick(companion);
     }
 
@@ -210,6 +222,14 @@ public final class RideSkill implements Skill {
         if (inv.countMatchingTarget("saddle") <= 0) return false;
         List<ItemStack> saddles = inv.extractMatchingStacks("saddle", 1);
         if (saddles.isEmpty()) return false;
+
+        // Actually equip the saddle on the mount
+        if (this.targetMount instanceof AbstractHorseEntity horse) {
+            horse.saddle(saddles.getFirst().copy(), null);
+        } else if (this.targetMount instanceof PigEntity pig) {
+            pig.saddle(saddles.getFirst().copy(), null);
+        }
+
         companion.swingHand(Hand.MAIN_HAND);
         return true;
     }

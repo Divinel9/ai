@@ -91,7 +91,9 @@ public final class ReturnItemSkill implements Skill {
                 return SkillResult.failed("Item not found: " + resolvedItem);
             }
             Vec3d toward = target.getPos().subtract(companion.getPos()).normalize().multiply(0.3);
-            ServerWorld serverWorld = (ServerWorld) companion.getWorld();
+            if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
+                return SkillResult.failed("not_server_world");
+            }
             for (ItemStack stack : extracted) {
                 ItemEntity drop = companion.dropStack(serverWorld, stack);
                 if (drop != null) {

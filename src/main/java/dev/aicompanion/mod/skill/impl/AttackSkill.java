@@ -1,7 +1,9 @@
 package dev.aicompanion.mod.skill.impl;
 
+import dev.aicompanion.mod.dialogue.RegistryLexicon;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
+import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.ControlLane;
 import dev.aicompanion.mod.skill.FailureCode;
@@ -68,7 +70,7 @@ public final class AttackSkill implements Skill {
     // ── group danger ──
     private static final int GROUP_DANGER_THRESHOLD = 3;
 
-    private final String targetType;
+    private String targetType;
     private LivingEntity currentTarget;
     private int cooldownTicks;
     private int rangedChargeTicks;
@@ -76,7 +78,12 @@ public final class AttackSkill implements Skill {
     private int zigzagSign = 1;
 
     public AttackSkill(String targetType) {
-        this.targetType = targetType == null ? "hostile" : targetType;
+        if (targetType == null || targetType.isBlank()) {
+            this.targetType = "hostile";
+        } else {
+            String resolved = RegistryLexicon.resolveEntity(targetType);
+            this.targetType = resolved.isEmpty() ? targetType.toLowerCase(java.util.Locale.ROOT) : resolved;
+        }
     }
 
     @Override
@@ -92,6 +99,18 @@ public final class AttackSkill implements Skill {
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.STUCK, FailureCode.TARGET_GONE, FailureCode.NO_PATH)
             .build();
+    }
+
+    @Override
+    public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
+        if (ctx != null && ctx.args() != null && ctx.args().has("target")) {
+            String raw = ctx.args().get("target").getAsString();
+            if (raw != null && !raw.isBlank()) {
+                String resolved = RegistryLexicon.resolveEntity(raw);
+                this.targetType = resolved.isEmpty() ? raw.toLowerCase(java.util.Locale.ROOT) : resolved;
+            }
+        }
+        return tick(companion);
     }
 
     @Override

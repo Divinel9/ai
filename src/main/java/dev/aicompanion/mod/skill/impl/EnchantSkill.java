@@ -132,6 +132,7 @@ public final class EnchantSkill implements Skill {
                 }
 
                 inv.consume(Items.LAPIS_LAZULI, lapisRequired);
+                companion.getExperienceSystem().spendLevels(levelRequired);
                 companion.getLookControl().lookAt(
                     tablePos.getX() + 0.5, tablePos.getY() + 1.0, tablePos.getZ() + 0.5);
                 companion.swingHand(Hand.MAIN_HAND);

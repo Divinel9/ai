@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.skill.impl;
 
+import dev.aicompanion.mod.dialogue.RegistryLexicon;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillResult;
@@ -54,7 +55,9 @@ public final class TameSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (ctx != null && ctx.args() != null && ctx.args().has("target")) {
-            this.targetAnimalType = ctx.args().get("target").getAsString().toLowerCase(java.util.Locale.ROOT);
+            String raw = ctx.args().get("target").getAsString().toLowerCase(java.util.Locale.ROOT);
+            String resolved = RegistryLexicon.resolveEntity(raw);
+            this.targetAnimalType = resolved.isEmpty() ? raw : resolved;
         }
         return tick(companion);
     }

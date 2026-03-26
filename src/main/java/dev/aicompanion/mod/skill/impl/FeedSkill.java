@@ -9,6 +9,7 @@ import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
+import dev.aicompanion.mod.dialogue.RegistryLexicon;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.ChickenEntity;
 import net.minecraft.entity.passive.CowEntity;
@@ -16,6 +17,7 @@ import net.minecraft.entity.passive.PigEntity;
 import net.minecraft.entity.passive.SheepEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 
@@ -58,7 +60,9 @@ public final class FeedSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (ctx != null && ctx.args() != null && ctx.args().has("target")) {
-            this.targetAnimalType = ctx.args().get("target").getAsString().toLowerCase(java.util.Locale.ROOT);
+            String raw = ctx.args().get("target").getAsString().toLowerCase(java.util.Locale.ROOT);
+            String resolved = RegistryLexicon.resolveEntity(raw);
+            this.targetAnimalType = resolved.isEmpty() ? raw : resolved;
         }
         return tick(companion);
     }
@@ -110,7 +114,8 @@ public final class FeedSkill implements Skill {
 
         inv.extractMatchingStacks(foodItem, 1);
         companion.swingHand(Hand.MAIN_HAND);
-        this.currentTarget.lovePlayer(null);
+        ServerPlayerEntity owner = companion.getOwnerPlayer();
+        this.currentTarget.lovePlayer(owner);
         this.fed++;
         this.currentTarget = null;
 
