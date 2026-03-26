@@ -106,6 +106,7 @@ public final class SkillExecutorV2 {
     private ReplanCallback replanCallback;
     private dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator;
     private RuntimeStats runtimeStats;
+    private dev.aicompanion.mod.ai.SafetyPostCheck safetyPostCheck;
 
     public SkillExecutorV2(
             ControlArbiter arbiter,
@@ -131,6 +132,14 @@ public final class SkillExecutorV2 {
      */
     public void setRuntimeStats(RuntimeStats stats) {
         this.runtimeStats = stats;
+    }
+
+    /**
+     * Sets the SafetyPostCheck for post-tick safety validation.
+     * Must be called from CompanionBrainV2 during init.
+     */
+    public void setSafetyPostCheck(dev.aicompanion.mod.ai.SafetyPostCheck safetyPostCheck) {
+        this.safetyPostCheck = safetyPostCheck;
     }
 
     /**
@@ -261,6 +270,11 @@ public final class SkillExecutorV2 {
                 raw = SkillResult.failed(FailureCode.EXCEPTION, t.getClass().getSimpleName(), true);
             }
 
+            // Safety post-check: validate the action after tick
+            if (raw.status() == SkillResult.Status.RUNNING && safetyPostCheck != null) {
+                raw = safetyPostCheck.validatePostAction(companion, current.skill(), current.context(), raw);
+            }
+
             // Update progress and stall detection
             SkillExecution updated = updateProgressAndStall(companion, current, raw, worldTick);
             active.put(executionId, updated);
@@ -333,6 +347,15 @@ public final class SkillExecutorV2 {
         active.remove(execution.executionId());
         arbiter.release(execution.executionId());
         runtimeBlackboard.releaseAllReservations(execution.executionId());
+
+        // Safety post-check finalization: record outcome to memory, handle rollback
+        if (safetyPostCheck != null && execution.result() != null) {
+            try {
+                safetyPostCheck.finalizeResult(companion, execution.skill(), execution.context(), execution.result());
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[EXEC-V2] SafetyPostCheck finalization error: {}", e.getMessage());
+            }
+        }
 
         SkillResult result = execution.result();
         if (result != null) {

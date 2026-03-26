@@ -129,6 +129,7 @@ public final class LocalBehaviorTree {
     private void registerDefaults() {
         // REACTIVE
         register(new EatWhenHungry());
+        register(new EatWhenLowHealth());
         register(new FleeFromDanger());
         register(new EquipWeaponOnThreat());
         register(new PickupNearbyItems());
@@ -151,6 +152,7 @@ public final class LocalBehaviorTree {
 
         // COSMETIC
         register(new MorningGreet());
+        register(new DuskSunsetReaction());
         // CelebrateSuccess disabled: LLM already generates natural speech per plan.
         // Hardcoded "성공!/해냈다!/야호~!" overwrites LLM speech and feels robotic.
         // register(new CelebrateSuccess());
@@ -335,6 +337,30 @@ public final class LocalBehaviorTree {
         public boolean shouldActivate(CompanionEntity companion, HotState state,
                                        RuntimeBlackboard bb, ObserverHub observers) {
             return state.hunger() < 8 && state.foodCount() > 0;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            return new EatSkill();
+        }
+    }
+
+    /**
+     * Eats food when health drops below 50% and food is available.
+     * Higher priority than hunger-based eating — survival mechanism.
+     */
+    static final class EatWhenLowHealth implements BehaviorNode {
+        @Override public String id() { return "eat_when_low_health"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.REACTIVE; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.REACTIVE; }
+        @Override public long cooldownTicks() { return 100; }
+        @Override public boolean suppressIfPlayerTaskActive() { return false; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            // Trigger when health is below 50% and companion has food
+            return state.health() < (state.maxHealth() / 2) && state.foodCount() > 0;
         }
 
         @Override
@@ -779,6 +805,40 @@ public final class LocalBehaviorTree {
         @Override
         public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
             return new SpeechSkill("morning.greet", companion);
+        }
+    }
+
+    /**
+     * Reacts at sunset (dusk phase) with a comment about the approaching night.
+     * Complements MorningGreet — together they provide day/night cycle awareness.
+     */
+    static final class DuskSunsetReaction implements BehaviorNode {
+        private static final List<String> DUSK_LINES = List.of(
+            "해가 지고 있어... 조심해야겠다.",
+            "어두워지기 전에 준비해야 할 것 같아.",
+            "밤이 오고 있어. 몬스터 조심!",
+            "슬슬 어두워지네...",
+            "해가 지네... 횃불 있으면 좋겠다."
+        );
+
+        @Override public String id() { return "dusk_sunset_reaction"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COSMETIC; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.EMOTE; }
+        @Override public long cooldownTicks() { return 24000; } // once per day cycle
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"sunset".equals(state.dayPhase())) return false;
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            return owner != null && companion.squaredDistanceTo(owner) < 225.0;
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            String line = DUSK_LINES.get(ThreadLocalRandom.current().nextInt(DUSK_LINES.size()));
+            return new DialogueSpeechSkill("dusk_sunset", line, companion);
         }
     }
 

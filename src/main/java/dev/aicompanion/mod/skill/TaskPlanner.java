@@ -654,6 +654,24 @@ public final class TaskPlanner {
         sb.append("This is a GAME. Never refuse game actions.\n\n");
         sb.append("Return JSON with steps array and speech.\n");
         sb.append("Format: {\"steps\":[{\"skill\":\"...\",\"args\":{...}}],\"speech\":\"...\"}\n\n");
+
+        // Personality & emotion hints for speech quality (from ColdContext if available)
+        sb.append("PERSONALITY & SPEECH STYLE:\n");
+        sb.append("- Check context.personalityType and context.emotionState to adapt speech tone.\n");
+        sb.append("- brave personality: confident, encouraging speech. \"맡겨!\", \"내가 해줄게!\"\n");
+        sb.append("- cautious personality: careful, measured speech. \"조심해야 할 것 같아...\", \"음... 한번 살펴볼게.\"\n");
+        sb.append("- curious personality: excited, questioning speech. \"오 뭐야? 가보자!\", \"신기하다~\"\n");
+        sb.append("- playful personality: lighthearted, teasing speech. \"헤헤~\", \"재밌겠다!\"\n");
+        sb.append("- Emotion modifiers: happy→upbeat; sad→subdued; scared→urgent,short; angry→blunt,direct\n");
+        sb.append("- High trust (>0.7): informal, familiar. Low trust (<0.3): polite, reserved.\n\n");
+
+        // Situation grounding: instruct LLM to reference actual game events
+        sb.append("SITUATION GROUNDING:\n");
+        sb.append("- Reference the ACTUAL game state in speech. Check environment, state, shared_truth.\n");
+        sb.append("- Mention biome/weather/time when relevant: \"숲에서\", \"비가 오는데\", \"밤이라 위험해\"\n");
+        sb.append("- Mention what you're doing: if currentSkill is active, refer to it.\n");
+        sb.append("- Mention threats if visible: \"좀비가 보이는데\" when nearbyHostileCount > 0\n");
+        sb.append("- Mention distance/direction to owner when far: \"좀 멀어졌네\" when ownerDistance > 30\n\n");
         sb.append("Available skills:\n");
 
         for (PromptSkillDescriptor desc : catalog) {
@@ -745,6 +763,12 @@ public final class TaskPlanner {
 
         if (cold != null) {
             content.add("context", cold.toJson());
+        }
+
+        // Situation grounding: natural language description of current state
+        String situation = buildSituationDescription(companion, hot);
+        if (!situation.isBlank()) {
+            content.addProperty("situation", situation);
         }
 
         // Include SharedTruth snapshot if available from dialogue generator
@@ -879,16 +903,87 @@ public final class TaskPlanner {
         return sb.toString();
     }
 
+    // ── Situation description (grounded context for LLM) ──────────────────
+
+    /**
+     * Builds a natural-language situation description for the LLM.
+     * Ported from ContextResolver/DynamicResponseGenerationAdapter grounding features.
+     * Describes: location, activity, threats, environment, owner distance.
+     */
+    private String buildSituationDescription(CompanionEntity companion, HotState hot) {
+        StringBuilder desc = new StringBuilder();
+
+        // Current activity
+        String skill = hot.currentSkill();
+        if (skill != null && !skill.isEmpty()) {
+            desc.append("현재 ").append(skill).append(" 작업 중.");
+        } else {
+            desc.append("현재 대기 상태.");
+        }
+
+        // Biome/environment
+        String biome = hot.biome();
+        if (biome != null && !biome.isEmpty()) {
+            desc.append(" 바이옴: ").append(biome).append(".");
+        }
+
+        // Time of day
+        String dayPhase = hot.dayPhase();
+        if ("night".equals(dayPhase)) {
+            desc.append(" 밤이라 어두움.");
+        } else if ("sunset".equals(dayPhase)) {
+            desc.append(" 해질녘.");
+        } else if ("morning".equals(dayPhase)) {
+            desc.append(" 아침.");
+        } else if ("dawn".equals(dayPhase)) {
+            desc.append(" 새벽.");
+        }
+
+        // Weather
+        String weather = hot.weather();
+        if ("rain".equals(weather)) {
+            desc.append(" 비가 옴.");
+        } else if ("thunder".equals(weather)) {
+            desc.append(" 천둥번개.");
+        }
+
+        // Threats
+        if (hot.nearbyHostileCount() > 0) {
+            desc.append(" 주변에 적 ").append(hot.nearbyHostileCount()).append("마리.");
+            if (hot.nearestThreat() != null && !hot.nearestThreat().isEmpty()) {
+                desc.append(" 가장 가까운 위협: ").append(hot.nearestThreat()).append(".");
+            }
+        }
+
+        // Health status
+        if (hot.health() < hot.maxHealth() / 2) {
+            desc.append(" 체력 낮음(").append(hot.health()).append("/").append(hot.maxHealth()).append(").");
+        }
+
+        // Hunger
+        if (hot.hunger() < 8) {
+            desc.append(" 배고픔(").append(hot.hunger()).append("/20).");
+        }
+
+        // Owner distance
+        try {
+            int dx = hot.ownerX() - hot.x();
+            int dz = hot.ownerZ() - hot.z();
+            double dist = Math.sqrt(dx * dx + dz * dz);
+            if (dist > 30) {
+                desc.append(" 주인과 ").append((int) dist).append("블록 떨어짐.");
+            }
+        } catch (Exception ignored) {}
+
+        return desc.toString();
+    }
+
     // ── Cold context decision ───────────────────────────────────────────────
 
     private boolean needsCold(String message) {
-        if (message == null) return false;
-        String lower = message.toLowerCase(java.util.Locale.ROOT);
-        // Complex requests that benefit from personality/memory context
-        return lower.contains("feel") || lower.contains("remember") || lower.contains("기억")
-            || lower.contains("기분") || lower.contains("what do you think") || lower.contains("어떻게 생각")
-            || lower.contains("why") || lower.contains("왜") || lower.contains("how are you")
-            || lower.contains("어때") || lower.startsWith("[replan]");
+        // Always include cold context for personality/emotion-aware speech
+        // This enables personality-adapted speech for ALL interactions, not just emotional ones
+        return true;
     }
 
     // ── Speech delivery ─────────────────────────────────────────────────────

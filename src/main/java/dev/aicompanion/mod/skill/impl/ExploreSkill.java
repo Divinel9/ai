@@ -10,8 +10,10 @@ import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import dev.aicompanion.mod.memory.MemorySystem;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -27,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 
@@ -54,8 +57,42 @@ public final class ExploreSkill implements Skill {
     private static final int CAVE_Y_THRESHOLD = 50;
     private static final int BIOME_BOUNDARY_SCAN = 16;
     private static final int CAVE_MAP_MAX_DEPTH = 32;
-    private static final int DISCOVERY_SCAN_RANGE = 8;
-    private static final long DISCOVERY_INTERVAL = 600;
+    private static final int DISCOVERY_SCAN_RANGE = 12;
+    private static final long DISCOVERY_INTERVAL = 400;
+
+    // POI structure block signatures for discovery
+    private static final Map<Block, String> STRUCTURE_MARKERS = Map.ofEntries(
+        Map.entry(Blocks.BELL, "village"),
+        Map.entry(Blocks.NETHER_BRICKS, "fortress"),
+        Map.entry(Blocks.CHISELED_SANDSTONE, "desert_temple"),
+        Map.entry(Blocks.CUT_SANDSTONE, "desert_temple"),
+        Map.entry(Blocks.MOSSY_COBBLESTONE, "jungle_temple"),
+        Map.entry(Blocks.PRISMARINE, "ocean_monument"),
+        Map.entry(Blocks.DARK_PRISMARINE, "ocean_monument"),
+        Map.entry(Blocks.END_STONE_BRICKS, "end_city"),
+        Map.entry(Blocks.PURPUR_BLOCK, "end_city"),
+        Map.entry(Blocks.SPAWNER, "dungeon"),
+        Map.entry(Blocks.BOOKSHELF, "stronghold_library"),
+        Map.entry(Blocks.BREWING_STAND, "igloo_lab"),
+        Map.entry(Blocks.CHEST, "loot_chest"),
+        Map.entry(Blocks.BARREL, "village_storage"),
+        Map.entry(Blocks.BLAST_FURNACE, "village_armorer"),
+        Map.entry(Blocks.SMOKER, "village_butcher"),
+        Map.entry(Blocks.LECTERN, "village_library"),
+        Map.entry(Blocks.STONECUTTER, "village_mason"),
+        Map.entry(Blocks.LOOM, "village_shepherd"),
+        Map.entry(Blocks.CARTOGRAPHY_TABLE, "village_cartographer"),
+        Map.entry(Blocks.SMITHING_TABLE, "village_toolsmith"),
+        Map.entry(Blocks.COMPOSTER, "village_farmer"),
+        Map.entry(Blocks.FLETCHING_TABLE, "village_fletcher"),
+        Map.entry(Blocks.CAULDRON, "witch_hut"),
+        Map.entry(Blocks.SUSPICIOUS_SAND, "trail_ruins"),
+        Map.entry(Blocks.SUSPICIOUS_GRAVEL, "trail_ruins"),
+        Map.entry(Blocks.SCULK_SHRIEKER, "ancient_city"),
+        Map.entry(Blocks.SCULK_CATALYST, "ancient_city"),
+        Map.entry(Blocks.REINFORCED_DEEPSLATE, "ancient_city"),
+        Map.entry(Blocks.WAXED_COPPER_BLOCK, "trial_chamber")
+    );
 
     // state
     private BlockPos currentTarget;
@@ -188,7 +225,10 @@ public final class ExploreSkill implements Skill {
         // --- biome boundary detection ---
         tickBiomeBoundaryDetection(companion);
 
-        // --- secret location discovery ---
+        // --- cave mapping when underground ---
+        tickCaveMappingIfUnderground(companion);
+
+        // --- secret location discovery + POI registration ---
         tickDiscovery(companion);
 
         // --- arrival at current target ---
@@ -418,6 +458,11 @@ public final class ExploreSkill implements Skill {
         String biome = entry.getKey().map(k -> k.getValue().getPath()).orElse("unknown");
         if (!biome.equals(this.lastBiome) && !this.lastBiome.isEmpty()) {
             this.detectedBiomeChange = biome;
+            // Register biome transition as POI in memory
+            MemorySystem memory = companion.getMemorySystem();
+            if (memory != null && companion.getWorld() instanceof ServerWorld sw) {
+                memory.rememberPointOfInterest("biome", biome, companion.getBlockPos().toImmutable(), sw.getTime());
+            }
         }
         this.lastBiome = biome;
     }
@@ -436,6 +481,11 @@ public final class ExploreSkill implements Skill {
         if (underground && !this.inCave) {
             this.caveEvent = "entered cave at y=" + companion.getBlockY();
             this.inCave = true;
+            // Register cave entrance as POI
+            MemorySystem memory = companion.getMemorySystem();
+            if (memory != null && companion.getWorld() instanceof ServerWorld sw) {
+                memory.rememberPointOfInterest("cave", "cave_entrance", companion.getBlockPos().toImmutable(), sw.getTime());
+            }
         } else if (!underground && this.inCave) {
             this.caveEvent = "exited cave";
             this.inCave = false;
@@ -519,7 +569,9 @@ public final class ExploreSkill implements Skill {
         if (this.lastDiscoveryTick != 0 && tick - this.lastDiscoveryTick < DISCOVERY_INTERVAL) return;
         this.lastDiscoveryTick = tick;
 
+        MemorySystem memory = companion.getMemorySystem();
         BlockPos center = companion.getBlockPos();
+
         // Scan for hidden caves (3-wall enclosed air pockets on stone/deepslate)
         for (BlockPos pos : BlockPos.iterateOutwards(center, DISCOVERY_SCAN_RANGE, 6, DISCOVERY_SCAN_RANGE)) {
             if (!serverWorld.isChunkLoaded(pos)) continue;
@@ -538,28 +590,87 @@ public final class ExploreSkill implements Skill {
                     String key = "cave:" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
                     if (this.discoveredLocations.add(key)) {
                         this.discoveryEvent = "hidden cave at " + pos.toShortString();
+                        if (memory != null) {
+                            memory.rememberPointOfInterest("cave", "hidden_cave", pos.toImmutable(), tick);
+                        }
                         return;
                     }
                 }
             }
         }
 
-        // Scan for notable structure blocks (bell = village, nether_bricks = fortress)
-        for (BlockPos pos : BlockPos.iterateOutwards(center, DISCOVERY_SCAN_RANGE, 4, DISCOVERY_SCAN_RANGE)) {
+        // Scan for ore veins (exposed ores are valuable POIs)
+        for (BlockPos pos : BlockPos.iterateOutwards(center, DISCOVERY_SCAN_RANGE, 8, DISCOVERY_SCAN_RANGE)) {
             if (!serverWorld.isChunkLoaded(pos)) continue;
             BlockState state = serverWorld.getBlockState(pos);
-            String type = null;
-            if (state.isOf(Blocks.BELL)) type = "village";
-            else if (state.isOf(Blocks.NETHER_BRICKS)) type = "fortress";
-            else if (state.isOf(Blocks.CHISELED_SANDSTONE) || state.isOf(Blocks.CUT_SANDSTONE)) type = "temple";
+            String blockId = Registries.BLOCK.getId(state.getBlock()).getPath();
+            if (blockId.contains("ore") && isExposedOre(serverWorld, pos)) {
+                // Only register high-value ores as POIs
+                String oreType = blockId.replace("deepslate_", "");
+                if (oreType.contains("diamond") || oreType.contains("emerald")
+                    || oreType.contains("gold") || oreType.contains("iron")
+                    || oreType.contains("lapis") || oreType.contains("redstone")
+                    || oreType.contains("copper") || oreType.contains("ancient_debris")) {
+                    String key = "ore:" + oreType + ":" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
+                    if (this.discoveredLocations.add(key)) {
+                        this.discoveryEvent = oreType + " vein at " + pos.toShortString();
+                        if (memory != null) {
+                            memory.rememberPointOfInterest("resource", oreType, pos.toImmutable(), tick);
+                        }
+                        return;
+                    }
+                }
+            }
+        }
+
+        // Scan for notable structure blocks using STRUCTURE_MARKERS map
+        for (BlockPos pos : BlockPos.iterateOutwards(center, DISCOVERY_SCAN_RANGE, 6, DISCOVERY_SCAN_RANGE)) {
+            if (!serverWorld.isChunkLoaded(pos)) continue;
+            BlockState state = serverWorld.getBlockState(pos);
+            Block block = state.getBlock();
+            String type = STRUCTURE_MARKERS.get(block);
 
             if (type != null) {
-                String key = type + ":" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
+                // Deduplicate by structure type within a 16-block region
+                int regionX = Math.floorDiv(pos.getX(), 16);
+                int regionZ = Math.floorDiv(pos.getZ(), 16);
+                String key = type + ":" + regionX + "," + regionZ;
                 if (this.discoveredLocations.add(key)) {
                     this.discoveryEvent = type + " at " + pos.toShortString();
+                    if (memory != null) {
+                        memory.rememberPointOfInterest("structure", type, pos.toImmutable(), tick);
+                    }
                     return;
                 }
             }
         }
+
+        // Detect water bodies (lakes, rivers, ocean)
+        int waterCount = 0;
+        for (BlockPos pos : BlockPos.iterateOutwards(center, 8, 2, 8)) {
+            if (!serverWorld.isChunkLoaded(pos)) continue;
+            if (serverWorld.getBlockState(pos).isOf(Blocks.WATER)) {
+                waterCount++;
+            }
+        }
+        if (waterCount > 30) {
+            String key = "water_body:" + Math.floorDiv(center.getX(), 32) + "," + Math.floorDiv(center.getZ(), 32);
+            if (this.discoveredLocations.add(key)) {
+                this.discoveryEvent = "water body nearby (" + waterCount + " blocks)";
+                if (memory != null) {
+                    memory.rememberPointOfInterest("terrain", "water_body", center.toImmutable(), tick);
+                }
+            }
+        }
+    }
+
+    /** Check if an ore block has at least one air face (visible). */
+    private static boolean isExposedOre(ServerWorld world, BlockPos pos) {
+        return world.getBlockState(pos.north()).isAir()
+            || world.getBlockState(pos.south()).isAir()
+            || world.getBlockState(pos.east()).isAir()
+            || world.getBlockState(pos.west()).isAir()
+            || world.getBlockState(pos.up()).isAir()
+            || world.getBlockState(pos.down()).isAir();
     }
 }

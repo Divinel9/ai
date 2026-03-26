@@ -75,6 +75,8 @@ public final class CompanionBrainV2 {
     private final DialogueGeneratorV2 dialogueGenerator;
     private final SkillRegistry skillRegistry;
     private final SafetyPostCheck safetyPostCheck;
+    private final DayNightReactionController dayNightController;
+    private final HungerReactionController hungerController;
 
     // ── Diagnostic systems ──────────────────────────────────────────────────
 
@@ -135,6 +137,8 @@ public final class CompanionBrainV2 {
         this.observerHub = new ObserverHub();
         this.controlArbiter = new ControlArbiter();
         this.safetyPostCheck = new SafetyPostCheck();
+        this.dayNightController = new DayNightReactionController();
+        this.hungerController = new HungerReactionController();
 
         this.runtimeStats = new RuntimeStats();
         this.feelScoreCalculator = new FeelScoreCalculator();
@@ -146,6 +150,7 @@ public final class CompanionBrainV2 {
             controlArbiter, new ReplanPolicy(), runtimeBlackboard, skillRegistry
         );
         this.skillExecutor.setRuntimeStats(this.runtimeStats);
+        this.skillExecutor.setSafetyPostCheck(this.safetyPostCheck);
         this.commandRouter = new CommandIntentRouter(skillRegistry);
         this.dialogueGenerator = new DialogueGeneratorV2();
         this.dialogueGenerator.setDiagnostics(this.truthChecker, this.runtimeStats);
@@ -217,6 +222,12 @@ public final class CompanionBrainV2 {
 
         // Phase 5: Planner completion check
         taskPlanner.pollCompleted(companion, skillExecutor);
+
+        // Phase 5b: Day/night and hunger reaction controllers
+        // These set work cycle summaries (time:dusk, time:dawn, status:companion_hungry)
+        // which the ProactiveSpeech/IdleBanter nodes pick up for contextual commentary
+        dayNightController.tick(companion);
+        hungerController.tick(companion);
 
         // Phase 6: Local behavior tree (idle/reactive)
         localBehaviorTree.tickIfDue(companion, hot, runtimeBlackboard, observerHub, skillExecutor);

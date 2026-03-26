@@ -66,6 +66,47 @@ public final class CraftSkill implements Skill {
         Map.entry("나무판자", "oak_planks"),
         Map.entry("철갑옷", "iron_chestplate"),
         Map.entry("다이아갑옷", "diamond_chestplate"),
+        // Tool aliases (Korean)
+        Map.entry("나무검", "wooden_sword"),
+        Map.entry("나무도끼", "wooden_axe"),
+        Map.entry("나무삽", "wooden_shovel"),
+        Map.entry("나무괭이", "wooden_hoe"),
+        Map.entry("돌검", "stone_sword"),
+        Map.entry("돌도끼", "stone_axe"),
+        Map.entry("돌삽", "stone_shovel"),
+        Map.entry("돌괭이", "stone_hoe"),
+        Map.entry("철도끼", "iron_axe"),
+        Map.entry("철삽", "iron_shovel"),
+        Map.entry("철괭이", "iron_hoe"),
+        Map.entry("다이아도끼", "diamond_axe"),
+        Map.entry("다이아삽", "diamond_shovel"),
+        Map.entry("다이아괭이", "diamond_hoe"),
+        // Armor aliases (Korean)
+        Map.entry("철투구", "iron_helmet"),
+        Map.entry("철바지", "iron_leggings"),
+        Map.entry("철부츠", "iron_boots"),
+        Map.entry("다이아투구", "diamond_helmet"),
+        Map.entry("다이아바지", "diamond_leggings"),
+        Map.entry("다이아부츠", "diamond_boots"),
+        // Building block aliases (Korean)
+        Map.entry("문", "oak_door"),
+        Map.entry("울타리", "oak_fence"),
+        Map.entry("사다리", "ladder"),
+        Map.entry("표지판", "oak_sign"),
+        Map.entry("보트", "oak_boat"),
+        Map.entry("배", "oak_boat"),
+        Map.entry("유리판", "glass_pane"),
+        Map.entry("철창", "iron_bars"),
+        Map.entry("모루", "anvil"),
+        Map.entry("랜턴", "lantern"),
+        Map.entry("캠프파이어", "campfire"),
+        Map.entry("낚싯대", "fishing_rod"),
+        Map.entry("가위", "shears"),
+        Map.entry("호퍼", "hopper"),
+        Map.entry("레일", "rail"),
+        Map.entry("마인카트", "minecart"),
+        Map.entry("피스톤", "piston"),
+        Map.entry("다이너마이트", "tnt"),
         // Short aliases for common materials
         Map.entry("wood", "oak_planks"),
         Map.entry("wooden", "oak_planks"),
@@ -83,33 +124,199 @@ public final class CraftSkill implements Skill {
     );
 
     // Fallback recipes: item_id -> list of "material xCount"
-    private static final Map<String, List<String>> FALLBACK_RECIPES = Map.ofEntries(
-        Map.entry("wooden_pickaxe", List.of("oak_planks x3", "stick x2")),
-        Map.entry("stone_pickaxe", List.of("cobblestone x3", "stick x2")),
-        Map.entry("iron_pickaxe", List.of("iron_ingot x3", "stick x2")),
-        Map.entry("diamond_pickaxe", List.of("diamond x3", "stick x2")),
-        Map.entry("crafting_table", List.of("oak_planks x4")),
-        Map.entry("furnace", List.of("cobblestone x8")),
-        Map.entry("chest", List.of("oak_planks x8")),
-        Map.entry("iron_sword", List.of("iron_ingot x2", "stick x1")),
-        Map.entry("diamond_sword", List.of("diamond x2", "stick x1")),
-        Map.entry("shield", List.of("iron_ingot x1", "oak_planks x6")),
-        Map.entry("bow", List.of("stick x3", "string x3")),
-        Map.entry("arrow", List.of("flint x1", "stick x1", "feather x1")),
-        Map.entry("torch", List.of("coal x1", "stick x1")),
-        Map.entry("bed", List.of("wool x3", "oak_planks x3")),
-        Map.entry("bucket", List.of("iron_ingot x3")),
-        Map.entry("stick", List.of("oak_planks x2")),
-        Map.entry("oak_planks", List.of("oak_log x1")),
-        Map.entry("anvil", List.of("iron_block x3", "iron_ingot x4")),
-        Map.entry("brewing_stand", List.of("blaze_rod x1", "cobblestone x3"))
-    );
+    private static final Map<String, List<String>> FALLBACK_RECIPES = buildFallbackRecipes();
+
+    private static Map<String, List<String>> buildFallbackRecipes() {
+        Map<String, List<String>> r = new LinkedHashMap<>();
+
+        // === Basic materials ===
+        r.put("stick", List.of("oak_planks x2"));
+        r.put("oak_planks", List.of("oak_log x1"));
+        r.put("birch_planks", List.of("birch_log x1"));
+        r.put("spruce_planks", List.of("spruce_log x1"));
+        r.put("jungle_planks", List.of("jungle_log x1"));
+        r.put("acacia_planks", List.of("acacia_log x1"));
+        r.put("dark_oak_planks", List.of("dark_oak_log x1"));
+        r.put("cherry_planks", List.of("cherry_log x1"));
+        r.put("mangrove_planks", List.of("mangrove_log x1"));
+        r.put("iron_block", List.of("iron_ingot x9"));
+        r.put("gold_block", List.of("gold_ingot x9"));
+        r.put("diamond_block", List.of("diamond x9"));
+        r.put("iron_nugget", List.of("iron_ingot x1")); // gives 9 but counted as 1
+        r.put("gold_nugget", List.of("gold_ingot x1")); // gives 9
+
+        // === Wooden tools ===
+        r.put("wooden_pickaxe", List.of("oak_planks x3", "stick x2"));
+        r.put("wooden_axe", List.of("oak_planks x3", "stick x2"));
+        r.put("wooden_sword", List.of("oak_planks x2", "stick x1"));
+        r.put("wooden_shovel", List.of("oak_planks x1", "stick x2"));
+        r.put("wooden_hoe", List.of("oak_planks x2", "stick x2"));
+
+        // === Stone tools ===
+        r.put("stone_pickaxe", List.of("cobblestone x3", "stick x2"));
+        r.put("stone_axe", List.of("cobblestone x3", "stick x2"));
+        r.put("stone_sword", List.of("cobblestone x2", "stick x1"));
+        r.put("stone_shovel", List.of("cobblestone x1", "stick x2"));
+        r.put("stone_hoe", List.of("cobblestone x2", "stick x2"));
+
+        // === Iron tools ===
+        r.put("iron_pickaxe", List.of("iron_ingot x3", "stick x2"));
+        r.put("iron_axe", List.of("iron_ingot x3", "stick x2"));
+        r.put("iron_sword", List.of("iron_ingot x2", "stick x1"));
+        r.put("iron_shovel", List.of("iron_ingot x1", "stick x2"));
+        r.put("iron_hoe", List.of("iron_ingot x2", "stick x2"));
+
+        // === Diamond tools ===
+        r.put("diamond_pickaxe", List.of("diamond x3", "stick x2"));
+        r.put("diamond_axe", List.of("diamond x3", "stick x2"));
+        r.put("diamond_sword", List.of("diamond x2", "stick x1"));
+        r.put("diamond_shovel", List.of("diamond x1", "stick x2"));
+        r.put("diamond_hoe", List.of("diamond x2", "stick x2"));
+
+        // === Gold tools ===
+        r.put("golden_pickaxe", List.of("gold_ingot x3", "stick x2"));
+        r.put("golden_axe", List.of("gold_ingot x3", "stick x2"));
+        r.put("golden_sword", List.of("gold_ingot x2", "stick x1"));
+        r.put("golden_shovel", List.of("gold_ingot x1", "stick x2"));
+        r.put("golden_hoe", List.of("gold_ingot x2", "stick x2"));
+
+        // === Iron armor ===
+        r.put("iron_helmet", List.of("iron_ingot x5"));
+        r.put("iron_chestplate", List.of("iron_ingot x8"));
+        r.put("iron_leggings", List.of("iron_ingot x7"));
+        r.put("iron_boots", List.of("iron_ingot x4"));
+
+        // === Diamond armor ===
+        r.put("diamond_helmet", List.of("diamond x5"));
+        r.put("diamond_chestplate", List.of("diamond x8"));
+        r.put("diamond_leggings", List.of("diamond x7"));
+        r.put("diamond_boots", List.of("diamond x4"));
+
+        // === Gold armor ===
+        r.put("golden_helmet", List.of("gold_ingot x5"));
+        r.put("golden_chestplate", List.of("gold_ingot x8"));
+        r.put("golden_leggings", List.of("gold_ingot x7"));
+        r.put("golden_boots", List.of("gold_ingot x4"));
+
+        // === Stations ===
+        r.put("crafting_table", List.of("oak_planks x4"));
+        r.put("furnace", List.of("cobblestone x8"));
+        r.put("chest", List.of("oak_planks x8"));
+        r.put("anvil", List.of("iron_block x3", "iron_ingot x4"));
+        r.put("brewing_stand", List.of("blaze_rod x1", "cobblestone x3"));
+        r.put("enchanting_table", List.of("diamond x2", "obsidian x4", "book x1"));
+        r.put("smithing_table", List.of("iron_ingot x2", "oak_planks x4"));
+        r.put("stonecutter", List.of("iron_ingot x1", "stone x3"));
+        r.put("grindstone", List.of("stick x2", "stone_slab x1", "oak_planks x2"));
+        r.put("cartography_table", List.of("paper x2", "oak_planks x4"));
+        r.put("fletching_table", List.of("flint x2", "oak_planks x4"));
+        r.put("loom", List.of("string x2", "oak_planks x2"));
+        r.put("composter", List.of("oak_slab x7"));
+        r.put("barrel", List.of("oak_planks x2", "oak_slab x6"));
+        r.put("blast_furnace", List.of("iron_ingot x5", "furnace x1", "smooth_stone x3"));
+        r.put("smoker", List.of("oak_log x4", "furnace x1"));
+        r.put("lectern", List.of("oak_slab x4", "bookshelf x1"));
+        r.put("bookshelf", List.of("oak_planks x6", "book x3"));
+        r.put("book", List.of("paper x3", "leather x1"));
+        r.put("paper", List.of("sugar_cane x3"));
+
+        // === Combat ===
+        r.put("shield", List.of("iron_ingot x1", "oak_planks x6"));
+        r.put("bow", List.of("stick x3", "string x3"));
+        r.put("crossbow", List.of("stick x3", "iron_ingot x1", "string x2", "tripwire_hook x1"));
+        r.put("arrow", List.of("flint x1", "stick x1", "feather x1"));
+        r.put("spectral_arrow", List.of("glowstone_dust x4", "arrow x1"));
+
+        // === Common utility ===
+        r.put("torch", List.of("coal x1", "stick x1"));
+        r.put("soul_torch", List.of("coal x1", "stick x1", "soul_sand x1"));
+        r.put("lantern", List.of("iron_nugget x8", "torch x1"));
+        r.put("soul_lantern", List.of("iron_nugget x8", "soul_torch x1"));
+        r.put("campfire", List.of("stick x3", "coal x1", "oak_log x3"));
+        r.put("soul_campfire", List.of("stick x3", "soul_sand x1", "oak_log x3"));
+        r.put("bed", List.of("white_wool x3", "oak_planks x3"));
+        r.put("bucket", List.of("iron_ingot x3"));
+        r.put("compass", List.of("iron_ingot x4", "redstone x1"));
+        r.put("clock", List.of("gold_ingot x4", "redstone x1"));
+        r.put("map", List.of("paper x8", "compass x1"));
+        r.put("fishing_rod", List.of("stick x3", "string x2"));
+        r.put("shears", List.of("iron_ingot x2"));
+        r.put("lead", List.of("string x4", "slime_ball x1"));
+        r.put("name_tag", List.of()); // not craftable - empty recipe means no fallback
+        r.put("spyglass", List.of("copper_ingot x2", "amethyst_shard x1"));
+
+        // === Building blocks ===
+        r.put("oak_door", List.of("oak_planks x6"));
+        r.put("spruce_door", List.of("spruce_planks x6"));
+        r.put("birch_door", List.of("birch_planks x6"));
+        r.put("jungle_door", List.of("jungle_planks x6"));
+        r.put("acacia_door", List.of("acacia_planks x6"));
+        r.put("dark_oak_door", List.of("dark_oak_planks x6"));
+        r.put("iron_door", List.of("iron_ingot x6"));
+        r.put("oak_fence", List.of("oak_planks x4", "stick x2"));
+        r.put("spruce_fence", List.of("spruce_planks x4", "stick x2"));
+        r.put("birch_fence", List.of("birch_planks x4", "stick x2"));
+        r.put("oak_fence_gate", List.of("stick x4", "oak_planks x2"));
+        r.put("spruce_fence_gate", List.of("stick x4", "spruce_planks x2"));
+        r.put("ladder", List.of("stick x7"));
+        r.put("oak_sign", List.of("oak_planks x6", "stick x1"));
+        r.put("oak_boat", List.of("oak_planks x5"));
+        r.put("glass_pane", List.of("glass x6"));
+        r.put("iron_bars", List.of("iron_ingot x6"));
+        r.put("oak_trapdoor", List.of("oak_planks x6"));
+        r.put("iron_trapdoor", List.of("iron_ingot x4"));
+        r.put("oak_stairs", List.of("oak_planks x6"));
+        r.put("cobblestone_stairs", List.of("cobblestone x6"));
+        r.put("stone_brick_stairs", List.of("stone_bricks x6"));
+        r.put("oak_slab", List.of("oak_planks x3"));
+        r.put("cobblestone_slab", List.of("cobblestone x3"));
+        r.put("stone_slab", List.of("stone x3"));
+        r.put("stone_bricks", List.of("stone x4"));
+        r.put("cobblestone_wall", List.of("cobblestone x6"));
+
+        // === Redstone ===
+        r.put("piston", List.of("oak_planks x3", "cobblestone x4", "iron_ingot x1", "redstone x1"));
+        r.put("sticky_piston", List.of("slime_ball x1", "piston x1"));
+        r.put("observer", List.of("cobblestone x6", "redstone x2", "quartz x1"));
+        r.put("dispenser", List.of("cobblestone x7", "bow x1", "redstone x1"));
+        r.put("dropper", List.of("cobblestone x7", "redstone x1"));
+        r.put("hopper", List.of("iron_ingot x5", "chest x1"));
+        r.put("tripwire_hook", List.of("iron_ingot x1", "stick x1", "oak_planks x1"));
+        r.put("lever", List.of("stick x1", "cobblestone x1"));
+        r.put("stone_button", List.of("stone x1"));
+        r.put("oak_button", List.of("oak_planks x1"));
+        r.put("stone_pressure_plate", List.of("stone x2"));
+        r.put("oak_pressure_plate", List.of("oak_planks x2"));
+        r.put("repeater", List.of("redstone_torch x2", "redstone x1", "stone x3"));
+        r.put("comparator", List.of("redstone_torch x3", "quartz x1", "stone x3"));
+        r.put("redstone_torch", List.of("redstone x1", "stick x1"));
+        r.put("rail", List.of("iron_ingot x6", "stick x1"));
+        r.put("powered_rail", List.of("gold_ingot x6", "stick x1", "redstone x1"));
+        r.put("detector_rail", List.of("iron_ingot x6", "stone_pressure_plate x1", "redstone x1"));
+        r.put("activator_rail", List.of("iron_ingot x6", "stick x2", "redstone_torch x1"));
+        r.put("tnt", List.of("gunpowder x5", "sand x4"));
+        r.put("minecart", List.of("iron_ingot x5"));
+
+        // === Misc ===
+        r.put("painting", List.of("stick x8", "white_wool x1"));
+        r.put("item_frame", List.of("stick x8", "leather x1"));
+        r.put("flower_pot", List.of("brick x3"));
+        r.put("armor_stand", List.of("stick x6", "smooth_stone_slab x1"));
+        r.put("cake", List.of("wheat x3", "sugar x2", "egg x1", "milk_bucket x3"));
+
+        // Remove empty recipes (items that aren't actually craftable)
+        r.entrySet().removeIf(e -> e.getValue().isEmpty());
+
+        return Map.copyOf(r);
+    }
 
     // Items that only need 2x2 grid (can craft in inventory)
     private static final List<String> INVENTORY_CRAFTABLE = List.of(
-        "crafting_table", "torch", "stick", "oak_planks", "birch_planks",
+        "crafting_table", "torch", "soul_torch", "stick", "oak_planks", "birch_planks",
         "spruce_planks", "jungle_planks", "acacia_planks", "dark_oak_planks",
-        "cherry_planks", "mangrove_planks"
+        "cherry_planks", "mangrove_planks", "oak_button", "stone_button",
+        "oak_pressure_plate", "stone_pressure_plate", "iron_nugget", "gold_nugget",
+        "iron_block", "gold_block", "diamond_block", "redstone_torch"
     );
 
     private final String itemId;

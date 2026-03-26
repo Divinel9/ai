@@ -10,6 +10,7 @@ import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import dev.aicompanion.mod.skill.SkillResult;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
@@ -28,6 +29,8 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -97,6 +100,23 @@ public final class BuildStructureSkill implements Skill {
         }
 
         ensureBlueprintInitialized(companion, ctx);
+
+        // On first tick after blueprint init, report material requirements
+        if (this.stepIndex == 0 && this.placedCount == 0 && !this.steps.isEmpty()) {
+            Map<String, Integer> missing = checkMissingMaterials(companion);
+            if (!missing.isEmpty()) {
+                // Continue anyway but log what's missing
+                StringBuilder sb = new StringBuilder("material_warning: missing ");
+                int count = 0;
+                for (Map.Entry<String, Integer> entry : missing.entrySet()) {
+                    if (count > 0) sb.append(", ");
+                    sb.append(entry.getKey()).append(" x").append(entry.getValue());
+                    count++;
+                    if (count >= 5) { sb.append("..."); break; }
+                }
+                // Don't fail - just run with partial materials, skipping what can't be placed
+            }
+        }
 
         if (this.stepIndex >= this.steps.size()) {
             return completeMessage();
@@ -203,7 +223,140 @@ public final class BuildStructureSkill implements Skill {
         this.steps.clear();
         BlockPos origin = resolveOrigin(companion, ctx);
         generateBlueprint(origin);
+
+        // Foundation-first sorting: sort steps by Y-level (bottom to top),
+        // then by structural priority (solid walls before decorative elements).
+        // This ensures foundations and walls are placed before roofs and details.
+        sortForStructuralIntegrity();
+
+        // Check build site viability (from BuildController)
+        if (companion.getWorld() instanceof ServerWorld serverWorld) {
+            int blockedCount = 0;
+            int checked = 0;
+            for (BuildStep s : this.steps) {
+                BlockState existing = serverWorld.getBlockState(s.pos);
+                if (!existing.isAir() && !existing.isReplaceable()) {
+                    blockedCount++;
+                }
+                checked++;
+                if (checked >= 24) break;
+            }
+            if (checked > 0 && blockedCount * 2 >= checked) {
+                // Site is mostly blocked, shift origin to try to find open space
+                BlockPos shifted = findOpenBuildSite(companion, origin);
+                if (shifted != null && !shifted.equals(origin)) {
+                    this.steps.clear();
+                    generateBlueprint(shifted);
+                    sortForStructuralIntegrity();
+                }
+            }
+        }
+
         this.blueprintInitialized = true;
+    }
+
+    /**
+     * Sort build steps for structural integrity (ported from BuildController patterns):
+     * 1. Foundation layer first (lowest Y)
+     * 2. Walls (Y ascending)
+     * 3. Roof/decoration last (highest Y)
+     * Within same Y, sort by distance from center for stable outward growth.
+     */
+    private void sortForStructuralIntegrity() {
+        if (this.steps.isEmpty()) return;
+
+        // Find center of blueprint for tie-breaking
+        double cx = 0, cz = 0;
+        for (BuildStep s : this.steps) {
+            cx += s.pos.getX();
+            cz += s.pos.getZ();
+        }
+        cx /= this.steps.size();
+        cz /= this.steps.size();
+        final double centerX = cx;
+        final double centerZ = cz;
+
+        this.steps.sort(Comparator
+            .comparingInt((BuildStep s) -> s.pos.getY())                    // lowest Y first
+            .thenComparingInt(s -> getBlockPriority(s.state))              // solid blocks before decorative
+            .thenComparingDouble(s -> {                                     // closer to center first
+                double dx = s.pos.getX() - centerX;
+                double dz = s.pos.getZ() - centerZ;
+                return dx * dx + dz * dz;
+            })
+        );
+    }
+
+    /** Priority: lower = placed first. Foundation > walls > glass/decoration > torches/slabs. */
+    private static int getBlockPriority(BlockState state) {
+        Block block = state.getBlock();
+        String id = net.minecraft.registry.Registries.BLOCK.getId(block).getPath();
+        // Foundation/structural blocks first
+        if (id.contains("log") || id.contains("cobblestone") || id.contains("stone_brick")) return 0;
+        // Solid wall materials
+        if (id.contains("planks") || id.contains("brick") || id.contains("concrete")) return 1;
+        // Glass/panes
+        if (id.contains("glass")) return 2;
+        // Stairs/slabs (roof)
+        if (id.contains("stairs") || id.contains("slab")) return 3;
+        // Decorative (torches, etc.)
+        if (id.contains("torch") || id.contains("lantern") || id.contains("flower")) return 4;
+        return 1; // default: treat as wall
+    }
+
+    /** Compute material requirements for the current blueprint (from BuildController.computeRequiredMaterials). */
+    public Map<String, Integer> estimateMaterials() {
+        Map<String, Integer> materials = new LinkedHashMap<>();
+        for (BuildStep s : this.steps) {
+            String blockId = net.minecraft.registry.Registries.BLOCK.getId(s.state.getBlock()).getPath();
+            if (!blockId.equals("air")) {
+                materials.merge(blockId, 1, Integer::sum);
+            }
+        }
+        return materials;
+    }
+
+    /** Check available materials against requirements and return missing items. */
+    public Map<String, Integer> checkMissingMaterials(CompanionEntity companion) {
+        Map<String, Integer> required = estimateMaterials();
+        Map<String, Integer> missing = new LinkedHashMap<>();
+        InventoryController inv = companion.getInventoryController();
+        if (inv == null) return required;
+
+        for (Map.Entry<String, Integer> entry : required.entrySet()) {
+            net.minecraft.util.Identifier id = net.minecraft.util.Identifier.of("minecraft", entry.getKey());
+            if (!net.minecraft.registry.Registries.ITEM.containsId(id)) continue;
+            Item item = net.minecraft.registry.Registries.ITEM.get(id);
+            int have = inv.getCount(item);
+            if (have < entry.getValue()) {
+                missing.put(entry.getKey(), entry.getValue() - have);
+            }
+        }
+        return missing;
+    }
+
+    /**
+     * Try to find an open site near the original origin.
+     * Checks 4 directions, 3 blocks offset each.
+     */
+    private BlockPos findOpenBuildSite(CompanionEntity companion, BlockPos origin) {
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld)) return null;
+        Direction[] dirs = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
+        for (Direction dir : dirs) {
+            BlockPos candidate = origin.offset(dir, 3);
+            int airCount = 0;
+            for (int dx = 0; dx < 5; dx++) {
+                for (int dz = 0; dz < 5; dz++) {
+                    if (serverWorld.getBlockState(candidate.add(dx, 1, dz)).isAir()) {
+                        airCount++;
+                    }
+                }
+            }
+            if (airCount >= 20) { // mostly open
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private BlockPos resolveOrigin(CompanionEntity companion, SkillContext ctx) {

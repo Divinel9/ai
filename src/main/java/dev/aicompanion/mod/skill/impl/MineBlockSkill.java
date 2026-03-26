@@ -378,9 +378,18 @@ public final class MineBlockSkill implements Skill {
     // --- Safety checks (from DigController) ---
 
     private static boolean hasAdjacentLava(ServerWorld world, BlockPos pos) {
-        for (Direction direction : Direction.values()) {
-            if (world.getBlockState(pos.offset(direction)).isOf(Blocks.LAVA)) {
-                return true;
+        // Extended lava scan: check all blocks within LAVA_SCAN_RADIUS
+        // Lava can flow from 2 blocks away, so we need wider detection
+        for (int dx = -LAVA_SCAN_RADIUS; dx <= LAVA_SCAN_RADIUS; dx++) {
+            for (int dy = -1; dy <= LAVA_SCAN_RADIUS; dy++) {
+                for (int dz = -LAVA_SCAN_RADIUS; dz <= LAVA_SCAN_RADIUS; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) continue;
+                    // Only check positions adjacent to the mining target (Manhattan dist <= LAVA_SCAN_RADIUS)
+                    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > LAVA_SCAN_RADIUS + 1) continue;
+                    if (world.getBlockState(pos.add(dx, dy, dz)).isOf(Blocks.LAVA)) {
+                        return true;
+                    }
+                }
             }
         }
         return false;
@@ -388,7 +397,16 @@ public final class MineBlockSkill implements Skill {
 
     private static boolean hasFallDanger(ServerWorld world, BlockPos pos) {
         BlockPos below = pos.down();
-        return world.getBlockState(below).isAir() || world.getBlockState(below).isOf(Blocks.LAVA);
+        BlockState belowState = world.getBlockState(below);
+        if (belowState.isOf(Blocks.LAVA)) return true;
+        // Check if mining this block would cause the companion to fall into a deep pit
+        if (belowState.isAir()) {
+            BlockPos twoBelow = pos.down(2);
+            BlockState twoBelowState = world.getBlockState(twoBelow);
+            // Only dangerous if there's a multi-block drop or lava below
+            if (twoBelowState.isAir() || twoBelowState.isOf(Blocks.LAVA)) return true;
+        }
+        return false;
     }
 
     /** Check if water is adjacent to the target block (flood risk). From MiningSafetyGuard. */
@@ -499,46 +517,46 @@ public final class MineBlockSkill implements Skill {
 
     private BlockPos findNearestBlock(CompanionEntity companion, ServerWorld world) {
         BlockPos center = companion.getBlockPos();
-        BlockPos nearest = null;
-        double nearestDistSq = Double.MAX_VALUE;
+        BlockPos bestExposed = null;
+        double bestExposedScore = Double.MAX_VALUE;
+        BlockPos bestBuried = null;
+        double bestBuriedScore = Double.MAX_VALUE;
 
         for (int dx = -SCAN_RADIUS; dx <= SCAN_RADIUS; dx++) {
             for (int dy = -SCAN_HEIGHT; dy <= SCAN_HEIGHT; dy++) {
                 for (int dz = -SCAN_RADIUS; dz <= SCAN_RADIUS; dz++) {
                     BlockPos pos = center.add(dx, dy, dz);
-                    if (isTargetBlock(world, pos)) {
-                        // Prefer exposed ores (at least one adjacent air face)
-                        if (isOreBlock(world, pos) && !isExposed(world, pos)) {
-                            continue; // skip buried ores
+                    if (!isTargetBlock(world, pos)) continue;
+
+                    double distSq = companion.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+
+                    // Pre-filter unsafe blocks to avoid selecting them
+                    if (hasAdjacentLava(world, pos)) continue;
+
+                    boolean exposed = isExposed(world, pos);
+                    boolean isOre = isOreBlock(world, pos);
+
+                    if (exposed || !isOre) {
+                        // Score: prefer closer, prefer safe (no falling blocks above)
+                        double score = distSq;
+                        if (hasFallingBlockAbove(world, pos)) score += 500.0; // penalty
+                        if (score < bestExposedScore) {
+                            bestExposedScore = score;
+                            bestExposed = pos;
                         }
-                        double distSq = companion.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-                        if (distSq < nearestDistSq) {
-                            nearestDistSq = distSq;
-                            nearest = pos;
+                    } else {
+                        // Buried ore - lower priority
+                        if (distSq < bestBuriedScore) {
+                            bestBuriedScore = distSq;
+                            bestBuried = pos;
                         }
                     }
                 }
             }
         }
 
-        // If no exposed ore found, fall back to any target (including buried)
-        if (nearest == null) {
-            for (int dx = -SCAN_RADIUS; dx <= SCAN_RADIUS; dx++) {
-                for (int dy = -SCAN_HEIGHT; dy <= SCAN_HEIGHT; dy++) {
-                    for (int dz = -SCAN_RADIUS; dz <= SCAN_RADIUS; dz++) {
-                        BlockPos pos = center.add(dx, dy, dz);
-                        if (isTargetBlock(world, pos)) {
-                            double distSq = companion.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-                            if (distSq < nearestDistSq) {
-                                nearestDistSq = distSq;
-                                nearest = pos;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return nearest;
+        // Prefer exposed blocks, fall back to buried
+        return bestExposed != null ? bestExposed : bestBuried;
     }
 
     /** Check if ore has at least one exposed (air) face (from MiningOreDetector) */
