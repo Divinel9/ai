@@ -111,6 +111,7 @@ public final class DialogueGeneratorV2 {
     // ── State ───────────────────────────────────────────────────────────────
     private final Deque<SpeechEnvelope> pending = new ArrayDeque<>();
     private final DialogueModelClient llmClient;
+    private final ResponseLengthAdapter responseLengthAdapter = new ResponseLengthAdapter();
     private volatile SharedTruth latestTruth;
 
     // ── Diagnostic systems (optional, set from BrainV2) ─────────────────────
@@ -308,6 +309,27 @@ public final class DialogueGeneratorV2 {
         ServerPlayerEntity owner = resolveAudience(companion);
         if (owner == null || text == null || text.isBlank()) {
             return;
+        }
+
+        // Adapt response length based on combat state and social style
+        String adaptedText = text;
+        try {
+            if (companion.isInCombat()) {
+                adaptedText = responseLengthAdapter.adaptLength(text,
+                    companion.getBehaviorSettings().getSocialStyle());
+            } else {
+                // Emotion-based length: short in danger, longer when happy
+                var emotion = companion.getEmotionController() != null
+                    ? companion.getEmotionController().getCurrent() : null;
+                if (emotion != null) {
+                    adaptedText = responseLengthAdapter.adaptLengthForEmotion(text, emotion);
+                }
+            }
+            if (adaptedText != null && !adaptedText.isBlank()) {
+                text = adaptedText;
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] Length adaptation failed: {}", e.getMessage());
         }
 
         // Truth-check BEFORE delivery (diagnostic only, never blocks)

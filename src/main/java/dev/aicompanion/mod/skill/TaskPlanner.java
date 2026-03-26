@@ -771,6 +771,12 @@ public final class TaskPlanner {
             content.add("planner_memory", plannerMemory);
         }
 
+        // Environment context from PerceptionSystem (biome, altitude, light, weather, temperature)
+        JsonObject envContext = buildEnvironmentContext(companion);
+        if (envContext.size() > 0) {
+            content.add("environment", envContext);
+        }
+
         return GSON.toJson(content);
     }
 
@@ -810,6 +816,54 @@ public final class TaskPlanner {
             AiCompanionMod.LOGGER.debug("[PLANNER-V2] planner_memory capture failed: {}", e.getMessage());
         }
         return memory;
+    }
+
+    // ── Environment context ─────────────────────────────────────────────────
+
+    /**
+     * Builds rich environment context from CompanionPerceptionSystem.
+     * Provides biome, altitude, light level, weather, time, temperature, and owner direction.
+     */
+    private JsonObject buildEnvironmentContext(CompanionEntity companion) {
+        JsonObject env = new JsonObject();
+        try {
+            java.util.List<String> statuses = dev.aicompanion.mod.ai.CompanionPerceptionSystem.collectEnvironmentStatuses(companion);
+            for (String status : statuses) {
+                if (status.startsWith("env:biome:")) env.addProperty("biome", status.substring("env:biome:".length()));
+                else if (status.startsWith("env:altitude:")) env.addProperty("altitude", status.substring("env:altitude:".length()));
+                else if (status.startsWith("env:light:")) env.addProperty("light", status.substring("env:light:".length()));
+                else if (status.startsWith("env:weather:")) env.addProperty("weather_detail", status.substring("env:weather:".length()));
+                else if (status.startsWith("env:time:")) env.addProperty("timeOfDay", status.substring("env:time:".length()));
+                else if (status.startsWith("env:temperature:")) env.addProperty("temperature", status.substring("env:temperature:".length()));
+                else if (status.startsWith("env:hazard:")) env.addProperty("nearbyHazard", true);
+                else if (status.startsWith("env:underwater:")) env.addProperty("underwater", true);
+            }
+            // Owner direction relative to companion
+            var owner = companion.getOwnerPlayer();
+            if (owner != null) {
+                double dx = owner.getX() - companion.getX();
+                double dz = owner.getZ() - companion.getZ();
+                double dist = companion.distanceTo(owner);
+                env.addProperty("ownerDistance", (int) dist);
+                env.addProperty("ownerDirection", cardinalDirection(dx, dz));
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[PLANNER-V2] environment context capture failed: {}", e.getMessage());
+        }
+        return env;
+    }
+
+    private static String cardinalDirection(double dx, double dz) {
+        double angle = Math.toDegrees(Math.atan2(-dx, dz));
+        if (angle < 0) angle += 360;
+        if (angle < 22.5 || angle >= 337.5) return "north";
+        if (angle < 67.5) return "northeast";
+        if (angle < 112.5) return "east";
+        if (angle < 157.5) return "southeast";
+        if (angle < 202.5) return "south";
+        if (angle < 247.5) return "southwest";
+        if (angle < 292.5) return "west";
+        return "northwest";
     }
 
     // ── Replan payload ──────────────────────────────────────────────────────

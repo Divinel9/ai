@@ -104,6 +104,21 @@ public final class CompanionBrainV2 {
     private static final int RECORDER_FLUSH_INTERVAL = 12000;
     private long nextRecorderFlushTick = RECORDER_FLUSH_INTERVAL;
 
+    // ── LongTermGoalManager tick (every 2400 ticks = ~2 minutes) ─────────
+
+    private static final int GOAL_MANAGER_INTERVAL = 2400;
+    private long nextGoalManagerTick = GOAL_MANAGER_INTERVAL;
+
+    // ── LearningSystemManager tick (every 600 ticks = ~30 seconds) ───────
+
+    private static final int LEARNING_SYSTEM_INTERVAL = 600;
+    private long nextLearningSystemTick = LEARNING_SYSTEM_INTERVAL;
+
+    // ── PlayerHabitAnalyzer tick (every 2400 ticks = ~2 minutes) ─────────
+
+    private static final int HABIT_ANALYZER_INTERVAL = 2400;
+    private long nextHabitAnalyzerTick = HABIT_ANALYZER_INTERVAL;
+
     // ── Performance tracking ────────────────────────────────────────────────
 
     private long lastTickDurationNanos;
@@ -225,6 +240,73 @@ public final class CompanionBrainV2 {
         // Phase 9: HUD packet to owner (internal cadence, not raw modulo)
         sendHudIfDue(companion, worldTick);
 
+        // Phase 10a: EmotionController tick (every 20 ticks)
+        if (worldTick % 20 == 0) {
+            try {
+                var emotionCtrl = companion.getEmotionController();
+                if (emotionCtrl != null) {
+                    emotionCtrl.tick(worldTick);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: EmotionController tick failed", e);
+            }
+        }
+
+        // Phase 10b: MemorySystem maintenance (every 1200 ticks = 60 seconds)
+        if (worldTick % 1200 == 0) {
+            try {
+                var memory = companion.getMemorySystem();
+                if (memory != null) {
+                    memory.decayImportance(worldTick);
+                    memory.tickMemoryIntelligence(companion, worldTick);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: MemorySystem maintenance failed", e);
+            }
+        }
+
+        // Phase 10c: LongTermGoalManager tick (every 2400 ticks = ~2 minutes)
+        if (worldTick >= nextGoalManagerTick) {
+            nextGoalManagerTick = worldTick + GOAL_MANAGER_INTERVAL;
+            try {
+                var goalManager = companion.getLongTermGoalManager();
+                if (goalManager != null) {
+                    goalManager.tick(companion);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: LongTermGoalManager tick failed", e);
+            }
+        }
+
+        // Phase 10d: LearningSystemManager tick (every 600 ticks = ~30 seconds)
+        if (worldTick >= nextLearningSystemTick) {
+            nextLearningSystemTick = worldTick + LEARNING_SYSTEM_INTERVAL;
+            try {
+                var learning = companion.getLearningSystemManager();
+                if (learning != null) {
+                    learning.tick(companion);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: LearningSystemManager tick failed", e);
+            }
+        }
+
+        // Phase 10e: PlayerHabitAnalyzer tick (every 2400 ticks = ~2 minutes)
+        if (worldTick >= nextHabitAnalyzerTick) {
+            nextHabitAnalyzerTick = worldTick + HABIT_ANALYZER_INTERVAL;
+            try {
+                var habitAnalyzer = companion.getHabitAnalyzer();
+                if (habitAnalyzer != null) {
+                    var owner = companion.getOwnerPlayer();
+                    if (owner != null) {
+                        habitAnalyzer.tick(owner);
+                    }
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: PlayerHabitAnalyzer tick failed", e);
+            }
+        }
+
         // Phase 10: FeelScore periodic logging
         if (worldTick >= nextFeelScoreTick) {
             nextFeelScoreTick = worldTick + FEEL_SCORE_INTERVAL;
@@ -271,6 +353,14 @@ public final class CompanionBrainV2 {
             );
         } catch (Exception e) {
             AiCompanionMod.LOGGER.debug("CompanionBrainV2: failed to record command memory", e);
+        }
+
+        // Record interaction for relationship tracking
+        try {
+            var rel = companion.getRelationshipState();
+            if (rel != null) rel.onCommandAccepted();
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CompanionBrainV2: RelationshipState update failed", e);
         }
 
         // New player command interrupts current player-owned skills

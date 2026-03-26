@@ -47,6 +47,7 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 
+import dev.aicompanion.mod.ai.CompanionPerceptionSystem;
 import dev.aicompanion.mod.observation.ObservationBundle;
 import dev.aicompanion.mod.observation.ObservationResult;
 import dev.aicompanion.mod.observation.ObserverHub;
@@ -412,6 +413,9 @@ public final class ScanAreaSkill implements Skill {
             for (String line : chestContents) report.append("  ").append(line).append("\n");
         }
 
+        // === Environment context from CompanionPerceptionSystem ===
+        appendEnvironmentContext(report, companion, serverWorld);
+
         String reportStr = report.toString().trim();
         if (owner != null) {
             try {
@@ -518,11 +522,77 @@ public final class ScanAreaSkill implements Skill {
                 }
             }
 
+            // === Environment context from CompanionPerceptionSystem ===
+            appendEnvironmentContext(report, companion, serverWorld);
+
             return report.toString().trim();
         } catch (Exception e) {
             // Any failure falls back to direct scanning
             return null;
         }
+    }
+
+    /**
+     * Appends rich environment context from CompanionPerceptionSystem:
+     * biome, altitude, light level, weather, time, temperature, hazards.
+     */
+    private void appendEnvironmentContext(StringBuilder report, CompanionEntity companion, ServerWorld serverWorld) {
+        try {
+            List<String> envStatuses = CompanionPerceptionSystem.collectEnvironmentStatuses(companion);
+            if (envStatuses.isEmpty()) return;
+
+            String biome = "";
+            String altitude = "";
+            String light = "";
+            String weather = "";
+            String time = "";
+            String temperature = "";
+            boolean hazardNearby = false;
+
+            for (String status : envStatuses) {
+                if (status.startsWith("env:biome:")) biome = status.substring("env:biome:".length());
+                else if (status.startsWith("env:altitude:")) altitude = status.substring("env:altitude:".length());
+                else if (status.startsWith("env:light:")) light = status.substring("env:light:".length());
+                else if (status.startsWith("env:weather:")) weather = status.substring("env:weather:".length());
+                else if (status.startsWith("env:time:")) time = status.substring("env:time:".length());
+                else if (status.startsWith("env:temperature:")) temperature = status.substring("env:temperature:".length());
+                else if (status.startsWith("env:hazard:")) hazardNearby = true;
+            }
+
+            report.append("[환경] 바이옴=").append(biome.isBlank() ? "unknown" : biome);
+            report.append(", 고도=").append(altitude.isBlank() ? "normal" : altitude);
+            report.append(", 밝기=").append(light.isBlank() ? "bright" : light);
+            report.append(", 시간=").append(time.isBlank() ? "?" : time);
+            if (!temperature.isBlank()) report.append(", 온도=").append(temperature).append("℃");
+            if (hazardNearby) report.append(", 근접위험=true");
+            report.append("\n");
+
+            // Owner distance and direction
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            if (owner != null) {
+                double dist = companion.distanceTo(owner);
+                String dir = directionTo(companion.getPos(), owner.getPos());
+                report.append("[주인] 거리=").append((int) dist).append("블록, 방향=").append(dir).append("\n");
+            }
+        } catch (Exception e) {
+            // Non-critical, skip on failure
+        }
+    }
+
+    /** Returns a cardinal direction string from 'from' to 'to'. */
+    private static String directionTo(Vec3d from, Vec3d to) {
+        double dx = to.x - from.x;
+        double dz = to.z - from.z;
+        double angle = Math.toDegrees(Math.atan2(-dx, dz));
+        if (angle < 0) angle += 360;
+        if (angle < 22.5 || angle >= 337.5) return "north";
+        if (angle < 67.5) return "northeast";
+        if (angle < 112.5) return "east";
+        if (angle < 157.5) return "southeast";
+        if (angle < 202.5) return "south";
+        if (angle < 247.5) return "southwest";
+        if (angle < 292.5) return "west";
+        return "northwest";
     }
 
     private boolean isBossMob(String entityId) {

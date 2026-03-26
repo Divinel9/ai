@@ -1,7 +1,12 @@
 package dev.aicompanion.mod.observation;
 
 import dev.aicompanion.mod.AiCompanionMod;
+import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
+import dev.aicompanion.mod.ai.CompanionPerceptionSystem;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.observation.SoundDetectionSystem.SoundEvent;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -196,5 +201,78 @@ public final class ObserverHub {
             }
         }
         return Collections.unmodifiableMap(snapshot);
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Perception helpers (delegated to CompanionPerceptionSystem)
+    // These provide line-of-sight, sound awareness, and sight range for skills.
+    // ═════════════════════════════════════════════════════════════════════════
+
+    private CompanionPerceptionSystem perceptionHelper;
+
+    private CompanionPerceptionSystem ensurePerception() {
+        if (perceptionHelper == null) {
+            perceptionHelper = new CompanionPerceptionSystem();
+        }
+        return perceptionHelper;
+    }
+
+    /**
+     * Checks if the companion has clear line-of-sight to the given entity.
+     * Uses CompanionPerceptionSystem's raycast-based visibility check.
+     */
+    public boolean hasLineOfSight(CompanionEntity companion, Entity target) {
+        if (companion == null || target == null) return false;
+        return ensurePerception().hasLineOfSight(companion, target);
+    }
+
+    /**
+     * Checks if the given entity is within the companion's field of view.
+     */
+    public boolean isInFieldOfView(CompanionEntity companion, Entity target) {
+        if (companion == null || target == null) return false;
+        return ensurePerception().isInFieldOfView(companion, target);
+    }
+
+    /**
+     * Checks if the companion can see a specific block position.
+     */
+    public boolean canSeeBlock(CompanionEntity companion, BlockPos pos) {
+        if (companion == null || pos == null) return false;
+        return ensurePerception().canSeeBlock(companion, pos);
+    }
+
+    /**
+     * Returns the effective sight range considering light, weather, underwater, and status effects.
+     */
+    public double getEffectiveSightRange(CompanionEntity companion) {
+        if (companion == null) return 24.0;
+        return ensurePerception().getEffectiveSightRange(companion);
+    }
+
+    /**
+     * Returns recent sound events detected by the companion's perception system.
+     * Useful for skills that need sound-based awareness (e.g., detect approaching mobs behind).
+     */
+    public List<SoundEvent> captureRecentSounds(CompanionEntity companion) {
+        if (companion == null) return List.of();
+        CompanionPerceptionSystem.PerceptionResult result = ensurePerception().perceive(companion);
+        return result.soundEvents();
+    }
+
+    /**
+     * Returns the full perception snapshot with cached entity/block scan data.
+     */
+    public CompanionPerceptionSnapshot capturePerceptionSnapshot(CompanionEntity companion) {
+        if (companion == null) return CompanionPerceptionSnapshot.empty();
+        return ensurePerception().capture(companion);
+    }
+
+    /**
+     * Returns environment status strings (biome, altitude, light, weather, temperature, hazards).
+     * Delegated from CompanionPerceptionSystem.collectEnvironmentStatuses().
+     */
+    public static List<String> collectEnvironmentStatuses(CompanionEntity companion) {
+        return CompanionPerceptionSystem.collectEnvironmentStatuses(companion);
     }
 }

@@ -13,10 +13,12 @@ import dev.aicompanion.mod.combat.CombatTrapController;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.projectile.ArrowEntity;
 import net.minecraft.entity.projectile.FireballEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.WitherSkullEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -48,10 +50,14 @@ public final class DefendSkill implements Skill {
     // ── retreat thresholds ──
     private static final float RETREAT_HEALTH_RATIO = 0.35F;
     private static final float HEAL_HEALTH_RATIO = 0.40F;
+    private static final float POTION_HEALTH_RATIO = 0.55F;
 
     // ── projectile detection ──
     private static final double PROJECTILE_SCAN_RANGE = 12.0D;
     private static final double PROJECTILE_THREAT_DIST_SQ = 64.0D;
+
+    // ── potion usage ──
+    private static final int POTION_COOLDOWN_TICKS = 200;  // 10 seconds between potions
 
     // ── idle timeout ──
     private static final int IDLE_TIMEOUT_TICKS = 1200;
@@ -64,6 +70,7 @@ public final class DefendSkill implements Skill {
     private int shieldBlockTicks;
     private int shieldCooldownTicks;
     private int dodgeCooldown;
+    private int potionCooldown;
     private boolean retreating;
     private final CombatTrapController trapController = new CombatTrapController();
     private int trapEvalCooldown;
@@ -103,6 +110,7 @@ public final class DefendSkill implements Skill {
         if (this.attackCooldown > 0) this.attackCooldown--;
         if (this.shieldCooldownTicks > 0) this.shieldCooldownTicks--;
         if (this.dodgeCooldown > 0) this.dodgeCooldown--;
+        if (this.potionCooldown > 0) this.potionCooldown--;
         if (this.shieldBlockTicks > 0) {
             this.shieldBlockTicks--;
             if (this.shieldBlockTicks <= 0) {
@@ -117,6 +125,12 @@ public final class DefendSkill implements Skill {
         // ── smart retreat when health is critical ──
         if (healthRatio <= RETREAT_HEALTH_RATIO) {
             return doRetreat(companion, owner);
+        }
+
+        // ── use healing potion when health is moderately low ──
+        if (healthRatio <= POTION_HEALTH_RATIO && this.potionCooldown <= 0) {
+            SkillResult potionResult = tryUsePotion(companion);
+            if (potionResult != null) return potionResult;
         }
 
         // ── heal with golden apple if available and health is low ──
@@ -329,6 +343,33 @@ public final class DefendSkill implements Skill {
         return null;
     }
 
+    // ═══════════════════════════════════════════════════════════
+    //  Potion usage in combat
+    // ═══════════════════════════════════════════════════════════
+
+    private SkillResult tryUsePotion(CompanionEntity companion) {
+        if (companion.getInventoryController() == null) return null;
+
+        // Priority: instant health potion, then strength potion, then splash healing
+        String[] potionTargets = {
+            "potion",       // any potion (healing/regeneration)
+            "splash_potion" // splash variant
+        };
+        for (String potionTarget : potionTargets) {
+            if (companion.getInventoryController().countMatchingTarget(potionTarget) > 0) {
+                var extracted = companion.getInventoryController().extractMatchingStacks(potionTarget, 1);
+                if (!extracted.isEmpty()) {
+                    ItemStack potionStack = extracted.getFirst().copy();
+                    companion.equipStack(EquipmentSlot.MAINHAND, potionStack);
+                    companion.setCurrentHand(Hand.MAIN_HAND);
+                    this.potionCooldown = POTION_COOLDOWN_TICKS;
+                    return SkillResult.running("using_potion");
+                }
+            }
+        }
+        return null;
+    }
+
     @Override
     public void cancel() {
         this.attackCooldown = 0;
@@ -336,6 +377,7 @@ public final class DefendSkill implements Skill {
         this.shieldBlockTicks = 0;
         this.shieldCooldownTicks = 0;
         this.dodgeCooldown = 0;
+        this.potionCooldown = 0;
         this.retreating = false;
     }
 }

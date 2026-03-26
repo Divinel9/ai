@@ -13,14 +13,24 @@ import dev.aicompanion.mod.skill.SkillExecutor;
 import dev.aicompanion.mod.skill.SkillExecutorV2;
 import dev.aicompanion.mod.skill.SkillResult;
 import dev.aicompanion.mod.skill.SkillSource;
+import dev.aicompanion.mod.dialogue.BanterSystem;
+import dev.aicompanion.mod.dialogue.DialogueGeneratorV2;
+import dev.aicompanion.mod.dialogue.ProactiveDialogueTrigger;
+import dev.aicompanion.mod.dialogue.ResponseLengthAdapter;
 import dev.aicompanion.mod.skill.impl.EatSkill;
 import dev.aicompanion.mod.skill.impl.EmoteSkill;
+import dev.aicompanion.mod.skill.impl.EquipBestWeaponSkill;
+import dev.aicompanion.mod.skill.impl.ExploreSkill;
 import dev.aicompanion.mod.skill.impl.FleeSkill;
 import dev.aicompanion.mod.skill.impl.LightAreaSkill;
+import dev.aicompanion.mod.skill.impl.PickupItemsSkill;
+import dev.aicompanion.mod.skill.impl.SleepSkill;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.CampfireBlock;
 import net.minecraft.block.DoorBlock;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -120,6 +130,8 @@ public final class LocalBehaviorTree {
         // REACTIVE
         register(new EatWhenHungry());
         register(new FleeFromDanger());
+        register(new EquipWeaponOnThreat());
+        register(new PickupNearbyItems());
 
         // COMFORT
         register(new StepAside());
@@ -132,6 +144,10 @@ public final class LocalBehaviorTree {
         register(new InspectInterestingBlock());
         register(new AdmireAnimal());
         register(new LightNearbyDarkSpot());
+        register(new CuriousInvestigation());
+
+        // COMFORT (night shelter)
+        register(new NightShelter());
 
         // COSMETIC
         register(new MorningGreet());
@@ -141,6 +157,8 @@ public final class LocalBehaviorTree {
         register(new NodEmote());
         register(new ShakeHeadEmote());
         register(new WaveEmote());
+        register(new ProactiveSpeech());
+        register(new IdleBanter());
     }
 
     // ── Registration ────────────────────────────────────────────────────────
@@ -354,6 +372,79 @@ public final class LocalBehaviorTree {
         @Override
         public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
             return new FleeSkill();
+        }
+    }
+
+    /**
+     * Equips best weapon when a hostile entity is detected within 8 blocks.
+     * Inspired by ObservationToSkillConverter's combat pattern detection.
+     */
+    static final class EquipWeaponOnThreat implements BehaviorNode {
+        private static final double THREAT_DISTANCE_SQ = 64.0; // 8 blocks squared
+
+        @Override public String id() { return "equip_weapon_on_threat"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.REACTIVE; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.REACTIVE; }
+        @Override public long cooldownTicks() { return 100; }
+        @Override public boolean suppressIfPlayerTaskActive() { return false; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (state.nearbyHostileCount() <= 0) return false;
+            // Only equip if not already in a combat-related skill
+            String current = state.currentSkill();
+            if (current != null && (current.contains("defend") || current.contains("flee")
+                || current.contains("equip"))) {
+                return false;
+            }
+            // Check if a hostile is actually close enough to warrant weapon equip
+            if (!(companion.getWorld() instanceof ServerWorld sw)) return false;
+            BlockPos cPos = companion.getBlockPos();
+            Box box = new Box(cPos).expand(8);
+            return !sw.getEntitiesByClass(HostileEntity.class, box, Entity::isAlive).isEmpty();
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            return new EquipBestWeaponSkill();
+        }
+    }
+
+    /**
+     * Picks up nearby items when idle and items are within 5 blocks.
+     * Inspired by ObservationToSkillConverter's observation of dropped items.
+     */
+    static final class PickupNearbyItems implements BehaviorNode {
+        private static final double PICKUP_RANGE_SQ = 25.0; // 5 blocks squared
+
+        @Override public String id() { return "pickup_nearby_items"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.REACTIVE; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.IDLE; }
+        @Override public long cooldownTicks() { return 100; }
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            // Only pickup when idle
+            if (state.currentSkill() != null && !state.currentSkill().isEmpty()) return false;
+            // Don't pickup if inventory is almost full
+            if (state.freeSlots() <= 1) return false;
+            // Check for nearby items
+            if (!(companion.getWorld() instanceof ServerWorld sw)) return false;
+            BlockPos cPos = companion.getBlockPos();
+            Box box = new Box(cPos).expand(5);
+            List<ItemEntity> items = sw.getEntitiesByClass(
+                ItemEntity.class, box,
+                item -> item.isAlive() && !item.getStack().isEmpty()
+            );
+            return items.size() >= 2; // At least 2 items to be worth picking up
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            return new PickupItemsSkill();
         }
     }
 
@@ -622,6 +713,47 @@ public final class LocalBehaviorTree {
         }
     }
 
+    /**
+     * CuriosityDriver-driven investigation. Sends the companion to explore
+     * the direction suggested by CuriosityDriver when idle and curiosity
+     * level is high enough.
+     */
+    static final class CuriousInvestigation implements BehaviorNode {
+        @Override public String id() { return "curious_investigation"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.CURIOSITY; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.IDLE; }
+        @Override public long cooldownTicks() { return 400; }
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            try {
+                var curiosity = companion.getCompanionBrain().getCuriosityDriver();
+                if (curiosity == null) return false;
+                // Only activate when curiosity level is reasonably high
+                if (curiosity.curiosityLevel() < 4) return false;
+                return curiosity.suggestedExplorationTarget().isPresent();
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            try {
+                var curiosity = companion.getCompanionBrain().getCuriosityDriver();
+                if (curiosity == null) return null;
+                var target = curiosity.suggestedExplorationTarget();
+                if (target.isEmpty()) return null;
+                return new ExploreSkill(target.get());
+            } catch (Exception e) {
+                return null;
+            }
+        }
+    }
+
     // ═════════════════════════════════════════════════════════════════════════
     // COSMETIC Behaviors
     // ═════════════════════════════════════════════════════════════════════════
@@ -752,6 +884,145 @@ public final class LocalBehaviorTree {
     }
 
     // ═════════════════════════════════════════════════════════════════════════
+    // NightShelter (COMFORT) — seeks shelter or bed when night falls
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Seeks shelter at night when idle and not already sheltered.
+     * If a bed is nearby, navigates to it; otherwise finds a non-sky-visible block.
+     */
+    static final class NightShelter implements BehaviorNode {
+        @Override public String id() { return "night_shelter"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COMFORT; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.IDLE; }
+        @Override public long cooldownTicks() { return 1200; }
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"night".equals(state.dayPhase())) return false;
+            if (!"".equals(state.currentSkill())) return false;
+            if (state.nearbyHostileCount() > 0) return false; // flee takes priority
+            if (!(companion.getWorld() instanceof ServerWorld sw)) return false;
+            // Already sheltered?
+            return sw.isSkyVisible(companion.getBlockPos());
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            if (!(companion.getWorld() instanceof ServerWorld sw)) return null;
+            // Try to find a bed first
+            BlockPos bedPos = findNearbyBed(companion, sw);
+            if (bedPos != null) {
+                return new SleepSkill();
+            }
+            // Otherwise just find shelter
+            BlockPos shelter = findShelter(companion, sw);
+            if (shelter == null) return null;
+            return new InlineGotoSkill("night_shelter", shelter, 200);
+        }
+
+        private static BlockPos findNearbyBed(CompanionEntity companion, ServerWorld sw) {
+            BlockPos center = companion.getBlockPos();
+            for (BlockPos pos : BlockPos.iterateOutwards(center, 16, 3, 16)) {
+                BlockState state = sw.getBlockState(pos);
+                if (state.getBlock() instanceof net.minecraft.block.BedBlock) {
+                    return pos.toImmutable();
+                }
+            }
+            return null;
+        }
+
+        private static BlockPos findShelter(CompanionEntity companion, ServerWorld sw) {
+            BlockPos center = companion.getBlockPos();
+            for (BlockPos pos : BlockPos.iterateOutwards(center, 12, 3, 12)) {
+                if (!sw.isSkyVisible(pos)
+                    && !sw.getBlockState(pos).blocksMovement()
+                    && sw.getBlockState(pos.down()).isSolidBlock(sw, pos.down())) {
+                    return pos.toImmutable();
+                }
+            }
+            return null;
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // ProactiveSpeech (COSMETIC) — contextual commentary via ProactiveDialogueTrigger
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Uses {@link ProactiveDialogueTrigger} to check if there's something worth
+     * commenting on (weather, time, health, dangers, rare items, etc.) and
+     * delivers speech through {@link DialogueGeneratorV2}.
+     */
+    static final class ProactiveSpeech implements BehaviorNode {
+        private final ProactiveDialogueTrigger trigger = new ProactiveDialogueTrigger();
+
+        @Override public String id() { return "proactive_speech"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COSMETIC; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.EMOTE; }
+        @Override public long cooldownTicks() { return 600; } // 30 seconds
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            if (companion.isInCombat()) return false;
+            long worldTick = companion.getWorld().getTime();
+            return trigger.evaluateAll(companion, worldTick).isPresent();
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            long worldTick = companion.getWorld().getTime();
+            var candidateOpt = trigger.evaluateAll(companion, worldTick);
+            if (candidateOpt.isEmpty()) return null;
+            var candidate = candidateOpt.get();
+            String response = trigger.selectResponse(candidate);
+            if (response == null || response.isBlank()) return null;
+            trigger.logTrigger(candidate, worldTick);
+            return new DialogueSpeechSkill("proactive_speech", response, companion);
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // IdleBanter (COSMETIC) — contextual banter via BanterSystem
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Uses {@link BanterSystem} for idle/contextual banter when not busy.
+     * Different from ProactiveSpeech: banter is lighter, shorter, less event-driven.
+     */
+    static final class IdleBanter implements BehaviorNode {
+        private final BanterSystem banterSystem = new BanterSystem();
+
+        @Override public String id() { return "idle_banter"; }
+        @Override public BehaviorGroup group() { return BehaviorGroup.COSMETIC; }
+        @Override public ControlArbiter.Priority priority() { return ControlArbiter.Priority.EMOTE; }
+        @Override public long cooldownTicks() { return 800; } // 40 seconds
+        @Override public boolean suppressIfPlayerTaskActive() { return true; }
+
+        @Override
+        public boolean shouldActivate(CompanionEntity companion, HotState state,
+                                       RuntimeBlackboard bb, ObserverHub observers) {
+            if (!"".equals(state.currentSkill())) return false;
+            if (companion.isInCombat()) return false;
+            long worldTick = companion.getWorld().getTime();
+            return banterSystem.tick(companion, worldTick).isPresent();
+        }
+
+        @Override
+        public Skill createSkill(CompanionEntity companion, RuntimeBlackboard bb) {
+            long worldTick = companion.getWorld().getTime();
+            var banterOpt = banterSystem.tick(companion, worldTick);
+            if (banterOpt.isEmpty()) return null;
+            return new DialogueSpeechSkill("idle_banter", banterOpt.get(), companion);
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
     // Inline Skills for Behavior Tree Use
     // ═════════════════════════════════════════════════════════════════════════
 
@@ -856,6 +1127,65 @@ public final class LocalBehaviorTree {
         }
 
         @Override public void cancel() { tickCount = 0; }
+    }
+
+    /**
+     * Speech skill that routes through DialogueGeneratorV2 for proper delivery,
+     * truth-checking, and voice support. Used by ProactiveSpeech and IdleBanter.
+     */
+    static final class DialogueSpeechSkill implements Skill {
+        private final String skillName;
+        private final String text;
+        private final CompanionEntity speakerRef;
+        private int tickCount;
+        private boolean delivered;
+
+        DialogueSpeechSkill(String skillName, String text, CompanionEntity companion) {
+            this.skillName = skillName;
+            this.text = text;
+            this.speakerRef = companion;
+        }
+
+        @Override public String name() { return skillName; }
+
+        @Override
+        public SkillResult tick(CompanionEntity companion) {
+            tickCount++;
+            if (!delivered) {
+                // Route through DialogueGeneratorV2 for proper delivery pipeline
+                CompanionBrainV2 brain = companion.getBrainV2();
+                if (brain != null && brain.dialogueGenerator() != null) {
+                    // Apply response length adaptation based on context
+                    String adapted = text;
+                    try {
+                        ResponseLengthAdapter lengthAdapter = new ResponseLengthAdapter();
+                        boolean inCombat = companion.isInCombat();
+                        if (inCombat) {
+                            adapted = lengthAdapter.adaptLength(text,
+                                companion.getBehaviorSettings().getSocialStyle());
+                        }
+                    } catch (Exception ignored) { /* use original text */ }
+                    brain.dialogueGenerator().enqueueSpeech(
+                        adapted != null && !adapted.isBlank() ? adapted : text, companion);
+                } else {
+                    // Fallback: direct chat message
+                    ServerPlayerEntity owner = companion.getOwnerPlayer();
+                    if (owner != null && text != null && !text.isBlank()) {
+                        owner.sendMessage(Text.literal(
+                            "<" + companion.getDisplayName().getString() + "> " + text), false);
+                    }
+                }
+                delivered = true;
+            }
+            if (tickCount > 20) return SkillResult.success("speech_delivered");
+            return SkillResult.running("speaking");
+        }
+
+        @Override
+        public void cancel() {
+            tickCount = 0;
+            delivered = false;
+        }
     }
 
     /**

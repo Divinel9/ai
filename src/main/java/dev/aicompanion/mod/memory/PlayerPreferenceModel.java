@@ -53,6 +53,34 @@ public final class PlayerPreferenceModel {
     }
 
 
+    /**
+     * Records the outcome of a V2 skill execution for preference learning.
+     * Maps skill names to actionIds where possible, and always increments observedCommands.
+     */
+    public void recordSkillOutcome(String skillName, boolean success) {
+        if (skillName == null || skillName.isBlank()) return;
+        this.observedCommands++;
+        int delta = success ? 1 : -1;
+        // Map well-known skill names to preference categories
+        String normalized = skillName.toLowerCase(java.util.Locale.ROOT);
+        if (normalized.contains("mine") || normalized.contains("gather") || normalized.contains("pickup")) {
+            adjust(this.gatherPreferences, skillName, delta);
+        } else if (normalized.contains("plant") || normalized.contains("harvest") || normalized.contains("till") || normalized.contains("farm")) {
+            adjust(this.farmingPreferences, skillName, delta);
+        } else if (normalized.contains("explore") || normalized.contains("goto") || normalized.contains("scan")) {
+            adjust(this.explorationPreferences, skillName, delta);
+        } else if (normalized.contains("store") || normalized.contains("give") || normalized.contains("drop")) {
+            if (normalized.contains("give")) {
+                this.storageOwnerScore = Math.max(0, this.storageOwnerScore + delta);
+            } else {
+                this.storageContainerScore = Math.max(0, this.storageContainerScore + delta);
+            }
+        }
+        // Weighted preferences for all skills
+        weightedPreferences.computeIfAbsent(skillName, k -> new LinkedHashMap<>())
+            .merge("_outcome", (float) delta, Float::sum);
+    }
+
     public void recordStorageExperience(String destination, String resourceClass, int weight) {
         if (resourceClass == null || resourceClass.isBlank() || weight == 0) {
             return;

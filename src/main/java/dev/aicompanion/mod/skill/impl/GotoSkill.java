@@ -48,6 +48,8 @@ public final class GotoSkill implements Skill {
 
     private static final int DOOR_CLOSE_DELAY = 30;
     private static final double LADDER_CLIMB_SPEED = 0.12;
+    private static final double SWIM_SPEED = 0.04;
+    private static final double SWIM_SURFACE_THRESHOLD = 0.3;
 
     private final BlockPos requestedTarget;
     private BlockPos resolvedTarget;
@@ -120,6 +122,7 @@ public final class GotoSkill implements Skill {
 
         tickDoorClose(companion.getWorld());
         tickLadder(companion, targetPos);
+        tickSwim(companion, targetPos);
         tickDoorDetection(companion);
 
         if (companion.getPos().squaredDistanceTo(this.lastPos) < 0.01D) {
@@ -438,6 +441,51 @@ public final class GotoSkill implements Skill {
             companion.getVelocity().x * 0.2,
             yVel,
             companion.getVelocity().z * 0.2);
+    }
+
+    /**
+     * When the companion is in water, apply swim velocity to prevent sinking
+     * and help reach underwater or cross-water targets.
+     * If the target is above water surface, swim upward. If below, swim down.
+     * Otherwise maintain surface level.
+     */
+    private void tickSwim(CompanionEntity companion, BlockPos targetPos) {
+        if (!companion.isTouchingWater()) {
+            return;
+        }
+        boolean targetAbove = targetPos.getY() > companion.getY() + 1.0;
+        boolean targetBelow = targetPos.getY() < companion.getY() - 2.0;
+        boolean submerged = companion.isSubmergedInWater();
+
+        double yVel;
+        if (targetAbove || (!targetBelow && submerged)) {
+            // Swim upward toward surface or toward a target above
+            yVel = SWIM_SPEED;
+            companion.setSwimming(true);
+        } else if (targetBelow) {
+            // Dive down toward underwater target
+            yVel = -SWIM_SPEED * 0.5;
+        } else {
+            // Maintain at surface
+            yVel = companion.getVelocity().y < -0.03 ? SWIM_SPEED * 0.5 : 0.0;
+        }
+
+        if (yVel != 0.0) {
+            companion.setVelocity(
+                companion.getVelocity().x,
+                companion.getVelocity().y + yVel,
+                companion.getVelocity().z
+            );
+        }
+
+        // Low air warning: force surface if air is critical
+        if (companion.getMaxAir() > 0 && companion.getAir() <= Math.round(companion.getMaxAir() * SWIM_SURFACE_THRESHOLD)) {
+            companion.setVelocity(
+                companion.getVelocity().x * 0.5,
+                SWIM_SPEED * 2.0,
+                companion.getVelocity().z * 0.5
+            );
+        }
     }
 
     private void tickDoorDetection(CompanionEntity companion) {

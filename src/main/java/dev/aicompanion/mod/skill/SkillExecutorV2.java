@@ -295,6 +295,7 @@ public final class SkillExecutorV2 {
             // Postcondition verification on SUCCESS
             SkillResult finalResult = raw;
             if (raw.status() == SkillResult.Status.SUCCESS) {
+                // 1. Manifest-declared postconditions
                 for (Postcondition post : current.skill().manifest().postconditions()) {
                     FailureCode postFail = post.verify(companion, current.context());
                     if (postFail != null) {
@@ -303,6 +304,17 @@ public final class SkillExecutorV2 {
                         finalResult = SkillResult.failed(FailureCode.POSTCONDITION_FAILED,
                             "postcondition: " + postFail, true);
                         break;
+                    }
+                }
+                // 2. World-state verification (did the action actually change the world?)
+                if (finalResult.status() == SkillResult.Status.SUCCESS) {
+                    FailureCode verifyFail = verifyCompletion(
+                        current.skill(), finalResult, companion, current.context());
+                    if (verifyFail != null) {
+                        AiCompanionMod.LOGGER.warn("[EXEC-V2] Verification failed for {}: {}",
+                            current.skill().name(), verifyFail);
+                        finalResult = SkillResult.failed(FailureCode.VERIFICATION_FAILED,
+                            "verification: world state mismatch for " + current.skill().name(), true);
                     }
                 }
             }
@@ -336,6 +348,34 @@ public final class SkillExecutorV2 {
                 AiCompanionMod.LOGGER.info("[EXEC-V2] Completed: {} -> {}", execution.skill().name(), result.summary());
                 AiCompanionMod.LOGGER.info("[TRACE] final skill={} status=SUCCESS category=EXECUTION",
                     execution.skill().name());
+
+                // Wire inactive systems: update confidence, relationship, preferences on success
+                try {
+                    var confidence = companion.getConfidenceTracker();
+                    if (confidence != null) confidence.recordSuccess();
+                } catch (Exception ignored) {}
+                try {
+                    var rel = companion.getRelationshipState();
+                    if (rel != null) rel.addCooperationFromTask(execution.skill().name(), true);
+                } catch (Exception ignored) {}
+                try {
+                    var prefs = companion.getPlayerPreferenceModel();
+                    if (prefs != null) prefs.recordSkillOutcome(execution.skill().name(), true);
+                } catch (Exception ignored) {}
+                // Notify LongTermGoalManager of skill completion for goal progress tracking
+                try {
+                    var goalManager = companion.getLongTermGoalManager();
+                    if (goalManager != null) {
+                        goalManager.tick(companion);
+                    }
+                } catch (Exception ignored) {}
+                // Notify LearningEngine of successful skill execution
+                try {
+                    var learning = companion.getLearningSystemManager();
+                    if (learning != null) {
+                        learning.engine().recordTaskResult(execution.skill().name(), true);
+                    }
+                } catch (Exception ignored) {}
             } else {
                 if (runtimeStats != null) {
                     runtimeStats.recordCompletion(companion.getWorld().getTime(), false);
@@ -348,6 +388,27 @@ public final class SkillExecutorV2 {
                 String category = classifyFailureCategory(result.failureCode());
                 AiCompanionMod.LOGGER.info("[TRACE] final skill={} status={} code={} category={}",
                     execution.skill().name(), result.status(), result.failureCode(), category);
+
+                // Wire inactive systems: update confidence, relationship, preferences on failure
+                try {
+                    var confidence = companion.getConfidenceTracker();
+                    if (confidence != null) confidence.recordFailure();
+                } catch (Exception ignored) {}
+                try {
+                    var rel = companion.getRelationshipState();
+                    if (rel != null) rel.addCooperationFromTask(execution.skill().name(), false);
+                } catch (Exception ignored) {}
+                try {
+                    var prefs = companion.getPlayerPreferenceModel();
+                    if (prefs != null) prefs.recordSkillOutcome(execution.skill().name(), false);
+                } catch (Exception ignored) {}
+                // Notify LearningEngine of failed skill execution
+                try {
+                    var learning = companion.getLearningSystemManager();
+                    if (learning != null) {
+                        learning.engine().recordTaskResult(execution.skill().name(), false);
+                    }
+                } catch (Exception ignored) {}
 
                 // Deliver failure speech to the player for player-initiated skills
                 // Skip CANCELLED (intentional interruption) and idle/reactive behaviors
@@ -711,6 +772,85 @@ public final class SkillExecutorV2 {
         );
     }
 
+    // ── World-state verification after skill success ──────────────────────
+
+    /**
+     * Verifies that the world state actually matches the expected outcome
+     * after a skill reports SUCCESS. Catches cases where the skill thinks it
+     * succeeded but the world didn't change (e.g., block still there after mine,
+     * block missing after place, entity still alive after attack).
+     *
+     * Returns null if verification passes, or a FailureCode if it fails.
+     */
+    private FailureCode verifyCompletion(Skill skill, SkillResult result, CompanionEntity companion, SkillContext ctx) {
+        try {
+            if (!(companion.getWorld() instanceof net.minecraft.server.world.ServerWorld world)) {
+                return null; // Can't verify, assume success
+            }
+            String skillName = skill.name();
+            return switch (skillName) {
+                case "mine_block" -> verifyMineBlock(world, ctx);
+                case "place_block" -> verifyPlaceBlock(world, ctx);
+                case "goto" -> verifyGoto(companion, ctx);
+                default -> null; // No specific verification for this skill
+            };
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[EXEC-V2] Verification exception for {}: {}",
+                skill.name(), e.getMessage());
+            return null; // Verification error should not block success
+        }
+    }
+
+    private FailureCode verifyMineBlock(net.minecraft.server.world.ServerWorld world, SkillContext ctx) {
+        if (ctx == null || ctx.targetPos() == null) return null;
+        net.minecraft.util.math.BlockPos pos = ctx.targetPos();
+        net.minecraft.block.BlockState state = world.getBlockState(pos);
+        // Block should be air (or non-solid) after mining
+        if (state.isAir() || !state.blocksMovement()) {
+            return null; // Verified: block is gone
+        }
+        // Also accept if args specify a block type and the current block is different
+        if (ctx.args() != null && ctx.args().has("block")) {
+            String expected = ctx.args().get("block").getAsString().toLowerCase(java.util.Locale.ROOT);
+            String actual = net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath();
+            if (!actual.contains(expected)) {
+                return null; // Different block now, the target was probably mined
+            }
+        }
+        AiCompanionMod.LOGGER.info("[VERIFY] mine_block at {} still has block: {}",
+            pos.toShortString(), state.getBlock());
+        return FailureCode.VERIFICATION_FAILED;
+    }
+
+    private FailureCode verifyPlaceBlock(net.minecraft.server.world.ServerWorld world, SkillContext ctx) {
+        if (ctx == null || ctx.targetPos() == null) return null;
+        net.minecraft.util.math.BlockPos pos = ctx.targetPos();
+        net.minecraft.block.BlockState state = world.getBlockState(pos);
+        // Block should NOT be air after placing
+        if (!state.isAir()) {
+            return null; // Verified: block exists
+        }
+        AiCompanionMod.LOGGER.info("[VERIFY] place_block at {} still air", pos.toShortString());
+        return FailureCode.VERIFICATION_FAILED;
+    }
+
+    private FailureCode verifyGoto(CompanionEntity companion, SkillContext ctx) {
+        if (ctx == null || ctx.targetPos() == null) return null;
+        net.minecraft.util.math.BlockPos pos = ctx.targetPos();
+        double dx = companion.getX() - (pos.getX() + 0.5);
+        double dz = companion.getZ() - (pos.getZ() + 0.5);
+        double horizontalDistSq = dx * dx + dz * dz;
+        double verticalDist = Math.abs(companion.getY() - pos.getY());
+        // Allow generous threshold (4 blocks horizontal, 2 vertical)
+        if (horizontalDistSq <= 16.0 && verticalDist <= 2.0) {
+            return null; // Close enough
+        }
+        AiCompanionMod.LOGGER.info("[VERIFY] goto target {} but companion at {}, dist={}",
+            pos.toShortString(), companion.getBlockPos().toShortString(),
+            String.format("%.1f", Math.sqrt(horizontalDistSq)));
+        return FailureCode.VERIFICATION_FAILED;
+    }
+
     // ── Failure category classification for trace logging ─────────────────
 
     private static String classifyFailureCategory(FailureCode code) {
@@ -726,6 +866,7 @@ public final class SkillExecutorV2 {
             case BUSY, STALE_PLAN, THROTTLED, LIFECYCLE_LOCKED, RECEIVER_NOT_CONFIRMED -> "ROUTING";
             // CANCELLED is a special case
             case CANCELLED -> "EXECUTION";
+            case VERIFICATION_FAILED -> "CONTRACT";
         };
     }
 
@@ -828,6 +969,7 @@ public final class SkillExecutorV2 {
             case NO_LINE_OF_SIGHT -> "보이지 않아서 못 하겠어!";
             case PROTECTED_BLOCK -> "그건 부술 수 없어!";
             case PRECONDITION_FAILED, POSTCONDITION_FAILED -> "조건이 안 맞아서 못 했어.";
+            case VERIFICATION_FAILED -> "한 것 같았는데... 확인해 보니 안 됐어.";
             case DIMENSION_MISMATCH -> "여기서는 못 해!";
             case EXCEPTION -> "뭔가 잘못됐어...";
             default -> "할 수 없었어...";

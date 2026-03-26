@@ -13,14 +13,23 @@ import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.mob.CreeperEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.SkeletonEntity;
-import net.minecraft.entity.mob.WitherSkeletonEntity;
-import net.minecraft.entity.mob.WitchEntity;
+import net.minecraft.entity.boss.WitherEntity;
+import net.minecraft.entity.boss.dragon.EnderDragonEntity;
+import net.minecraft.entity.boss.dragon.phase.Phase;
+import net.minecraft.entity.decoration.EndCrystalEntity;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.BlazeEntity;
+import net.minecraft.entity.mob.CreeperEntity;
+import net.minecraft.entity.mob.ElderGuardianEntity;
 import net.minecraft.entity.mob.GhastEntity;
 import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.mob.SkeletonEntity;
+import net.minecraft.entity.mob.SlimeEntity;
+import net.minecraft.entity.mob.SpiderEntity;
+import net.minecraft.entity.mob.WardenEntity;
+import net.minecraft.entity.mob.WitchEntity;
+import net.minecraft.entity.mob.WitherSkeletonEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.ArrowItem;
 import net.minecraft.item.BowItem;
@@ -41,7 +50,8 @@ import java.util.List;
 
 /**
  * Multi-factor target scoring, mob-specific tactics (creeper hit-and-retreat,
- * skeleton zigzag), critical hits, ranged attacks, and group awareness.
+ * skeleton zigzag), boss strategies (Warden, Dragon, Wither, Elder Guardian),
+ * critical hits with jump timing, ranged attacks, and group awareness.
  */
 public final class AttackSkill implements Skill {
 
@@ -51,13 +61,22 @@ public final class AttackSkill implements Skill {
     private static final double CREEPER_SAFE_DISTANCE = 5.0D;
     private static final double CREEPER_FLEE_DISTANCE = 3.0D;
     private static final double SKELETON_ZIGZAG_ANGLE_DEG = 30.0D;
-    private static final double RANGED_MIN_DISTANCE_SQ = 36.0D;  // 6 blocks - prefer ranged beyond this
+    private static final double RANGED_MIN_DISTANCE_SQ = 36.0D;  // 6 blocks
     private static final double RANGED_MAX_DISTANCE = 24.0D;
+
+    // ── boss distances ──
+    private static final double WARDEN_SAFE_DISTANCE = 18.0D;
+    private static final double WARDEN_SONIC_DODGE_DISTANCE = 24.0D;
+    private static final double DRAGON_CRYSTAL_RANGE = 6.0D;
+    private static final double DRAGON_LANDING_MELEE_RANGE = 5.0D;
+    private static final double WITHER_SHIELD_RANGE = 8.0D;
+    private static final double ELDER_GUARDIAN_RANGE = 10.0D;
 
     // ── cooldowns ──
     private static final int ATTACK_COOLDOWN_TICKS = 10;
     private static final int RANGED_CHARGE_TICKS_BOW = 20;
     private static final int RANGED_CHARGE_TICKS_CROSSBOW = 25;
+    private static final int JUMP_CRIT_COOLDOWN = 25;
 
     // ── danger weights for target scoring ──
     private static final double DANGER_CREEPER = 12.0D;
@@ -65,10 +84,17 @@ public final class AttackSkill implements Skill {
     private static final double DANGER_SKELETON = 8.0D;
     private static final double DANGER_BLAZE = 8.0D;
     private static final double DANGER_GHAST = 9.0D;
+    private static final double DANGER_WARDEN = 20.0D;
+    private static final double DANGER_DRAGON = 18.0D;
+    private static final double DANGER_WITHER = 18.0D;
+    private static final double DANGER_ELDER_GUARDIAN = 15.0D;
     private static final double DANGER_DEFAULT = 5.0D;
 
     // ── group danger ──
     private static final int GROUP_DANGER_THRESHOLD = 3;
+
+    // ── visibility scoring ──
+    private static final double VISIBLE_TARGET_BONUS = 50.0D;
 
     private String targetType;
     private LivingEntity currentTarget;
@@ -76,6 +102,7 @@ public final class AttackSkill implements Skill {
     private int rangedChargeTicks;
     private boolean isChargingRanged;
     private int zigzagSign = 1;
+    private int jumpCritCooldown;
 
     public AttackSkill(String targetType) {
         if (targetType == null || targetType.isBlank()) {
@@ -119,11 +146,12 @@ public final class AttackSkill implements Skill {
             return SkillResult.failed("not_server_world");
         }
 
-        // ── cooldown ──
+        // ── tick cooldowns ──
         if (this.cooldownTicks > 0) {
             this.cooldownTicks--;
             return SkillResult.running("cooldown");
         }
+        if (this.jumpCritCooldown > 0) this.jumpCritCooldown--;
 
         // ── target dead? ──
         if (this.currentTarget != null && (!this.currentTarget.isAlive() || this.currentTarget.isRemoved())) {
@@ -150,6 +178,20 @@ public final class AttackSkill implements Skill {
 
         double dist = companion.distanceTo(this.currentTarget);
 
+        // ── boss strategies (highest priority) ──
+        if (this.currentTarget instanceof WardenEntity warden) {
+            return handleWarden(companion, serverWorld, warden, dist, groupInfo);
+        }
+        if (this.currentTarget instanceof EnderDragonEntity dragon) {
+            return handleEnderDragon(companion, serverWorld, dragon, dist, groupInfo);
+        }
+        if (this.currentTarget instanceof WitherEntity wither) {
+            return handleWither(companion, serverWorld, wither, dist, groupInfo);
+        }
+        if (this.currentTarget instanceof ElderGuardianEntity elderGuardian) {
+            return handleElderGuardian(companion, serverWorld, elderGuardian, dist, groupInfo);
+        }
+
         // ── creeper-specific: hit-and-retreat ──
         if (this.currentTarget instanceof CreeperEntity creeper) {
             return handleCreeper(companion, serverWorld, creeper, dist, groupInfo);
@@ -170,7 +212,7 @@ public final class AttackSkill implements Skill {
     }
 
     // ═══════════════════════════════════════════════════════════
-    //  Target scoring
+    //  Target scoring (enhanced: visibility, armor, boss threat)
     // ═══════════════════════════════════════════════════════════
 
     private LivingEntity findBestTarget(CompanionEntity companion, ServerWorld world) {
@@ -189,16 +231,20 @@ public final class AttackSkill implements Skill {
 
     /**
      * Multi-factor target scoring:
-     * + danger weight (mob-specific)
+     * + danger weight (mob-specific, including bosses)
      * + owner-targeting bonus
+     * + visibility bonus (can we see the target)
      * + distance priority (closer = higher)
      * + low-health bonus (finish off wounded)
+     * + armor threat bonus (heavily armored enemies score higher)
      * - creeper at close range penalty
+     * - companion low-health penalty
+     * - swarm pressure penalty
      */
     private double scoreTarget(CompanionEntity companion, ServerPlayerEntity owner, LivingEntity entity) {
         double score = 0.0D;
 
-        // danger weight
+        // danger weight (mob-specific)
         score += dangerWeight(entity);
 
         // owner-targeting bonus
@@ -208,6 +254,11 @@ public final class AttackSkill implements Skill {
             } else if (mob.getTarget() == companion) {
                 score += 10.0D;
             }
+        }
+
+        // visibility bonus
+        if (companion.canSee(entity)) {
+            score += VISIBLE_TARGET_BONUS;
         }
 
         // distance priority: closer targets score higher
@@ -220,6 +271,9 @@ public final class AttackSkill implements Skill {
             score += (1.0F - healthRatio) * 10.0D;
         }
 
+        // armor threat bonus (entity wearing armor is more dangerous)
+        score += armorThreatBonus(entity);
+
         // creeper penalty when too close
         if (entity instanceof CreeperEntity && distance < CREEPER_SAFE_DISTANCE) {
             score -= 6.0D;
@@ -230,10 +284,22 @@ public final class AttackSkill implements Skill {
             score -= dangerWeight(entity) * 0.5D;
         }
 
+        // swarm pressure penalty
+        if (entity instanceof HostileEntity) {
+            int sameTypeNearby = countSameTypeNearby(companion, entity);
+            if (sameTypeNearby >= GROUP_DANGER_THRESHOLD) {
+                score -= 4.0D;
+            }
+        }
+
         return score;
     }
 
     private static double dangerWeight(LivingEntity entity) {
+        if (entity instanceof WardenEntity) return DANGER_WARDEN;
+        if (entity instanceof EnderDragonEntity) return DANGER_DRAGON;
+        if (entity instanceof WitherEntity) return DANGER_WITHER;
+        if (entity instanceof ElderGuardianEntity) return DANGER_ELDER_GUARDIAN;
         if (entity instanceof CreeperEntity) return DANGER_CREEPER;
         if (entity instanceof WitchEntity) return DANGER_WITCH;
         if (entity instanceof SkeletonEntity || entity instanceof WitherSkeletonEntity) return DANGER_SKELETON;
@@ -243,12 +309,36 @@ public final class AttackSkill implements Skill {
         return 1.0D;
     }
 
+    private static double armorThreatBonus(LivingEntity entity) {
+        double bonus = 0.0D;
+        for (ItemStack armorPiece : entity.getArmorItems()) {
+            if (!armorPiece.isEmpty()) {
+                bonus += 7.5D;
+            }
+        }
+        return bonus;
+    }
+
+    private int countSameTypeNearby(CompanionEntity companion, LivingEntity reference) {
+        if (!(companion.getWorld() instanceof ServerWorld world)) return 0;
+        String refType = Registries.ENTITY_TYPE.getId(reference.getType()).getPath();
+        Box box = companion.getBoundingBox().expand(SCAN_RANGE);
+        return (int) world.getEntitiesByClass(LivingEntity.class, box,
+            e -> e.isAlive() && Registries.ENTITY_TYPE.getId(e.getType()).getPath().equals(refType))
+            .size();
+    }
+
     // ═══════════════════════════════════════════════════════════
-    //  Melee with critical hits
+    //  Melee with jump-timed critical hits
     // ═══════════════════════════════════════════════════════════
 
     private SkillResult handleMelee(CompanionEntity companion, ServerWorld world, double dist, String groupInfo) {
         if (dist * dist > MELEE_REACH_SQ) {
+            // Try jump-crit: if on ground and close enough to reach after jump
+            if (companion.isOnGround() && dist < 5.0D && this.jumpCritCooldown <= 0) {
+                companion.jump();
+                this.jumpCritCooldown = JUMP_CRIT_COOLDOWN;
+            }
             companion.getNavigation().startMovingTo(this.currentTarget, 1.2);
             return SkillResult.running("approaching " + this.targetType + groupInfo);
         }
@@ -256,13 +346,14 @@ public final class AttackSkill implements Skill {
         companion.getLookControl().lookAt(this.currentTarget, 30.0F, 30.0F);
         companion.swingHand(Hand.MAIN_HAND);
 
-        // Critical hit: falling + not climbing + not in water
+        // Critical hit: falling + not climbing + not in water (same as player mechanics)
         boolean isCritical = !companion.isOnGround()
             && companion.getVelocity().y < 0
             && !companion.isClimbing()
             && !companion.isTouchingWater();
 
         if (companion.tryAttack(world, this.currentTarget)) {
+            // Apply critical hit bonus damage (1.5x total = add 0.5x extra)
             if (isCritical && this.currentTarget instanceof LivingEntity living) {
                 float baseDamage = (float) companion.getAttributeValue(EntityAttributes.ATTACK_DAMAGE);
                 living.damage(world, companion.getDamageSources().mobAttack(companion), baseDamage * 0.5F);
@@ -278,6 +369,190 @@ public final class AttackSkill implements Skill {
         this.cooldownTicks = ATTACK_COOLDOWN_TICKS;
         String critMsg = isCritical ? " (critical)" : "";
         return SkillResult.running("attacking " + this.targetType + critMsg + groupInfo);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  Boss: Warden — sneak, kite at range, dodge sonic boom
+    // ═══════════════════════════════════════════════════════════
+
+    private SkillResult handleWarden(CompanionEntity companion, ServerWorld world, WardenEntity warden, double dist, String groupInfo) {
+        // Sonic boom detection: warden charging sonic attack
+        boolean sonicCharging = warden.chargingSonicBoomAnimationState.isRunning();
+        boolean hasDarkness = companion.hasStatusEffect(StatusEffects.DARKNESS);
+        int anger = warden.getAnger();
+        boolean highAnger = anger >= 80;
+
+        // Always sneak near the warden to reduce vibration detection
+        companion.setSneaking(dist <= WARDEN_SAFE_DISTANCE || anger > 0);
+        companion.setSprinting(false);
+
+        // If sonic boom is charging, strafe dodge immediately
+        if (sonicCharging) {
+            Vec3d away = companion.getPos().subtract(warden.getPos());
+            if (away.lengthSquared() < 0.0001D) away = new Vec3d(1.0D, 0.0D, 0.0D);
+            Vec3d normalizedAway = away.normalize();
+            Vec3d strafe = new Vec3d(-normalizedAway.z, 0.0D, normalizedAway.x);
+            Vec3d dodgePos = companion.getPos().add(normalizedAway.multiply(4.0D)).add(strafe.multiply(3.0D));
+            companion.getNavigation().startMovingTo(dodgePos.x, dodgePos.y, dodgePos.z, 1.4);
+            return SkillResult.running("warden_sonic_dodge" + groupInfo);
+        }
+
+        // If too close or high anger, retreat to safe distance
+        if (dist < WARDEN_SAFE_DISTANCE || highAnger) {
+            Vec3d away = companion.getPos().subtract(warden.getPos());
+            if (away.lengthSquared() < 0.0001D) away = new Vec3d(1.0D, 0.0D, 0.0D);
+            Vec3d retreatPos = warden.getPos().add(away.normalize().multiply(WARDEN_SONIC_DODGE_DISTANCE));
+            companion.getNavigation().startMovingTo(retreatPos.x, retreatPos.y, retreatPos.z, 1.2);
+            return SkillResult.running("warden_kite" + groupInfo);
+        }
+
+        // Use milk bucket if carrying and affected by darkness
+        if (hasDarkness && companion.getHealth() / companion.getMaxHealth() <= 0.65F) {
+            if (tryUseMilkBucket(companion)) {
+                return SkillResult.running("warden_cleanse_darkness" + groupInfo);
+            }
+        }
+
+        // Prefer ranged attack from safe distance
+        if (hasRangedWeapon(companion) && companion.canSee(warden)) {
+            return handleRangedAttack(companion, world, dist, groupInfo);
+        }
+
+        // Cautious melee approach only when warden is not too angry
+        if (dist * dist <= MELEE_REACH_SQ && !highAnger) {
+            return handleMelee(companion, world, dist, groupInfo);
+        }
+
+        // Approach cautiously
+        companion.getNavigation().startMovingTo(warden, 0.8);
+        return SkillResult.running("warden_cautious_approach" + groupInfo);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  Boss: Ender Dragon — crystal priority, landing window melee
+    // ═══════════════════════════════════════════════════════════
+
+    private SkillResult handleEnderDragon(CompanionEntity companion, ServerWorld world, EnderDragonEntity dragon, double dist, String groupInfo) {
+        // Priority: destroy end crystals first
+        EndCrystalEntity crystal = findNearestEndCrystal(companion, world, dragon);
+        if (crystal != null) {
+            double crystalDist = companion.distanceTo(crystal);
+            if (crystalDist * crystalDist <= MELEE_REACH_SQ) {
+                companion.getLookControl().lookAt(crystal, 30.0F, 30.0F);
+                companion.swingHand(Hand.MAIN_HAND);
+                companion.tryAttack(world, crystal);
+                this.cooldownTicks = ATTACK_COOLDOWN_TICKS;
+                return SkillResult.running("dragon_crystal_break" + groupInfo);
+            }
+            // Use ranged on crystal if available
+            if (hasRangedWeapon(companion) && companion.canSee(crystal) && crystalDist <= RANGED_MAX_DISTANCE) {
+                companion.getLookControl().lookAt(crystal, 30.0F, 30.0F);
+                // Redirect ranged at crystal (treat as mob for targeting)
+                companion.getNavigation().startMovingTo(crystal, 1.1);
+                return SkillResult.running("dragon_crystal_ranged_approach" + groupInfo);
+            }
+            companion.getNavigation().startMovingTo(crystal, 1.2);
+            return SkillResult.running("dragon_crystal_approach" + groupInfo);
+        }
+
+        // Check if dragon is in landing/sitting phase
+        Phase currentPhase = dragon.getPhaseManager().getCurrent();
+        boolean sittingOrHovering = currentPhase != null && currentPhase.isSittingOrHovering();
+
+        if (sittingOrHovering && dist <= DRAGON_LANDING_MELEE_RANGE && companion.canSee(dragon)) {
+            // Attack during landing window
+            companion.getLookControl().lookAt(dragon, 30.0F, 30.0F);
+            companion.swingHand(Hand.MAIN_HAND);
+            companion.tryAttack(world, dragon);
+            this.cooldownTicks = ATTACK_COOLDOWN_TICKS;
+            return SkillResult.running("dragon_landing_attack" + groupInfo);
+        }
+
+        if (sittingOrHovering) {
+            // Rush to melee during landing window
+            companion.getNavigation().startMovingTo(dragon, 1.3);
+            return SkillResult.running("dragon_rush_landing" + groupInfo);
+        }
+
+        // Dragon flying — use ranged if available
+        if (hasRangedWeapon(companion) && companion.canSee(dragon) && dist <= RANGED_MAX_DISTANCE) {
+            return handleRangedAttack(companion, world, dist, groupInfo);
+        }
+
+        // Wait near center for next landing
+        companion.getNavigation().startMovingTo(dragon, 0.8);
+        return SkillResult.running("dragon_waiting" + groupInfo);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  Boss: Wither — shield up, dodge skulls, phase 2 melee
+    // ═══════════════════════════════════════════════════════════
+
+    private SkillResult handleWither(CompanionEntity companion, ServerWorld world, WitherEntity wither, double dist, String groupInfo) {
+        float witherHealthRatio = wither.getMaxHealth() > 0 ? wither.getHealth() / wither.getMaxHealth() : 1.0F;
+        boolean phase2 = witherHealthRatio <= 0.5F; // Wither gets armor at 50% health
+
+        // Raise shield against skulls
+        boolean hasShield = companion.getOffHandStack().isOf(Items.SHIELD);
+        if (hasShield && dist <= WITHER_SHIELD_RANGE) {
+            companion.setCurrentHand(Hand.OFF_HAND);
+        }
+
+        // Phase 2: wither has armor, must use melee (projectiles blocked)
+        if (phase2) {
+            if (dist * dist <= MELEE_REACH_SQ) {
+                return handleMelee(companion, world, dist, " (wither_p2)" + groupInfo);
+            }
+            companion.getNavigation().startMovingTo(wither, phase2 ? 1.3 : 1.1);
+            return SkillResult.running("wither_phase2_rush" + groupInfo);
+        }
+
+        // Phase 1: prefer ranged to stay safe from skulls
+        if (hasRangedWeapon(companion) && companion.canSee(wither) && dist <= RANGED_MAX_DISTANCE) {
+            return handleRangedAttack(companion, world, dist, " (wither_p1)" + groupInfo);
+        }
+
+        // Melee fallback
+        if (dist * dist <= MELEE_REACH_SQ) {
+            return handleMelee(companion, world, dist, " (wither)" + groupInfo);
+        }
+
+        companion.getNavigation().startMovingTo(wither, 1.1);
+        return SkillResult.running("wither_approach" + groupInfo);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  Boss: Elder Guardian — milk for fatigue, surface for air
+    // ═══════════════════════════════════════════════════════════
+
+    private SkillResult handleElderGuardian(CompanionEntity companion, ServerWorld world, ElderGuardianEntity guardian, double dist, String groupInfo) {
+        // Cleanse mining fatigue with milk bucket
+        if (companion.hasStatusEffect(StatusEffects.MINING_FATIGUE)) {
+            if (tryUseMilkBucket(companion)) {
+                return SkillResult.running("elder_guardian_cleanse_fatigue" + groupInfo);
+            }
+        }
+
+        // Surface for air if low
+        if (companion.isSubmergedInWater() && companion.getMaxAir() > 0
+            && companion.getAir() <= Math.round(companion.getMaxAir() * 0.3)) {
+            Vec3d surface = companion.getPos().add(0.0D, 3.0D, 0.0D);
+            companion.getNavigation().startMovingTo(surface.x, surface.y, surface.z, 1.3);
+            return SkillResult.running("elder_guardian_surface_air" + groupInfo);
+        }
+
+        // Prefer ranged to avoid laser
+        if (hasRangedWeapon(companion) && companion.canSee(guardian) && dist <= RANGED_MAX_DISTANCE) {
+            return handleRangedAttack(companion, world, dist, " (elder)" + groupInfo);
+        }
+
+        // Melee
+        if (dist * dist <= MELEE_REACH_SQ) {
+            return handleMelee(companion, world, dist, " (elder)" + groupInfo);
+        }
+
+        companion.getNavigation().startMovingTo(guardian, 1.1);
+        return SkillResult.running("elder_guardian_approach" + groupInfo);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -297,7 +572,6 @@ public final class AttackSkill implements Skill {
 
         // If within safe melee window (3-5 blocks), sprint in, hit, then retreat
         if (dist < CREEPER_SAFE_DISTANCE) {
-            // Reposition to safe distance
             Vec3d away = companion.getPos().subtract(creeper.getPos());
             if (away.lengthSquared() < 0.001D) away = new Vec3d(1.0D, 0.0D, 0.0D);
             Vec3d retreatPos = creeper.getPos().add(away.normalize().multiply(CREEPER_SAFE_DISTANCE));
@@ -391,7 +665,6 @@ public final class AttackSkill implements Skill {
         }
 
         if (!companion.canSee(target)) {
-            // Can't see target, close distance for melee
             companion.getNavigation().startMovingTo(target, 1.2);
             this.isChargingRanged = false;
             this.rangedChargeTicks = 0;
@@ -406,7 +679,6 @@ public final class AttackSkill implements Skill {
         // Check arrow supply
         if (companion.getInventoryController() != null
             && companion.getInventoryController().countMatchingTarget("arrow") <= 0) {
-            // No arrows, fall back to melee
             this.isChargingRanged = false;
             return handleMelee(companion, world, dist, groupInfo);
         }
@@ -482,6 +754,32 @@ public final class AttackSkill implements Skill {
     }
 
     // ═══════════════════════════════════════════════════════════
+    //  Boss helpers
+    // ═══════════════════════════════════════════════════════════
+
+    private EndCrystalEntity findNearestEndCrystal(CompanionEntity companion, ServerWorld world, EnderDragonEntity dragon) {
+        Box scanBox = dragon.getBoundingBox().expand(64.0D);
+        List<EndCrystalEntity> crystals = world.getEntitiesByClass(
+            EndCrystalEntity.class, scanBox, e -> e.isAlive() && !e.isRemoved());
+        if (crystals.isEmpty()) return null;
+        return crystals.stream()
+            .min(Comparator.comparingDouble(companion::distanceTo))
+            .orElse(null);
+    }
+
+    private boolean tryUseMilkBucket(CompanionEntity companion) {
+        if (companion.getInventoryController() == null) return false;
+        if (companion.getInventoryController().countMatchingTarget("milk_bucket") <= 0) return false;
+        var extracted = companion.getInventoryController().extractMatchingStacks("milk_bucket", 1);
+        if (!extracted.isEmpty()) {
+            companion.equipStack(EquipmentSlot.MAINHAND, extracted.getFirst().copy());
+            companion.setCurrentHand(Hand.MAIN_HAND);
+            return true;
+        }
+        return false;
+    }
+
+    // ═══════════════════════════════════════════════════════════
     //  Group awareness
     // ═══════════════════════════════════════════════════════════
 
@@ -515,5 +813,6 @@ public final class AttackSkill implements Skill {
         this.cooldownTicks = 0;
         this.isChargingRanged = false;
         this.rangedChargeTicks = 0;
+        this.jumpCritCooldown = 0;
     }
 }
