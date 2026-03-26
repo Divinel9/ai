@@ -64,7 +64,7 @@ public final class StoreSkill implements Skill {
             if (args.has("count")) itemCount = args.get("count").getAsInt();
         }
 
-        // Resolve chest position from ctx.targetPos or scan
+        // Resolve chest position from ctx.targetPos or scan (smart: prefer matching chests)
         if (this.chestPos == null) {
             if (ctx.hasTargetPos()) {
                 BlockEntity be = serverWorld.getBlockEntity(ctx.targetPos());
@@ -73,7 +73,7 @@ public final class StoreSkill implements Skill {
                 }
             }
             if (this.chestPos == null) {
-                this.chestPos = findChest(companion);
+                this.chestPos = findChestForItem(companion, itemFilter);
             }
             if (this.chestPos == null) {
                 return SkillResult.failed("no_chest_nearby");
@@ -107,8 +107,15 @@ public final class StoreSkill implements Skill {
             return SkillResult.failed("nothing_to_store_or_chest_full");
         }
 
-        // Remember this chest location
-        rememberChest(this.chestPos, itemFilter.isEmpty() ? "general" : itemFilter, serverWorld.getTime());
+        // Remember this chest location with its storage category
+        String category = itemFilter.isEmpty() ? "general" : categorizeItem(itemFilter);
+        rememberChest(this.chestPos, category, serverWorld.getTime());
+
+        // Also register full container contents for future smart lookups
+        Inventory updatedInv = toInventory(serverWorld.getBlockEntity(this.chestPos));
+        if (updatedInv != null) {
+            registerContainerContents(companion, this.chestPos, updatedInv);
+        }
 
         return SkillResult.success("stored items at " + chestPos.toShortString());
     }
@@ -136,32 +143,139 @@ public final class StoreSkill implements Skill {
     }
 
     private BlockPos findChest(CompanionEntity companion) {
-        // perception first
+        return findChestForItem(companion, "");
+    }
+
+    /**
+     * Find the best chest for storing the given item.
+     * Prefers chests that already contain similar items (smart sorting).
+     * Falls back to nearest empty chest, then nearest any chest.
+     */
+    private BlockPos findChestForItem(CompanionEntity companion, String itemFilter) {
+        // Check remembered chests first if we have a category
+        if (itemFilter != null && !itemFilter.isEmpty()) {
+            String category = categorizeItem(itemFilter);
+            Optional<BlockPos> remembered = findChestByCategory(category, companion.getBlockPos());
+            if (remembered.isPresent()) {
+                // Verify it still exists
+                BlockEntity be = companion.getWorld().getBlockEntity(remembered.get());
+                if (toInventory(be) != null) {
+                    return remembered.get();
+                }
+            }
+        }
+
+        // perception next
         BlockPos perceptionPos = companion.getPerceptionSnapshot().nearestContainerPos().orElse(null);
         if (perceptionPos != null) {
             return perceptionPos;
         }
 
-        // Direct scan (BlockEntity-based)
+        // Direct scan: find all containers, pick best match
         BlockPos center = companion.getBlockPos();
         BlockPos nearest = null;
         double nearestDist = Double.MAX_VALUE;
+        BlockPos bestMatch = null;
+        double bestMatchDist = Double.MAX_VALUE;
 
         for (BlockPos pos : BlockPos.iterate(
             center.add(-SCAN_RADIUS, -SCAN_RADIUS, -SCAN_RADIUS),
             center.add(SCAN_RADIUS, SCAN_RADIUS, SCAN_RADIUS)
         )) {
             BlockEntity be = companion.getWorld().getBlockEntity(pos);
-            if (!(be instanceof ChestBlockEntity) && !(be instanceof BarrelBlockEntity)) {
+            Inventory inv = toInventory(be);
+            if (inv == null) {
                 continue;
             }
             double dist = center.getSquaredDistance(pos);
+
+            // Track nearest overall
             if (dist < nearestDist) {
                 nearestDist = dist;
                 nearest = pos.toImmutable();
             }
+
+            // If item filter is set, prefer chests containing similar items
+            if (itemFilter != null && !itemFilter.isEmpty() && dist < bestMatchDist) {
+                if (containerHasSimilarItems(inv, itemFilter)) {
+                    bestMatchDist = dist;
+                    bestMatch = pos.toImmutable();
+                }
+            }
+
+            // Register this chest in memory for future lookups
+            registerContainerContents(companion, pos.toImmutable(), inv);
         }
-        return nearest;
+
+        // Prefer matching chest, fall back to nearest
+        return bestMatch != null ? bestMatch : nearest;
+    }
+
+    /** Check if a container has items similar to the given filter. */
+    private static boolean containerHasSimilarItems(Inventory inv, String filter) {
+        String category = categorizeItem(filter);
+        for (int slot = 0; slot < inv.size(); slot++) {
+            ItemStack stack = inv.getStack(slot);
+            if (!stack.isEmpty()) {
+                String itemId = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+                if (categorizeItem(itemId).equals(category)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Categorize an item name into broad storage categories. Package-visible for TakeSkill. */
+    static String categorizeItem(String itemName) {
+        if (itemName == null || itemName.isEmpty()) return "general";
+        String n = itemName.toLowerCase(java.util.Locale.ROOT);
+        if (n.contains("ore") || n.contains("raw_") || n.contains("ingot") || n.contains("nugget")
+                || n.contains("diamond") || n.contains("emerald") || n.contains("coal")
+                || n.contains("lapis") || n.contains("redstone") || n.contains("copper")
+                || n.contains("gold") || n.contains("iron") || n.contains("netherite")) return "ore";
+        if (n.contains("food") || n.contains("bread") || n.contains("steak") || n.contains("pork")
+                || n.contains("chicken") || n.contains("apple") || n.contains("carrot")
+                || n.contains("potato") || n.contains("beef") || n.contains("mutton")
+                || n.contains("rabbit") || n.contains("cod") || n.contains("salmon")
+                || n.contains("cookie") || n.contains("pie") || n.contains("cake")
+                || n.contains("melon_slice") || n.contains("berries")) return "food";
+        if (n.contains("log") || n.contains("planks") || n.contains("stick") || n.contains("wood")
+                || n.contains("stripped")) return "wood";
+        if (n.contains("stone") || n.contains("cobble") || n.contains("brick")
+                || n.contains("sand") || n.contains("gravel") || n.contains("dirt")
+                || n.contains("clay") || n.contains("granite") || n.contains("diorite")
+                || n.contains("andesite") || n.contains("deepslate")) return "building";
+        if (n.contains("sword") || n.contains("pickaxe") || n.contains("axe") || n.contains("shovel")
+                || n.contains("hoe") || n.contains("bow") || n.contains("crossbow")
+                || n.contains("shield") || n.contains("helmet") || n.contains("chestplate")
+                || n.contains("leggings") || n.contains("boots")) return "equipment";
+        if (n.contains("seed") || n.contains("sapling") || n.contains("wheat")
+                || n.contains("beetroot") || n.contains("bone_meal")) return "farming";
+        if (n.contains("potion") || n.contains("bottle") || n.contains("arrow")) return "combat_supplies";
+        return "general";
+    }
+
+    /** Register the contents of a container into memory for future chest lookups. */
+    private static void registerContainerContents(CompanionEntity companion, BlockPos pos, Inventory inv) {
+        if (inv == null) return;
+        // Determine dominant category in container
+        java.util.Map<String, Integer> categoryCounts = new java.util.LinkedHashMap<>();
+        for (int slot = 0; slot < inv.size(); slot++) {
+            ItemStack stack = inv.getStack(slot);
+            if (!stack.isEmpty()) {
+                String itemId = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+                String cat = categorizeItem(itemId);
+                categoryCounts.merge(cat, stack.getCount(), Integer::sum);
+            }
+        }
+        // Remember chest with its dominant category
+        String dominant = categoryCounts.entrySet().stream()
+            .max(java.util.Map.Entry.comparingByValue())
+            .map(java.util.Map.Entry::getKey)
+            .orElse("general");
+        long tick = companion.getWorld() instanceof ServerWorld sw ? sw.getTime() : 0L;
+        rememberChest(pos, dominant, tick);
     }
 
     private static Inventory toInventory(BlockEntity blockEntity) {

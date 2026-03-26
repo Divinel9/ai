@@ -60,11 +60,15 @@ public final class BuildStructureSkill implements Skill {
     private final List<BuildStep> steps = new ArrayList<>();
 
     private boolean blueprintInitialized;
+    private boolean materialCheckDone;
     private int stepIndex;
     private int stuckTicks;
     private int skippedNoMaterial;
     private int placedCount;
     private long lastPlacementTick = Long.MIN_VALUE;
+
+    /** Rollback tracking: blocks we placed, in order, for cleanup on failure. */
+    private final List<BlockPos> placedPositions = new ArrayList<>();
 
     private record BuildStep(BlockPos pos, BlockState state) {}
 
@@ -101,20 +105,26 @@ public final class BuildStructureSkill implements Skill {
 
         ensureBlueprintInitialized(companion, ctx);
 
-        // On first tick after blueprint init, report material requirements
-        if (this.stepIndex == 0 && this.placedCount == 0 && !this.steps.isEmpty()) {
+        // Pre-build material check: run ONCE before any placement starts
+        if (!this.materialCheckDone && this.stepIndex == 0 && this.placedCount == 0 && !this.steps.isEmpty()) {
+            this.materialCheckDone = true;
+            Map<String, Integer> required = estimateMaterials();
             Map<String, Integer> missing = checkMissingMaterials(companion);
             if (!missing.isEmpty()) {
-                // Continue anyway but log what's missing
-                StringBuilder sb = new StringBuilder("material_warning: missing ");
-                int count = 0;
-                for (Map.Entry<String, Integer> entry : missing.entrySet()) {
-                    if (count > 0) sb.append(", ");
-                    sb.append(entry.getKey()).append(" x").append(entry.getValue());
-                    count++;
-                    if (count >= 5) { sb.append("..."); break; }
+                int totalRequired = required.values().stream().mapToInt(Integer::intValue).sum();
+                int totalMissing = missing.values().stream().mapToInt(Integer::intValue).sum();
+                // If missing more than 80% of materials, fail early instead of wasting time
+                if (totalMissing * 5 > totalRequired * 4) {
+                    StringBuilder sb = new StringBuilder("insufficient_materials: need ");
+                    int count = 0;
+                    for (Map.Entry<String, Integer> entry : missing.entrySet()) {
+                        if (count > 0) sb.append(", ");
+                        sb.append(entry.getKey()).append(" x").append(entry.getValue());
+                        count++;
+                        if (count >= 5) { sb.append("..."); break; }
+                    }
+                    return SkillResult.failed(sb.toString());
                 }
-                // Don't fail - just run with partial materials, skipping what can't be placed
             }
         }
 
@@ -188,6 +198,14 @@ public final class BuildStructureSkill implements Skill {
             return SkillResult.running("no material for block, skipping " + this.stepIndex + "/" + this.steps.size());
         }
 
+        // Validate placement support: block below must be solid for non-air blocks
+        BlockState belowState = serverWorld.getBlockState(step.pos.down());
+        if (step.pos.getY() > serverWorld.getBottomY() && !belowState.isSolidBlock(serverWorld, step.pos.down())
+                && !hasPlacementSupport(serverWorld, step.pos, step.state)) {
+            this.stepIndex++;
+            return SkillResult.running("skipped unsupported pos " + this.stepIndex + "/" + this.steps.size());
+        }
+
         BlockState placedState = orientState(companion, step.state);
         companion.swingHand(Hand.MAIN_HAND);
         serverWorld.setBlockState(step.pos, placedState);
@@ -200,6 +218,7 @@ public final class BuildStructureSkill implements Skill {
             1.0F
         );
 
+        this.placedPositions.add(step.pos.toImmutable());
         this.lastPlacementTick = currentTick;
         this.placedCount++;
         this.stepIndex++;
@@ -492,6 +511,30 @@ public final class BuildStructureSkill implements Skill {
         BlockState head = world.getBlockState(pos.up());
         BlockState ground = world.getBlockState(pos.down());
         return !feet.blocksMovement() && !head.blocksMovement() && ground.blocksMovement();
+    }
+
+    /**
+     * Rollback: remove all blocks we placed, in reverse order.
+     * Call this when a build needs to be undone (e.g., cancelled midway).
+     */
+    public int rollback(ServerWorld world) {
+        int removed = 0;
+        // Reverse order: top blocks first so structures collapse cleanly
+        for (int i = this.placedPositions.size() - 1; i >= 0; i--) {
+            BlockPos pos = this.placedPositions.get(i);
+            BlockState current = world.getBlockState(pos);
+            if (!current.isAir()) {
+                world.setBlockState(pos, Blocks.AIR.getDefaultState());
+                removed++;
+            }
+        }
+        this.placedPositions.clear();
+        return removed;
+    }
+
+    /** Returns the list of positions placed so far (for external inspection). */
+    public List<BlockPos> getPlacedPositions() {
+        return List.copyOf(this.placedPositions);
     }
 
     private void generateBlueprint(BlockPos origin) {

@@ -27,7 +27,9 @@ public final class GiveItemSkill implements Skill {
     private final int count;
     private int ticksElapsed;
     private boolean itemDropped;
+    private boolean recoveryAttempted;
     private final List<ItemEntity> droppedEntities = new ArrayList<>();
+    private static final int PICKUP_WAIT_TICKS = 100; // 5 seconds
 
     public GiveItemSkill(String item, int count) {
         this.item = item;
@@ -112,13 +114,44 @@ public final class GiveItemSkill implements Skill {
             return SkillResult.success("Gave " + resolvedCount + "x " + resolvedItem);
         }
 
-        // Timeout without receiver picking up -> FAIL
-        if (ticksElapsed > 200) {
-            return SkillResult.failed(FailureCode.RECEIVER_NOT_CONFIRMED,
-                "Items not picked up after timeout", false);
+        // After PICKUP_WAIT_TICKS, try to recover items the player didn't pick up
+        if (ticksElapsed > PICKUP_WAIT_TICKS && !recoveryAttempted) {
+            recoveryAttempted = true;
+            int recovered = 0;
+            var inv = companion.getInventoryController();
+            for (ItemEntity dropped : droppedEntities) {
+                if (dropped.isAlive() && !dropped.isRemoved()) {
+                    // Item still on the ground - try to pick it back up
+                    double distToItem = companion.squaredDistanceTo(dropped);
+                    if (distToItem < 16.0 && inv != null) {
+                        ItemStack stack = dropped.getStack().copy();
+                        inv.add(stack);
+                        dropped.discard();
+                        recovered++;
+                    }
+                }
+            }
+            if (recovered > 0) {
+                return SkillResult.failed(FailureCode.RECEIVER_NOT_CONFIRMED,
+                    "Player didn't pick up items. Recovered " + recovered + " item(s) back to inventory.", true);
+            }
         }
 
-        return SkillResult.running("Waiting for pickup");
+        // Hard timeout: items may be out of reach
+        if (ticksElapsed > 200) {
+            // Count what's still alive on the ground
+            long lost = droppedEntities.stream()
+                .filter(e -> e.isAlive() && !e.isRemoved())
+                .count();
+            long pickedUp = droppedEntities.size() - lost;
+            if (lost > 0) {
+                return SkillResult.failed(FailureCode.RECEIVER_NOT_CONFIRMED,
+                    "Items not picked up after timeout. " + pickedUp + " picked up, " + lost + " lost.", false);
+            }
+            return SkillResult.success("Gave " + resolvedCount + "x " + resolvedItem + " (delayed pickup)");
+        }
+
+        return SkillResult.running("Waiting for pickup (" + ticksElapsed + "/" + PICKUP_WAIT_TICKS + ")");
     }
 
     @Override

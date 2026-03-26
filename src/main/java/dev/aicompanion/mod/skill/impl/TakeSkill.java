@@ -102,27 +102,66 @@ public final class TakeSkill implements Skill {
         if (!took) {
             return SkillResult.failed("item_not_found_in_chest: " + resolvedItem);
         }
+
+        // Remember chest category after taking
+        String category = resolvedItem.isEmpty() ? "general" : StoreSkill.categorizeItem(resolvedItem);
+        rememberChest(this.chestPos, category, serverWorld.getTime());
+
         return SkillResult.success("took " + (resolvedItem.isEmpty() ? "items" : resolvedItem) + " from " + chestPos.toShortString());
     }
 
     private BlockPos findChest(CompanionEntity companion) {
-        // perception first
+        return findChestContaining(companion, this.itemId);
+    }
+
+    /**
+     * Find a chest containing the requested item.
+     * Searches: 1) remembered chests by category, 2) perception, 3) direct scan.
+     * Prefers chests that actually contain the target item.
+     */
+    private BlockPos findChestContaining(CompanionEntity companion, String targetItem) {
+        // 1) Search all known chests for the target item
+        if (targetItem != null && !targetItem.isEmpty()) {
+            String category = StoreSkill.categorizeItem(targetItem);
+            // Check remembered chests in this category
+            java.util.Optional<BlockPos> remembered = findChestByCategory(category, companion.getBlockPos());
+            if (remembered.isPresent()) {
+                BlockEntity be = companion.getWorld().getBlockEntity(remembered.get());
+                Inventory inv = toInventory(be);
+                if (inv != null && containerHasItem(inv, targetItem)) {
+                    return remembered.get();
+                }
+            }
+            // Also check all known chests regardless of category
+            for (BlockPos knownPos : StoreSkill.allKnownChests()) {
+                BlockEntity be = companion.getWorld().getBlockEntity(knownPos);
+                Inventory inv = toInventory(be);
+                if (inv != null && containerHasItem(inv, targetItem)) {
+                    return knownPos;
+                }
+            }
+        }
+
+        // 2) perception
         BlockPos perceptionPos = companion.getPerceptionSnapshot().nearestContainerPos().orElse(null);
         if (perceptionPos != null) {
             return perceptionPos;
         }
 
-        // Direct scan (BlockEntity-based)
+        // 3) Direct scan — prefer chests with target item
         BlockPos center = companion.getBlockPos();
         BlockPos nearest = null;
         double nearestDist = Double.MAX_VALUE;
+        BlockPos bestMatch = null;
+        double bestMatchDist = Double.MAX_VALUE;
 
         for (BlockPos pos : BlockPos.iterate(
             center.add(-SCAN_RADIUS, -SCAN_RADIUS, -SCAN_RADIUS),
             center.add(SCAN_RADIUS, SCAN_RADIUS, SCAN_RADIUS)
         )) {
             BlockEntity be = companion.getWorld().getBlockEntity(pos);
-            if (!(be instanceof ChestBlockEntity) && !(be instanceof BarrelBlockEntity)) {
+            Inventory inv = toInventory(be);
+            if (inv == null) {
                 continue;
             }
             double dist = center.getSquaredDistance(pos);
@@ -130,8 +169,30 @@ public final class TakeSkill implements Skill {
                 nearestDist = dist;
                 nearest = pos.toImmutable();
             }
+            if (targetItem != null && !targetItem.isEmpty() && dist < bestMatchDist) {
+                if (containerHasItem(inv, targetItem)) {
+                    bestMatchDist = dist;
+                    bestMatch = pos.toImmutable();
+                }
+            }
         }
-        return nearest;
+        return bestMatch != null ? bestMatch : nearest;
+    }
+
+    /** Check if a container inventory has the given item. */
+    private static boolean containerHasItem(Inventory inv, String targetItem) {
+        if (targetItem == null || targetItem.isEmpty()) return true;
+        String search = targetItem.contains(":") ? targetItem.substring(targetItem.indexOf(':') + 1) : targetItem;
+        for (int slot = 0; slot < inv.size(); slot++) {
+            net.minecraft.item.ItemStack stack = inv.getStack(slot);
+            if (!stack.isEmpty()) {
+                String itemId = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+                if (itemId.contains(search) || search.contains(itemId)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static Inventory toInventory(BlockEntity blockEntity) {

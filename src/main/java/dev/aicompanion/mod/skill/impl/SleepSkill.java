@@ -9,6 +9,7 @@ import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.InterruptPolicy;
 import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
+import dev.aicompanion.mod.memory.MemorySystem;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.mob.HostileEntity;
@@ -140,6 +141,23 @@ public final class SleepSkill implements Skill {
     }
 
     private BlockPos findBed(CompanionEntity companion, ServerWorld world) {
+        // 1) Check POI memory for remembered bed locations
+        MemorySystem memory = companion.getMemorySystem();
+        if (memory != null) {
+            var pois = memory.findPointsOfInterest("bed");
+            for (var poi : pois) {
+                BlockPos poiPos = poi.position();
+                if (poiPos != null && poiPos.isWithinDistance(companion.getBlockPos(), SCAN_RADIUS * 2)) {
+                    BlockState bs = world.getBlockState(poiPos);
+                    if (bs.getBlock() instanceof BedBlock) {
+                        if (bs.contains(Properties.OCCUPIED) && bs.get(Properties.OCCUPIED)) continue;
+                        return poiPos;
+                    }
+                }
+            }
+        }
+
+        // 2) Direct scan for nearby beds
         BlockPos center = companion.getBlockPos();
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
@@ -156,6 +174,12 @@ public final class SleepSkill implements Skill {
                 }
             }
         }
+
+        // 3) Remember found bed in POI memory
+        if (best != null && memory != null) {
+            memory.rememberPointOfInterest("bed", "bed", best, world.getTime());
+        }
+
         return best;
     }
 }
