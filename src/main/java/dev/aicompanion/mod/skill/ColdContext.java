@@ -19,7 +19,8 @@ public record ColdContext(
     float trustLevel, int interactionCount, String relationshipStage,
     List<String> recentMessages, String conversationTopic,
     List<String> relevantMemories, String playerPreferences,
-    String lastPlanSummary, String habitPatterns
+    String lastPlanSummary, String habitPatterns,
+    List<String> recentActionFailures, String plannerTrend, String goalMemory
 ) {
     /**
      * Captures the cold context from a companion entity.
@@ -39,13 +40,17 @@ public record ColdContext(
         String preferences = capturePlayerPreferences(companion);
         String planSummary = "";
         String habits = captureHabitPatterns(companion);
+        List<String> actionFailures = captureRecentActionFailures(companion);
+        String plannerTrend = capturePlannerTrend(companion);
+        String goalMemory = captureGoalMemory(companion);
 
         return new ColdContext(
             personality, emotion, intensity,
             trust, interactions, relationship,
             messages, topic,
             memories, preferences,
-            planSummary, habits
+            planSummary, habits,
+            actionFailures, plannerTrend, goalMemory
         );
     }
 
@@ -77,6 +82,16 @@ public record ColdContext(
         json.addProperty("playerPreferences", playerPreferences);
         json.addProperty("lastPlanSummary", lastPlanSummary);
         json.addProperty("habitPatterns", habitPatterns);
+
+        JsonArray failArray = new JsonArray();
+        if (recentActionFailures != null) {
+            for (String fail : recentActionFailures) {
+                failArray.add(fail);
+            }
+        }
+        json.add("recentActionFailures", failArray);
+        json.addProperty("plannerTrend", plannerTrend);
+        json.addProperty("goalMemory", goalMemory);
         return json;
     }
 
@@ -210,6 +225,42 @@ public record ColdContext(
             PlayerPreferenceModel model = companion.getPlayerPreferenceModel();
             if (model != null) {
                 return model.summarizePreferences();
+            }
+            return "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static List<String> captureRecentActionFailures(CompanionEntity companion) {
+        try {
+            MemorySystem ms = companion.getMemorySystem();
+            if (ms != null) {
+                return ms.summarizeRecentActionFailures(3);
+            }
+            return List.of();
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private static String capturePlannerTrend(CompanionEntity companion) {
+        try {
+            MemorySystem ms = companion.getMemorySystem();
+            if (ms != null) {
+                return ms.summarizePlannerTrend(3);
+            }
+            return "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String captureGoalMemory(CompanionEntity companion) {
+        try {
+            MemorySystem ms = companion.getMemorySystem();
+            if (ms != null) {
+                return ms.summarizeGoalMemory(3);
             }
             return "";
         } catch (Exception e) {

@@ -374,6 +374,7 @@ public final class LocalBehaviorTree {
      */
     static final class FleeFromDanger implements BehaviorNode {
         private static final double DANGER_DISTANCE_SQ = 16.0; // 4 blocks squared
+        private static final double DANGER_DISTANCE_SQ_CAUTIOUS = 64.0; // 8 blocks when cautious (night)
 
         @Override public String id() { return "flee_from_danger"; }
         @Override public BehaviorGroup group() { return BehaviorGroup.REACTIVE; }
@@ -386,9 +387,12 @@ public final class LocalBehaviorTree {
                                        RuntimeBlackboard bb, ObserverHub observers) {
             List<ObservationResult> threats = observers.getTopThreats(3);
             if (threats.isEmpty()) return false;
+            // At night (cautious mode), flee from threats at greater distance
+            double threshold = "cautious".equals(bb.dayBehaviorMode())
+                ? DANGER_DISTANCE_SQ_CAUTIOUS : DANGER_DISTANCE_SQ;
             BlockPos cPos = companion.getBlockPos();
             for (ObservationResult threat : threats) {
-                if (threat.location() != null && cPos.getSquaredDistance(threat.location()) <= DANGER_DISTANCE_SQ) {
+                if (threat.location() != null && cPos.getSquaredDistance(threat.location()) <= threshold) {
                     return true;
                 }
             }

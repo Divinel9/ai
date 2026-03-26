@@ -210,8 +210,18 @@ public final class ExploreSkill implements Skill {
         }
 
         // --- anchor check: return if too far from start ---
+        // Day behavior mode: active=farther range, cautious=closer range
+        int ownerDistSq = MAX_OWNER_DISTANCE_SQ;
+        try {
+            var brain = companion.getBrainV2();
+            if (brain != null) {
+                String mode = brain.runtimeBlackboard().dayBehaviorMode();
+                if ("active".equals(mode)) ownerDistSq = 4900; // 70 blocks
+                else if ("cautious".equals(mode)) ownerDistSq = 900; // 30 blocks
+            }
+        } catch (Exception ignored) {}
         ServerPlayerEntity owner = companion.getOwnerPlayer();
-        if (owner != null && companion.squaredDistanceTo(owner) > MAX_OWNER_DISTANCE_SQ) {
+        if (owner != null && companion.squaredDistanceTo(owner) > ownerDistSq) {
             companion.getNavigation().startMovingTo(owner, 1.2);
             return SkillResult.running("returning to owner (too far)");
         }

@@ -227,6 +227,9 @@ public final class CompanionBrainV2 {
         // Phase 2: Refresh hot state cache
         HotState hot = HotState.capture(companion, runtimeBlackboard);
 
+        // Phase 2b: Update day behavior mode from world time
+        runtimeBlackboard.updateDayBehaviorMode(hot.dayPhase());
+
         // Phase 3: Observers (budgeted, ~1.2ms soft budget)
         observerHub.tickBudgeted(companion, worldTick, 1200);
 

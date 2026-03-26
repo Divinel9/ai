@@ -240,6 +240,26 @@ public final class RuntimeBlackboard {
         this.lastCompletedSummary = summary != null ? summary : "";
     }
 
+    // ── Day behavior mode ────────────────────────────────────────────────────
+
+    /**
+     * Time-of-day behavior mode: "active" (morning), "normal" (afternoon), "cautious" (night/dusk).
+     * Set each tick by CompanionBrainV2 based on world time.
+     * Skills can read this to adjust exploration range, flee thresholds, etc.
+     */
+    private String dayBehaviorMode = "normal";
+
+    public String dayBehaviorMode() { return dayBehaviorMode; }
+
+    public void updateDayBehaviorMode(String dayPhase) {
+        this.dayBehaviorMode = switch (dayPhase) {
+            case "morning", "dawn" -> "active";
+            case "afternoon" -> "normal";
+            case "sunset", "night" -> "cautious";
+            default -> "normal";
+        };
+    }
+
     // ── Lifecycle reset ─────────────────────────────────────────────────────
 
     /**
@@ -279,5 +299,7 @@ public final class RuntimeBlackboard {
         this.lastSpeechSource = "NONE";
         this.lastCompletedSkill = "";
         this.lastCompletedSummary = "";
+
+        this.dayBehaviorMode = "normal";
     }
 }
