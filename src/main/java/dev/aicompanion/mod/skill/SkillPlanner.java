@@ -378,6 +378,8 @@ public final class SkillPlanner {
         if (!args.has(fieldName)) return;
         String raw = args.get(fieldName).getAsString();
         if (raw.isBlank()) return;
+        String lower = raw.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("_")) return; // underscore = likely valid Minecraft ID, skip resolution
         String resolved = RegistryLexicon.resolveAny(raw);
         if (!resolved.isEmpty() && !resolved.equals(raw)) {
             AiCompanionMod.LOGGER.debug("[PLANNER] Resolved '{}' -> '{}' ({})", raw, resolved, fieldName);

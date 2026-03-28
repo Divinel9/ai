@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -57,17 +58,27 @@ public final class ControlArbiter {
         }
     }
 
+    // ── Constants ────────────────────────────────────────────────────────────
+
+    /** Maximum ticks a NO_INTERRUPT claim may be held before it is force-released (6000 = 5 min). */
+    private static final long NO_INTERRUPT_STALE_TICKS = 6000L;
+
     // ── State ───────────────────────────────────────────────────────────────
 
     private final EnumMap<ControlLane, LaneClaim> claims = new EnumMap<>(ControlLane.class);
+
+    /** Tracks the tick at which each execution acquired its claim (keyed by executionId). */
+    private final HashMap<UUID, Long> claimTickMap = new HashMap<>();
 
     // ── Query ───────────────────────────────────────────────────────────────
 
     /**
      * Checks whether the given skill at the given priority could acquire
      * all required lanes without actually modifying state.
+     *
+     * @param currentTick current world tick — used to detect stale NO_INTERRUPT claims
      */
-    public boolean canAcquire(Skill skill, Priority priority) {
+    public boolean canAcquire(Skill skill, Priority priority, long currentTick) {
         EnumSet<ControlLane> needed = skill.manifest().controls();
         for (ControlLane lane : needed) {
             LaneClaim existing = claims.get(lane);
@@ -78,15 +89,33 @@ public final class ControlArbiter {
             if (existing.skill() == skill) {
                 continue;
             }
-            // NO_INTERRUPT skills block all acquisition attempts
+            // NO_INTERRUPT skills block acquisition unless their claim is stale
             if (existing.skill().manifest().interruptPolicy() == InterruptPolicy.NO_INTERRUPT) {
-                return false;
+                Long claimTick = claimTickMap.get(existing.executionId());
+                boolean isStale = claimTick != null && (currentTick - claimTick) > NO_INTERRUPT_STALE_TICKS;
+                if (!isStale) {
+                    return false;
+                }
+                // Stale NO_INTERRUPT claim — fall through and allow preemption
             }
             // Higher priority (strictly lower rank) existing claim blocks acquisition.
             // Equal priority: new request wins (player's latest command overrides previous)
             if (existing.priority().rank < priority.rank) {
                 return false;
             }
+        }
+        return true;
+    }
+
+    /** Overload without tick — conservatively blocks on any NO_INTERRUPT claim (legacy callers). */
+    public boolean canAcquire(Skill skill, Priority priority) {
+        EnumSet<ControlLane> needed = skill.manifest().controls();
+        for (ControlLane lane : needed) {
+            LaneClaim existing = claims.get(lane);
+            if (existing == null) continue;
+            if (existing.skill() == skill) continue;
+            if (existing.skill().manifest().interruptPolicy() == InterruptPolicy.NO_INTERRUPT) return false;
+            if (existing.priority().rank < priority.rank) return false;
         }
         return true;
     }
@@ -102,14 +131,14 @@ public final class ControlArbiter {
      * The caller must handle preempted executions (cancel them).
      */
     public AcquireResult tryAcquire(UUID executionId, Skill skill, Priority priority, long currentTick) {
-        if (!canAcquire(skill, priority)) {
+        if (!canAcquire(skill, priority, currentTick)) {
             return AcquireResult.blocked();
         }
 
         EnumSet<ControlLane> needed = skill.manifest().controls();
         Set<UUID> preempted = new HashSet<>();
 
-        // Collect preempted execution IDs
+        // Collect preempted execution IDs (including force-released stale NO_INTERRUPT claims)
         for (ControlLane lane : needed) {
             LaneClaim existing = claims.get(lane);
             if (existing != null && existing.skill() != skill) {
@@ -117,10 +146,18 @@ public final class ControlArbiter {
             }
         }
 
-        // Stamp all lanes
+        // Remove preempted executions from claimTickMap
+        for (UUID preemptedId : preempted) {
+            claimTickMap.remove(preemptedId);
+        }
+
+        // Stamp all lanes with the new claim
         for (ControlLane lane : needed) {
             claims.put(lane, new LaneClaim(executionId, skill, priority, currentTick));
         }
+
+        // Record when this claim was created
+        claimTickMap.put(executionId, currentTick);
 
         return AcquireResult.acquired(preempted);
     }
@@ -132,6 +169,7 @@ public final class ControlArbiter {
      */
     public void release(UUID executionId) {
         claims.entrySet().removeIf(entry -> entry.getValue().executionId().equals(executionId));
+        claimTickMap.remove(executionId);
     }
 
     // ── Snapshot ─────────────────────────────────────────────────────────────
@@ -150,5 +188,6 @@ public final class ControlArbiter {
      */
     public void clearAll() {
         claims.clear();
+        claimTickMap.clear();
     }
 }

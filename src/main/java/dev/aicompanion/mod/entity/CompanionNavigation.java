@@ -63,29 +63,31 @@ public final class CompanionNavigation extends MobNavigation {
     private void tickDoorInteraction() {
         BlockPos pos = this.entity.getBlockPos();
         World world = this.entity.getWorld();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                BlockPos check = pos.add(dx, 0, dz);
-                BlockState state = world.getBlockState(check);
-                if (state.getBlock() instanceof DoorBlock) {
-                    double d = this.entity.getPos().squaredDistanceTo(
-                        check.getX() + 0.5, check.getY(), check.getZ() + 0.5);
-                    if (d < 4.0 && !isIronDoor(state) && !isDoorOpen(state)) {
-                        openDoor(world, check, state);
-                    }
-                } else if (state.getBlock() instanceof FenceGateBlock) {
-                    double d = this.entity.getPos().squaredDistanceTo(
-                        check.getX() + 0.5, check.getY(), check.getZ() + 0.5);
-                    if (d < 4.0) {
-                        try {
-                            boolean open = state.get(FenceGateBlock.OPEN);
-                            if (!open) {
-                                world.setBlockState(check, state.with(FenceGateBlock.OPEN, true));
-                                this.openedDoors.add(check);
-                                this.doorCloseCountdown = DOOR_CLOSE_DELAY;
+        for (int dy = 0; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    BlockPos check = pos.add(dx, dy, dz);
+                    BlockState state = world.getBlockState(check);
+                    if (state.getBlock() instanceof DoorBlock) {
+                        double d = this.entity.getPos().squaredDistanceTo(
+                            check.getX() + 0.5, check.getY(), check.getZ() + 0.5);
+                        if (d < 4.0 && !isIronDoor(state) && !isDoorOpen(state)) {
+                            openDoor(world, check, state);
+                        }
+                    } else if (state.getBlock() instanceof FenceGateBlock) {
+                        double d = this.entity.getPos().squaredDistanceTo(
+                            check.getX() + 0.5, check.getY(), check.getZ() + 0.5);
+                        if (d < 4.0) {
+                            try {
+                                boolean open = state.get(FenceGateBlock.OPEN);
+                                if (!open) {
+                                    world.setBlockState(check, state.with(FenceGateBlock.OPEN, true));
+                                    this.openedDoors.add(check);
+                                    this.doorCloseCountdown = DOOR_CLOSE_DELAY;
+                                }
+                            } catch (Exception ignored) {
+                                AiCompanionMod.LOGGER.debug("[CompanionNavigation] Swallowed exception", ignored);
                             }
-                        } catch (Exception ignored) {
-                            AiCompanionMod.LOGGER.debug("[CompanionNavigation] Swallowed exception", ignored);
                         }
                     }
                 }

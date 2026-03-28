@@ -211,10 +211,32 @@ public final class SseStreamParser {
         if (matcher.find()) {
             String speech = matcher.group(1);
             // Unescape basic JSON escapes
-            return speech
+            speech = speech
                 .replace("\\\"", "\"")
                 .replace("\\n", "\n")
                 .replace("\\\\", "\\");
+            // Unescape Unicode sequences (backslash-u followed by 4 hex digits)
+            if (speech.contains("\\u")) {
+                StringBuilder sb = new StringBuilder();
+                int i = 0;
+                while (i < speech.length()) {
+                    if (i + 5 < speech.length() && speech.charAt(i) == '\\' && speech.charAt(i+1) == 'u') {
+                        try {
+                            int code = Integer.parseInt(speech.substring(i+2, i+6), 16);
+                            sb.append((char) code);
+                            i += 6;
+                        } catch (NumberFormatException e) {
+                            sb.append(speech.charAt(i));
+                            i++;
+                        }
+                    } else {
+                        sb.append(speech.charAt(i));
+                        i++;
+                    }
+                }
+                speech = sb.toString();
+            }
+            return speech;
         }
         return "";
     }

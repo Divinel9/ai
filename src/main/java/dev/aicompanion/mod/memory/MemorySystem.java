@@ -612,11 +612,11 @@ public final class MemorySystem {
         if (type == null || limit <= 0) {
             return List.of();
         }
-        return this.eventTypeIndex.getOrDefault(type, List.of()).stream()
-            .sorted(Comparator.comparingLong(MemoryEvent::gameTime).reversed())
-            .limit(limit)
-            .peek(this::incrementReference)
-            .toList();
+        List<MemoryEvent> typeList = this.eventTypeIndex.getOrDefault(type, List.of());
+        int start = Math.max(0, typeList.size() - limit);
+        List<MemoryEvent> result = new ArrayList<>(typeList.subList(start, typeList.size()));
+        result.forEach(this::incrementReference);
+        return result;
     }
 
     public List<MemoryEvent> findRecentEvents(MemoryEventType type, int limit) {

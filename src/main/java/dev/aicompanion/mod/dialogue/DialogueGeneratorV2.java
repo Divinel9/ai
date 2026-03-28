@@ -229,8 +229,8 @@ public final class DialogueGeneratorV2 {
      */
     public CompletableFuture<Void> enqueueGeneratedAsync(String context, CompanionEntity companion) {
         if (llmClient == null) {
-            // Fallback: no LLM available, enqueue context as direct speech
-            enqueueSpeech(context, companion);
+            // Fallback: no LLM available — suppress raw context/JSON, use generic ack instead
+            enqueueAck("llm_fallback.ack", companion);
             return CompletableFuture.completedFuture(null);
         }
 
@@ -251,8 +251,8 @@ public final class DialogueGeneratorV2 {
                 String reply = intent.generatedReply().orElse(context);
                 pending.addLast(new SpeechEnvelope(reply, reply, "neutral", true, true, "LLM_PLAN", null));
             } else {
-                // LLM returned no result; enqueue original context as fallback
-                pending.addLast(new SpeechEnvelope(context, context, "neutral", true, true, "LLM_FALLBACK", null));
+                // LLM returned no result; suppress raw context/JSON, use generic ack instead
+                enqueueAck("llm_fallback.ack", companion);
             }
         });
     }

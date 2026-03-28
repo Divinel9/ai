@@ -96,6 +96,15 @@ public final class TaskPlanner {
     private volatile PlanToken pendingToken;
     private volatile long plannerStartTimeMs;
 
+    // ── Dedicated executor for blocking LLM fallback calls ──────────────────
+    // ollamaFallbackToOpenAi() uses blocking HTTP; this executor keeps it off ForkJoinPool.
+    private static final java.util.concurrent.ExecutorService LLM_FALLBACK_EXECUTOR =
+        java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "ai-companion-llm-fallback");
+            t.setDaemon(true);
+            return t;
+        });
+
     // ── Ollama circuit breaker ───────────────────────────────────────────────
     private volatile int ollamaConsecutiveFailures = 0;
     private volatile long ollamaCircuitOpenUntil = 0;
@@ -457,12 +466,12 @@ public final class TaskPlanner {
         if (latencyTracer != null) latencyTracer.recordLlmStart();
 
         return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
-            .thenApply(response -> {
+            .thenApplyAsync(response -> {
                 if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
 
                 if (response.statusCode() != 200) {
                     AiCompanionMod.LOGGER.warn("[PLANNER-V2] OpenAI status={}", response.statusCode());
-                    // Fallback to non-streaming
+                    // Fallback to non-streaming (blocking HTTP — run on dedicated executor, not ForkJoinPool)
                     return sendOpenAiNonStreaming(systemPrompt, userContent, apiKey, model, token);
                 }
 
@@ -477,7 +486,7 @@ public final class TaskPlanner {
                 }
 
                 return parseAndValidate(content.get(), token, speechSent.get());
-            })
+            }, LLM_FALLBACK_EXECUTOR)
             .exceptionally(throwable -> {
                 if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
                 AiCompanionMod.LOGGER.warn("[PLANNER-V2] OpenAI request failed: {}", throwable.getMessage());
@@ -579,7 +588,7 @@ public final class TaskPlanner {
         if (latencyTracer != null) latencyTracer.recordLlmStart();
 
         return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
-            .thenApply(response -> {
+            .thenApplyAsync(response -> {
                 if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
 
                 if (response.statusCode() < 200 || response.statusCode() >= 300) {
@@ -598,7 +607,7 @@ public final class TaskPlanner {
                 }
 
                 return parseAndValidate(content.get(), token, speechSent.get());
-            })
+            }, LLM_FALLBACK_EXECUTOR)
             .exceptionally(throwable -> {
                 if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
                 AiCompanionMod.LOGGER.warn("[PLANNER-V2] Claude request failed: {}", throwable.getMessage());
@@ -712,7 +721,7 @@ public final class TaskPlanner {
         AiCompanionMod.LOGGER.info("[PLANNER-V2] Sending to Ollama: model={} url={}", model, ollamaUrl);
 
         return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-            .thenApply(response -> {
+            .thenApplyAsync(response -> {
                 if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
 
                 if (response.statusCode() != 200) {
@@ -741,7 +750,7 @@ public final class TaskPlanner {
                     ollamaCircuitOpenUntil = System.currentTimeMillis() + OLLAMA_CIRCUIT_COOLDOWN_MS;
                     return ollamaFallbackToOpenAi(systemPrompt, userContent, token);
                 }
-            })
+            }, LLM_FALLBACK_EXECUTOR)
             .exceptionally(throwable -> {
                 if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
                 AiCompanionMod.LOGGER.warn("[PLANNER-V2] Ollama request failed: {}, falling back to OpenAI", throwable.getMessage());

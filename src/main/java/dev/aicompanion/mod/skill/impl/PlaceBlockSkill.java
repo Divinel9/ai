@@ -24,8 +24,8 @@ import net.minecraft.util.math.BlockPos;
 public final class PlaceBlockSkill implements Skill {
     private static final double REACH_DISTANCE_SQ = 6.25D;
 
-    private final String blockId;
-    private final BlockPos targetPos;
+    private String blockId;
+    private BlockPos targetPos;
 
     public PlaceBlockSkill(String blockId, int x, int y, int z) {
         this.blockId = blockId;
@@ -49,30 +49,22 @@ public final class PlaceBlockSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
-        // V2 path: read block type and position from ctx when constructor had defaults
+        // V2 path: update instance state from ctx instead of creating throwaway instances
         if (ctx != null) {
-            String ctxBlock = this.blockId;
-            BlockPos ctxPos = this.targetPos;
-
             if (ctx.args().has("block")) {
-                ctxBlock = ctx.args().get("block").getAsString();
+                this.blockId = ctx.args().get("block").getAsString();
             } else if (ctx.itemId() != null && !ctx.itemId().isBlank()) {
-                ctxBlock = ctx.itemId();
+                this.blockId = ctx.itemId();
             }
 
             if (ctx.hasTargetPos()) {
-                ctxPos = ctx.targetPos();
+                this.targetPos = ctx.targetPos();
             } else if (ctx.args().has("x") && ctx.args().has("y") && ctx.args().has("z")) {
-                ctxPos = new BlockPos(
+                this.targetPos = new BlockPos(
                     ctx.args().get("x").getAsInt(),
                     ctx.args().get("y").getAsInt(),
                     ctx.args().get("z").getAsInt()
                 );
-            }
-
-            // If ctx provided different values, create a new skill instance
-            if (!ctxBlock.equals(this.blockId) || !ctxPos.equals(this.targetPos)) {
-                return new PlaceBlockSkill(ctxBlock, ctxPos.getX(), ctxPos.getY(), ctxPos.getZ()).tick(companion);
             }
         }
         return tick(companion);

@@ -349,9 +349,10 @@ public final class CompanionBrainV2 {
             boolean hasHostiles = hot.nearbyHostileCount() > 0;
             int hostileCount = hot.nearbyHostileCount();
 
+            SharedTruth truth = SharedTruth.capture(companion);
             IntentSourceContext autonomyContext = new IntentSourceContext(
                     hot,
-                    SharedTruth.capture(companion),
+                    truth,
                     autonomyLoop.arena().activeIntents(),
                     worldTick,
                     playerNearby, playerDist, isDaytime,
@@ -362,7 +363,7 @@ public final class CompanionBrainV2 {
                     hot.biome(), hot.dimension(),
                     memoryFacade
             );
-            Intent selectedIntent = autonomyLoop.tickIfDue(autonomyContext, SharedTruth.capture(companion), worldTick);
+            Intent selectedIntent = autonomyLoop.tickIfDue(autonomyContext, truth, worldTick);
 
             // Wire selected intent to SkillExecutorV2 — skip PLAYER_COMMAND (handled in handlePlayerInput)
             // Also skip if any autonomy skill is already running (prevents dispatch spam)

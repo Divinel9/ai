@@ -507,13 +507,8 @@ public final class SkillExecutorV2 {
                     var prefs = companion.getPlayerPreferenceModel();
                     if (prefs != null) prefs.recordSkillOutcome(execution.skill().name(), true);
                 } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
-                // Notify LongTermGoalManager of skill completion for goal progress tracking
-                try {
-                    var goalManager = companion.getLongTermGoalManager();
-                    if (goalManager != null) {
-                        goalManager.tick(companion);
-                    }
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                // NOTE: LongTermGoalManager.tick() intentionally NOT called here.
+                // It runs on its own cadence in BrainV2 to avoid double-ticking every SUCCESS.
                 // Notify LearningEngine of successful skill execution
                 try {
                     var learning = companion.getLearningSystemManager();

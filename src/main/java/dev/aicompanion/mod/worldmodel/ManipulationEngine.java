@@ -164,7 +164,7 @@ public final class ManipulationEngine {
     public boolean canPlaceAt(ServerWorld world, BlockPos pos, BlockState toPlace) {
         if (world == null || pos == null) return false;
         BlockState current = world.getBlockState(pos);
-        if (!current.isAir() && !current.isLiquid()) return false;
+        if (!current.isAir() && !current.isLiquid() && !current.isReplaceable()) return false;
         // Must have at least one solid adjacent block for placement support
         for (Direction dir : Direction.values()) {
             BlockState neighbor = world.getBlockState(pos.offset(dir));
@@ -213,7 +213,7 @@ public final class ManipulationEngine {
         if (world == null || pos == null || block == null) return false;
 
         BlockState current = world.getBlockState(pos);
-        if (!current.isAir() && !current.isLiquid()) return false;
+        if (!current.isAir() && !current.isLiquid() && !current.isReplaceable()) return false;
 
         // Consume from inventory
         var inv = companion.getInventoryController();
