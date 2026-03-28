@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.ai;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ public final class BookReadController {
                 readBook(companion, mainHand);
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[BookReadController] tick: {}", e.getMessage());
         }
     }
 
@@ -64,7 +65,7 @@ public final class BookReadController {
                 "Read book '" + title + "': " + summary,
                 3, companion.getWorld().getTime(), companion.getBlockPos());
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[BookReadController] readBook: {}", e.getMessage());
         }
     }
 

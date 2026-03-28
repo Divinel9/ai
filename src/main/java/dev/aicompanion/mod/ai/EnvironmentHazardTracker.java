@@ -7,6 +7,7 @@ import java.util.List;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Track environmental hazards: lava pools, cliff edges, deep water, cactus patches.
@@ -55,7 +56,7 @@ public final class EnvironmentHazardTracker {
                     "hazard:new_hazards_tracked:" + newHazards);
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[EnvironmentHazardTracker] Swallowed exception", e); // Silently recover
         }
     }
 

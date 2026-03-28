@@ -55,12 +55,12 @@ public final class SortInventorySkill implements Skill {
 
         CompanionInventoryHolder.DefaultCompanionInventory inv = companion.getCompanionInventory();
         if (inv == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_inventory", true);
         }
 
         int size = inv.size();
         if (size == 0) {
-            return SkillResult.failed("empty_inventory");
+            return SkillResult.failed(FailureCode.NO_ITEM, "empty_inventory", true);
         }
 
         // Extract all items

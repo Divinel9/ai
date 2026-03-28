@@ -74,6 +74,7 @@ public final class DefendSkill implements Skill {
     private boolean retreating;
     private final CombatTrapController trapController = new CombatTrapController();
     private int trapEvalCooldown;
+    private int tickCount;
 
     @Override
     public String name() {
@@ -98,14 +99,15 @@ public final class DefendSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner == null) {
-            return SkillResult.failed("no_owner");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "no_owner", true);
         }
 
+        this.tickCount++;
         // ── tick cooldowns ──
         if (this.attackCooldown > 0) this.attackCooldown--;
         if (this.shieldCooldownTicks > 0) this.shieldCooldownTicks--;
@@ -161,7 +163,7 @@ public final class DefendSkill implements Skill {
             if (this.idleTicks > IDLE_TIMEOUT_TICKS) {
                 return SkillResult.success("area_clear");
             }
-            return SkillResult.running("guarding, no threats");
+            return SkillResult.running("guarding, no threats", 0.45f + 0.05f * (this.tickCount % 10));
         }
 
         this.idleTicks = 0;
@@ -183,7 +185,7 @@ public final class DefendSkill implements Skill {
             .orElse(null);
 
         if (target == null) {
-            return SkillResult.running("guarding");
+            return SkillResult.running("guarding", 0.45f + 0.05f * (this.tickCount % 10));
         }
 
         // ── shield block: raise shield when enemy is targeting us ──
@@ -196,7 +198,7 @@ public final class DefendSkill implements Skill {
         if (distToTarget > ATTACK_RANGE_SQ) {
             companion.getNavigation().startMovingTo(target, 1.2);
             companion.getLookControl().lookAt(target);
-            return SkillResult.running("intercepting threat");
+            return SkillResult.running("intercepting threat", 0.45f + 0.05f * (this.tickCount % 10));
         }
 
         // ── attack ──
@@ -207,7 +209,7 @@ public final class DefendSkill implements Skill {
         }
         companion.getLookControl().lookAt(target);
 
-        return SkillResult.running("defending against " + target.getType().getUntranslatedName());
+        return SkillResult.running("defending against " + target.getType().getUntranslatedName(), 0.45f + 0.05f * (this.tickCount % 10));
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -286,7 +288,7 @@ public final class DefendSkill implements Skill {
         if (bestDodge != null) {
             companion.getNavigation().startMovingTo(bestDodge.x, bestDodge.y, bestDodge.z, 1.6);
             this.dodgeCooldown = DODGE_COOLDOWN_TICKS;
-            return SkillResult.running("dodging_projectile");
+            return SkillResult.running("dodging_projectile", 0.45f + 0.05f * (this.tickCount % 10));
         }
 
         return null; // no dodge needed
@@ -318,7 +320,7 @@ public final class DefendSkill implements Skill {
         tryHeal(companion);
 
         float healthPct = Math.round(companion.getHealth() / companion.getMaxHealth() * 100);
-        return SkillResult.running("retreating (hp:" + (int) healthPct + "%)");
+        return SkillResult.running("retreating (hp:" + (int) healthPct + "%)", 0.45f + 0.05f * (this.tickCount % 10));
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -335,7 +337,7 @@ public final class DefendSkill implements Skill {
                 if (!extracted.isEmpty()) {
                     companion.equipStack(EquipmentSlot.MAINHAND, extracted.getFirst().copy());
                     companion.setCurrentHand(Hand.MAIN_HAND);
-                    return SkillResult.running("healing (" + foodTarget + ")");
+                    return SkillResult.running("healing (" + foodTarget + ")", 0.45f + 0.05f * (this.tickCount % 10));
                 }
             }
         }
@@ -363,7 +365,7 @@ public final class DefendSkill implements Skill {
                     companion.equipStack(EquipmentSlot.MAINHAND, potionStack);
                     companion.setCurrentHand(Hand.MAIN_HAND);
                     this.potionCooldown = POTION_COOLDOWN_TICKS;
-                    return SkillResult.running("using_potion");
+                    return SkillResult.running("using_potion", 0.45f + 0.05f * (this.tickCount % 10));
                 }
             }
         }
@@ -379,5 +381,6 @@ public final class DefendSkill implements Skill {
         this.dodgeCooldown = 0;
         this.potionCooldown = 0;
         this.retreating = false;
+        this.tickCount = 0;
     }
 }

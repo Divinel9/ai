@@ -9,6 +9,7 @@ import net.minecraft.entity.ai.pathing.PathNodeNavigator;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Custom navigation that uses {@link CompanionPathNodeMaker} so the companion
@@ -82,6 +83,7 @@ public final class CompanionNavigation extends MobNavigation {
                                 this.doorCloseCountdown = DOOR_CLOSE_DELAY;
                             }
                         } catch (Exception ignored) {
+                            AiCompanionMod.LOGGER.debug("[CompanionNavigation] Swallowed exception", ignored);
                         }
                     }
                 }
@@ -112,6 +114,7 @@ public final class CompanionNavigation extends MobNavigation {
             this.openedDoorPos = pos;
             this.doorCloseCountdown = DOOR_CLOSE_DELAY;
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[CompanionNavigation] Swallowed exception", ignored);
         }
     }
 
@@ -140,6 +143,7 @@ public final class CompanionNavigation extends MobNavigation {
                 world.setBlockState(pos, state.with(FenceGateBlock.OPEN, false));
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[CompanionNavigation] Swallowed exception", ignored);
         }
     }
 }

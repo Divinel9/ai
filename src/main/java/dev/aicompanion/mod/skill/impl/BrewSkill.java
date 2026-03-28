@@ -92,22 +92,22 @@ public final class BrewSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         this.ticksElapsed++;
         if (this.ticksElapsed > SESSION_TIMEOUT) {
-            return SkillResult.failed("brew_timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "brew_timeout", true);
         }
 
         return switch (this.state) {
             case FIND_STAND -> {
                 this.standPos = findBrewingStand(companion, serverWorld);
                 if (this.standPos == null) {
-                    yield SkillResult.failed("no_brewing_stand_found");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_brewing_stand_found", true);
                 }
                 this.state = State.APPROACH;
-                yield SkillResult.running("found brewing stand");
+                yield SkillResult.running("found brewing stand", 0.1f);
             }
             case APPROACH -> {
                 double distSq = companion.squaredDistanceTo(
@@ -115,27 +115,30 @@ public final class BrewSkill implements Skill {
                 if (distSq > REACH_SQ) {
                     companion.getNavigation().startMovingTo(
                         standPos.getX() + 0.5, standPos.getY(), standPos.getZ() + 0.5, 1.0);
-                    yield SkillResult.running("moving to brewing stand");
+                    yield SkillResult.running("moving to brewing stand", 0.2f);
                 }
                 companion.getNavigation().stop();
                 this.state = State.INSERT;
-                yield SkillResult.running("at brewing stand");
+                yield SkillResult.running("at brewing stand", 0.3f);
             }
             case INSERT -> {
                 BlockEntity be = serverWorld.getBlockEntity(standPos);
                 if (!(be instanceof BrewingStandBlockEntity stand)) {
-                    yield SkillResult.failed("brewing_stand_not_accessible");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "brewing_stand_not_accessible", true);
                 }
 
                 InventoryController inv = companion.getInventoryController();
+                if (inv == null) {
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+                }
                 Item ingredient = INGREDIENT_MAP.getOrDefault(this.potionType, Items.NETHER_WART);
 
                 if (inv.countMatchingTarget(ingredientId(ingredient)) <= 0) {
-                    yield SkillResult.failed("no_ingredient: " + ingredientId(ingredient));
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_ingredient: " + ingredientId(ingredient), true);
                 }
                 if (inv.countMatchingTarget("glass_bottle") <= 0
                     && inv.countMatchingTarget("potion") <= 0) {
-                    yield SkillResult.failed("no_bottles");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_bottles", true);
                 }
 
                 // Check fuel
@@ -165,25 +168,28 @@ public final class BrewSkill implements Skill {
                 companion.swingHand(Hand.MAIN_HAND);
                 this.brewStartTick = serverWorld.getTime();
                 this.state = State.WAIT;
-                yield SkillResult.running("brewing " + this.potionType);
+                yield SkillResult.running("brewing " + this.potionType, 0.5f);
             }
             case WAIT -> {
                 long elapsed = serverWorld.getTime() - this.brewStartTick;
                 if (elapsed >= BREWING_TIME_TICKS) {
                     this.state = State.COLLECT;
-                    yield SkillResult.running("brewing complete, collecting");
+                    yield SkillResult.running("brewing complete, collecting", 0.9f);
                 }
                 int pct = (int) (elapsed * 100 / BREWING_TIME_TICKS);
-                yield SkillResult.running("brewing " + this.potionType + " " + pct + "%");
+                yield SkillResult.running("brewing " + this.potionType + " " + pct + "%", 0.3f + 0.6f * elapsed / BREWING_TIME_TICKS);
             }
             case COLLECT -> {
                 BlockEntity be = serverWorld.getBlockEntity(standPos);
                 if (!(be instanceof BrewingStandBlockEntity stand)) {
-                    yield SkillResult.failed("brewing_stand_disappeared");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "brewing_stand_disappeared", true);
                 }
 
                 int collected = 0;
                 InventoryController inv = companion.getInventoryController();
+                if (inv == null) {
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+                }
                 for (int slot = 0; slot < 3; slot++) {
                     net.minecraft.item.ItemStack potion = stand.getStack(slot);
                     if (!potion.isEmpty()) {

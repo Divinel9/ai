@@ -71,34 +71,36 @@ public final class ReturnItemSkill implements Skill {
 
         ServerPlayerEntity target = resolveTargetPlayer(companion, ctx);
         if (target == null) {
-            return SkillResult.failed("Owner not found");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "Owner not found", true);
         }
 
         double distSq = companion.squaredDistanceTo(target);
         if (distSq > 16.0 && !itemDropped) {
             companion.getNavigation().startMovingTo(target, 1.0);
             companion.getLookControl().lookAt(target, 30.0F, 30.0F);
-            return SkillResult.running("Moving to player");
+            return SkillResult.running("Moving to player", Math.max(0.01f, Math.min(0.99f, (float) ticksElapsed / 200.0f)));
         }
 
         if (!itemDropped) {
             var inv = companion.getInventoryController();
             if (inv == null) {
-                return SkillResult.failed("No inventory");
+                return SkillResult.failed(FailureCode.NO_ITEM, "No inventory", true);
             }
             List<ItemStack> extracted = inv.extractMatchingStacks(resolvedItem, resolvedCount);
             if (extracted.isEmpty()) {
-                return SkillResult.failed("Item not found: " + resolvedItem);
+                return SkillResult.failed(FailureCode.NO_ITEM, "Item not found: " + resolvedItem, true);
             }
             Vec3d toward = target.getPos().subtract(companion.getPos()).normalize().multiply(0.3);
             if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-                return SkillResult.failed("not_server_world");
+                return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
             }
             for (ItemStack stack : extracted) {
                 ItemEntity drop = companion.dropStack(serverWorld, stack);
                 if (drop != null) {
                     drop.setVelocity(toward);
-                    droppedEntities.add(drop);
+                    if (droppedEntities.size() < 20) {
+                        droppedEntities.add(drop);
+                    }
                 }
             }
             itemDropped = true;
@@ -117,7 +119,7 @@ public final class ReturnItemSkill implements Skill {
                 "Items not picked up after timeout", false);
         }
 
-        return SkillResult.running("Waiting for pickup");
+        return SkillResult.running("Waiting for pickup", Math.max(0.01f, Math.min(0.99f, (float) ticksElapsed / 200.0f)));
     }
 
     @Override

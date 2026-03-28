@@ -6,6 +6,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 
 import java.util.Comparator;
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Ride in minecarts.
@@ -54,7 +55,7 @@ public final class CompanionMinecartRider {
                 tryEnterMinecart(companion);
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionMinecartRider] Swallowed exception", ignored); // safety
         }
     }
 
@@ -86,7 +87,7 @@ public final class CompanionMinecartRider {
                 this.checkCooldown = 15;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionMinecartRider] Swallowed exception", ignored); // safety
         }
     }
 

@@ -157,7 +157,10 @@ public final class AgentContextBuilder {
         root.add("companion_status", buildCompanionStatus(companion));
 
         // ── 주변 인식 ──────────────────────────────────────────────────────────
-        root.add("perception", buildPerception(companion.getPerceptionSnapshot()));
+        CompanionPerceptionSnapshot perceptionSnap = companion.getPerceptionSnapshot();
+        if (perceptionSnap != null) {
+            root.add("perception", buildPerception(perceptionSnap));
+        }
 
         // ── 플레이어 인벤토리 ───────────────────────────────────────────────────
         root.add("player_inventory", buildInventory(player));
@@ -169,26 +172,30 @@ public final class AgentContextBuilder {
         root.add("memory_context", MemoryContextProvider.buildMemoryContext(companion));
 
         // ── 관계 ───────────────────────────────────────────────────────────────
-        root.add("relationship", buildRelationship(companion.getRelationshipState()));
+        RelationshipState relState = companion.getRelationshipState();
+        if (relState != null) {
+            root.add("relationship", buildRelationship(relState));
+        }
         root.add("personality", buildPersonality(companion.getPersonalityType()));
-        root.addProperty("social_style", companion.getBehaviorSettings().getSocialStyle().promptKey());
+        CompanionBehaviorSettings behaviorSettings = companion.getBehaviorSettings();
+        if (behaviorSettings != null && behaviorSettings.getSocialStyle() != null) {
+            root.addProperty("social_style", behaviorSettings.getSocialStyle().promptKey());
+        }
         root.addProperty(KEY_CURRENT_EMOTION, getCurrentEmotionString(companion.getEmotionController()));
         root.addProperty(KEY_CONFIDENCE, getConfidenceValue(companion.getConfidenceTracker()));
 
         // ── 직전 결과 (있을 경우만) ────────────────────────────────────────────
-        String lastResult = resolveLastResult(
-            lastTaskResult,
-            companion.getBehaviorSettings().getLatestVerifiedRuntimeResult().orElse(null),
-            companion.getTaskQueue().lastTerminalTask().orElse(null)
-        );
+        CompanionBehaviorSettings bsForResult = companion.getBehaviorSettings();
+        RuntimeTaskResult latestRuntime = bsForResult != null
+            ? bsForResult.getLatestVerifiedRuntimeResult().orElse(null) : null;
+        var taskQueue = companion.getTaskQueue();
+        CompanionTask lastTerminal = taskQueue != null
+            ? taskQueue.lastTerminalTask().orElse(null) : null;
+        String lastResult = resolveLastResult(lastTaskResult, latestRuntime, lastTerminal);
         if (!lastResult.isBlank()) {
             root.addProperty("last_result", lastResult);
         }
-        appendLastActionContext(
-            root,
-            companion.getBehaviorSettings().getLatestVerifiedRuntimeResult().orElse(null),
-            companion.getTaskQueue().lastTerminalTask().orElse(null)
-        );
+        appendLastActionContext(root, latestRuntime, lastTerminal);
 
         return root.toString();
     }
@@ -244,6 +251,7 @@ public final class AgentContextBuilder {
 
     private static JsonObject buildPerception(CompanionPerceptionSnapshot snap) {
         JsonObject json = new JsonObject();
+        if (snap == null) return json;
         json.addProperty("nearby_hostile_count", snap.nearbyHostileCount());
         json.addProperty("nearby_passive_count", snap.nearbyPassiveCount());
         json.addProperty("nearby_hazard_blocks", snap.nearbyHazardBlocks());
@@ -344,6 +352,7 @@ public final class AgentContextBuilder {
 
     private static JsonObject buildRelationship(RelationshipState state) {
         JsonObject json = new JsonObject();
+        if (state == null) return json;
         json.addProperty("trust", state.trust());
         json.addProperty("familiarity", state.familiarity());
         json.addProperty("cooperation", state.cooperation());

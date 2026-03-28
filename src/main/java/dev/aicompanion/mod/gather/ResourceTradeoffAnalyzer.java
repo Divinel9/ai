@@ -23,6 +23,9 @@ public final class ResourceTradeoffAnalyzer {
             }
             List<AcquisitionOption> scored = new ArrayList<>(options);
             scored.sort(Comparator.comparingDouble(this::score).reversed());
+            if (scored.isEmpty()) {
+                return new TradeoffResult(null, List.of(), "tradeoff:empty");
+            }
             AcquisitionOption best = scored.get(0);
             List<AcquisitionOption> alternatives = scored.size() > 1 ? scored.subList(1, Math.min(scored.size(), MAX_OPTIONS)) : List.of();
             return new TradeoffResult(best, alternatives, "tradeoff:ok:method=" + best.method());

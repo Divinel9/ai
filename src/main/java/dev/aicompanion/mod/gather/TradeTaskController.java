@@ -349,6 +349,7 @@ public final class TradeTaskController {
             try {
                 this.tradeSubIntegrator.tick(companion, currentTick);
             } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[TradeTaskController] Swallowed exception", e);
             }
             if (this.tradeFailureCount >= MAX_CONTROLLER_ERRORS) {
                 return;

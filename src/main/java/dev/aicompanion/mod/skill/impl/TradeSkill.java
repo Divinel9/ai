@@ -71,7 +71,7 @@ public final class TradeSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         // Resolve item/count from ctx.args if present
@@ -89,7 +89,7 @@ public final class TradeSkill implements Skill {
 
         this.ticksElapsed++;
         if (this.ticksElapsed > SESSION_TIMEOUT_TICKS) {
-            return SkillResult.failed("trade_timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "trade_timeout", true);
         }
 
         final String itemForTrade = resolvedItem;
@@ -108,54 +108,57 @@ public final class TradeSkill implements Skill {
                     this.merchant = findNearbyMerchant(companion, serverWorld);
                 }
                 if (this.merchant == null) {
-                    yield SkillResult.failed("no_merchant_found");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "no_merchant_found", true);
                 }
                 this.state = State.APPROACH;
-                yield SkillResult.running("found merchant");
+                yield SkillResult.running("found merchant", 0.1f);
             }
             case APPROACH -> {
                 if (this.merchant == null || !this.merchant.isAlive()) {
-                    yield SkillResult.failed("merchant_gone");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "merchant_gone", true);
                 }
                 double distSq = companion.squaredDistanceTo(this.merchant);
                 if (distSq > TRADE_RANGE_SQ) {
                     companion.getNavigation().startMovingTo(
                         this.merchant.getX(), this.merchant.getY(), this.merchant.getZ(), 1.0);
                     companion.getLookControl().lookAt(this.merchant, 30.0F, 30.0F);
-                    yield SkillResult.running("approaching merchant");
+                    yield SkillResult.running("approaching merchant", 0.2f);
                 }
                 companion.getNavigation().stop();
                 this.state = State.TRADE;
-                yield SkillResult.running("at merchant, reading offers");
+                yield SkillResult.running("at merchant, reading offers", 0.3f);
             }
             case TRADE -> {
                 if (this.merchant == null || !this.merchant.isAlive()) {
-                    yield SkillResult.failed("merchant_gone");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "merchant_gone", true);
                 }
                 if (companion.squaredDistanceTo(this.merchant) > TRADE_RANGE_SQ * 2) {
                     this.state = State.APPROACH;
-                    yield SkillResult.running("merchant moved, re-approaching");
+                    yield SkillResult.running("merchant moved, re-approaching", Math.min(0.99f, (float) this.tradedCount / countForTrade));
                 }
 
                 TradeOfferList offers = this.merchant.getOffers();
                 if (offers == null || offers.isEmpty()) {
-                    yield SkillResult.failed("no_trade_offers");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_trade_offers", true);
                 }
 
                 InventoryController inv = companion.getInventoryController();
+                if (inv == null) {
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+                }
                 TradeOffer bestOffer = findMatchingOffer(offers, inv, itemForTrade);
                 if (bestOffer == null) {
                     if (this.tradedCount > 0) {
                         yield SkillResult.success("traded " + this.tradedCount + " " + itemForTrade);
                     }
-                    yield SkillResult.failed("no_matching_offer_or_insufficient_currency");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_matching_offer_or_insufficient_currency", true);
                 }
 
                 if (bestOffer.isDisabled()) {
                     if (this.tradedCount > 0) {
                         yield SkillResult.success("traded " + this.tradedCount + " " + itemForTrade + " (offer depleted)");
                     }
-                    yield SkillResult.failed("trade_offer_disabled");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "trade_offer_disabled", true);
                 }
 
                 // Execute trade: consume cost, give result
@@ -163,14 +166,14 @@ public final class TradeSkill implements Skill {
                 Optional<net.minecraft.village.TradedItem> secondBuyOpt = bestOffer.getSecondBuyItem();
 
                 if (!inv.consume(firstBuy.getItem(), firstBuy.getCount())) {
-                    yield SkillResult.failed("cannot_afford_first_buy: " + Registries.ITEM.getId(firstBuy.getItem()).getPath());
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "cannot_afford_first_buy: " + Registries.ITEM.getId(firstBuy.getItem()).getPath(), true);
                 }
                 if (secondBuyOpt.isPresent()) {
                     ItemStack secondBuy = secondBuyOpt.get().itemStack();
                     if (!inv.consume(secondBuy.getItem(), secondBuy.getCount())) {
                         // Refund first buy
                         inv.add(firstBuy.copy());
-                        yield SkillResult.failed("cannot_afford_second_buy");
+                        yield SkillResult.failed(FailureCode.NO_ITEM, "cannot_afford_second_buy", true);
                     }
                 }
 
@@ -184,7 +187,7 @@ public final class TradeSkill implements Skill {
                 if (this.tradedCount >= countForTrade || this.tradedCount >= MAX_TRADES_PER_SESSION) {
                     yield SkillResult.success("traded " + this.tradedCount + " " + itemForTrade);
                 }
-                yield SkillResult.running("traded " + this.tradedCount + "/" + countForTrade);
+                yield SkillResult.running("traded " + this.tradedCount + "/" + countForTrade, Math.min(0.99f, (float) this.tradedCount / countForTrade));
             }
             case DONE -> SkillResult.success("traded " + this.tradedCount + " " + this.targetItem);
         };

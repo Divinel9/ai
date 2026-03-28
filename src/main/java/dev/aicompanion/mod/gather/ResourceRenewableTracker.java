@@ -3,6 +3,7 @@ package dev.aicompanion.mod.gather;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class ResourceRenewableTracker {
     static final long TREE_REGROWTH_TICKS = 72000L;
@@ -25,6 +26,7 @@ public final class ResourceRenewableTracker {
                 sources.entrySet().iterator().remove();
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[ResourceRenewableTracker] Swallowed exception", ignored);
         }
     }
 

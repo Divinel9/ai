@@ -20,7 +20,7 @@ final class MarketAnalyzer {
     }
 
     double calculateChangeRate(List<PricePoint> points) {
-        if (points == null || points.size() < 2) {
+        if (points == null || points.size() < 2 || points.getFirst() == null || points.getLast() == null) {
             return 0.0D;
         }
         int first = points.getFirst().price();

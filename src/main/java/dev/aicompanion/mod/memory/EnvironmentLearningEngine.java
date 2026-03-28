@@ -10,6 +10,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class EnvironmentLearningEngine {
     public static final int MAX_RESOURCE_LOCATIONS = 256;
@@ -108,7 +109,7 @@ public final class EnvironmentLearningEngine {
                 }
             }
         } catch (Exception e) {
-            // return empty
+            AiCompanionMod.LOGGER.debug("[EnvironmentLearningEngine] Swallowed exception", e); // return empty
         }
         return result;
     }
@@ -124,7 +125,7 @@ public final class EnvironmentLearningEngine {
                 }
             }
         } catch (Exception e) {
-            // return false
+            AiCompanionMod.LOGGER.debug("[EnvironmentLearningEngine] Swallowed exception", e); // return false
         }
         return false;
     }
@@ -139,7 +140,7 @@ public final class EnvironmentLearningEngine {
                 return Optional.of(new ArrayList<>(knowledge.notes));
             }
         } catch (Exception e) {
-            // return empty
+            AiCompanionMod.LOGGER.debug("[EnvironmentLearningEngine] Swallowed exception", e); // return empty
         }
         return Optional.empty();
     }

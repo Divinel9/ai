@@ -85,14 +85,14 @@ public final class PatrolSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         // Check if too far from patrol area — return to anchor
         if (!companion.getBlockPos().isWithinDistance(this.anchor, this.radius * RETURN_THRESHOLD)) {
             companion.getNavigation().startMovingTo(
                 this.anchor.getX() + 0.5, this.anchor.getY(), this.anchor.getZ() + 0.5, 1.0);
-            return SkillResult.running("returning to patrol area");
+            return SkillResult.running("returning to patrol area", (float) this.waypointIndex / WAYPOINT_COUNT);
         }
 
         // Scan for hostiles
@@ -109,7 +109,7 @@ public final class PatrolSkill implements Skill {
             }
             return SkillResult.running("patrol:hostile_detected " + nearest.getType().getName().getString()
                 + " at " + nearest.getBlockPos().getX() + "," + nearest.getBlockPos().getZ()
-                + " (" + hostiles.size() + " total)");
+                + " (" + hostiles.size() + " total)", (float) this.waypointIndex / WAYPOINT_COUNT);
         }
 
         BlockPos waypoint = waypointFor(this.waypointIndex);
@@ -131,7 +131,7 @@ public final class PatrolSkill implements Skill {
                 if (this.waypointIndex == 0) this.totalPatrols++;
             }
             return SkillResult.running("patrol:holding wp" + this.waypointIndex
-                + "/" + WAYPOINT_COUNT + " (lap " + this.totalPatrols + ")");
+                + "/" + WAYPOINT_COUNT + " (lap " + this.totalPatrols + ")", (float) this.waypointIndex / WAYPOINT_COUNT);
         }
 
         // Stuck detection while moving toward waypoint
@@ -152,7 +152,7 @@ public final class PatrolSkill implements Skill {
         companion.getNavigation().startMovingTo(
             waypoint.getX() + 0.5, waypoint.getY(), waypoint.getZ() + 0.5, 1.0);
         return SkillResult.running("patrol:moving to wp" + this.waypointIndex
-            + "/" + WAYPOINT_COUNT + " (lap " + this.totalPatrols + ")");
+            + "/" + WAYPOINT_COUNT + " (lap " + this.totalPatrols + ")", (float) this.waypointIndex / WAYPOINT_COUNT);
     }
 
     @Override

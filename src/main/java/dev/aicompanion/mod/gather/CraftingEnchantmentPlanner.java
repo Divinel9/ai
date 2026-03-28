@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class CraftingEnchantmentPlanner {
     static final int MIN_XP_FOR_ENCHANT = 5;
@@ -92,7 +93,7 @@ public final class CraftingEnchantmentPlanner {
                     new TableInfo(pos.toImmutable(),
                             "enchant:table:pos=" + pos.toShortString().replace(", ", ",")));
         } catch (Exception e) {
-            // silently ignore
+            AiCompanionMod.LOGGER.debug("[CraftingEnchantmentPlanner] Swallowed exception", e); // silently ignore
         }
     }
 

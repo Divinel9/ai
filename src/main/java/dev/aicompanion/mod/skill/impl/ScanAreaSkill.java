@@ -58,6 +58,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * 주변 환경 스캔 스킬.
@@ -142,7 +143,7 @@ public final class ScanAreaSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         // === ObserverHub snapshot-first path ===
@@ -575,7 +576,7 @@ public final class ScanAreaSkill implements Skill {
                 report.append("[주인] 거리=").append((int) dist).append("블록, 방향=").append(dir).append("\n");
             }
         } catch (Exception e) {
-            // Non-critical, skip on failure
+            AiCompanionMod.LOGGER.debug("[ScanAreaSkill] Swallowed exception", e); // Non-critical, skip on failure
         }
     }
 

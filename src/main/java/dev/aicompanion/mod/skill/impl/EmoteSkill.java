@@ -71,7 +71,7 @@ public final class EmoteSkill implements Skill {
         if (ticksElapsed >= EMOTE_DURATION_TICKS) {
             return SkillResult.success("Emote played: " + resolvedEmote);
         }
-        return SkillResult.running("Playing emote: " + resolvedEmote);
+        return SkillResult.running("Playing emote: " + resolvedEmote, (float) ticksElapsed / EMOTE_DURATION_TICKS);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Moon phase tracking: full moon hostile spawn warning, adjust patrol frequency,
@@ -48,7 +49,7 @@ public final class MoonPhaseAwareness {
 
             this.lastPhase = phase;
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[MoonPhaseAwareness] Swallowed exception", e); // Silently recover
         }
     }
 

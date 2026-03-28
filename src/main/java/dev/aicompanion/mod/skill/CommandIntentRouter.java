@@ -13,7 +13,11 @@ import java.util.Locale;
  * Ambiguous or complex requests fall through to TaskPlanner via FallbackRoute.
  * <p>
  * Never performs NLU or inference. Uses phrase matching from SkillRegistry.fastPathRoutes()
- * and RegistryLexicon for Korean name resolution in prefix routes.
+ * and RegistryLexicon for Korean name resolution.
+ * <p>
+ * Design principle: fast-path only handles unambiguous 1-2 word commands.
+ * Anything requiring suffix stripping, prefix parsing with RegistryLexicon,
+ * or exception lists is too fragile — let LLM handle it via FallbackRoute.
  */
 public final class CommandIntentRouter {
 
@@ -48,6 +52,8 @@ public final class CommandIntentRouter {
 
     public CommandIntentRouter(SkillRegistry skillRegistry) {
         this.skillRegistry = skillRegistry;
+        int routeCount = skillRegistry.fastPathRoutes().size();
+        AiCompanionMod.LOGGER.info("[CommandIntentRouter] Initialized with {} registry fast-path routes + Korean exact patterns", routeCount);
     }
 
     // ── tryRoute ────────────────────────────────────────────────────────────
@@ -89,25 +95,46 @@ public final class CommandIntentRouter {
 
     private RouteDecision tryKoreanExact(String normalized) {
         // Follow
-        if (normalized.contains("따라와") || normalized.contains("따라와줘") || normalized.contains("따라와라")) {
+        if (normalized.equals("따라와") || normalized.equals("따라와줘") || normalized.equals("따라와라")
+                || normalized.equals("따라와 봐") || normalized.equals("따라와봐")
+                || normalized.equals("이리와") || normalized.equals("이리와봐") || normalized.equals("이리와 봐")
+                || normalized.equals("이쪽으로") || normalized.equals("여기로와") || normalized.equals("여기로 와")
+                || normalized.equals("나한테 와") || normalized.equals("나한테와")
+                || normalized.equals("와봐") || normalized.equals("와 봐") || normalized.equals("이리로")) {
             return immediate("follow", emptyArgs(), "follow.ack");
         }
 
         // Stay
         if (normalized.equals("멈춰") || normalized.equals("멈춰줘") || normalized.equals("기다려")
-                || normalized.equals("기다려줘") || normalized.equals("서있어")) {
+                || normalized.equals("기다려줘") || normalized.equals("서있어")
+                || normalized.equals("대기") || normalized.equals("잠깐")
+                || normalized.equals("비켜") || normalized.equals("비켜줘")) {
             return immediate("stay", emptyArgs(), "stay.ack");
         }
 
+        // Attack
+        if (normalized.equals("싸워") || normalized.equals("공격해") || normalized.equals("공격해줘")
+                || normalized.equals("때려") || normalized.equals("때려줘")) {
+            return immediate("attack", emptyArgs(), "attack.ack");
+        }
+
         // Eat
-        if (normalized.equals("먹어") || normalized.equals("먹어줘") || normalized.equals("밥먹어")) {
+        if (normalized.equals("먹어") || normalized.equals("먹어줘") || normalized.equals("밥먹어")
+                || normalized.equals("밥 먹어") || normalized.equals("식사해")) {
             return immediate("eat", emptyArgs(), "eat.ack");
         }
 
         // Flee
         if (normalized.equals("도망쳐") || normalized.equals("도망가") || normalized.equals("도망쳐줘")
-                || normalized.equals("도망가줘") || normalized.equals("튀어")) {
+                || normalized.equals("도망가줘") || normalized.equals("튀어")
+                || normalized.equals("피해")) {
             return immediate("flee", emptyArgs(), "flee.ack");
+        }
+
+        // Sleep
+        if (normalized.equals("쉬어") || normalized.equals("자") || normalized.equals("잠자")
+                || normalized.equals("잠자줘") || normalized.equals("쉬어줘")) {
+            return immediate("sleep", emptyArgs(), "sleep.ack");
         }
 
         // Defend
@@ -117,14 +144,45 @@ public final class CommandIntentRouter {
         }
 
         // Sort inventory
-        if (normalized.contains("정리") || normalized.equals("인벤정리") || normalized.equals("인벤토리정리")) {
+        if (normalized.equals("정리해") || normalized.equals("인벤정리") || normalized.equals("인벤토리정리")
+                || normalized.equals("인벤토리 정리") || normalized.equals("짐 정리")
+                || normalized.equals("짐정리")) {
             return immediate("sort_inventory", emptyArgs(), "sort.ack");
         }
 
-        // Korean mine prefix: 캐/캐줘 with target
+        // Store items
+        if (normalized.equals("저장해") || normalized.equals("상자에넣어") || normalized.equals("상자에 넣어")
+                || normalized.equals("보관해") || normalized.equals("보관해줘")) {
+            return immediate("store", emptyArgs(), "store.ack");
+        }
+
+        // Go home
+        if (normalized.equals("집에가") || normalized.equals("집에 가") || normalized.equals("집으로")
+                || normalized.equals("돌아가") || normalized.equals("돌아가줘")) {
+            JsonObject args = new JsonObject();
+            args.addProperty("poi", "home");
+            return immediate("goto", args, "goto.ack");
+        }
+
+        // Status / scan area
+        if (normalized.equals("뭐해") || normalized.equals("뭐해?") || normalized.equals("뭐하고있어")
+                || normalized.equals("뭐하고 있어") || normalized.equals("뭐하고있어?") || normalized.equals("뭐하고 있어?")
+                || normalized.equals("상태")) {
+            return immediate("scan_area", emptyArgs(), "scan_area.ack");
+        }
+
+        // Repair
+        if (normalized.equals("수리해") || normalized.equals("수리해줘") || normalized.equals("고쳐")
+                || normalized.equals("고쳐줘")) {
+            return immediate("repair", emptyArgs(), "repair.ack");
+        }
+
+        // ── Korean prefix route: mine only (비교적 명확) ──────────────────
+
+        // Mine prefix: 캐/채굴 with target
         if (normalized.startsWith("캐") || normalized.startsWith("채굴")) {
             String remainder = normalized.startsWith("채굴") ? normalized.substring(2) : normalized.substring(1);
-            remainder = remainder.replace("줘", "").replace("해줘", "").replace("해", "").trim();
+            remainder = remainder.replace("줘", "").replace("해", "").trim();
             if (!remainder.isEmpty()) {
                 String resolved = RegistryLexicon.resolveAny(remainder);
                 String blockId = resolved.isEmpty() ? remainder : resolved;
@@ -258,10 +316,10 @@ public final class CommandIntentRouter {
     // ── Stop / cancel detection ─────────────────────────────────────────────
 
     private boolean isStopOrCancel(String normalized) {
-        // Korean
+        // Korean ("멈춰/멈춰줘"는 stay로 라우팅 — 여기서 제외)
         if (normalized.equals("그만") || normalized.equals("중지") || normalized.equals("취소")
                 || normalized.equals("그만해") || normalized.equals("그만해줘")
-                || normalized.equals("중단") || normalized.equals("멈춰줘")
+                || normalized.equals("중단")
                 || normalized.equals("하지마") || normalized.equals("하지마라")) {
             return true;
         }

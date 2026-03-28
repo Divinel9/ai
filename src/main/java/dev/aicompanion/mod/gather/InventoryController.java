@@ -333,6 +333,7 @@ public final class InventoryController {
     }
 
     public boolean takeMatchingFromOwner(ServerPlayerEntity owner, String requestedTarget, int requestedAmount) {
+        if (owner == null) return false;
         int remaining = normalizeRequestedAmount(requestedAmount);
         boolean moved = false;
         Inventory inventory = owner.getInventory();

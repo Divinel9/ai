@@ -3,6 +3,7 @@ package dev.aicompanion.mod.memory;
 import dev.aicompanion.mod.runtime.ReflectiveSubsystemSupport;
 import dev.aicompanion.mod.runtime.ReflectiveSubsystemSupport.SubsystemEntry;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class MemorySubsystemIntegrator {
     private static final String MEMORY_PACKAGE = "dev.aicompanion.mod.memory";
@@ -31,6 +32,7 @@ public final class MemorySubsystemIntegrator {
                     memorySystem.snapshotPointsOfInterest()
                 );
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[MemorySubsystemIntegrator] Swallowed exception", ignored);
             }
         }
     }

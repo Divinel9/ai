@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Override any current task for emergencies.
@@ -49,7 +50,7 @@ public final class EmergencyOverrideSystem {
                 activateOverride(companion, emergency);
             }
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[EmergencyOverrideSystem] Swallowed exception", e); // silently handle
         }
     }
 

@@ -1,5 +1,8 @@
 package dev.aicompanion.mod.dialogue;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * LLM 프로바이더 선택 설정.
  *
@@ -9,9 +12,12 @@ package dev.aicompanion.mod.dialogue;
  */
 public record LlmProviderConfig(Provider provider) {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(LlmProviderConfig.class);
+
     public enum Provider {
         OPENAI,
         CLAUDE,
+        OLLAMA,
         NONE
     }
 
@@ -27,6 +33,10 @@ public record LlmProviderConfig(Provider provider) {
 
     public boolean isOpenAi() {
         return this.provider == Provider.OPENAI;
+    }
+
+    public boolean isOllama() {
+        return this.provider == Provider.OLLAMA;
     }
 
     public boolean isNone() {
@@ -60,7 +70,9 @@ public record LlmProviderConfig(Provider provider) {
             java.nio.file.Path configFile = gameDir.resolve("config").resolve("ai-companion.properties");
             if (java.nio.file.Files.isRegularFile(configFile)) {
                 java.util.Properties props = new java.util.Properties();
-                props.load(java.nio.file.Files.newBufferedReader(configFile));
+                try (java.io.BufferedReader reader = java.nio.file.Files.newBufferedReader(configFile)) {
+                    props.load(reader);
+                }
                 String value = props.getProperty("llm.provider", props.getProperty("LLM_PROVIDER", ""));
                 if (!value.isBlank()) {
                     return value.trim();
@@ -75,10 +87,20 @@ public record LlmProviderConfig(Provider provider) {
         if (raw == null || raw.isBlank()) {
             return Provider.OPENAI;
         }
-        return switch (raw.toLowerCase(java.util.Locale.ROOT)) {
+        String cleaned = raw.strip().toLowerCase(java.util.Locale.ROOT);
+        // Remove BOM or invisible chars
+        if (!cleaned.isEmpty() && !Character.isLetterOrDigit(cleaned.charAt(0))) {
+            cleaned = cleaned.replaceAll("[^a-z0-9_-]", "");
+        }
+        return switch (cleaned) {
+            case "openai", "gpt", "chatgpt", "gpt4", "gpt-4" -> Provider.OPENAI;
             case "claude", "anthropic" -> Provider.CLAUDE;
+            case "ollama", "qwen", "local" -> Provider.OLLAMA;
             case "none", "noop", "off" -> Provider.NONE;
-            default -> Provider.OPENAI;
+            default -> {
+                LOGGER.warn("[LlmProviderConfig] Unknown provider '{}' (cleaned='{}'), falling back to OPENAI", raw, cleaned);
+                yield Provider.OPENAI;
+            }
         };
     }
 }

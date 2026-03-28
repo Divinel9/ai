@@ -40,7 +40,14 @@ public record HudData(
 
     // ── Performance ──────────────────────────────────────────────────────
     float tickDurationMs,
-    float avgTickDurationMs
+    float avgTickDurationMs,
+
+    // ── Autonomy (V37-V39 통합) ────────────────────────────────────────
+    String autonomyGoal,
+    String autonomyIntentSource,
+    int autonomyActiveIntents,
+    String autonomyCriticStatus,
+    float autonomyLoopDurationMs
 ) {
     /**
      * Creates a HudData with all fields set to safe defaults.
@@ -53,7 +60,8 @@ public record HudData(
             0, false, "NONE", "NONE",
             "NONE", false,
             0, 0,
-            0f, 0f
+            0f, 0f,
+            "", "", 0, "", 0f
         );
     }
 }

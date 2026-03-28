@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Explore in a direction with frontier-based area tracking,
@@ -206,7 +207,7 @@ public final class ExploreSkill implements Skill {
 
         // --- timeout ---
         if (this.totalTicks > EXECUTION_TIMEOUT_TICKS) {
-            return SkillResult.failed("exploration timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "exploration timeout", true);
         }
 
         // --- anchor check: return if too far from start ---
@@ -219,11 +220,13 @@ public final class ExploreSkill implements Skill {
                 if ("active".equals(mode)) ownerDistSq = 4900; // 70 blocks
                 else if ("cautious".equals(mode)) ownerDistSq = 900; // 30 blocks
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[ExploreSkill] Swallowed exception", ignored);
+        }
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner != null && companion.squaredDistanceTo(owner) > ownerDistSq) {
             companion.getNavigation().startMovingTo(owner, 1.2);
-            return SkillResult.running("returning to owner (too far)");
+            return SkillResult.running("returning to owner (too far)", computeProgress(companion));
         }
 
         // --- biome change detection ---
@@ -277,7 +280,7 @@ public final class ExploreSkill implements Skill {
             if (nextTarget != null) {
                 this.currentTarget = nextTarget;
                 resetProgress(companion);
-                return SkillResult.running(summary.toString() + " -> next frontier");
+                return SkillResult.running(summary.toString() + " -> next frontier", computeProgress(companion));
             }
 
             return SkillResult.success(summary.toString());
@@ -295,7 +298,7 @@ public final class ExploreSkill implements Skill {
                 // Can't reach current target
                 this.consecutiveFailures++;
                 if (this.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-                    return SkillResult.failed("stuck, " + MAX_CONSECUTIVE_FAILURES + " unreachable targets");
+                    return SkillResult.failed(FailureCode.STUCK, "stuck, " + MAX_CONSECUTIVE_FAILURES + " unreachable targets", true);
                 }
                 markVisited(currentTarget);
                 BlockPos nextTarget = pickNextFrontier(companion);
@@ -303,7 +306,7 @@ public final class ExploreSkill implements Skill {
                     this.currentTarget = nextTarget;
                     resetProgress(companion);
                 } else {
-                    return SkillResult.failed("no reachable frontier left");
+                    return SkillResult.failed(FailureCode.NO_PATH, "no reachable frontier left", true);
                 }
             }
         }
@@ -319,7 +322,35 @@ public final class ExploreSkill implements Skill {
         if (this.inCave) {
             status.append(" [underground]");
         }
-        return SkillResult.running(status.toString());
+
+        // Compute real progress from exploration metrics
+        float progress = computeProgress(companion);
+        return SkillResult.running(status.toString(), progress);
+    }
+
+    @Override
+    public void cancel() {
+        this.currentTarget = null;
+        this.anchor = null;
+        this.totalTicks = 0;
+        this.visitedCells.clear();
+        this.frontierQueue.clear();
+        this.lastProgressPos = null;
+        this.lastProgressTick = 0;
+        this.consecutiveFailures = 0;
+        this.lastBiome = "";
+        this.biomeCooldown = 0;
+        this.detectedBiomeChange = null;
+        this.inCave = false;
+        this.caveCooldown = 0;
+        this.caveEvent = null;
+        this.detectedBiomeBoundary = null;
+        this.caveBranches = 0;
+        this.caveDeadEnds = 0;
+        this.lastDiscoveryTick = 0;
+        this.discoveredLocations.clear();
+        this.discoveryEvent = null;
+        this.lastDirectionIndex = -1;
     }
 
     // ──────────────── direction parsing ────────────────
@@ -507,6 +538,30 @@ public final class ExploreSkill implements Skill {
     private void resetProgress(CompanionEntity companion) {
         this.lastProgressPos = companion.getPos();
         this.lastProgressTick = this.totalTicks;
+    }
+
+    /**
+     * Compute exploration progress [0.01 .. 0.99] based on:
+     *  - distance traveled from anchor (40% weight)
+     *  - number of frontier cells visited (30% weight)
+     *  - elapsed time fraction (30% weight)
+     * Clamped to [0.01, 0.99] while running.
+     */
+    private float computeProgress(CompanionEntity companion) {
+        // Distance component: how far we've moved from anchor vs target range
+        double distFromAnchor = Math.sqrt(companion.getBlockPos().getSquaredDistance(this.anchor));
+        float distFraction = (float) Math.min(distFromAnchor / EXPLORE_RANGE, 1.0);
+
+        // Cells-visited component: each visited cell adds progress
+        // Expect roughly (EXPLORE_RANGE / FRONTIER_CELL_SIZE)^2 * pi/4 cells in explored area
+        float expectedCells = (float) (EXPLORE_RANGE / FRONTIER_CELL_SIZE) * 4.0f; // reasonable target
+        float cellFraction = Math.min(this.visitedCells.size() / expectedCells, 1.0f);
+
+        // Time component
+        float timeFraction = Math.min((float) this.totalTicks / EXECUTION_TIMEOUT_TICKS, 1.0f);
+
+        float progress = distFraction * 0.4f + cellFraction * 0.3f + timeFraction * 0.3f;
+        return Math.max(0.01f, Math.min(progress, 0.99f));
     }
 
     // ──────────────── biome boundary detection (from BiomeBoundaryDetector) ────────────────

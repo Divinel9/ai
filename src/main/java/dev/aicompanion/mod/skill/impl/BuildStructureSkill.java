@@ -34,11 +34,14 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 
+import dev.aicompanion.mod.memory.runtime.MemoryFacade;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Builds a simple structure from a generated blueprint.
@@ -110,10 +113,16 @@ public final class BuildStructureSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         ensureBlueprintInitialized(companion, ctx);
+
+        // Empty blueprint → fail immediately (no stall)
+        if (this.blueprintInitialized && this.steps.isEmpty()) {
+            return SkillResult.failed(FailureCode.NO_ITEM,
+                    "blueprint_empty: 건설할 블록이 없음 (재료 부족 또는 알 수 없는 구조 타입)", true);
+        }
 
         // Pre-build material check: run ONCE before any placement starts
         if (!this.materialCheckDone && this.stepIndex == 0 && this.placedCount == 0 && !this.steps.isEmpty()) {
@@ -130,7 +139,7 @@ public final class BuildStructureSkill implements Skill {
                         count++;
                         if (count >= 5) { sb.append("..."); break; }
                     }
-                    return SkillResult.failed(sb.toString());
+                    return SkillResult.failed(FailureCode.NO_ITEM, sb.toString(), true);
                 }
             } else {
                 // Legacy material check
@@ -148,7 +157,7 @@ public final class BuildStructureSkill implements Skill {
                             count++;
                             if (count >= 5) { sb.append("..."); break; }
                         }
-                        return SkillResult.failed(sb.toString());
+                        return SkillResult.failed(FailureCode.NO_ITEM, sb.toString(), true);
                     }
                 }
             }
@@ -173,7 +182,7 @@ public final class BuildStructureSkill implements Skill {
 
         long currentTick = serverWorld.getTime();
         if (this.lastPlacementTick != Long.MIN_VALUE && currentTick - this.lastPlacementTick < PLACE_INTERVAL_TICKS) {
-            return SkillResult.running("waiting " + this.stepIndex + "/" + this.steps.size());
+            return SkillResult.running("waiting " + this.stepIndex + "/" + this.steps.size(), this.steps.isEmpty() ? 0.5f : (float) this.stepIndex / this.steps.size());
         }
 
         BuildStep step = this.steps.get(this.stepIndex);
@@ -192,7 +201,7 @@ public final class BuildStructureSkill implements Skill {
                 this.stepIndex++;
                 this.stuckTicks = 0;
             }
-            return SkillResult.running("moving to build pos " + this.stepIndex + "/" + this.steps.size());
+            return SkillResult.running("moving to build pos " + this.stepIndex + "/" + this.steps.size(), this.steps.isEmpty() ? 0.5f : (float) this.stepIndex / this.steps.size());
         }
 
         this.stuckTicks = 0;
@@ -204,12 +213,12 @@ public final class BuildStructureSkill implements Skill {
                 approach.getZ() + 0.5,
                 1.0
             );
-            return SkillResult.running("repositioning for line of sight " + this.stepIndex + "/" + this.steps.size());
+            return SkillResult.running("repositioning for line of sight " + this.stepIndex + "/" + this.steps.size(), this.steps.isEmpty() ? 0.5f : (float) this.stepIndex / this.steps.size());
         }
 
         if (!hasPlacementSupport(serverWorld, step.pos, step.state)) {
             this.stepIndex++;
-            return SkillResult.running("skipped unsupported pos " + this.stepIndex + "/" + this.steps.size());
+            return SkillResult.running("skipped unsupported pos " + this.stepIndex + "/" + this.steps.size(), this.steps.isEmpty() ? 0.5f : (float) this.stepIndex / this.steps.size());
         }
 
         companion.getLookControl().lookAt(step.pos.getX() + 0.5, step.pos.getY() + 0.5, step.pos.getZ() + 0.5);
@@ -218,10 +227,17 @@ public final class BuildStructureSkill implements Skill {
         if (!consumeBlockFromInventory(companion, inv, step.state)) {
             this.skippedNoMaterial++;
             this.stepIndex++;
-            if (this.skippedNoMaterial >= this.steps.size()) {
-                return SkillResult.failed("no_materials: 재료가 부족해서 건설할 수 없어");
+            // 재료 없이 10블록 이상 연속 건너뛰면 즉시 실패 (200틱 stall 방지)
+            int remaining = this.steps.size() - this.stepIndex;
+            boolean allMaterialsMissing = this.skippedNoMaterial >= this.steps.size();
+            boolean consecutiveMissTooHigh = this.skippedNoMaterial >= 10 && remaining == 0;
+            boolean mostlyMissing = this.steps.size() > 0
+                    && this.skippedNoMaterial * 2 >= this.steps.size()
+                    && remaining <= this.skippedNoMaterial / 2;
+            if (allMaterialsMissing || consecutiveMissTooHigh || mostlyMissing) {
+                return SkillResult.failed(FailureCode.NO_ITEM, "no_materials: 재료가 부족해서 건설할 수 없어", true);
             }
-            return SkillResult.running("no material for block, skipping " + this.stepIndex + "/" + this.steps.size());
+            return SkillResult.running("no material for block, skipping " + this.stepIndex + "/" + this.steps.size(), this.steps.isEmpty() ? 0.5f : (float) this.stepIndex / this.steps.size());
         }
 
         // Validate placement support (ManipulationEngine + fallback)
@@ -237,7 +253,7 @@ public final class BuildStructureSkill implements Skill {
         }
         if (!supported) {
             this.stepIndex++;
-            return SkillResult.running("skipped unsupported pos " + this.stepIndex + "/" + this.steps.size());
+            return SkillResult.running("skipped unsupported pos " + this.stepIndex + "/" + this.steps.size(), this.steps.isEmpty() ? 0.5f : (float) this.stepIndex / this.steps.size());
         }
 
         BlockState placedState = orientState(companion, step.state);
@@ -257,7 +273,7 @@ public final class BuildStructureSkill implements Skill {
         this.placedCount++;
         this.stepIndex++;
 
-        return SkillResult.running("building " + this.requestedType + " " + this.stepIndex + "/" + this.steps.size());
+        return SkillResult.running("building " + this.requestedType + " " + this.stepIndex + "/" + this.steps.size(), this.steps.isEmpty() ? 0.5f : (float) this.stepIndex / this.steps.size());
     }
 
     private SkillResult completeMessage() {
@@ -266,6 +282,11 @@ public final class BuildStructureSkill implements Skill {
             msg += ", " + this.skippedNoMaterial + " skipped:no_material";
         }
         msg += ")";
+        // 배치된 블록이 0개이고 재료 부족이 있으면 실패로 처리
+        if (this.placedCount == 0 && this.skippedNoMaterial > 0) {
+            return SkillResult.failed(FailureCode.NO_ITEM,
+                    "재료 부족으로 건설 불가: " + this.skippedNoMaterial + "개 블록 건너뜀", true);
+        }
         return SkillResult.success(msg);
     }
 
@@ -284,10 +305,14 @@ public final class BuildStructureSkill implements Skill {
                 if (!args.has("type") && this.requestedType != null && !this.requestedType.isBlank()) {
                     args.addProperty("type", this.requestedType);
                 }
-                if (!args.has("x") && !isDefaultPlaceholderOrigin(this.requestedOrigin)) {
-                    args.addProperty("x", this.requestedOrigin.getX());
-                    args.addProperty("y", this.requestedOrigin.getY());
-                    args.addProperty("z", this.requestedOrigin.getZ());
+                if (!args.has("x")) {
+                    // Use explicit requestedOrigin if valid, otherwise build in front of companion
+                    BlockPos buildOrigin = isDefaultPlaceholderOrigin(this.requestedOrigin)
+                        ? defaultBuildOrigin(companion)
+                        : this.requestedOrigin;
+                    args.addProperty("x", buildOrigin.getX());
+                    args.addProperty("y", buildOrigin.getY());
+                    args.addProperty("z", buildOrigin.getZ());
                 }
                 this.designIntent = DesignIntent.fromArgs(args, companion);
 
@@ -346,6 +371,7 @@ public final class BuildStructureSkill implements Skill {
                 }
 
                 this.blueprintInitialized = true;
+                tryResumeFromUnfinishedTask(companion);
                 return;
             } catch (Exception e) {
                 // Fall through to legacy blueprint generation
@@ -380,6 +406,7 @@ public final class BuildStructureSkill implements Skill {
         }
 
         this.blueprintInitialized = true;
+        tryResumeFromUnfinishedTask(companion);
     }
 
     /**
@@ -767,5 +794,89 @@ public final class BuildStructureSkill implements Skill {
         }
         steps.add(new BuildStep(origin.add(1, 2, 1), Blocks.TORCH.getDefaultState()));
         steps.add(new BuildStep(origin.add(3, 2, 3), Blocks.TORCH.getDefaultState()));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Partial Build Resume: cancel saves progress, next start resumes
+    // ═══════════════════════════════════════════════════════════════════════
+
+    @Override
+    public void cancel(CompanionEntity companion, SkillContext ctx, FailureCode reason) {
+        if (companion == null || this.steps.isEmpty() || this.placedCount == 0) {
+            return;
+        }
+        try {
+            var brain = companion.getBrainV2();
+            if (brain == null) return;
+            MemoryFacade mem = brain.memoryFacade();
+            if (mem == null) return;
+
+            float progress = (float) this.stepIndex / this.steps.size();
+
+            // Encode resume state as JSON args
+            JsonObject resumeArgs = new JsonObject();
+            resumeArgs.addProperty("type", this.requestedType);
+            resumeArgs.addProperty("resumeStepIndex", this.stepIndex);
+            resumeArgs.addProperty("resumePlacedCount", this.placedCount);
+            if (this.requestedOrigin != null) {
+                resumeArgs.addProperty("x", this.requestedOrigin.getX());
+                resumeArgs.addProperty("y", this.requestedOrigin.getY());
+                resumeArgs.addProperty("z", this.requestedOrigin.getZ());
+            }
+
+            mem.recordUnfinishedTask(
+                "build_structure",
+                "build_structure:" + this.requestedType + " (cancelled: " + reason + ")",
+                resumeArgs.toString(),
+                companion.getWorld().getTime() - this.stepIndex, // approximate start
+                companion.getWorld().getTime(),
+                progress
+            );
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[BuildStructureSkill] Swallowed exception", ignored); // Safety: never let resume bookkeeping crash the cancel flow
+        }
+    }
+
+    /**
+     * Check MemoryFacade for an unfinished build_structure task matching the current
+     * requestedType. If found, apply saved stepIndex so we resume from where we left off.
+     * Already-placed blocks are naturally skipped by the world-state check in tick().
+     */
+    private void tryResumeFromUnfinishedTask(CompanionEntity companion) {
+        try {
+            var brain = companion.getBrainV2();
+            if (brain == null) return;
+            MemoryFacade mem = brain.memoryFacade();
+            if (mem == null) return;
+
+            for (MemoryFacade.UnfinishedTask task : mem.unfinishedTasks()) {
+                if (!"build_structure".equals(task.skillName())) continue;
+                if (task.args() == null || task.args().isBlank()) continue;
+
+                try {
+                    JsonObject savedArgs = com.google.gson.JsonParser.parseString(task.args()).getAsJsonObject();
+                    String savedType = savedArgs.has("type") ? savedArgs.get("type").getAsString() : "";
+                    if (!this.requestedType.equals(savedType)) continue;
+
+                    int savedStepIndex = savedArgs.has("resumeStepIndex")
+                        ? savedArgs.get("resumeStepIndex").getAsInt() : 0;
+                    int savedPlacedCount = savedArgs.has("resumePlacedCount")
+                        ? savedArgs.get("resumePlacedCount").getAsInt() : 0;
+
+                    if (savedStepIndex >= 0 && savedStepIndex < this.steps.size()) {
+                        this.stepIndex = savedStepIndex;
+                        this.placedCount = savedPlacedCount;
+                    }
+
+                    // Clear the unfinished task since we are now resuming it
+                    mem.completeUnfinishedTask("build_structure");
+                    return;
+                } catch (Exception parseEx) {
+                    AiCompanionMod.LOGGER.debug("[BuildStructureSkill] Malformed args JSON, skip this entry", parseEx);
+                }
+            }
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[BuildStructureSkill] Swallowed exception", ignored); // Safety: never let resume lookup crash the skill
+        }
     }
 }

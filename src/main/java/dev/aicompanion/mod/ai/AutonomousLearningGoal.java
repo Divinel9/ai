@@ -11,6 +11,7 @@ import java.util.Optional;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Learning goal system.
@@ -108,7 +109,9 @@ public final class AutonomousLearningGoal {
                 list.add(entry);
             }
             root.put(NBT_KEY, list);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[AutonomousLearningGoal] Swallowed exception", ignored);
+        }
     }
 
     public void readNbt(NbtCompound root) {
@@ -124,7 +127,9 @@ public final class AutonomousLearningGoal {
                 r.successCount = entry.getInt("Success");
                 learningGoals.put(r.skill, r);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[AutonomousLearningGoal] Swallowed exception", ignored);
+        }
     }
 
     public static final class LearningRecord {

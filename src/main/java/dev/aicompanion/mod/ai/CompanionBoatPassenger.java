@@ -7,6 +7,7 @@ import net.minecraft.util.math.Box;
 
 import java.util.Comparator;
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Ride in boats.
@@ -57,7 +58,7 @@ public final class CompanionBoatPassenger {
                 }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionBoatPassenger] Swallowed exception", ignored); // safety
         }
     }
 
@@ -93,7 +94,7 @@ public final class CompanionBoatPassenger {
                 this.checkCooldown = 20;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionBoatPassenger] Swallowed exception", ignored); // safety
         }
     }
 

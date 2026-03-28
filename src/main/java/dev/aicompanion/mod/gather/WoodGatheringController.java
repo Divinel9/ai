@@ -28,7 +28,9 @@ public final class WoodGatheringController {
             if (companion == null) {
                 return new WoodPlan(List.of(), 0, "wood:error:null");
             }
-            ServerWorld world = (ServerWorld) companion.getWorld();
+            if (!(companion.getWorld() instanceof ServerWorld world)) {
+                return new WoodPlan(List.of(), 0, "wood:error:not_server");
+            }
             BlockPos center = companion.getBlockPos();
             List<TreeTarget> trees = new ArrayList<>();
             int totalLogs = 0;

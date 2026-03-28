@@ -9,6 +9,7 @@ import java.util.Optional;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Long-term goal management for autonomous behavior.
@@ -115,7 +116,9 @@ public final class AutonomousGoalEngine {
                 list.add(entry);
             }
             root.put(NBT_KEY_GOALS, list);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[AutonomousGoalEngine] Swallowed exception", ignored);
+        }
     }
 
     public void readNbt(NbtCompound root) {
@@ -136,7 +139,9 @@ public final class AutonomousGoalEngine {
                 );
                 goals.add(g);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[AutonomousGoalEngine] Swallowed exception", ignored);
+        }
     }
 
     public static final class GoalEntry {

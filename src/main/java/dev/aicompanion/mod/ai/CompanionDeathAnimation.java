@@ -7,6 +7,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Death animation.
@@ -36,7 +37,7 @@ public final class CompanionDeathAnimation {
                         SoundEvents.ENTITY_PLAYER_DEATH, SoundCategory.NEUTRAL, 0.8F, 1.0F);
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionDeathAnimation] Swallowed exception", ignored); // safety
         }
     }
 
@@ -53,7 +54,7 @@ public final class CompanionDeathAnimation {
                         SoundEvents.ITEM_TOTEM_USE, SoundCategory.NEUTRAL, 0.6F, 1.2F);
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionDeathAnimation] Swallowed exception", ignored); // safety
         }
     }
 
@@ -105,7 +106,7 @@ public final class CompanionDeathAnimation {
                 default -> { /* NONE */ }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionDeathAnimation] Swallowed exception", ignored); // safety
         }
     }
 

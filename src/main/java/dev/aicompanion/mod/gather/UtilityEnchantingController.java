@@ -68,7 +68,11 @@ public final class UtilityEnchantingController {
             }
 
             companion.getNavigation().stop();
-            bookshelfCount = countBookshelves((ServerWorld) companion.getWorld(), enchantTablePos);
+            if (!(companion.getWorld() instanceof ServerWorld sw)) {
+                reset();
+                return "enchant:error:not_server";
+            }
+            bookshelfCount = countBookshelves(sw, enchantTablePos);
 
             int lapisCount = countLapisInInventory(companion);
             if (lapisCount < MIN_LAPIS_REQUIRED) {

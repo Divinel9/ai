@@ -62,14 +62,17 @@ public final class LightAreaSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // Check inventory for torches before proceeding
         InventoryController inv = companion.getInventoryController();
+        if (inv == null) {
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory_controller", false);
+        }
         int torchCount = inv.getCount(Items.TORCH) + inv.getCount(Items.SOUL_TORCH);
         if (torchCount <= 0 && this.placed == 0) {
-            return SkillResult.failed("no torches in inventory");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no torches in inventory", true);
         }
         if (torchCount <= 0) {
             return SkillResult.success("out of torches, placed " + this.placed);
@@ -81,7 +84,7 @@ public final class LightAreaSkill implements Skill {
             if (result == null) {
                 return this.placed > 0
                     ? SkillResult.success("placed " + this.placed + " torches")
-                    : SkillResult.failed("area_already_lit");
+                    : SkillResult.failed(FailureCode.PRECONDITION_FAILED, "area_already_lit", false);
             }
             this.currentTarget = result.pos;
             this.torchState = result.state;
@@ -91,12 +94,15 @@ public final class LightAreaSkill implements Skill {
         double distSq = companion.squaredDistanceTo(currentTarget.getX() + 0.5, currentTarget.getY(), currentTarget.getZ() + 0.5);
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(currentTarget.getX() + 0.5, currentTarget.getY(), currentTarget.getZ() + 0.5, 1.0);
-            return SkillResult.running("moving to dark spot");
+            return SkillResult.running("moving to dark spot", Math.min(0.99f, (float) this.placed / Math.max(1, torchCount + this.placed)));
         }
 
         // 횃불 설치 — 인벤토리에서 횃불 소모
         if (serverWorld.getBlockState(this.currentTarget).isAir()) {
             InventoryController invCtrl = companion.getInventoryController();
+            if (invCtrl == null) {
+                return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory_controller", false);
+            }
             boolean consumed = invCtrl.consume(Items.TORCH, 1);
             if (!consumed) {
                 consumed = invCtrl.consume(Items.SOUL_TORCH, 1);
@@ -104,7 +110,7 @@ public final class LightAreaSkill implements Skill {
             if (!consumed) {
                 return this.placed > 0
                     ? SkillResult.success("out of torches, placed " + this.placed)
-                    : SkillResult.failed("no torches in inventory");
+                    : SkillResult.failed(FailureCode.NO_ITEM, "no torches in inventory", true);
             }
             companion.swingHand(Hand.MAIN_HAND);
             serverWorld.setBlockState(this.currentTarget, this.torchState != null ? this.torchState : Blocks.TORCH.getDefaultState());
@@ -113,7 +119,7 @@ public final class LightAreaSkill implements Skill {
         this.currentTarget = null;
         this.torchState = null;
 
-        return SkillResult.running("lighting area " + this.placed);
+        return SkillResult.running("lighting area " + this.placed, Math.min(0.99f, (float) this.placed / Math.max(1, torchCount + this.placed)));
     }
 
     /**

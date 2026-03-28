@@ -64,7 +64,7 @@ public final class SkillPlanner {
 
         Pick one skill and return JSON with skill, args, speech.
 
-        Skills: goto, follow, stay, mine_block, attack, defend, place_block, build_structure, eat, craft, smelt, retreat, explore, pickup_items, harvest_crops, light_area, equip_best_weapon, store, take, scan_area, till_soil, plant_seed, fish, collect_eggs, harvest_honey, feed, breed, shear, milk, tame, trade, find_villager, brew, repair, enchant, sleep, cook, sort_inventory, flee, patrol, guard_area, dig_area, build_bridge, ride, use_portal, say
+        Skills: goto, follow, stay, mine_block, attack, defend, place_block, build_structure, eat, craft, smelt, retreat, explore, pickup_items, harvest_crops, light_area, equip_best_weapon, store, take, scan_area, till_soil, plant_seed, fish, collect_eggs, harvest_honey, feed, breed, shear, milk, tame, trade, find_villager, brew, repair, enchant, sleep, cook, sort_inventory, flee, patrol, guard_area, dig_area, build_bridge, ride, use_portal, give_item, drop_item, equip_item, use_item, accept_item, return_item, emote, say
 
         Rules:
         - Korean speech, 1 sentence
@@ -99,6 +99,10 @@ public final class SkillPlanner {
     }
 
     public void handlePlayerInput(CompanionEntity companion, ServerPlayerEntity player, String message) {
+        // V2: SkillPlanner LLM calls disabled — TaskPlanner is sole LLM authority
+    }
+    @SuppressWarnings("unused")
+    private void handlePlayerInputLegacy(CompanionEntity companion, ServerPlayerEntity player, String message) {
         if (this.inFlight.get()) {
             AiCompanionMod.LOGGER.debug("[PLANNER] Already in flight, skipping");
             return;
@@ -116,7 +120,7 @@ public final class SkillPlanner {
             apiKey = resolveApiKey("OPENAI_API_KEY");
         }
 
-        if (apiKey == null) {
+        if (apiKey == null || apiKey.isBlank()) {
             AiCompanionMod.LOGGER.warn("[PLANNER] {} not set", useClaude ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY");
             player.sendMessage(Text.literal("<" + companion.getDisplayName().getString() + "> API key missing."), false);
             return;
@@ -134,10 +138,7 @@ public final class SkillPlanner {
     }
 
     public void replan(CompanionEntity companion, SkillResult result) {
-        ServerPlayerEntity owner = companion.getOwnerPlayer();
-        if (owner == null) return;
-        this.lastSkillResult = result.status().name().toLowerCase() + ": " + result.summary();
-        handlePlayerInput(companion, owner, "[replan] " + this.lastSkillResult);
+        // V2: SkillPlanner LLM calls disabled — TaskPlanner is sole LLM authority
     }
 
     // ── OpenAI ──────────────────────────────────────────────────────────────
@@ -547,6 +548,34 @@ public final class SkillPlanner {
                 String dimension = args.has("dimension") ? args.get("dimension").getAsString() : "";
                 yield new UsePortalSkill(dimension);
             }
+            case "give_item" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                int count = args.has("count") ? args.get("count").getAsInt() : 1;
+                yield new GiveItemSkill(item, count);
+            }
+            case "drop_item" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                int count = args.has("count") ? args.get("count").getAsInt() : 1;
+                yield new DropItemSkill(item, count);
+            }
+            case "equip_item" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                yield new EquipItemSkill(item);
+            }
+            case "use_item" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                yield new UseItemSkill(item);
+            }
+            case "accept_item" -> new AcceptItemSkill();
+            case "return_item" -> {
+                String item = args.has("item") ? args.get("item").getAsString() : "";
+                int count = args.has("count") ? args.get("count").getAsInt() : 1;
+                yield new ReturnItemSkill(item, count);
+            }
+            case "emote" -> {
+                String emoteName = args.has("emote") ? args.get("emote").getAsString() : "wave";
+                yield new EmoteSkill(emoteName);
+            }
             default -> {
                 AiCompanionMod.LOGGER.info("[PLANNER] Skill '{}' not yet implemented", skillName);
                 yield null;
@@ -590,7 +619,9 @@ public final class SkillPlanner {
                 }
                 state.addProperty("free_slots", inv.estimatedFreeCapacity());
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SkillPlanner] Swallowed exception", ignored);
+        }
 
         try {
             var snap = companion.getPerceptionSnapshot();
@@ -598,7 +629,9 @@ public final class SkillPlanner {
                 state.addProperty("hunger", snap.companionFoodLevel());
                 state.addProperty("weather", snap.weather());
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SkillPlanner] Swallowed exception", ignored);
+        }
 
         if (companion.getWorld() instanceof ServerWorld serverWorld) {
             List<String> nearby = new ArrayList<>();
@@ -619,7 +652,9 @@ public final class SkillPlanner {
                 RegistryEntry<Biome> biomeEntry = serverWorld.getBiome(pos);
                 biomeEntry.getKey().ifPresent(key ->
                     state.addProperty("biome", key.getValue().getPath()));
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[SkillPlanner] Swallowed exception", ignored);
+            }
 
             try {
                 List<String> nearbyBlocks = new ArrayList<>();
@@ -647,7 +682,9 @@ public final class SkillPlanner {
                 if (!nearbyBlocks.isEmpty()) {
                     state.addProperty("nearby_blocks", String.join(",", nearbyBlocks));
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[SkillPlanner] Swallowed exception", ignored);
+            }
         }
 
         return GSON.toJson(state);

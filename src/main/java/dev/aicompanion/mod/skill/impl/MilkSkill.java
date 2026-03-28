@@ -27,8 +27,10 @@ public final class MilkSkill implements Skill {
     private static final double REACH_SQ = 9.0D;
     private static final double SCAN_RADIUS = 12.0D;
 
+    private static final int SEARCH_TIMEOUT_TICKS = 40;
     private int milked;
     private CowEntity currentTarget;
+    private int searchTicks;
 
     @Override
     public String name() { return "milk"; }
@@ -51,34 +53,40 @@ public final class MilkSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         var inv = companion.getInventoryController();
         if (inv == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
         }
 
         if (inv.countMatchingTarget("bucket") <= 0) {
             return this.milked > 0
                 ? SkillResult.success("milked " + this.milked + " cows (no more buckets)")
-                : SkillResult.failed("no_bucket");
+                : SkillResult.failed(FailureCode.NO_ITEM, "no_bucket", true);
         }
 
         if (this.currentTarget == null || !this.currentTarget.isAlive()) {
             this.currentTarget = findCow(companion);
             if (this.currentTarget == null) {
-                return this.milked > 0
-                    ? SkillResult.success("milked " + this.milked + " cows")
-                    : SkillResult.failed("no_cow_found");
+                if (this.milked > 0) {
+                    return SkillResult.success("milked " + this.milked + " cows");
+                }
+                this.searchTicks++;
+                if (this.searchTicks >= SEARCH_TIMEOUT_TICKS) {
+                    return SkillResult.failed(FailureCode.TARGET_GONE, "no_cow_found", true);
+                }
+                return SkillResult.running("searching for cow", (float) this.searchTicks / SEARCH_TIMEOUT_TICKS * 0.3f);
             }
+            this.searchTicks = 0;
         }
 
         double distSq = companion.squaredDistanceTo(this.currentTarget);
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
                 this.currentTarget.getX(), this.currentTarget.getY(), this.currentTarget.getZ(), 1.0);
-            return SkillResult.running("approaching cow");
+            return SkillResult.running("approaching cow", Math.max(0.01f, Math.min(0.99f, (float) this.milked * 0.3f)));
         }
 
         // Milk the cow
@@ -88,7 +96,7 @@ public final class MilkSkill implements Skill {
         this.milked++;
         this.currentTarget = null;
 
-        return SkillResult.running("milked cow (total: " + this.milked + ")");
+        return SkillResult.running("milked cow (total: " + this.milked + ")", Math.max(0.01f, Math.min(0.99f, (float) this.milked * 0.3f)));
     }
 
     private CowEntity findCow(CompanionEntity companion) {

@@ -60,7 +60,7 @@ public final class DataStatisticsCollector {
                     long size = nbt.get(key).toString().length();
                     this.sectionSizes.put(key, size);
                 } catch (Exception e) {
-                    // skip unmeasurable keys
+                    AiCompanionMod.LOGGER.debug("[DataStatisticsCollector] Swallowed exception", e); // skip unmeasurable keys
                 }
             }
             return 0;

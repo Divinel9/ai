@@ -69,7 +69,7 @@ public final class HarvestCropsSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // 타겟 찾기
@@ -82,7 +82,7 @@ public final class HarvestCropsSkill implements Skill {
                 }
                 return this.harvested > 0
                     ? SkillResult.success(summary)
-                    : SkillResult.failed("no_mature_crops");
+                    : SkillResult.failed(FailureCode.TARGET_GONE, "no_mature_crops", true);
             }
         }
 
@@ -92,7 +92,7 @@ public final class HarvestCropsSkill implements Skill {
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
                 currentTarget.getX() + 0.5, currentTarget.getY(), currentTarget.getZ() + 0.5, 1.0);
-            return SkillResult.running("moving to crop " + this.harvested);
+            return SkillResult.running("moving to crop " + this.harvested, Math.min(0.99f, (float) this.harvested / Math.max(1, SCAN_RADIUS)));
         }
 
         // 수확
@@ -119,7 +119,7 @@ public final class HarvestCropsSkill implements Skill {
         this.harvested++;
         this.currentTarget = null;
 
-        return SkillResult.running("harvesting " + this.harvested);
+        return SkillResult.running("harvesting " + this.harvested, Math.min(0.99f, (float) this.harvested / Math.max(1, SCAN_RADIUS)));
     }
 
     /**

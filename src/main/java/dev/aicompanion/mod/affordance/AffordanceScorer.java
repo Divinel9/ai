@@ -93,7 +93,9 @@ public final class AffordanceScorer {
         try {
             var brain = companion.getBrainV2();
             if (brain != null) facade = brain.memoryFacade();
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[AFFORDANCE] Failed to get MemoryFacade from BrainV2", e);
+        }
 
         for (TaskPlanner.SkillSpec step : steps) {
             float feasibility = scoreFeasibility(step, inventory, perception, workstations, containers, skillRegistry);
@@ -318,7 +320,9 @@ public final class AffordanceScorer {
                 AiCompanionMod.LOGGER.debug("[AFFORDANCE-LEARN] {} penalized by failure atlas: {} failures nearby",
                     skill, recentFailures);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[AFFORDANCE-LEARN] Failed to query failure atlas for {}", skill, e);
+        }
 
         // 2. Skill Prior: adjust based on historical success rate
         float prior = facade.skillPrior(skill);
@@ -350,7 +354,9 @@ public final class AffordanceScorer {
                             skill, String.format("%.2f", routeConf));
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[AFFORDANCE-LEARN] Failed to compute route confidence for {}", skill, e);
+            }
         }
 
         return Math.max(0f, Math.min(1f, score));
@@ -364,7 +370,9 @@ public final class AffordanceScorer {
             if (inv != null) {
                 return inv.snapshotStoredItemCounts();
             }
-        } catch (Exception ignored) { /* safety */ }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[AFFORDANCE] Failed to snapshot inventory", e);
+        }
         return Map.of();
     }
 
@@ -380,6 +388,7 @@ public final class AffordanceScorer {
         return false;
     }
 
+    // TODO: Replace hardcoded food name fragment matching with Item.getFoodComponent() != null check.
     private boolean hasAnyFood(Map<String, Integer> inventory) {
         // Common food item name fragments
         for (String itemName : inventory.keySet()) {

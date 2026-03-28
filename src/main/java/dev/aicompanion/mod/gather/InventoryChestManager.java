@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class InventoryChestManager {
     static final int MAX_TRACKED_CHESTS = 32;
@@ -32,7 +33,7 @@ public final class InventoryChestManager {
             }
             chestContents.put(pos.toImmutable(), contents == null ? new LinkedHashMap<>() : new LinkedHashMap<>(contents));
         } catch (Exception e) {
-            // silently ignore
+            AiCompanionMod.LOGGER.debug("[InventoryChestManager] Swallowed exception", e); // silently ignore
         }
     }
 

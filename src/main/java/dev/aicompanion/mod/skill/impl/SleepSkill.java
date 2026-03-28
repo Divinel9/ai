@@ -65,22 +65,22 @@ public final class SleepSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         this.ticksElapsed++;
         if (this.ticksElapsed > SESSION_TIMEOUT) {
-            return SkillResult.failed("sleep_timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "sleep_timeout", true);
         }
 
         return switch (this.state) {
             case FIND_BED -> {
                 this.bedPos = findBed(companion, serverWorld);
                 if (this.bedPos == null) {
-                    yield SkillResult.failed("no_bed_found");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "no_bed_found", true);
                 }
                 this.state = State.APPROACH;
-                yield SkillResult.running("found bed");
+                yield SkillResult.running("found bed", 0.05f);
             }
             case APPROACH -> {
                 double distSq = companion.squaredDistanceTo(
@@ -88,26 +88,26 @@ public final class SleepSkill implements Skill {
                 if (distSq > REACH_SQ) {
                     companion.getNavigation().startMovingTo(
                         bedPos.getX() + 0.5, bedPos.getY(), bedPos.getZ() + 0.5, 1.0);
-                    yield SkillResult.running("moving to bed");
+                    yield SkillResult.running("moving to bed", 0.1f);
                 }
                 companion.getNavigation().stop();
                 this.state = State.SLEEP;
-                yield SkillResult.running("at bed");
+                yield SkillResult.running("at bed", 0.15f);
             }
             case SLEEP -> {
                 // Validate bed still exists and is not occupied
                 BlockState bedState = serverWorld.getBlockState(bedPos);
                 if (!(bedState.getBlock() instanceof BedBlock)) {
-                    yield SkillResult.failed("bed_destroyed");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "bed_destroyed", true);
                 }
                 if (bedState.contains(Properties.OCCUPIED) && bedState.get(Properties.OCCUPIED)) {
-                    yield SkillResult.failed("bed_occupied");
+                    yield SkillResult.failed(FailureCode.BUSY, "bed_occupied", true);
                 }
 
                 // Check nighttime
                 long timeOfDay = serverWorld.getTimeOfDay() % 24000L;
                 if (timeOfDay < SLEEP_TIME && timeOfDay > 0) {
-                    yield SkillResult.failed("not_nighttime (time=" + timeOfDay + ")");
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_nighttime (time=" + timeOfDay + ")", false);
                 }
 
                 // Check safety: no hostiles nearby
@@ -117,7 +117,7 @@ public final class SleepSkill implements Skill {
                     HostileEntity::isAlive
                 ).size();
                 if (hostiles > 0) {
-                    yield SkillResult.failed("hostiles_nearby (" + hostiles + ")");
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "hostiles_nearby (" + hostiles + ")", true);
                 }
 
                 // Sleep animation
@@ -129,7 +129,7 @@ public final class SleepSkill implements Skill {
                     companion.heal(2.0F);
                     yield SkillResult.success("slept in bed, rested");
                 }
-                yield SkillResult.running("sleeping " + this.sleepTicks + "/" + SLEEP_DURATION_TICKS);
+                yield SkillResult.running("sleeping " + this.sleepTicks + "/" + SLEEP_DURATION_TICKS, (float) this.sleepTicks / SLEEP_DURATION_TICKS);
             }
         };
     }
@@ -145,6 +145,7 @@ public final class SleepSkill implements Skill {
         MemorySystem memory = companion.getMemorySystem();
         if (memory != null) {
             var pois = memory.findPointsOfInterest("bed");
+            if (pois == null) pois = java.util.Collections.emptyList();
             for (var poi : pois) {
                 BlockPos poiPos = poi.position();
                 if (poiPos != null && poiPos.isWithinDistance(companion.getBlockPos(), SCAN_RADIUS * 2)) {

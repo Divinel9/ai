@@ -9,6 +9,7 @@ import java.util.Optional;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class LearningFromSuccess {
     public static final int MAX_SUCCESS_PATTERNS = 128;
@@ -106,7 +107,7 @@ public final class LearningFromSuccess {
                 }
             }
         } catch (Exception e) {
-            // return empty list
+            AiCompanionMod.LOGGER.debug("[LearningFromSuccess] Swallowed exception", e); // return empty list
         }
         return strategies;
     }

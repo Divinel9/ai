@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.client;
 
+import dev.aicompanion.mod.config.CompanionConfig;
 import dev.aicompanion.mod.network.VoiceTranscriptC2SPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
@@ -49,7 +50,8 @@ public final class VoiceTranscriptScreen extends Screen {
     private void submit() {
         String transcript = this.transcriptField.getText().trim();
         if (!transcript.isBlank()) {
-            ClientPlayNetworking.send(new VoiceTranscriptC2SPayload("ko-KR", transcript));
+            String lang = CompanionConfig.get().getVoiceLanguage();
+            ClientPlayNetworking.send(new VoiceTranscriptC2SPayload(lang != null ? lang : "ko", transcript));
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.player != null) {
                 client.player.sendMessage(Text.literal("전사 문장을 동료 런타임으로 보냈어."), false);

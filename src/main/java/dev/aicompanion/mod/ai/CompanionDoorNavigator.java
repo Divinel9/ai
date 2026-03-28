@@ -6,6 +6,7 @@ import net.minecraft.block.DoorBlock;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Navigate through doors.
@@ -37,7 +38,7 @@ public final class CompanionDoorNavigator {
                 }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionDoorNavigator] Swallowed exception", ignored); // safety
         }
     }
 
@@ -84,7 +85,7 @@ public final class CompanionDoorNavigator {
             this.openedDoor = pos;
             this.closeCountdown = CLOSE_DELAY_TICKS;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionDoorNavigator] Swallowed exception", ignored); // safety
         }
     }
 
@@ -101,7 +102,7 @@ public final class CompanionDoorNavigator {
                 }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionDoorNavigator] Swallowed exception", ignored); // safety
         }
     }
 

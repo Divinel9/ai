@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Use clock: report current game time, estimate time until sunset/sunrise,
@@ -40,7 +41,7 @@ public final class ClockController {
                 "clock:time:" + timeOfDay + ":period=" + period
                 + ":sunset_in=" + ticksUntilSunset);
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[ClockController] Swallowed exception", e); // Silently recover
         }
     }
 

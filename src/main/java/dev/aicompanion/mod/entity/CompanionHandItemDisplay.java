@@ -6,6 +6,7 @@ import net.minecraft.item.MiningToolItem;
 import net.minecraft.util.Hand;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Display held items correctly.
@@ -27,7 +28,7 @@ public final class CompanionHandItemDisplay {
             this.mainHandMode = classifyItem(mainHand);
             this.offHandMode = classifyItem(offHand);
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionHandItemDisplay] Swallowed exception", ignored); // safety
         }
     }
 
@@ -36,7 +37,7 @@ public final class CompanionHandItemDisplay {
             this.usingHand = hand;
             this.useAnimationTicks = Math.max(0, durationTicks);
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionHandItemDisplay] Swallowed exception", ignored); // safety
         }
     }
 
@@ -49,7 +50,7 @@ public final class CompanionHandItemDisplay {
                 }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionHandItemDisplay] Swallowed exception", ignored); // safety
         }
     }
 

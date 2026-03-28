@@ -85,7 +85,7 @@ public final class RideSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         // Dismount request
@@ -100,7 +100,7 @@ public final class RideSkill implements Skill {
 
         this.ticksSinceStart++;
         if (this.ticksSinceStart > SESSION_TIMEOUT_TICKS) {
-            return SkillResult.failed("ride timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "ride timeout", true);
         }
 
         // Already mounted
@@ -119,20 +119,20 @@ public final class RideSkill implements Skill {
     private SkillResult tickSearch(CompanionEntity companion) {
         if (companion.hasVehicle()) {
             this.state = State.RIDING;
-            return SkillResult.running("already mounted on " + describeVehicle(companion.getVehicle()));
+            return SkillResult.running("already mounted on " + describeVehicle(companion.getVehicle()), 0.5f);
         }
         this.targetMount = findNearestRideableEntity(companion);
         if (this.targetMount == null) {
-            return SkillResult.failed("no rideable mount nearby");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "no rideable mount nearby", true);
         }
         this.state = State.APPROACHING;
-        return SkillResult.running("found mount: " + describeVehicle(this.targetMount));
+        return SkillResult.running("found mount: " + describeVehicle(this.targetMount), 0.1f);
     }
 
     private SkillResult tickApproach(CompanionEntity companion) {
         if (this.targetMount == null || !this.targetMount.isAlive()) {
             this.state = State.SEARCHING;
-            return SkillResult.running("target lost, searching again");
+            return SkillResult.running("target lost, searching again", 0.1f);
         }
         double distSq = companion.squaredDistanceTo(this.targetMount);
         if (distSq > MOUNT_APPROACH_DISTANCE_SQ) {
@@ -142,35 +142,33 @@ public final class RideSkill implements Skill {
                 this.targetMount.getZ(),
                 APPROACH_SPEED
             );
-            return SkillResult.running("approaching mount, dist=" + (int) Math.sqrt(distSq));
+            return SkillResult.running("approaching mount, dist=" + (int) Math.sqrt(distSq), 0.2f);
         }
         companion.getNavigation().stop();
         this.state = State.MOUNTING;
-        return SkillResult.running("ready to mount");
+        return SkillResult.running("ready to mount", 0.3f);
     }
 
     private SkillResult tickMount(CompanionEntity companion) {
         if (this.targetMount == null || !this.targetMount.isAlive()) {
             this.state = State.SEARCHING;
-            return SkillResult.running("mount gone, searching again");
+            return SkillResult.running("mount gone, searching again", 0.1f);
         }
 
-        // Check saddle for horse
+        // Check saddle for horse (instanceof check before cast)
         if (this.targetMount instanceof AbstractHorseEntity horse) {
             if (!horse.isSaddled()) {
                 boolean equipped = trySaddleFromInventory(companion);
                 if (!equipped) {
-                    return SkillResult.failed("no saddle for horse");
+                    return SkillResult.failed(FailureCode.NO_ITEM, "no saddle for horse", true);
                 }
             }
-        }
-
-        // Check saddle for pig
-        if (this.targetMount instanceof PigEntity pig) {
+        } else if (this.targetMount instanceof PigEntity pig) {
+            // Check saddle for pig
             if (!pig.isSaddled()) {
                 boolean equipped = trySaddleFromInventory(companion);
                 if (!equipped) {
-                    return SkillResult.failed("no saddle for pig");
+                    return SkillResult.failed(FailureCode.NO_ITEM, "no saddle for pig", true);
                 }
             }
         }
@@ -178,10 +176,10 @@ public final class RideSkill implements Skill {
         companion.swingHand(Hand.MAIN_HAND);
         companion.startRiding(this.targetMount);
         if (!companion.hasVehicle()) {
-            return SkillResult.failed("mount failed: " + describeVehicle(this.targetMount));
+            return SkillResult.failed(FailureCode.EXCEPTION, "mount failed: " + describeVehicle(this.targetMount), true);
         }
         this.state = State.RIDING;
-        return SkillResult.running("mounted " + describeVehicle(this.targetMount));
+        return SkillResult.running("mounted " + describeVehicle(this.targetMount), 0.45f + 0.05f * (this.ticksSinceStart % 10));
     }
 
     private SkillResult tickRiding(CompanionEntity companion) {
@@ -190,7 +188,7 @@ public final class RideSkill implements Skill {
         }
         Entity vehicle = companion.getVehicle();
         steerTowardOwner(companion, vehicle);
-        return SkillResult.running("riding " + describeVehicle(vehicle));
+        return SkillResult.running("riding " + describeVehicle(vehicle), 0.45f + 0.05f * (this.ticksSinceStart % 10));
     }
 
     // --- Mount detection ---

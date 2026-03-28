@@ -6,6 +6,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Crafting animation.
@@ -32,7 +33,7 @@ public final class CompanionCraftAnimation {
             this.phaseTicks = 0;
             this.armSwingCooldown = 0;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionCraftAnimation] Swallowed exception", ignored); // safety
         }
     }
 
@@ -79,7 +80,7 @@ public final class CompanionCraftAnimation {
                 default -> { /* NONE */ }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionCraftAnimation] Swallowed exception", ignored); // safety
         }
     }
 

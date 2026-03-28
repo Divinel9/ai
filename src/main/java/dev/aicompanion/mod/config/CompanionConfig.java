@@ -22,9 +22,15 @@ public final class CompanionConfig {
     private static CompanionConfig instance;
 
     // --- API settings (keys come from env vars only) ---
-    private String llmProvider = "OPENAI"; // OPENAI, CLAUDE, NONE
-    private String openaiModel = "";
+    private String llmProvider = "OPENAI"; // OPENAI, CLAUDE, OLLAMA, NONE
+    private String openaiModel = "gpt-4.1-mini";
+    private String claudeModel = "claude-sonnet-4-6";
     private String openaiBaseUrl = "";
+
+    // --- Ollama settings ---
+    private String ollamaHost = "localhost";
+    private int ollamaPort = 11434;
+    private String ollamaModel = "qwen3.5:9b";
 
     // --- Voice settings ---
     private boolean voiceEnabled = true;
@@ -45,7 +51,7 @@ public final class CompanionConfig {
     }
 
     /** Returns the singleton instance, loading from disk on first access. */
-    public static CompanionConfig get() {
+    public static synchronized CompanionConfig get() {
         if (instance == null) {
             instance = load();
         }
@@ -54,14 +60,14 @@ public final class CompanionConfig {
     }
 
     /** Forces a reload from disk. */
-    public static CompanionConfig reload() {
+    public static synchronized CompanionConfig reload() {
         instance = load();
         applyRuntimeOverrides(instance);
         return instance;
     }
 
     /** Replaces the singleton with the given instance and persists it. */
-    public static void apply(CompanionConfig config) {
+    public static synchronized void apply(CompanionConfig config) {
         instance = config;
         applyRuntimeOverrides(config);
         config.save();
@@ -76,7 +82,7 @@ public final class CompanionConfig {
     public void setLlmProvider(String llmProvider) {
         String normalized = llmProvider == null ? "" : llmProvider.trim().toUpperCase();
         this.llmProvider = switch (normalized) {
-            case "CLAUDE", "OPENAI", "NONE" -> normalized;
+            case "CLAUDE", "OPENAI", "OLLAMA", "NONE" -> normalized;
             default -> "OPENAI";
         };
     }
@@ -95,6 +101,38 @@ public final class CompanionConfig {
 
     public void setOpenaiBaseUrl(String openaiBaseUrl) {
         this.openaiBaseUrl = openaiBaseUrl == null ? "" : openaiBaseUrl;
+    }
+
+    public String getClaudeModel() {
+        return claudeModel;
+    }
+
+    public void setClaudeModel(String claudeModel) {
+        this.claudeModel = claudeModel == null ? "claude-sonnet-4-6" : claudeModel;
+    }
+
+    public String getOllamaHost() {
+        return ollamaHost;
+    }
+
+    public void setOllamaHost(String ollamaHost) {
+        this.ollamaHost = ollamaHost == null || ollamaHost.isBlank() ? "localhost" : ollamaHost.trim();
+    }
+
+    public int getOllamaPort() {
+        return ollamaPort;
+    }
+
+    public void setOllamaPort(int ollamaPort) {
+        this.ollamaPort = ollamaPort > 0 ? ollamaPort : 11434;
+    }
+
+    public String getOllamaModel() {
+        return ollamaModel;
+    }
+
+    public void setOllamaModel(String ollamaModel) {
+        this.ollamaModel = ollamaModel == null || ollamaModel.isBlank() ? "qwen3.5:9b" : ollamaModel.trim();
     }
 
     public boolean isVoiceEnabled() {
@@ -212,6 +250,7 @@ public final class CompanionConfig {
                 String json = Files.readString(path);
                 CompanionConfig loaded = GSON.fromJson(json, CompanionConfig.class);
                 if (loaded != null) {
+                    sanitize(loaded);
                     applyRuntimeOverrides(loaded);
                     return loaded;
                 }
@@ -223,6 +262,30 @@ public final class CompanionConfig {
         applyRuntimeOverrides(defaults);
         defaults.save();
         return defaults;
+    }
+
+    /**
+     * Ensures all fields have valid values after JSON deserialization.
+     * Gson can leave fields null if they are missing from the JSON file.
+     * Safe to call multiple times.
+     */
+    public static void sanitize(CompanionConfig c) {
+        // Use the setters which already contain validation/defaults
+        c.setLlmProvider(c.llmProvider);
+        c.setOpenaiModel(c.openaiModel);
+        c.setOpenaiBaseUrl(c.openaiBaseUrl);
+        c.setClaudeModel(c.claudeModel);
+        c.setOllamaHost(c.ollamaHost);
+        c.setOllamaPort(c.ollamaPort);
+        c.setOllamaModel(c.ollamaModel);
+        c.setVoiceLanguage(c.voiceLanguage);
+        c.setTtsVoice(c.ttsVoice);
+        c.setTtsModel(c.ttsModel);
+        c.setTtsSpeed(c.ttsSpeed);
+        c.setCompanionDefaultName(c.companionDefaultName);
+        c.setAutonomyLevel(c.autonomyLevel);
+        c.setTalkativeness(c.talkativeness);
+        c.setFollowDistance(c.followDistance);
     }
 
     /** Persists the config to disk. */

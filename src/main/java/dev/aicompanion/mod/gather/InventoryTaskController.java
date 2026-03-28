@@ -32,10 +32,13 @@ public final class InventoryTaskController {
     }
 
     public void tick(CompanionEntity companion) {
+        // V2 guard: gather controllers must not run independent behavior when SkillExecutorV2 is active
+        if (companion != null && companion.getBrainV2() != null) return;
         try {
             long currentTick = companion.getWorld() != null ? companion.getWorld().getTime() : 0L;
             this.inventorySubIntegrator.tick(companion, currentTick);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[InventoryTaskController] Swallowed exception", ignored);
         }
         if (companion.getBehaviorSettings().getCurrentDirective() != CompanionDirective.INVENTORY_ASSIST) {
             return;

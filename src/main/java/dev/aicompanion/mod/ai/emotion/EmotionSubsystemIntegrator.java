@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai.emotion;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.util.SubsystemInvocationSupport;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class EmotionSubsystemIntegrator {
     private final EmotionAnticipation emotionAnticipation = new EmotionAnticipation();
@@ -76,6 +77,7 @@ public final class EmotionSubsystemIntegrator {
             try {
                 SubsystemInvocationSupport.invokeTick(this.subsystems.get(index), companion, gameTick);
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[EmotionSubsystemIntegrator] Swallowed exception", ignored);
             }
         }
     }

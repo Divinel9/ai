@@ -10,6 +10,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class EndResourceCollector {
     static final int SCAN_RADIUS = 16;
@@ -94,6 +95,7 @@ public final class EndResourceCollector {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[EndResourceCollector] Swallowed exception", ignored);
         }
         return targets;
     }

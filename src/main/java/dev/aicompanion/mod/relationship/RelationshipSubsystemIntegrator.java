@@ -3,6 +3,7 @@ package dev.aicompanion.mod.relationship;
 import dev.aicompanion.mod.ai.CompanionHobbySystem;
 import dev.aicompanion.mod.ai.LoyaltyDemonstration;
 import dev.aicompanion.mod.ai.SurpriseGiftController;
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.observation.report.RelationshipProgressReport;
 import dev.aicompanion.mod.util.SubsystemInvocationSupport;
@@ -85,7 +86,8 @@ public final class RelationshipSubsystemIntegrator {
         for (int index = phase; index < this.subsystems.size(); index += 10) {
             try {
                 SubsystemInvocationSupport.invokeTick(this.subsystems.get(index), companion, gameTick);
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                AiCompanionMod.LOGGER.debug("RelationshipSubsystem tick failed for {}: {}", this.subsystems.get(index).getClass().getSimpleName(), ex.getMessage(), ex);
             }
         }
     }

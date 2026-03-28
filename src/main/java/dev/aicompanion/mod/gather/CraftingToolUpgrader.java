@@ -28,6 +28,7 @@ public final class CraftingToolUpgrader {
             Items.DIAMOND_SHOVEL, Items.NETHERITE_SHOVEL
     };
 
+    // TODO: Replace hardcoded CRAFT_RECIPES with RecipeManager lookup (fifth copy of recipe data).
     private static final Map<String, String> CRAFT_RECIPES = Map.ofEntries(
             Map.entry("stone_pickaxe", "cobblestone*3+stick*2"),
             Map.entry("iron_pickaxe", "iron_ingot*3+stick*2"),

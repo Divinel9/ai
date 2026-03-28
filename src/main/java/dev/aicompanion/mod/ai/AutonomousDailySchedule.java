@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Daily schedule management for autonomous companion behavior.
@@ -18,7 +19,7 @@ public final class AutonomousDailySchedule {
     private static final long DAY_LENGTH = 24000L;
     private static final long CHECK_INTERVAL_TICKS = 100L;
 
-    private TimeOfDay lastPeriod = TimeOfDay.MORNING;
+    private TimeOfDay lastPeriod;
     private long lastCheckTick;
     private String currentActivity = "idle";
 
@@ -30,7 +31,7 @@ public final class AutonomousDailySchedule {
             lastCheckTick = gameTime;
 
             TimeOfDay period = getCurrentPeriod(gameTime);
-            boolean periodChanged = period != lastPeriod;
+            boolean periodChanged = lastPeriod != null && period != lastPeriod;
             lastPeriod = period;
 
             if (periodChanged) {
@@ -74,7 +75,9 @@ public final class AutonomousDailySchedule {
             companion.getBehaviorSettings().setLastWorkCycleSummary(
                 "schedule:period=" + newPeriod.name().toLowerCase(Locale.ROOT)
                     + ":activity=" + currentActivity);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[AutonomousDailySchedule] Swallowed exception", ignored);
+        }
     }
 
     public enum TimeOfDay {

@@ -53,7 +53,7 @@ public final class FleeSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         this.tickCount++;
@@ -77,12 +77,12 @@ public final class FleeSkill implements Skill {
                 if (distToCover <= 2.25) {
                     companion.getNavigation().stop();
                     companion.getLookControl().lookAt(owner, 20.0F, 20.0F);
-                    return SkillResult.running("hiding behind cover");
+                    return SkillResult.running("hiding behind cover", (float) this.tickCount / MAX_FLEE_TICKS);
                 }
                 companion.getNavigation().startMovingTo(
                     this.coverTarget.getX() + 0.5, this.coverTarget.getY(),
                     this.coverTarget.getZ() + 0.5, FLEE_SPEED);
-                return SkillResult.running("fleeing to cover");
+                return SkillResult.running("fleeing to cover", (float) this.tickCount / MAX_FLEE_TICKS);
             }
 
             double distSq = companion.squaredDistanceTo(owner);
@@ -90,7 +90,7 @@ public final class FleeSkill implements Skill {
                 return SkillResult.success("reached owner safely");
             }
             companion.getNavigation().startMovingTo(owner, FLEE_SPEED);
-            return SkillResult.running("fleeing toward owner");
+            return SkillResult.running("fleeing toward owner", (float) this.tickCount / MAX_FLEE_TICKS);
         }
 
         if (!this.started) {
@@ -104,7 +104,7 @@ public final class FleeSkill implements Skill {
             return SkillResult.success("fled to safety");
         }
 
-        return SkillResult.running("fleeing from danger");
+        return SkillResult.running("fleeing from danger", (float) this.tickCount / MAX_FLEE_TICKS);
     }
 
     @Override

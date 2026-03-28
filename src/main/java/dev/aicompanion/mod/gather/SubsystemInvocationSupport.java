@@ -13,6 +13,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 final class SubsystemInvocationSupport {
     private static final Map<Class<?>, Method> METHOD_CACHE = new ConcurrentHashMap<>();
@@ -30,6 +31,7 @@ final class SubsystemInvocationSupport {
             method.setAccessible(true);
             method.invoke(target, buildArgs(method.getParameterTypes(), companion, currentTick));
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SubsystemInvocationSupport] Swallowed exception", ignored);
         }
     }
 

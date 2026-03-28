@@ -19,6 +19,16 @@ import java.util.Map;
  */
 public final class TruthChecker {
 
+    private LatencyTracer latencyTracer;
+
+    /**
+     * Wires in a LatencyTracer so truth violations are recorded per-trace.
+     * Optional — if not set, violations are only logged.
+     */
+    public void setLatencyTracer(LatencyTracer tracer) {
+        this.latencyTracer = tracer;
+    }
+
     public enum Violation {
         CLAIMED_MOVING_BUT_STATIONARY,    // "가는 중" but no MOVE lane acquired
         CLAIMED_DONE_BUT_FAILED,          // "끝났어요" but skill failed
@@ -28,7 +38,10 @@ public final class TruthChecker {
         FALSE_SUCCESS_REPORT,             // "성공!" but result was FAILED
         CLAIMED_ITEM_NOT_IN_INVENTORY,    // referenced item but inventory doesn't have it
         CONTRADICTS_EVIDENCE,             // speech contradicts recent evidence
-        CONFIDENCE_MISMATCH               // high-confidence speech when confidence is low
+        CONFIDENCE_MISMATCH,              // high-confidence speech when confidence is low
+        CLAIMED_AUTONOMY_BUT_NO_GOAL,     // "자율"/"혼자"/"스스로" but no autonomy goal active
+        CLAIMED_MOVING_BUT_NO_MOVE_SKILL, // "가는 중"/"이동" but no movement skill active
+        CLAIMED_COMPLETED_BUT_NOTHING     // "완료"/"끝났" but no lastCompletedSkill
     }
 
     // ── Korean pattern groups ───────────────────────────────────────────────
@@ -138,6 +151,9 @@ public final class TruthChecker {
                 "[TRUTH-CHECK] VIOLATION: {} speech=\"{}\" skill={} lastStatus={}",
                 v.name(), truncate(speechText, 40), currentSkill, lastStatus
             );
+            if (latencyTracer != null) {
+                latencyTracer.recordTruthMismatch(v.name());
+            }
         }
 
         if (stats != null) {
@@ -154,6 +170,22 @@ public final class TruthChecker {
 
     private static final String[] HIGH_CONFIDENCE_PATTERNS = {
         "확실해", "반드시", "꼭", "100%", "분명히", "틀림없이"
+    };
+
+    private static final String[] AUTONOMY_PATTERNS = {
+        "자율", "혼자", "스스로"
+    };
+
+    private static final String[] MOVING_CLAIM_PATTERNS = {
+        "가는 중", "이동"
+    };
+
+    private static final String[] COMPLETION_PATTERNS = {
+        "완료", "끝났"
+    };
+
+    private static final String[] MOVEMENT_SKILLS = {
+        "goto", "follow", "explore", "flee", "move", "patrol", "regroup"
     };
 
     // ── Enhanced check with SharedTruth ─────────────────────────────────────
@@ -203,6 +235,30 @@ public final class TruthChecker {
                         break;
                     }
                 }
+            }
+        }
+
+        // Rule 9: Claims autonomous action but no autonomy goal is active
+        if (containsAny(speechText, AUTONOMY_PATTERNS)) {
+            String autonomyGoal = truth.autonomyGoal();
+            if (autonomyGoal == null || autonomyGoal.isBlank()) {
+                violations.add(Violation.CLAIMED_AUTONOMY_BUT_NO_GOAL);
+            }
+        }
+
+        // Rule 10: Claims moving/traveling but no movement-related skill active
+        if (containsAny(speechText, MOVING_CLAIM_PATTERNS)) {
+            String skill = truth.currentSkill();
+            if (skill == null || !containsAny(skill.toLowerCase(java.util.Locale.ROOT), MOVEMENT_SKILLS)) {
+                violations.add(Violation.CLAIMED_MOVING_BUT_NO_MOVE_SKILL);
+            }
+        }
+
+        // Rule 11: Claims completion but no lastCompletedSkill recorded
+        if (containsAny(speechText, COMPLETION_PATTERNS)) {
+            String lastCompleted = truth.lastCompletedSkill();
+            if (lastCompleted == null || lastCompleted.isBlank()) {
+                violations.add(Violation.CLAIMED_COMPLETED_BUT_NOTHING);
             }
         }
 

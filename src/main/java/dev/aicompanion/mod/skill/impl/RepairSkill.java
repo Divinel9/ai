@@ -63,22 +63,22 @@ public final class RepairSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         this.ticksElapsed++;
         if (this.ticksElapsed > SESSION_TIMEOUT) {
-            return SkillResult.failed("repair_timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "repair_timeout", true);
         }
 
         return switch (this.state) {
             case FIND_ANVIL -> {
                 this.anvilPos = findAnvil(companion, serverWorld);
                 if (this.anvilPos == null) {
-                    yield SkillResult.failed("no_anvil_found");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "no_anvil_found", true);
                 }
                 this.state = State.APPROACH;
-                yield SkillResult.running("found anvil");
+                yield SkillResult.running("found anvil", 0.1f);
             }
             case APPROACH -> {
                 double distSq = companion.squaredDistanceTo(
@@ -86,30 +86,33 @@ public final class RepairSkill implements Skill {
                 if (distSq > REACH_SQ) {
                     companion.getNavigation().startMovingTo(
                         anvilPos.getX() + 0.5, anvilPos.getY(), anvilPos.getZ() + 0.5, 1.0);
-                    yield SkillResult.running("moving to anvil");
+                    yield SkillResult.running("moving to anvil", 0.3f);
                 }
                 companion.getNavigation().stop();
                 this.state = State.REPAIR;
-                yield SkillResult.running("at anvil");
+                yield SkillResult.running("at anvil", 0.6f);
             }
             case REPAIR -> {
                 ItemStack mainhand = companion.getEquippedStack(EquipmentSlot.MAINHAND);
                 if (mainhand.isEmpty()) {
-                    yield SkillResult.failed("no_item_equipped");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_item_equipped", true);
                 }
 
                 int damage = mainhand.getDamage();
                 int maxDamage = mainhand.getMaxDamage();
                 if (maxDamage <= 0 || damage <= 0) {
-                    yield SkillResult.failed("item_not_damageable_or_undamaged");
+                    yield SkillResult.failed(FailureCode.EXCEPTION, "item_not_damageable_or_undamaged", false);
                 }
 
                 String itemId = Registries.ITEM.getId(mainhand.getItem()).getPath();
                 int cost = Math.min(ANVIL_MAX_COST, Math.max(1, damage / 50 + 2));
+                if (companion.getExperienceSystem() == null) {
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_experience_system", false);
+                }
                 int xpLevel = companion.getExperienceSystem().getLevel();
 
                 if (cost > xpLevel) {
-                    yield SkillResult.failed("insufficient_xp: need=" + cost + " have=" + xpLevel);
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "insufficient_xp: need=" + cost + " have=" + xpLevel, false);
                 }
 
                 companion.getLookControl().lookAt(

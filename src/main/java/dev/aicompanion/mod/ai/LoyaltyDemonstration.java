@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Shows loyalty through actions: rush to defend player, share food,
@@ -64,6 +65,7 @@ public final class LoyaltyDemonstration {
         try {
             if (cooldown > 0) cooldown--;
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[LoyaltyDemonstration] Swallowed exception", ignored);
         }
     }
 

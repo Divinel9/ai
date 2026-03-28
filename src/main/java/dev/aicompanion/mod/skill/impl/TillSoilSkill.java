@@ -52,7 +52,7 @@ public final class TillSoilSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         if (this.currentTarget == null) {
@@ -60,7 +60,7 @@ public final class TillSoilSkill implements Skill {
             if (this.currentTarget == null) {
                 return this.tilled > 0
                     ? SkillResult.success("tilled " + this.tilled + " blocks into farmland")
-                    : SkillResult.failed("no_tillable_soil");
+                    : SkillResult.failed(FailureCode.TARGET_GONE, "no_tillable_soil", true);
             }
         }
 
@@ -69,13 +69,13 @@ public final class TillSoilSkill implements Skill {
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
                 currentTarget.getX() + 0.5, currentTarget.getY(), currentTarget.getZ() + 0.5, 1.0);
-            return SkillResult.running("moving to soil " + this.tilled);
+            return SkillResult.running("moving to soil " + this.tilled, Math.max(0.01f, Math.min(0.99f, (float) this.tilled * 0.1f)));
         }
 
         BlockState state = serverWorld.getBlockState(this.currentTarget);
         if (!isTillable(state) || !serverWorld.getBlockState(this.currentTarget.up()).isAir()) {
             this.currentTarget = null;
-            return SkillResult.running("target invalid, finding next");
+            return SkillResult.running("target invalid, finding next", Math.max(0.01f, Math.min(0.99f, (float) this.tilled * 0.1f)));
         }
 
         equipHoe(companion);
@@ -84,7 +84,7 @@ public final class TillSoilSkill implements Skill {
         this.tilled++;
         this.currentTarget = null;
 
-        return SkillResult.running("tilling " + this.tilled);
+        return SkillResult.running("tilling " + this.tilled, Math.max(0.01f, Math.min(0.99f, (float) this.tilled * 0.1f)));
     }
 
     private BlockPos findTillableBlock(CompanionEntity companion, ServerWorld world) {

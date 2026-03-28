@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * React to thunderstorms: urgent shelter, avoid high ground, express fear, track lightning.
@@ -56,7 +57,7 @@ public final class ThunderstormResponseController {
                 this.fearCooldown = FEAR_COOLDOWN;
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[ThunderstormResponseController] Swallowed exception", e); // Silently recover
         }
     }
 

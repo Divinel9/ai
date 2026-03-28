@@ -22,7 +22,7 @@ final class FarmingToolManager {
         if (normalizedTask.contains("water")) {
             return prefer(availableTools, "bucket");
         }
-        return availableTools.get(0).toLowerCase(java.util.Locale.ROOT);
+        return (availableTools == null || availableTools.isEmpty()) ? "hand" : availableTools.get(0).toLowerCase(java.util.Locale.ROOT);
     }
 
     int checkToolDurability(String toolId) {
@@ -71,6 +71,6 @@ final class FarmingToolManager {
                 }
             }
         }
-        return tools.get(0).toLowerCase(java.util.Locale.ROOT);
+        return (tools == null || tools.isEmpty()) ? "hand" : tools.get(0).toLowerCase(java.util.Locale.ROOT);
     }
 }

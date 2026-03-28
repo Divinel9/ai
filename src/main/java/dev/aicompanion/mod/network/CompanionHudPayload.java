@@ -8,6 +8,7 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 
+import com.google.gson.JsonObject;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -106,14 +107,11 @@ public record CompanionHudPayload(
      * Converts a HudData snapshot + entity ID into a network payload.
      */
     public static CompanionHudPayload fromHudData(int entityId, HudData data) {
-        StringBuilder lanes = new StringBuilder("{");
-        boolean first = true;
+        JsonObject lanesJson = new JsonObject();
         for (Map.Entry<String, String> entry : data.laneOccupancy().entrySet()) {
-            if (!first) lanes.append(",");
-            lanes.append("\"").append(entry.getKey()).append("\":\"").append(entry.getValue()).append("\"");
-            first = false;
+            lanesJson.addProperty(entry.getKey(), entry.getValue());
         }
-        lanes.append("}");
+        String lanes = lanesJson.toString();
 
         return new CompanionHudPayload(
             entityId,
@@ -122,7 +120,7 @@ public record CompanionHudPayload(
             data.skillProgress(),
             data.skillElapsedTicks(),
             data.skillTimeoutTicks(),
-            lanes.toString(),
+            lanes,
             data.destination(),
             (float) data.pathDistance(),
             data.stuckTicks(),
@@ -152,7 +150,8 @@ public record CompanionHudPayload(
             plannerLatencyMs, plannerInFlight, lastFailureCode, lastReplanReason,
             lastSafetyRejection, throttled,
             freeSlots, reservedSlots,
-            tickDurationMs, avgTickDurationMs
+            tickDurationMs, avgTickDurationMs,
+            "", "", 0, "", 0f
         );
     }
 

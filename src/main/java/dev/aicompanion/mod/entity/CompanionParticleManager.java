@@ -4,6 +4,7 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Manage particle effects around companion.
@@ -49,7 +50,7 @@ public final class CompanionParticleManager {
             this.burstCount = count;
             this.cooldown = EMIT_COOLDOWN;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionParticleManager] Swallowed exception", ignored); // safety
         }
     }
 
@@ -62,7 +63,7 @@ public final class CompanionParticleManager {
                 }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionParticleManager] Swallowed exception", ignored); // safety
         }
     }
 

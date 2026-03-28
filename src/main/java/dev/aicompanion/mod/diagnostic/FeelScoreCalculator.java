@@ -2,11 +2,32 @@ package dev.aicompanion.mod.diagnostic;
 
 import dev.aicompanion.mod.AiCompanionMod;
 
+import java.util.Deque;
+
 /**
  * Calculates 5 quality scores from accumulated RuntimeStats.
  * Each score is 0-100. Higher is better.
  */
 public final class FeelScoreCalculator {
+
+    /**
+     * Detailed breakdown including autonomy metrics.
+     * All sub-scores are 0.0-1.0; overallScore is a weighted average.
+     */
+    public record FeelScoreBreakdown(
+        float truthScore,           // 0-1: ratio of non-mismatch traces
+        float responsivenessScore,  // 0-1: based on average action start latency
+        float autonomyScore,        // 0-1: ratio of traces with autonomy intent
+        float overallScore          // weighted average
+    ) {
+        @Override
+        public String toString() {
+            return String.format(
+                "Truth=%.2f Responsiveness=%.2f Autonomy=%.2f Overall=%.2f",
+                truthScore, responsivenessScore, autonomyScore, overallScore
+            );
+        }
+    }
 
     /**
      * Immutable snapshot of the 5 feel-score dimensions.
@@ -63,6 +84,94 @@ public final class FeelScoreCalculator {
      */
     public void logScore(FeelScore score) {
         AiCompanionMod.LOGGER.info("[FEEL-SCORE] {}", score);
+    }
+
+    // ── Detailed autonomy-aware calculation ──────────────────────────────────
+
+    /**
+     * Calculates a detailed breakdown (TruthScore, ResponsivenessScore,
+     * AutonomyScore) from recent LatencyTracer traces, combined with
+     * the existing FeelScore for the overall weighted average.
+     *
+     * @param tracer the LatencyTracer containing recent traces
+     * @param stats  the RuntimeStats used for the existing FeelScore (may be null)
+     * @return a FeelScoreBreakdown with all sub-scores and a weighted overall
+     */
+    public FeelScoreBreakdown calculateDetailed(LatencyTracer tracer, RuntimeStats stats) {
+        Deque<LatencyTracer.TraceRecord> recent = tracer.recentTraces();
+        int total = recent.size();
+
+        if (total == 0) {
+            return new FeelScoreBreakdown(1.0f, 1.0f, 0.0f, 0.5f);
+        }
+
+        // TruthScore: count(truthMismatch==false) / total
+        int truthfulCount = 0;
+        // AutonomyScore: count(intentSource != null && intentSource != "PLAYER_COMMAND") / total
+        int autonomyCount = 0;
+        // ResponsivenessScore: based on average action start latency
+        long actionLatencySumNanos = 0;
+        int actionLatencyCount = 0;
+
+        for (LatencyTracer.TraceRecord t : recent) {
+            if (!t.truthMismatch) {
+                truthfulCount++;
+            }
+            if (t.intentSource != null && !"PLAYER_COMMAND".equals(t.intentSource)) {
+                autonomyCount++;
+            }
+            if (t.firstActionStartNanos > 0 && t.inputReceivedNanos > 0) {
+                actionLatencySumNanos += (t.firstActionStartNanos - t.inputReceivedNanos);
+                actionLatencyCount++;
+            }
+        }
+
+        float truthScore = (float) truthfulCount / total;
+
+        float responsivenessScore;
+        if (actionLatencyCount == 0) {
+            responsivenessScore = 0.5f; // no data
+        } else {
+            double avgActionLatencyMs = (actionLatencySumNanos / (double) actionLatencyCount) / 1_000_000.0;
+            responsivenessScore = Math.max(0.0f, Math.min(1.0f,
+                    1.0f - (float) (avgActionLatencyMs / 4000.0)));
+        }
+
+        float autonomyScore = (float) autonomyCount / total;
+
+        // Existing FeelScore overall (0-100 → 0.0-1.0)
+        FeelScore existing = calculate(stats);
+        float existingNormalized = existing.overall() / 100.0f;
+
+        // OverallScore: truth*0.3 + responsiveness*0.3 + autonomy*0.2 + existing*0.2
+        float overallScore = truthScore * 0.3f
+                + responsivenessScore * 0.3f
+                + autonomyScore * 0.2f
+                + existingNormalized * 0.2f;
+
+        return new FeelScoreBreakdown(truthScore, responsivenessScore, autonomyScore, overallScore);
+    }
+
+    /**
+     * Convenience overload when RuntimeStats is not available.
+     */
+    public FeelScoreBreakdown calculateDetailed(LatencyTracer tracer) {
+        return calculateDetailed(tracer, null);
+    }
+
+    /**
+     * Calculates the detailed score and logs it.
+     */
+    public void logDetailedScore(LatencyTracer tracer) {
+        logDetailedScore(tracer, null);
+    }
+
+    /**
+     * Calculates the detailed score with RuntimeStats and logs it.
+     */
+    public void logDetailedScore(LatencyTracer tracer, RuntimeStats stats) {
+        FeelScoreBreakdown breakdown = calculateDetailed(tracer, stats);
+        AiCompanionMod.LOGGER.info("[FEEL_SCORE] Detailed: {}", breakdown);
     }
 
     // ── Dimension calculators ───────────────────────────────────────────────

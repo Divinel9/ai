@@ -11,7 +11,7 @@ final class BreedingOptimizer {
     }
 
     Optional<List<String>> selectPair(List<String> animals) {
-        if (animals == null || animals.size() < 2) {
+        if (animals == null || animals.size() < 2 || animals.get(0) == null || animals.get(1) == null) {
             return Optional.empty();
         }
         return Optional.of(List.of(animals.get(0), animals.get(1)));

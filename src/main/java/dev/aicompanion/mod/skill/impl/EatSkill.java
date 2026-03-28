@@ -61,6 +61,8 @@ public final class EatSkill implements Skill {
     private Hand eatingHand;
     private int eatingTicks;
     private String foodName = "";
+    private float healthBefore;
+    private int hungerBefore;
 
     @Override
     public String name() { return "eat"; }
@@ -102,18 +104,32 @@ public final class EatSkill implements Skill {
         if (this.eatingHand != null) {
             this.eatingTicks++;
             if (this.eatingTicks >= EAT_DURATION_TICKS) {
-                // 먹기 완료
+                // 먹기 완료 — 허기/체력 적용 후 변화량 검증
                 ItemStack stack = companion.getStackInHand(this.eatingHand);
+                int nutrition = CompanionEntity.getFoodNutrition(this.foodName);
+                double saturation = CompanionEntity.getFoodSaturation(this.foodName);
                 float healAmount = getHealAmount(stack);
+                companion.addFood(nutrition, saturation);
                 companion.heal(healAmount);
                 stack.decrement(1);
-                Hand finishedHand = this.eatingHand;
+
+                // 먹기 전/후 비교
+                float healthAfter = companion.getHealth();
+                int hungerAfter = companion.getFoodLevel();
+                int hungerGain = hungerAfter - this.hungerBefore;
+                float healthGain = healthAfter - this.healthBefore;
+
                 this.eatingHand = null;
                 this.eatingTicks = 0;
-                return SkillResult.success("ate " + this.foodName + " (healed " + healAmount + ")");
+
+                String msg = this.foodName + " 먹어서 허기 +" + hungerGain + " 회복"
+                    + " (체력 " + String.format("%.1f", this.healthBefore)
+                    + "→" + String.format("%.1f", healthAfter)
+                    + ", 허기 " + this.hungerBefore + "→" + hungerAfter + ")";
+                return SkillResult.success(msg);
             }
             // 먹기 애니메이션 진행 중
-            return SkillResult.running("eating " + this.foodName + " " + this.eatingTicks + "/" + EAT_DURATION_TICKS);
+            return SkillResult.running("eating " + this.foodName + " " + this.eatingTicks + "/" + EAT_DURATION_TICKS, (float) this.eatingTicks / EAT_DURATION_TICKS);
         }
 
         // If a specific food was requested, try to find it first
@@ -124,8 +140,9 @@ public final class EatSkill implements Skill {
                 this.foodName = Registries.ITEM.getId(requestedStack.getItem()).getPath();
                 this.eatingHand = Hand.MAIN_HAND;
                 this.eatingTicks = 0;
+                snapshotBefore(companion);
                 companion.setCurrentHand(Hand.MAIN_HAND);
-                return SkillResult.running("eating " + this.foodName + " 0/" + EAT_DURATION_TICKS);
+                return SkillResult.running("eating " + this.foodName + " 0/" + EAT_DURATION_TICKS, (float) this.eatingTicks / EAT_DURATION_TICKS);
             }
             // Also check hands for the requested food
             for (Hand hand : Hand.values()) {
@@ -136,8 +153,9 @@ public final class EatSkill implements Skill {
                         this.foodName = handItemId;
                         this.eatingHand = hand;
                         this.eatingTicks = 0;
+                        snapshotBefore(companion);
                         companion.setCurrentHand(hand);
-                        return SkillResult.running("eating " + this.foodName + " 0/" + EAT_DURATION_TICKS);
+                        return SkillResult.running("eating " + this.foodName + " 0/" + EAT_DURATION_TICKS, (float) this.eatingTicks / EAT_DURATION_TICKS);
                     }
                 }
             }
@@ -180,7 +198,8 @@ public final class EatSkill implements Skill {
         }
 
         if (bestHand == null) {
-            return SkillResult.failed("no_food");
+            return SkillResult.failed(FailureCode.NO_ITEM,
+                "인벤토리와 손에 먹을 수 있는 음식이 없음", true);
         }
 
         // 먹기 시작
@@ -188,15 +207,22 @@ public final class EatSkill implements Skill {
         this.foodName = Registries.ITEM.getId(foodStack.getItem()).getPath();
         this.eatingHand = bestHand;
         this.eatingTicks = 0;
+        snapshotBefore(companion);
         companion.setCurrentHand(bestHand);
 
-        return SkillResult.running("eating " + this.foodName + " 0/" + EAT_DURATION_TICKS);
+        return SkillResult.running("eating " + this.foodName + " 0/" + EAT_DURATION_TICKS, (float) this.eatingTicks / EAT_DURATION_TICKS);
     }
 
     @Override
     public void cancel() {
         this.eatingHand = null;
         this.eatingTicks = 0;
+    }
+
+    /** 먹기 시작 전 체력/허기 스냅샷 저장 */
+    private void snapshotBefore(CompanionEntity companion) {
+        this.healthBefore = companion.getHealth();
+        this.hungerBefore = companion.getFoodLevel();
     }
 
     private boolean isFood(ItemStack stack) {

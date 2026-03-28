@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * React to rain: seek shelter, comment on weather, adjust speed, track duration.
@@ -55,7 +56,7 @@ public final class RainResponseController {
                 this.commentCooldown = COMMENT_COOLDOWN;
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[RainResponseController] Swallowed exception", e); // Silently recover
         }
     }
 

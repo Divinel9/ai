@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai.personality;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.util.SubsystemInvocationSupport;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class PersonalitySubsystemIntegrator {
     private final PersonalityBiomePreference personalityBiomePreference = new PersonalityBiomePreference();
@@ -48,6 +49,7 @@ public final class PersonalitySubsystemIntegrator {
             try {
                 SubsystemInvocationSupport.invokeTick(this.subsystems.get(index), companion, gameTick);
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[PersonalitySubsystemIntegrator] Swallowed exception", ignored);
             }
         }
     }

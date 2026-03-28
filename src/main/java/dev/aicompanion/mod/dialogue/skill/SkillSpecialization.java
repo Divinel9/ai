@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.nbt.NbtCompound;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class SkillSpecialization {
     private static final String SPECIALIZATIONS_KEY = "SkillSpecializations";
@@ -110,7 +111,7 @@ public final class SkillSpecialization {
                 }
             }
         } catch (Exception e) {
-            // return empty
+            AiCompanionMod.LOGGER.debug("[SkillSpecialization] Swallowed exception", e); // return empty
         }
         return available;
     }

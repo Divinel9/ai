@@ -3,6 +3,7 @@ package dev.aicompanion.mod.voice;
 import java.util.Optional;
 import dev.aicompanion.mod.ai.emotion.EmotionState;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class VoiceSystemIntegrator {
     static final String STATUS_VOICE_READY = "voice:system:ready";
@@ -52,6 +53,7 @@ public final class VoiceSystemIntegrator {
         try {
             this.voiceSubsystemIntegrator.tick(request.companion());
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[VoiceSystemIntegrator] Swallowed exception", ignored);
         }
         VoiceReplyRequest adjustedRequest = applyEmotionVoice(request);
         if (adjustedRequest.companion() != null) {
@@ -259,6 +261,7 @@ public final class VoiceSystemIntegrator {
         try {
             this.voiceSubsystemIntegrator.tick(companion);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[VoiceSystemIntegrator] Swallowed exception", ignored);
         }
         if (!VoiceRuntimeConfig.isVoiceEnabled()) {
             cancelAll();

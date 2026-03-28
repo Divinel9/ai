@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Tracks attackers and manages revenge targeting.
@@ -91,6 +92,7 @@ public final class RevengeSystem {
         try {
             attackers.remove(attackerId);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[RevengeSystem] Swallowed exception", ignored);
         }
     }
 

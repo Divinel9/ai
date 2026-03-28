@@ -11,7 +11,7 @@ import java.util.Set;
  */
 public final class CompanionConfigValidator {
 
-    private static final Set<String> VALID_LLM_PROVIDERS = Set.of("OPENAI", "CLAUDE", "NONE");
+    private static final Set<String> VALID_LLM_PROVIDERS = Set.of("OPENAI", "CLAUDE", "OLLAMA", "NONE");
     private static final Set<String> VALID_AUTONOMY_LEVELS = Set.of("CLOSE_SUPPORT", "BALANCED", "INDEPENDENT");
     private static final Set<String> VALID_TALKATIVENESS = Set.of("LOW", "MEDIUM", "HIGH");
     private static final Set<String> VALID_LANGUAGES = Set.of("ko", "en", "ja", "zh");

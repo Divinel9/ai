@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.entity;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Main animation state machine.
@@ -45,7 +46,7 @@ public final class CompanionAnimationController {
                 this.transitionCooldown--;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionAnimationController] Swallowed exception", ignored); // safety
         }
     }
 

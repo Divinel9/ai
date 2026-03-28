@@ -84,7 +84,10 @@ public final class RelationshipLearningModifier {
         boolean sameActivity = normalizedActivity.isBlank() || currentWork.contains(normalizedActivity);
         this.lastCoopBonus = closeEnough && sameActivity ? COOP_LEARNING_BONUS : 1.0D;
         if (this.lastCoopBonus > 1.0D) {
-            companion.getRelationshipState().changeCooperation(1.0D);
+            RelationshipState coopState = companion.getRelationshipState();
+            if (coopState != null) {
+                coopState.changeCooperation(1.0D);
+            }
         }
         this.lastStatus = "relationship.learning:coop_bonus=" + formatDouble(this.lastCoopBonus) + ":activity=" + (normalizedActivity.isBlank() ? "general" : normalizedActivity);
         return this.lastCoopBonus;

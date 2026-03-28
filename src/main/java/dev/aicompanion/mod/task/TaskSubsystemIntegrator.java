@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class TaskSubsystemIntegrator {
     private static final int STAGGER_CYCLE = 40;
@@ -610,6 +611,7 @@ public final class TaskSubsystemIntegrator {
             try {
                 this.allInvokers.get(index).invoke(companion, currentTick);
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[TaskSubsystemIntegrator] Swallowed exception", ignored);
             }
         }
     }

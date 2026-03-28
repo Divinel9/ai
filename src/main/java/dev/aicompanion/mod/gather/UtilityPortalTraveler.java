@@ -29,7 +29,9 @@ public final class UtilityPortalTraveler {
             return "portal:error:null_entity";
         }
         try {
-            ServerWorld world = (ServerWorld) companion.getWorld();
+            if (!(companion.getWorld() instanceof ServerWorld world)) {
+                return "portal:error:not_server";
+            }
             long currentTick = world.getTime();
 
             if (currentTick - lastPortalUseTick < PORTAL_COOLDOWN_TICKS) {

@@ -67,7 +67,7 @@ public final class PickupItemsSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         // 인벤토리 풀 체크
@@ -75,7 +75,7 @@ public final class PickupItemsSkill implements Skill {
         if (inv.estimatedFreeCapacity() <= 0) {
             return this.pickedUp > 0
                 ? SkillResult.success("picked up " + this.pickedUp + " items (inventory full)")
-                : SkillResult.failed("inventory_full");
+                : SkillResult.failed(FailureCode.INVENTORY_FULL, "inventory_full", true);
         }
 
         // 현재 타겟이 사라졌으면 카운트
@@ -107,7 +107,7 @@ public final class PickupItemsSkill implements Skill {
             if (items.isEmpty()) {
                 return this.pickedUp > 0
                     ? SkillResult.success("picked up " + this.pickedUp + " items")
-                    : SkillResult.failed("no_items_nearby");
+                    : SkillResult.failed(FailureCode.NO_ITEM, "no_items_nearby", true);
             }
 
             // Sort by priority (valuable first), then by distance (closer first)
@@ -127,7 +127,7 @@ public final class PickupItemsSkill implements Skill {
         if (this.currentTarget.isRemoved() || !this.currentTarget.isAlive() || this.currentTarget.getStack().isEmpty()) {
             this.currentTarget = null;
             this.staleTicks = 0;
-            return SkillResult.running("target gone, finding next");
+            return SkillResult.running("target gone, finding next", Math.max(0.01f, Math.min(0.99f, (float) this.pickedUp * 0.15f)));
         }
 
         // 이동
@@ -136,7 +136,7 @@ public final class PickupItemsSkill implements Skill {
         if (distSq > PICKUP_RANGE_SQ) {
             companion.getNavigation().startMovingTo(this.currentTarget, 1.2);
             companion.getLookControl().lookAt(this.currentTarget, 30.0F, 30.0F);
-            return SkillResult.running("approaching item");
+            return SkillResult.running("approaching item", Math.max(0.01f, Math.min(0.99f, (float) this.pickedUp * 0.15f)));
         }
 
         // 줍기 — InventoryController로 추가 후 엔티티 제거
@@ -144,7 +144,7 @@ public final class PickupItemsSkill implements Skill {
         if (worldStack.isEmpty()) {
             this.currentTarget = null;
             this.staleTicks = 0;
-            return SkillResult.running("item vanished, finding next");
+            return SkillResult.running("item vanished, finding next", Math.max(0.01f, Math.min(0.99f, (float) this.pickedUp * 0.15f)));
         }
 
         String itemName = Registries.ITEM.getId(worldStack.getItem()).getPath();
@@ -156,7 +156,7 @@ public final class PickupItemsSkill implements Skill {
         this.currentTarget = null;
         this.staleTicks = 0;
 
-        return SkillResult.running("picked up " + count + "x " + itemName + " (total " + this.pickedUp + ")");
+        return SkillResult.running("picked up " + count + "x " + itemName + " (total " + this.pickedUp + ")", Math.max(0.01f, Math.min(0.99f, (float) this.pickedUp * 0.15f)));
     }
 
     private boolean matchesFilter(ItemEntity item) {

@@ -21,9 +21,9 @@ public final class ClientProfileState {
 
     public static String title() {
         return focusedHudData()
-            .map(data -> "Profile: " + nonBlank(data.name(), "companion"))
-            .or(() -> nearestCompanion().map(companion -> "Profile: " + nonBlank(companion.getDisplayName().getString(), "companion")))
-            .orElse("Profile: waiting");
+            .map(data -> "동반자: " + nonBlank(data.name(), "동반자"))
+            .or(() -> nearestCompanion().map(companion -> "동반자: " + nonBlank(companion.getDisplayName().getString(), "동반자")))
+            .orElse("동반자: 대기 중");
     }
 
     public static String[] statusLines() {
@@ -32,21 +32,21 @@ public final class ClientProfileState {
             return nearestCompanion()
                 .map(ClientProfileState::fallbackStatusLines)
                 .orElseGet(() -> new String[] {
-                    "No live companion status packet",
-                    "Move closer to a companion or wait for sync"
+                    "동반자 상태 수신 대기 중",
+                    "동반자에게 가까이 가거나 잠시 기다려주세요"
                 });
         }
         HudData data = focused.get();
         List<String> lines = new ArrayList<>();
-        lines.add("Companion: " + nonBlank(data.name(), "companion"));
-        lines.add("Health: " + (int) Math.round(data.healthPercent() * 100.0D) + "%");
-        lines.add("Emotion: " + displayLabel(data.emotion()));
-        lines.add("Task: " + displayLabel(data.task()));
-        lines.add("Style: " + displayLabel(data.socialStyle()));
-        lines.add("Talk: " + displayLabel(data.talkativeness()));
-        lines.add("Aggression: " + displayLabel(data.aggression()));
-        lines.add("Autonomy: " + displayLabel(data.autonomy()));
-        lines.add("Runtime: " + compactRuntime(data.runtimeSummary()));
+        lines.add("이름: " + nonBlank(data.name(), "동반자"));
+        lines.add("체력: " + (int) Math.round(data.healthPercent() * 100.0D) + "%");
+        lines.add("감정: " + displayLabel(data.emotion()));
+        lines.add("작업: " + displayLabel(data.task()));
+        lines.add("스타일: " + displayLabel(data.socialStyle()));
+        lines.add("수다: " + displayLabel(data.talkativeness()));
+        lines.add("공격성: " + displayLabel(data.aggression()));
+        lines.add("자율성: " + displayLabel(data.autonomy()));
+        lines.add("상태: " + compactRuntime(data.runtimeSummary()));
         return lines.toArray(String[]::new);
     }
 
@@ -55,27 +55,27 @@ public final class ClientProfileState {
         if (focused.isEmpty()) {
             return nearestCompanion()
                 .map(companion -> new String[] {
-                    "Inventory sync pending",
-                    "Items: client fallback",
-                    "Empty slots: unknown",
-                    "Food: unknown",
-                    "Durability: unknown"
+                    "인벤토리 동기화 중",
+                    "아이템: 확인 중",
+                    "빈 슬롯: 알 수 없음",
+                    "음식: 알 수 없음",
+                    "내구도: 알 수 없음"
                 })
                 .orElseGet(() -> new String[] {
-                    "Inventory sync pending",
-                    "Items: empty",
-                    "Empty slots: 36",
-                    "Food: 0",
-                    "Durability: 0"
+                    "인벤토리 동기화 중",
+                    "아이템: 없음",
+                    "빈 슬롯: 36",
+                    "음식: 0",
+                    "내구도: 0"
                 });
         }
         Map<String, String> tokens = parseStatusTokens(focused.get().inventorySummary());
         List<String> lines = new ArrayList<>();
-        lines.add("Inventory report");
-        lines.add("Items: " + compactItems(tokens.get("items")));
-        lines.add("Empty slots: " + tokens.getOrDefault("empty", "0"));
-        lines.add("Food: " + tokens.getOrDefault("food", "0"));
-        lines.add("Durability: " + tokens.getOrDefault("durability", "0"));
+        lines.add("인벤토리");
+        lines.add("아이템: " + compactItems(tokens.get("items")));
+        lines.add("빈 슬롯: " + tokens.getOrDefault("empty", "0"));
+        lines.add("음식: " + tokens.getOrDefault("food", "0"));
+        lines.add("내구도: " + tokens.getOrDefault("durability", "0"));
         return lines.toArray(String[]::new);
     }
 
@@ -88,7 +88,7 @@ public final class ClientProfileState {
 
     public static String compactRuntime(String runtimeSummary) {
         if (runtimeSummary == null || runtimeSummary.isBlank()) {
-            return "idle";
+            return "대기 중";
         }
         String[] tokens = runtimeSummary.split(":");
         if (tokens.length <= 3) {
@@ -128,15 +128,15 @@ public final class ClientProfileState {
         double maxHealth = Math.max(1.0D, companion.getMaxHealth());
         double healthPercent = Math.max(0.0D, Math.min(1.0D, companion.getHealth() / maxHealth));
         return new String[] {
-            "Companion: " + nonBlank(companion.getDisplayName().getString(), "companion"),
-            "Health: " + (int) Math.round(healthPercent * 100.0D) + "%",
-            "Emotion: client fallback",
-            "Task: " + fallbackTask(companion),
-            "Style: client fallback",
-            "Talk: client fallback",
-            "Aggression: client fallback",
-            "Autonomy: client fallback",
-            "Runtime: packet pending"
+            "이름: " + nonBlank(companion.getDisplayName().getString(), "동반자"),
+            "체력: " + (int) Math.round(healthPercent * 100.0D) + "%",
+            "감정: 확인 중",
+            "작업: " + fallbackTask(companion),
+            "스타일: 확인 중",
+            "수다: 확인 중",
+            "공격성: 확인 중",
+            "자율성: 확인 중",
+            "상태: 수신 대기"
         };
     }
 
@@ -168,14 +168,14 @@ public final class ClientProfileState {
 
     private static String displayLabel(String raw) {
         if (raw == null || raw.isBlank()) {
-            return "unknown";
+            return "알 수 없음";
         }
         return raw.replace('_', ' ');
     }
 
     private static String compactItems(String rawItems) {
         if (rawItems == null || rawItems.isBlank() || "empty".equals(rawItems)) {
-            return "empty";
+            return "없음";
         }
         String[] items = rawItems.split(",");
         StringBuilder builder = new StringBuilder();

@@ -10,6 +10,7 @@ import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Read signs in the world: detect nearby signs, read sign text,
@@ -53,7 +54,7 @@ public final class SignReadController {
                 }
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[SignReadController] Swallowed exception", e); // Silently recover
         }
     }
 

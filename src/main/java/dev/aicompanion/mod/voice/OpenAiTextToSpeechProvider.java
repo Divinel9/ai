@@ -402,8 +402,13 @@ public final class OpenAiTextToSpeechProvider implements TextToSpeechProvider {
         return normalized.substring(0, maxChars).trim();
     }
 
+    private static final UUID FALLBACK_UUID = new UUID(0L, 0L);
+
     private static UUID resolvePlayerUuid(VoiceReplyRequest request) {
-        return request == null || request.player() == null ? null : request.player().getUuid();
+        if (request == null || request.player() == null) {
+            return FALLBACK_UUID;
+        }
+        return request.player().getUuid();
     }
 
     private VoiceReplyRequest applyVoiceModifiers(VoiceReplyRequest request) {

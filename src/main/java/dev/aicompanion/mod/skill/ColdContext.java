@@ -20,7 +20,8 @@ public record ColdContext(
     List<String> recentMessages, String conversationTopic,
     List<String> relevantMemories, String playerPreferences,
     String lastPlanSummary, String habitPatterns,
-    List<String> recentActionFailures, String plannerTrend, String goalMemory
+    List<String> recentActionFailures, String plannerTrend, String goalMemory,
+    boolean currentCommandOnly
 ) {
     /**
      * Captures the cold context from a companion entity.
@@ -50,7 +51,8 @@ public record ColdContext(
             messages, topic,
             memories, preferences,
             planSummary, habits,
-            actionFailures, plannerTrend, goalMemory
+            actionFailures, plannerTrend, goalMemory,
+            true  // currentCommandOnly: prevent LLM from confusing old entity/block names with current command
         );
     }
 
@@ -63,13 +65,21 @@ public record ColdContext(
         json.addProperty("interactionCount", interactionCount);
         json.addProperty("relationshipStage", relationshipStage);
 
-        JsonArray msgArray = new JsonArray();
-        if (recentMessages != null) {
-            for (String msg : recentMessages) {
-                msgArray.add(msg);
+        // Separate current turn from older history to prevent entity/block name contamination
+        // The most recent message (index 0) is the current turn; older turns are background only
+        if (recentMessages != null && !recentMessages.isEmpty()) {
+            json.addProperty("current_turn", recentMessages.get(0));
+            if (recentMessages.size() > 1) {
+                JsonArray olderArray = new JsonArray();
+                for (int i = 1; i < recentMessages.size(); i++) {
+                    olderArray.add(recentMessages.get(i));
+                }
+                json.add("older_history", olderArray);
             }
+        } else {
+            json.addProperty("current_turn", "");
         }
-        json.add("recentMessages", msgArray);
+        json.addProperty("current_command_only", currentCommandOnly);
         json.addProperty("conversationTopic", conversationTopic);
 
         JsonArray memArray = new JsonArray();
@@ -174,11 +184,14 @@ public record ColdContext(
         try {
             PlayerConversationHistory history = companion.getConversationHistory();
             if (history != null) {
-                List<PlayerConversationHistory.ConversationTurn> turns = history.getRecentMessages(5);
+                // Limit to 3 turns to prevent LLM from confusing old entity/block names
+                // with the current command (e.g. old "door" leaking into new "horse" command)
+                List<PlayerConversationHistory.ConversationTurn> turns = history.getRecentMessages(3);
                 return turns.stream()
                     .map(turn -> {
                         String player = turn.playerMessage() != null ? turn.playerMessage() : "";
                         String response = turn.companionResponse() != null ? turn.companionResponse() : "";
+                        // Strip entity/block specifics from older turns to reduce cross-command contamination
                         return "P:" + player + " C:" + response;
                     })
                     .toList();

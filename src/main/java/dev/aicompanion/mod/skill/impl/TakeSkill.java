@@ -51,7 +51,7 @@ public final class TakeSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         // Resolve item from ctx.args if present
@@ -77,7 +77,7 @@ public final class TakeSkill implements Skill {
                 this.chestPos = findChest(companion);
             }
             if (this.chestPos == null) {
-                return SkillResult.failed("no_chest_nearby");
+                return SkillResult.failed(FailureCode.TARGET_GONE, "no_chest_nearby", true);
             }
         }
 
@@ -85,7 +85,7 @@ public final class TakeSkill implements Skill {
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(chestPos.getX() + 0.5, chestPos.getY(), chestPos.getZ() + 0.5, 1.0);
             companion.getLookControl().lookAt(chestPos.getX() + 0.5, chestPos.getY() + 0.5, chestPos.getZ() + 0.5);
-            return SkillResult.running("moving to chest");
+            return SkillResult.running("moving to chest", 0.3f);
         }
 
         // Interact with block (ManipulationEngine animation + validation)
@@ -97,17 +97,40 @@ public final class TakeSkill implements Skill {
         // BlockEntity -> Inventory cast
         Inventory containerInventory = toInventory(serverWorld.getBlockEntity(this.chestPos));
         if (containerInventory == null) {
-            return SkillResult.failed("cannot_open_chest");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "cannot_open_chest", true);
         }
 
         // InventoryController: slot-by-slot extraction + markDirty()
         InventoryController inv = companion.getInventoryController();
+        if (inv == null) {
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+        }
+
+        // Pre-check: is companion inventory full?
+        if (inv.estimatedFreeCapacity() <= 0) {
+            return SkillResult.failed(FailureCode.INVENTORY_FULL, "inventory_full", true);
+        }
+
+        // Pre-check: does the chest actually contain the requested item?
+        if (!targetName.isEmpty() && !containerHasItem(containerInventory, targetName)) {
+            return SkillResult.failed(FailureCode.NO_ITEM, "item_not_found_in_chest: " + resolvedItem, true);
+        }
+
+        // Snapshot inventory state before transfer for verification
+        int invCountBefore = inv.totalItemCount();
+
         boolean took = inv.retrieveMatchingFromInventory(containerInventory, targetName, resolvedCount);
 
         companion.swingHand(Hand.MAIN_HAND);
 
         if (!took) {
-            return SkillResult.failed("item_not_found_in_chest: " + resolvedItem);
+            return SkillResult.failed(FailureCode.NO_ITEM, "item_not_found_in_chest: " + resolvedItem, true);
+        }
+
+        // Post-transfer verification: confirm items actually entered the inventory
+        int invCountAfter = inv.totalItemCount();
+        if (invCountAfter <= invCountBefore) {
+            return SkillResult.failed(FailureCode.VERIFICATION_FAILED, "take_verification_failed", true);
         }
 
         // Remember chest category after taking

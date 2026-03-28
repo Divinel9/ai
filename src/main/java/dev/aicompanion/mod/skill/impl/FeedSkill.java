@@ -40,9 +40,11 @@ public final class FeedSkill implements Skill {
         "chicken", "wheat_seeds"
     );
 
+    private static final int SEARCH_TIMEOUT_TICKS = 40;
     private int fed;
     private AnimalEntity currentTarget;
     private String targetAnimalType; // optional: from ctx.args() "target" field
+    private int searchTicks;
 
     @Override
     public String name() { return "feed"; }
@@ -70,56 +72,64 @@ public final class FeedSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         var inv = companion.getInventoryController();
         if (inv == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
         }
 
         if (this.currentTarget == null || !this.currentTarget.isAlive()) {
             this.currentTarget = findFeedableAnimal(companion);
             if (this.currentTarget == null) {
-                return this.fed > 0
-                    ? SkillResult.success("fed " + this.fed + " animals")
-                    : SkillResult.failed("no_feedable_animal");
+                if (this.fed > 0) {
+                    return SkillResult.success("fed " + this.fed + " animals");
+                }
+                this.searchTicks++;
+                if (this.searchTicks >= SEARCH_TIMEOUT_TICKS) {
+                    return SkillResult.failed(FailureCode.TARGET_GONE, "no_feedable_animal", true);
+                }
+                return SkillResult.running("searching for animals", (float) this.searchTicks / SEARCH_TIMEOUT_TICKS * 0.3f);
             }
+            this.searchTicks = 0;
         }
 
         double distSq = companion.squaredDistanceTo(this.currentTarget);
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
                 this.currentTarget.getX(), this.currentTarget.getY(), this.currentTarget.getZ(), 1.0);
-            return SkillResult.running("approaching animal");
+            return SkillResult.running("approaching animal", Math.max(0.01f, Math.min(0.99f, (float) this.fed * 0.1f + 0.3f - (float) distSq / 200.0f)));
         }
 
         if (this.currentTarget.isBaby()) {
             this.currentTarget = null;
-            return SkillResult.running("skipping baby, finding next");
+            return SkillResult.running("skipping baby, finding next", 0.4f);
         }
 
         String animalType = getAnimalType(this.currentTarget);
         String foodItem = ANIMAL_FOOD.getOrDefault(animalType, "");
         if (foodItem.isEmpty()) {
             this.currentTarget = null;
-            return SkillResult.running("unknown animal type, finding next");
+            return SkillResult.running("unknown animal type, finding next", 0.4f);
         }
 
         if (inv.countMatchingTarget(foodItem) <= 0) {
             return this.fed > 0
                 ? SkillResult.success("fed " + this.fed + " animals (out of food)")
-                : SkillResult.failed("no_food: " + foodItem);
+                : SkillResult.failed(FailureCode.NO_ITEM, "no_food: " + foodItem, true);
         }
 
         inv.extractMatchingStacks(foodItem, 1);
         companion.swingHand(Hand.MAIN_HAND);
         ServerPlayerEntity owner = companion.getOwnerPlayer();
-        this.currentTarget.lovePlayer(owner);
+        if (owner != null) {
+            this.currentTarget.lovePlayer(owner);
+        }
         this.fed++;
         this.currentTarget = null;
 
-        return SkillResult.running("fed animal (total: " + this.fed + ")");
+        return SkillResult.running("fed animal (total: " + this.fed + ")", 0.7f);
     }
 
     private AnimalEntity findFeedableAnimal(CompanionEntity companion) {

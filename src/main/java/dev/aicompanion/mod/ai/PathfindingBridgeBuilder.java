@@ -85,6 +85,7 @@ public final class PathfindingBridgeBuilder {
     }
 
     private ItemStack findBridgeMaterial(CompanionEntity companion) {
+        if (companion == null || companion.getCompanionInventory() == null) return null;
         for (int i = 0; i < companion.getCompanionInventory().size(); i++) {
             ItemStack stack = companion.getCompanionInventory().getStack(i);
             if (stack.isEmpty()) continue;

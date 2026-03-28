@@ -18,6 +18,7 @@ import net.minecraft.block.DoorBlock;
 import net.minecraft.block.FenceGateBlock;
 import net.minecraft.block.LadderBlock;
 import net.minecraft.block.enums.DoubleBlockHalf;
+import net.minecraft.entity.Entity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -25,6 +26,8 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.Optional;
+import java.util.UUID;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Move to target coordinates or a named waypoint/POI.
@@ -53,11 +56,19 @@ public final class GotoSkill implements Skill {
     private static final double SWIM_SPEED = 0.04;
     private static final double SWIM_SURFACE_THRESHOLD = 0.3;
 
+    private static final int ENTITY_RETRACK_INTERVAL = 10; // re-resolve entity pos every 10 ticks
+    private static final double ENTITY_SEARCH_RANGE_SQ = 2500.0; // 50 blocks
+
     private final BlockPos requestedTarget;
     private BlockPos resolvedTarget;
     private BlockPos navigationTarget;
     private GoalModel goalModel;
     private final RecoveryPlanner recoveryPlanner = new RecoveryPlanner();
+
+    /** UUID of the entity we are tracking (villager, pig, etc.). Null when target is a position. */
+    private UUID trackedEntityUuid;
+    /** Entity type name used for initial search, kept for re-search if entity despawns. */
+    private String trackedEntityName;
 
     private Vec3d lastPos = Vec3d.ZERO;
     private int stationaryTicks;
@@ -119,6 +130,9 @@ public final class GotoSkill implements Skill {
             return SkillResult.failed(FailureCode.NO_PATH, "goto_missing_target", false);
         }
         BlockPos navPos = resolveNavigationTarget(companion.getWorld(), targetPos);
+        if (navPos == null) {
+            return SkillResult.failed(FailureCode.NO_PATH, "no standable position near target", true);
+        }
 
         if (hasArrived(companion, navPos)) {
             companion.getNavigation().stop();
@@ -249,7 +263,9 @@ public final class GotoSkill implements Skill {
             } else {
                 facade.recordRouteFailure(companion.getBlockPos(), failReason);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[GotoSkill] Swallowed exception", ignored);
+        }
     }
 
     private void startNavigation(CompanionEntity companion, BlockPos navTarget, double speed) {
@@ -262,6 +278,27 @@ public final class GotoSkill implements Skill {
     }
 
     private BlockPos resolveTarget(CompanionEntity companion, SkillContext ctx) {
+        // If tracking a live entity, periodically re-resolve its position
+        if (this.trackedEntityUuid != null && this.totalTicks % ENTITY_RETRACK_INTERVAL == 0) {
+            BlockPos livePos = resolveTrackedEntityPos(companion);
+            if (livePos != null) {
+                this.resolvedTarget = livePos;
+                this.navigationTarget = null; // force nav-target recalc
+            }
+            // If entity disappeared, try re-search by name
+            if (livePos == null && this.trackedEntityName != null) {
+                EntitySearchResult reSearch = findNearbyEntity(companion, this.trackedEntityName);
+                if (reSearch != null) {
+                    this.trackedEntityUuid = reSearch.uuid;
+                    this.resolvedTarget = reSearch.pos;
+                    this.navigationTarget = null;
+                    if (this.goalModel instanceof GoalModel.GoalEntity) {
+                        this.goalModel = new GoalModel.GoalEntity(reSearch.uuid, 3.0);
+                    }
+                }
+            }
+        }
+
         if (this.resolvedTarget != null) {
             return this.resolvedTarget;
         }
@@ -287,6 +324,18 @@ public final class GotoSkill implements Skill {
     }
 
     /**
+     * Resolve the current position of the tracked entity by UUID.
+     */
+    private BlockPos resolveTrackedEntityPos(CompanionEntity companion) {
+        if (this.trackedEntityUuid == null) return null;
+        if (!(companion.getWorld() instanceof ServerWorld serverWorld)) return null;
+        Entity entity = serverWorld.getEntity(this.trackedEntityUuid);
+        if (entity == null || !entity.isAlive()) return null;
+        if (companion.squaredDistanceTo(entity) > ENTITY_SEARCH_RANGE_SQ) return null;
+        return entity.getBlockPos().toImmutable();
+    }
+
+    /**
      * Build a GoalModel from SkillContext args.
      * Supports: target entity UUID, POI kind/label, escape source, follow player, exact position.
      */
@@ -302,6 +351,19 @@ public final class GotoSkill implements Skill {
         }
 
         if (args != null) {
+            // Entity target by name: {"target":"villager"} or {"entity":"pig"}
+            String entityTarget = firstNonBlank(args, "target", "entity");
+            if (entityTarget != null && !args.has("x") && !args.has("y") && !args.has("z")) {
+                EntitySearchResult found = findNearbyEntity(companion, entityTarget);
+                if (found != null) {
+                    this.trackedEntityUuid = found.uuid;
+                    this.trackedEntityName = entityTarget;
+                    double followDist = args.has("follow_dist")
+                        ? args.get("follow_dist").getAsDouble() : 3.0;
+                    return new GoalModel.GoalEntity(found.uuid, followDist);
+                }
+            }
+
             // GoalEscape
             if (args.has("escape") || args.has("flee_from")) {
                 String escapeKey = args.has("escape") ? "escape" : "flee_from";
@@ -433,30 +495,47 @@ public final class GotoSkill implements Skill {
         return null;
     }
 
+    /** Result of a nearby entity search: UUID + current position. */
+    private record EntitySearchResult(UUID uuid, BlockPos pos) {}
+
     /**
-     * Search for a nearby entity matching the given name and return its position.
+     * Search for a nearby entity matching the given name and return its UUID and position.
      * Supports entity type IDs (cow, chicken, villager) and Korean names (소, 닭, 주민).
      */
-    private BlockPos findNearbyEntityPos(CompanionEntity companion, String entityName) {
+    private EntitySearchResult findNearbyEntity(CompanionEntity companion, String entityName) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) return null;
         String lower = entityName.toLowerCase(java.util.Locale.ROOT).trim();
         String resolved = dev.aicompanion.mod.dialogue.RegistryLexicon.resolveEntity(lower);
         if (resolved.isEmpty()) resolved = lower;
 
         double closestDist = Double.MAX_VALUE;
-        net.minecraft.entity.Entity closest = null;
-        for (net.minecraft.entity.Entity entity : serverWorld.iterateEntities()) {
+        Entity closest = null;
+        for (Entity entity : serverWorld.iterateEntities()) {
             if (entity == companion || entity == companion.getOwnerPlayer()) continue;
+            if (!entity.isAlive()) continue;
             String entityId = net.minecraft.registry.Registries.ENTITY_TYPE.getId(entity.getType()).getPath();
             if (entityId.equals(resolved) || entityId.contains(resolved) || resolved.contains(entityId)) {
                 double dist = companion.squaredDistanceTo(entity);
-                if (dist < closestDist && dist < 2500.0) {
+                if (dist < closestDist && dist < ENTITY_SEARCH_RANGE_SQ) {
                     closestDist = dist;
                     closest = entity;
                 }
             }
         }
-        return closest != null ? closest.getBlockPos().toImmutable() : null;
+        return closest != null ? new EntitySearchResult(closest.getUuid(), closest.getBlockPos().toImmutable()) : null;
+    }
+
+    /**
+     * Legacy wrapper for resolveTargetFromContext compatibility.
+     */
+    private BlockPos findNearbyEntityPos(CompanionEntity companion, String entityName) {
+        EntitySearchResult result = findNearbyEntity(companion, entityName);
+        if (result != null) {
+            // Also start tracking this entity for live position updates
+            this.trackedEntityUuid = result.uuid;
+            this.trackedEntityName = entityName;
+        }
+        return result != null ? result.pos : null;
     }
 
     private BlockPos findNamedPoiTarget(CompanionEntity companion, String targetName) {
@@ -482,6 +561,7 @@ public final class GotoSkill implements Skill {
                     return poi.get().position().toImmutable();
                 }
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[GotoSkill] Swallowed exception", ignored);
             }
         }
 
@@ -506,6 +586,7 @@ public final class GotoSkill implements Skill {
                 return best;
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[GotoSkill] Swallowed exception", ignored);
         }
 
         // Also try the static PointOfInterestMemory registry
@@ -654,6 +735,7 @@ public final class GotoSkill implements Skill {
                                 this.doorCloseCountdown = DOOR_CLOSE_DELAY;
                             }
                         } catch (Exception ignored) {
+                            AiCompanionMod.LOGGER.debug("[GotoSkill] Swallowed exception", ignored);
                         }
                     }
                 }
@@ -684,6 +766,7 @@ public final class GotoSkill implements Skill {
             this.openedDoorPos = pos;
             this.doorCloseCountdown = DOOR_CLOSE_DELAY;
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[GotoSkill] Swallowed exception", ignored);
         }
     }
 
@@ -712,6 +795,7 @@ public final class GotoSkill implements Skill {
                 world.setBlockState(pos, state.with(FenceGateBlock.OPEN, false));
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[GotoSkill] Swallowed exception", ignored);
         }
     }
 
@@ -740,6 +824,27 @@ public final class GotoSkill implements Skill {
     private boolean tryBreakBlock(CompanionEntity companion, ServerWorld world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
         if (state.isAir() || !state.blocksMovement() || !state.getFluidState().isEmpty() || state.isOf(Blocks.BEDROCK)) {
+            return false;
+        }
+        // If it's a door or fence gate, open it instead of breaking it
+        if (state.getBlock() instanceof DoorBlock) {
+            if (!isIronDoor(state) && !isDoorOpen(state)) {
+                openDoor(world, pos, state);
+                return true;
+            }
+            return false; // iron door or already open — don't break
+        }
+        if (state.getBlock() instanceof FenceGateBlock) {
+            try {
+                if (!state.get(FenceGateBlock.OPEN)) {
+                    world.setBlockState(pos, state.with(FenceGateBlock.OPEN, true));
+                    this.openedDoorPos = pos;
+                    this.doorCloseCountdown = DOOR_CLOSE_DELAY;
+                    return true;
+                }
+            } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[GotoSkill] Swallowed exception", ignored);
+            }
             return false;
         }
         companion.swingHand(Hand.MAIN_HAND);

@@ -28,8 +28,10 @@ public final class ShearSkill implements Skill {
     private static final double REACH_SQ = 9.0D;
     private static final double SCAN_RADIUS = 12.0D;
 
+    private static final int SEARCH_TIMEOUT_TICKS = 40;
     private int sheared;
     private SheepEntity currentTarget;
+    private int searchTicks;
 
     @Override
     public String name() { return "shear"; }
@@ -53,34 +55,40 @@ public final class ShearSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         var inv = companion.getInventoryController();
         if (inv == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_inventory", true);
         }
 
         if (inv.countMatchingTarget("shears") <= 0) {
             return this.sheared > 0
                 ? SkillResult.success("sheared " + this.sheared + " sheep (no more shears)")
-                : SkillResult.failed("no_shears");
+                : SkillResult.failed(FailureCode.NO_ITEM, "no_shears", true);
         }
 
         if (this.currentTarget == null || !this.currentTarget.isAlive() || this.currentTarget.isSheared()) {
             this.currentTarget = findShearableSheep(companion);
             if (this.currentTarget == null) {
-                return this.sheared > 0
-                    ? SkillResult.success("sheared " + this.sheared + " sheep")
-                    : SkillResult.failed("no_shearable_sheep");
+                if (this.sheared > 0) {
+                    return SkillResult.success("sheared " + this.sheared + " sheep");
+                }
+                this.searchTicks++;
+                if (this.searchTicks >= SEARCH_TIMEOUT_TICKS) {
+                    return SkillResult.failed(FailureCode.TARGET_GONE, "no_shearable_sheep", true);
+                }
+                return SkillResult.running("searching for sheep", (float) this.searchTicks / SEARCH_TIMEOUT_TICKS * 0.3f);
             }
+            this.searchTicks = 0;
         }
 
         double distSq = companion.squaredDistanceTo(this.currentTarget);
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
                 this.currentTarget.getX(), this.currentTarget.getY(), this.currentTarget.getZ(), 1.0);
-            return SkillResult.running("approaching sheep");
+            return SkillResult.running("approaching sheep", Math.max(0.01f, Math.min(0.99f, (float) this.sheared * 0.2f)));
         }
 
         // Shear the sheep
@@ -92,7 +100,7 @@ public final class ShearSkill implements Skill {
 
         this.sheared++;
         this.currentTarget = null;
-        return SkillResult.running("sheared sheep (total: " + this.sheared + ")");
+        return SkillResult.running("sheared sheep (total: " + this.sheared + ")", Math.max(0.01f, Math.min(0.99f, (float) this.sheared * 0.2f)));
     }
 
     private SheepEntity findShearableSheep(CompanionEntity companion) {

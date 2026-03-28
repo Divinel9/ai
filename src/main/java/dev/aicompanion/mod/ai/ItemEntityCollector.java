@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.Box;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Collect dropped items: detect nearby ItemEntity, prioritize valuable items,
@@ -52,7 +53,7 @@ public final class ItemEntityCollector {
                     + ":distance=" + (int) dist);
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[ItemEntityCollector] Swallowed exception", e); // Silently recover
         }
     }
 

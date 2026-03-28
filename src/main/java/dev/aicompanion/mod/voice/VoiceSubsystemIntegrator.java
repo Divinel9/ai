@@ -3,6 +3,7 @@ package dev.aicompanion.mod.voice;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.util.SubsystemInvocationSupport;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class VoiceSubsystemIntegrator {
     private final VoiceAccentController voiceAccentController = new VoiceAccentController();
@@ -78,6 +79,7 @@ public final class VoiceSubsystemIntegrator {
             try {
                 SubsystemInvocationSupport.invokeTick(this.subsystems.get(index), companion, gameTick);
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[VoiceSubsystemIntegrator] Swallowed exception", ignored);
             }
         }
     }

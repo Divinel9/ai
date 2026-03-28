@@ -10,6 +10,7 @@ import net.minecraft.entity.ai.pathing.LandPathNodeMaker;
 import net.minecraft.entity.ai.pathing.PathContext;
 import net.minecraft.entity.ai.pathing.PathNodeType;
 import net.minecraft.entity.mob.MobEntity;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Custom path node maker that treats doors, fence gates, ladders, vines,
@@ -41,7 +42,7 @@ public final class CompanionPathNodeMaker extends LandPathNodeMaker {
                     return PathNodeType.WALKABLE;
                 }
             } catch (Exception ignored) {
-                // Property not available, use base type
+                AiCompanionMod.LOGGER.debug("[CompanionPathNodeMaker] Swallowed exception", ignored); // Property not available, use base type
             }
             // Closed trapdoors — treat as walkable (companion can open)
             return PathNodeType.DOOR_OPEN;

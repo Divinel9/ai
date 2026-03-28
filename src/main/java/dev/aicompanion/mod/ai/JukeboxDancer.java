@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Dance near jukeboxes. Detects playing jukebox, performs dance animation,
@@ -70,6 +71,7 @@ public final class JukeboxDancer {
                 companion.getBehaviorSettings().setLastWorkCycleSummary("dance:invite_player");
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[JukeboxDancer] Swallowed exception", ignored);
         }
     }
 

@@ -10,6 +10,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class CombatLearningEngine {
     public static final int MAX_MOB_STRATEGIES = 64;
@@ -148,7 +149,7 @@ public final class CombatLearningEngine {
                 }
             }
         } catch (Exception e) {
-            // return empty
+            AiCompanionMod.LOGGER.debug("[CombatLearningEngine] Swallowed exception", e); // return empty
         }
         return result;
     }

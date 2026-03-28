@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class RecipeMaterialCalculator {
+    // TODO: Replace hardcoded RECIPES with RecipeManager lookup (fourth copy of recipe data).
     private static final Map<String, Map<String, Integer>> RECIPES = Map.of(
         "diamond_pickaxe", Map.of("diamond", 3, "stick", 2),
         "stone_pickaxe", Map.of("cobblestone", 3, "stick", 2),

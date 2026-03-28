@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.map.MapState;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Use maps: hold map item, track explored area, report unexplored areas,
@@ -44,7 +45,7 @@ public final class MapController {
                     "map:holding_map:explored_chunks=" + this.exploredChunks.size());
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[MapController] Swallowed exception", e); // Silently recover
         }
     }
 

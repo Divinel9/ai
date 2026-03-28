@@ -61,13 +61,13 @@ public final class FishSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         this.tickCount++;
         if (this.tickCount > SESSION_TIMEOUT) {
             String result = "caught " + this.totalCatches + " fish (timeout)";
-            return this.totalCatches > 0 ? SkillResult.success(result) : SkillResult.failed("fishing_timeout");
+            return this.totalCatches > 0 ? SkillResult.success(result) : SkillResult.failed(FailureCode.TIMEOUT, "fishing_timeout", true);
         }
 
         long currentTick = serverWorld.getTime();
@@ -91,33 +91,33 @@ public final class FishSkill implements Skill {
         // Find water
         this.waterPos = findFishableWater(companion, world);
         if (this.waterPos == null) {
-            return SkillResult.failed("no_water_nearby");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "no_water_nearby", true);
         }
 
         // Check for fishing rod
         if (!hasFishingRod(companion)) {
-            return SkillResult.failed("no_fishing_rod");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_fishing_rod", true);
         }
 
         // Equip rod
         equipFishingRod(companion);
         this.state = State.APPROACHING;
-        return SkillResult.running("found water, approaching");
+        return SkillResult.running("found water, approaching", 0.1f);
     }
 
     private SkillResult tickApproach(CompanionEntity companion) {
         if (this.waterPos == null) {
-            return SkillResult.failed("lost_water_target");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "lost_water_target", true);
         }
         double distSq = companion.getBlockPos().getSquaredDistance(this.waterPos);
         if (distSq > APPROACH_DIST_SQ) {
             companion.getNavigation().startMovingTo(
                 waterPos.getX() + 0.5, waterPos.getY(), waterPos.getZ() + 0.5, 1.0);
-            return SkillResult.running("approaching water");
+            return SkillResult.running("approaching water", 0.2f);
         }
         companion.getNavigation().stop();
         this.state = State.CASTING;
-        return SkillResult.running("arrived at water");
+        return SkillResult.running("arrived at water", 0.25f);
     }
 
     private SkillResult tickCast(CompanionEntity companion, long currentTick) {
@@ -127,22 +127,22 @@ public final class FishSkill implements Skill {
         this.castTick = currentTick;
         this.biteDelay = calculateBiteDelay(companion, currentTick);
         this.state = State.WAITING;
-        return SkillResult.running("casting line");
+        return SkillResult.running("casting line", 0.3f);
     }
 
     private SkillResult tickWait(CompanionEntity companion, long currentTick) {
         long elapsed = currentTick - this.castTick;
         if (elapsed >= this.biteDelay) {
             this.state = State.REELING;
-            return SkillResult.running("fish bite!");
+            return SkillResult.running("fish bite!", 0.7f);
         }
         if (elapsed > CAST_TIMEOUT) {
             this.state = State.CASTING;
-            return SkillResult.running("recasting, no bite");
+            return SkillResult.running("recasting, no bite", 0.4f);
         }
         companion.getLookControl().lookAt(
             waterPos.getX() + 0.5, waterPos.getY() + 0.25, waterPos.getZ() + 0.5);
-        return SkillResult.running("waiting for bite");
+        return SkillResult.running("waiting for bite", 0.3f + 0.4f * Math.min(1.0f, (float) elapsed / Math.max(1, this.biteDelay)));
     }
 
     private SkillResult tickReel(CompanionEntity companion, ServerWorld world, long currentTick) {
@@ -150,7 +150,7 @@ public final class FishSkill implements Skill {
         ItemStack catchStack = createCatch(currentTick);
         if (catchStack.isEmpty()) {
             this.state = State.CASTING;
-            return SkillResult.running("empty reel, recasting");
+            return SkillResult.running("empty reel, recasting", 0.35f);
         }
 
         var inv = companion.getInventoryController();
@@ -160,7 +160,7 @@ public final class FishSkill implements Skill {
         this.totalCatches++;
         String itemName = Registries.ITEM.getId(catchStack.getItem()).getPath();
         this.state = State.CASTING;
-        return SkillResult.running("caught " + itemName + " (total: " + this.totalCatches + ")");
+        return SkillResult.running("caught " + itemName + " (total: " + this.totalCatches + ")", 0.8f);
     }
 
     private BlockPos findFishableWater(CompanionEntity companion, ServerWorld world) {

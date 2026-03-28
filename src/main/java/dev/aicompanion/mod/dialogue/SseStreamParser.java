@@ -70,7 +70,11 @@ public final class SseStreamParser {
                 }
             }
         } catch (IOException e) {
-            AiCompanionMod.LOGGER.warn("Error reading OpenAI SSE stream", e);
+            if (isStreamCancelled(e)) {
+                AiCompanionMod.LOGGER.debug("OpenAI SSE stream cancelled mid-read, returning partial content");
+            } else {
+                AiCompanionMod.LOGGER.warn("Error reading OpenAI SSE stream", e);
+            }
             if (accumulated.isEmpty()) {
                 return Optional.empty();
             }
@@ -130,7 +134,11 @@ public final class SseStreamParser {
                 }
             }
         } catch (IOException e) {
-            AiCompanionMod.LOGGER.warn("Error reading Claude SSE stream", e);
+            if (isStreamCancelled(e)) {
+                AiCompanionMod.LOGGER.debug("Claude SSE stream cancelled mid-read, returning partial content");
+            } else {
+                AiCompanionMod.LOGGER.warn("Error reading Claude SSE stream", e);
+            }
             if (accumulated.isEmpty()) {
                 return Optional.empty();
             }
@@ -209,6 +217,19 @@ public final class SseStreamParser {
                 .replace("\\\\", "\\");
         }
         return "";
+    }
+
+    /**
+     * Check if an IOException was caused by stream cancellation (e.g. cancelPending()).
+     * These are expected during normal operation and should not be logged as errors.
+     */
+    private static boolean isStreamCancelled(IOException e) {
+        String msg = e.getMessage();
+        if (msg == null) return false;
+        String lower = msg.toLowerCase();
+        return lower.contains("closed") || lower.contains("cancelled")
+            || lower.contains("canceled") || lower.contains("stream cancelled")
+            || lower.contains("socket closed") || lower.contains("stream closed");
     }
 
     private static String getStringField(JsonObject obj, String key) {

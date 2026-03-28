@@ -1,7 +1,11 @@
 {
-  "llmProvider": "OPENAI",
-  "openaiModel": "",
+  "llmProvider": "OLLAMA",
+  "openaiModel": "gpt-4.1-mini",
+  "claudeModel": "claude-sonnet-4-6",
   "openaiBaseUrl": "",
+  "ollamaHost": "172.28.32.1",
+  "ollamaPort": 11434,
+  "ollamaModel": "qwen3.5:9b",
   "voiceEnabled": true,
   "voiceLanguage": "ko",
   "ttsVoice": "alloy",

@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.Optional;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class SurvivalController {
     private static final long NIGHT_SHELTER_INTERVAL = 80L;
@@ -62,7 +63,7 @@ public final class SurvivalController {
                 }
             }
         } catch (Exception ignored) {
-            // evacuation check is non-critical
+            AiCompanionMod.LOGGER.debug("[SurvivalController] Swallowed exception", ignored); // evacuation check is non-critical
         }
 
         Optional<BlockPos> shelterPos = findNearbyShelter(companion, explicitRecovery ? companion.getBlockPos() : owner.getBlockPos());

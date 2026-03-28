@@ -42,6 +42,7 @@ import dev.aicompanion.mod.memory.stats.MemoryStatistics;
 import dev.aicompanion.mod.memory.tagging.MemoryTagger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -59,6 +60,7 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class MemorySystem {
     private static final String MEMORIES_KEY = "Memories";
@@ -186,7 +188,7 @@ public final class MemorySystem {
         Map.entry("reflection", MemoryEventType.REFLECTION),
         Map.entry("demonstration", MemoryEventType.DEMONSTRATION)
     );
-    private static final Map<String, CompanionSession> ACTIVE_SESSIONS = new LinkedHashMap<>();
+    private static final Map<String, CompanionSession> ACTIVE_SESSIONS = Collections.synchronizedMap(new LinkedHashMap<>());
     private final List<MemoryEvent> events = new ArrayList<>();
     private final List<PointOfInterestMemory> pointsOfInterest = new ArrayList<>();
     private final Map<MemoryEventType, List<MemoryEvent>> eventTypeIndex = new EnumMap<>(MemoryEventType.class);
@@ -3437,6 +3439,7 @@ public final class MemorySystem {
         try {
             this.memorySubIntegrator.tick(this, gameTick);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[MemorySystem] Swallowed exception", ignored);
         }
         String predictedAction = predictNextMemoryAction();
         if (!predictedAction.isBlank()) {
@@ -3497,26 +3500,26 @@ public final class MemorySystem {
                 notifyMemoryRemoved(evt);
             }
         } catch (Exception ignored) {
-            // Forgetting curve failure is non-critical
+            AiCompanionMod.LOGGER.debug("[MemorySystem] Swallowed exception", ignored); // Forgetting curve failure is non-critical
         }
 
         // Periodic subsystem ticks with try-catch protection
         try {
             this.emotionStateTracker.tick();
         } catch (Exception ignored) {
-            // Emotion tick failure is non-critical
+            AiCompanionMod.LOGGER.debug("[MemorySystem] Swallowed exception", ignored); // Emotion tick failure is non-critical
         }
 
         try {
             this.playerRelationship.decayAll();
         } catch (Exception ignored) {
-            // Relationship decay failure is non-critical
+            AiCompanionMod.LOGGER.debug("[MemorySystem] Swallowed exception", ignored); // Relationship decay failure is non-critical
         }
 
         try {
             runCleanup(gameTick);
         } catch (Exception ignored) {
-            // Cleanup failure is non-critical
+            AiCompanionMod.LOGGER.debug("[MemorySystem] Swallowed exception", ignored); // Cleanup failure is non-critical
         }
 
         // Periodic backup every BACKUP_INTERVAL ticks
@@ -3525,7 +3528,7 @@ public final class MemorySystem {
                 this.memoryBackupManager.backup(snapshot());
                 this.lastBackupGameTime = gameTick;
             } catch (Exception ignored) {
-                // Backup failure is non-critical
+                AiCompanionMod.LOGGER.debug("[MemorySystem] Swallowed exception", ignored); // Backup failure is non-critical
             }
         }
 
@@ -3535,7 +3538,7 @@ public final class MemorySystem {
                 this.lastConsolidationTick = gameTick;
                 ensureDerivedStateRebuilt();
             } catch (Exception ignored) {
-                // Consolidation failure is non-critical
+                AiCompanionMod.LOGGER.debug("[MemorySystem] Swallowed exception", ignored); // Consolidation failure is non-critical
             }
         }
 
@@ -3545,23 +3548,27 @@ public final class MemorySystem {
                 this.lastSpatialIndexRebuildTick = gameTick;
                 ensureFreshIndices();
             } catch (Exception ignored) {
-                // Spatial index rebuild failure is non-critical
+                AiCompanionMod.LOGGER.debug("[MemorySystem] Swallowed exception", ignored); // Spatial index rebuild failure is non-critical
             }
         }
     }
 
     public void enforceSessionLimit() {
-        while (ACTIVE_SESSIONS.size() > MAX_SESSIONS) {
-            String oldest = ACTIVE_SESSIONS.keySet().iterator().next();
-            ACTIVE_SESSIONS.remove(oldest);
+        synchronized (ACTIVE_SESSIONS) {
+            while (ACTIVE_SESSIONS.size() > MAX_SESSIONS) {
+                String oldest = ACTIVE_SESSIONS.keySet().iterator().next();
+                ACTIVE_SESSIONS.remove(oldest);
+            }
         }
     }
 
     public void cleanupDeadCompanionSessions() {
-        ACTIVE_SESSIONS.entrySet().removeIf(entry -> {
-            CompanionEntity companion = entry.getValue().companion();
-            return companion == null || !companion.isAlive() || companion.isRemoved();
-        });
+        synchronized (ACTIVE_SESSIONS) {
+            ACTIVE_SESSIONS.entrySet().removeIf(entry -> {
+                CompanionEntity companion = entry.getValue().companion();
+                return companion == null || !companion.isAlive() || companion.isRemoved();
+            });
+        }
     }
 
     public List<MemoryEvent> search(String keyword, int limit) {

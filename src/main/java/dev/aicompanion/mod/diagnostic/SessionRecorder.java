@@ -130,6 +130,39 @@ public final class SessionRecorder {
     }
 
     /**
+     * Updates the finalStatus of the most recently recorded entry.
+     * Called when a skill execution completes to replace the "DISPATCHED" placeholder.
+     * Thread-safe.
+     *
+     * @param finalStatus the actual outcome status (e.g. "SUCCESS", "FAILED")
+     */
+    public void updateLastEntryStatus(String finalStatus) {
+        if (finalStatus == null) return;
+        synchronized (buffer) {
+            if (buffer.isEmpty()) return;
+            int lastIdx = buffer.size() - 1;
+            ReplayEntry old = buffer.get(lastIdx);
+            ReplayEntry updated = new ReplayEntry(
+                old.timestamp(),
+                old.inputText(),
+                old.routeResult(),
+                old.routeSkill(),
+                old.plannerRawResponse(),
+                old.planSkills(),
+                old.speechEmitted(),
+                old.speechSource(),
+                finalStatus,
+                old.failureCode(),
+                old.failureCategory(),
+                old.hotStateJson(),
+                old.sharedTruthJson()
+            );
+            buffer.set(lastIdx, updated);
+        }
+        AiCompanionMod.LOGGER.debug("[SESSION-RECORDER] Updated last entry finalStatus to {}", finalStatus);
+    }
+
+    /**
      * Returns the current number of buffered (unflushed) entries.
      */
     public int bufferedCount() {

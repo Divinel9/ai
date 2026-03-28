@@ -56,7 +56,7 @@ public final class FindVillagerSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // Resolve profession from ctx.args if present
@@ -68,7 +68,7 @@ public final class FindVillagerSkill implements Skill {
 
         this.ticksElapsed++;
         if (this.ticksElapsed > TIMEOUT_TICKS) {
-            return SkillResult.failed("search_timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "search_timeout", true);
         }
 
         // Re-search periodically or on first tick
@@ -86,7 +86,7 @@ public final class FindVillagerSkill implements Skill {
                 companion.getNavigation().startMovingTo(
                     companion.getX() + dx, companion.getY(), companion.getZ() + dz, 1.0);
             }
-            return SkillResult.running("searching for villager" + (profToMatch.isEmpty() ? "" : " (" + profToMatch + ")"));
+            return SkillResult.running("searching for villager" + (profToMatch.isEmpty() ? "" : " (" + profToMatch + ")"), (float) this.ticksElapsed / TIMEOUT_TICKS);
         }
 
         double distSq = companion.squaredDistanceTo(this.target);
@@ -100,7 +100,7 @@ public final class FindVillagerSkill implements Skill {
         companion.getNavigation().startMovingTo(
             this.target.getX(), this.target.getY(), this.target.getZ(), 1.0);
         companion.getLookControl().lookAt(this.target, 30.0F, 30.0F);
-        return SkillResult.running("moving to villager (" + (int) Math.sqrt(distSq) + " blocks)");
+        return SkillResult.running("moving to villager (" + (int) Math.sqrt(distSq) + " blocks)", (float) this.ticksElapsed / TIMEOUT_TICKS);
     }
 
     @Override

@@ -13,6 +13,7 @@ import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class FoodGatheringController {
     static final int FARM_SCAN_RADIUS = 32;
@@ -43,7 +44,9 @@ public final class FoodGatheringController {
             }
             List<FoodTarget> targets = new ArrayList<>();
             double totalValue = 0.0D;
-            ServerWorld world = (ServerWorld) companion.getWorld();
+            if (!(companion.getWorld() instanceof ServerWorld world)) {
+                return new FoodPlan(List.of(), 0.0D, "food:error:not_server");
+            }
             BlockPos center = companion.getBlockPos();
 
             List<FoodTarget> crops = scanCrops(world, center);
@@ -99,6 +102,7 @@ public final class FoodGatheringController {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[FoodGatheringController] Swallowed exception", ignored);
         }
         return targets;
     }
@@ -117,6 +121,7 @@ public final class FoodGatheringController {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[FoodGatheringController] Swallowed exception", ignored);
         }
         return targets;
     }

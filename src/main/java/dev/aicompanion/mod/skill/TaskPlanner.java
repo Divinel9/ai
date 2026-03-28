@@ -38,7 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Uses PlanToken-based stale discard: if the pending token no longer matches,
  * completed results are silently discarded.
  * <p>
- * Supports OpenAI (default) or Claude (LLM_PROVIDER=claude).
+ * Supports OpenAI (default), Claude (LLM_PROVIDER=claude), or Ollama (LLM_PROVIDER=ollama).
  * Uses SSE streaming to extract speech early for faster player feedback.
  */
 public final class TaskPlanner {
@@ -46,7 +46,7 @@ public final class TaskPlanner {
     private static final Gson GSON = new Gson();
 
     private static final String OPENAI_BASE_URL = "https://api.openai.com/v1";
-    private static final String OPENAI_DEFAULT_MODEL = "gpt-4.1-nano";
+    private static final String OPENAI_DEFAULT_MODEL = "gpt-4.1-mini";
 
     private static final String CLAUDE_API_URL = "https://api.anthropic.com/v1/messages";
     private static final String CLAUDE_DEFAULT_MODEL = "claude-sonnet-4-6";
@@ -85,14 +85,22 @@ public final class TaskPlanner {
     private final AffordanceScorer affordanceScorer = new AffordanceScorer();
     private dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator;
     private dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler;
+    private dev.aicompanion.mod.diagnostic.LatencyTracer latencyTracer;
 
     /** Weak reference to the companion for affordance scoring during parse.
      *  Set on each submit() call and used in parseAndValidate(). */
     private volatile CompanionEntity lastCompanion;
+    private volatile String lastPlayerMessage;
 
     private CompletableFuture<Plan> pendingPlan;
     private PlanToken pendingToken;
     private long plannerStartTimeMs;
+
+    // ── Ollama circuit breaker ───────────────────────────────────────────────
+    private int ollamaConsecutiveFailures = 0;
+    private long ollamaCircuitOpenUntil = 0;
+    private static final int OLLAMA_CIRCUIT_THRESHOLD = 3;
+    private static final long OLLAMA_CIRCUIT_COOLDOWN_MS = 60_000;
 
     public TaskPlanner(
             SkillRegistry skillRegistry,
@@ -119,6 +127,14 @@ public final class TaskPlanner {
         this.capabilityCompiler = capabilityCompiler;
     }
 
+    /**
+     * Sets the latency tracer for LLM fallback path tracing.
+     * Must be called from CompanionBrainV2 during init.
+     */
+    public void setLatencyTracer(dev.aicompanion.mod.diagnostic.LatencyTracer tracer) {
+        this.latencyTracer = tracer;
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════
     // INTENT INTERPRETATION
     // ═══════════════════════════════════════════════════════════════════════════
@@ -139,16 +155,31 @@ public final class TaskPlanner {
 
         String trimmed = message.trim();
 
-        // Explicit action verbs (Korean imperative endings)
+        // ── Phase 1: Explicit action verbs (Korean imperative endings) ──
         if (trimmed.endsWith("해줘") || trimmed.endsWith("해") || trimmed.endsWith("하자")
             || trimmed.endsWith("캐줘") || trimmed.endsWith("만들어") || trimmed.endsWith("만들어줘")
-            || trimmed.endsWith("따라와") || trimmed.endsWith("가자") || trimmed.endsWith("먹어")) {
+            || trimmed.endsWith("따라와") || trimmed.endsWith("가자") || trimmed.endsWith("먹어")
+            || trimmed.endsWith("해봐") || trimmed.endsWith("가봐") || trimmed.endsWith("와봐")) {
             return IntentType.ACTION;
         }
 
-        // Conversational patterns (questions, greetings)
+        // ── Phase 2: "~줘" ending — ACTION unless it is an info-request verb ──
+        // "알려줘", "보여줘", "말해줘" are information requests → SPEECH_ONLY.
+        // All other "~줘" endings (갈아줘, 주워줘, 캐줘, 지어줘, 잡아줘, 부숴줘 …) → ACTION.
+        if (trimmed.endsWith("줘")) {
+            if (trimmed.endsWith("알려줘") || trimmed.endsWith("보여줘") || trimmed.endsWith("말해줘")) {
+                return IntentType.SPEECH_ONLY;
+            }
+            return IntentType.ACTION;
+        }
+
+        // ── Phase 3: Conversational patterns (questions, greetings, status inquiries) ──
         if (trimmed.endsWith("?") || trimmed.endsWith("어?") || trimmed.endsWith("니?")
-            || trimmed.endsWith("어때") || trimmed.endsWith("뭐야") || trimmed.endsWith("있어?")) {
+            || trimmed.endsWith("어때") || trimmed.endsWith("뭐야") || trimmed.endsWith("있어?")
+            || trimmed.endsWith("있어") || trimmed.endsWith("뭐 있어")
+            || trimmed.contains("뭐 있") || trimmed.contains("뭐하고 있")
+            || trimmed.contains("어디에 있") || trimmed.contains("얼마나")
+            || trimmed.startsWith("뭐")) {
             return IntentType.SPEECH_ONLY;
         }
 
@@ -182,6 +213,7 @@ public final class TaskPlanner {
      */
     public void submit(CompanionEntity companion, UUID playerId, String message, SkillSource source) {
         this.lastCompanion = companion;
+        this.lastPlayerMessage = message;
         PlanToken token = new PlanToken(runtimeBlackboard.nextCommandSeq(), playerId, source);
 
         // Cancel previous pending plan if this is a new player command
@@ -209,30 +241,34 @@ public final class TaskPlanner {
 
         // Determine provider
         LlmProviderConfig providerConfig = LlmProviderConfig.load();
-        boolean useClaude = providerConfig.isClaude();
-
-        String apiKey;
-        if (useClaude) {
-            apiKey = resolveApiKey("ANTHROPIC_API_KEY");
-        } else {
-            apiKey = resolveApiKey("OPENAI_API_KEY");
-        }
-
-        if (apiKey == null) {
-            AiCompanionMod.LOGGER.warn("[PLANNER-V2] {} not set",
-                useClaude ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY");
-            pendingPlan = CompletableFuture.completedFuture(null);
-            runtimeBlackboard.onPlannerFinish(companion.getWorld().getTime(), 0);
-            return;
-        }
 
         // Send early speech to player
         ServerPlayerEntity player = playerId != null ? findPlayer(companion, playerId) : null;
 
-        if (useClaude) {
-            pendingPlan = sendClaudeAsync(companion, player, systemPrompt, userContent, apiKey, token);
+        if (providerConfig.isOllama()) {
+            // Ollama does not need an API key
+            pendingPlan = sendOllamaAsync(companion, player, systemPrompt, userContent, token);
         } else {
-            pendingPlan = sendOpenAiAsync(companion, player, systemPrompt, userContent, apiKey, token);
+            String apiKey;
+            if (providerConfig.isClaude()) {
+                apiKey = resolveApiKey("ANTHROPIC_API_KEY");
+            } else {
+                apiKey = resolveApiKey("OPENAI_API_KEY");
+            }
+
+            if (apiKey == null || apiKey.isBlank()) {
+                AiCompanionMod.LOGGER.warn("[PLANNER-V2] {} not set",
+                    providerConfig.isClaude() ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY");
+                pendingPlan = CompletableFuture.completedFuture(null);
+                runtimeBlackboard.onPlannerFinish(companion.getWorld().getTime(), 0);
+                return;
+            }
+
+            if (providerConfig.isClaude()) {
+                pendingPlan = sendClaudeAsync(companion, player, systemPrompt, userContent, apiKey, token);
+            } else {
+                pendingPlan = sendOpenAiAsync(companion, player, systemPrompt, userContent, apiKey, token);
+            }
         }
     }
 
@@ -250,12 +286,25 @@ public final class TaskPlanner {
             pendingPlan = null;
 
             if (plan == null) {
+                AiCompanionMod.LOGGER.warn("[PLANNER-V2] Plan is null (LLM failed or unreachable)");
+                // 플레이어에게 실패 알림
+                if (dialogueGenerator != null) {
+                    dialogueGenerator.enqueueSpeech("미안, 지금은 이해를 못 했어. 다시 말해줄래?", companion);
+                }
+                if (latencyTracer != null) {
+                    latencyTracer.recordCompletion(false, "NULL_PLAN");
+                    latencyTracer.endTrace();
+                }
                 return;
             }
 
             // PlanToken-based stale discard
             if (!plan.token().equals(pendingToken)) {
                 AiCompanionMod.LOGGER.info("[PLANNER-V2] Discarded stale plan (token mismatch)");
+                if (latencyTracer != null) {
+                    latencyTracer.recordCompletion(false, "STALE_DISCARD");
+                    latencyTracer.endTrace();
+                }
                 return;
             }
 
@@ -266,6 +315,10 @@ public final class TaskPlanner {
 
             if (!plan.steps().isEmpty()) {
                 executor.acceptPlan(companion, plan);
+                if (latencyTracer != null) {
+                    latencyTracer.recordExecuteSubmit();
+                    latencyTracer.recordFirstActionStart();
+                }
             }
 
             // Deliver speech via canonical dialogue bus
@@ -277,14 +330,27 @@ public final class TaskPlanner {
                 }
             }
 
+            if (latencyTracer != null) {
+                latencyTracer.recordCompletion(true, null);
+                latencyTracer.endTrace();
+            }
+
             AiCompanionMod.LOGGER.info("[PLANNER-V2] Plan dispatched: {} steps, speech={}",
                 plan.steps().size(), plan.speech() != null ? plan.speech().length() + "ch" : "none");
         } catch (CancellationException ignored) {
             pendingPlan = null;
+            if (latencyTracer != null) {
+                latencyTracer.recordCompletion(false, "CANCELLED");
+                latencyTracer.endTrace();
+            }
         } catch (Exception e) {
             pendingPlan = null;
             AiCompanionMod.LOGGER.warn("[PLANNER-V2] Plan processing failed: {}", e.getMessage());
             runtimeBlackboard.recordFailure(FailureCode.EXCEPTION, "planner:" + e.getClass().getSimpleName());
+            if (latencyTracer != null) {
+                latencyTracer.recordCompletion(false, "EXCEPTION");
+                latencyTracer.endTrace();
+            }
         } finally {
             int latencyMs = (int) (System.currentTimeMillis() - plannerStartTimeMs);
             runtimeBlackboard.onPlannerFinish(companion.getWorld().getTime(), latencyMs);
@@ -319,9 +385,29 @@ public final class TaskPlanner {
     /**
      * Submits a replan after a skill execution completes or fails.
      */
+    private static final int MAX_REPLAN_COUNT = 2;
+    private int replanCount = 0;
+    private long lastReplanResetTick = 0;
+
     public void submitReplan(CompanionEntity companion, SkillExecutorV2.SkillExecution execution, ReplanReason reason) {
         SkillResult result = execution.result();
         if (result == null || !result.replannable()) return;
+
+        // 무한 replan 방지: 연속 2회까지만 허용, 이후 600틱(30초) 쿨다운
+        long currentTick = companion.getWorld().getTime();
+        if (currentTick - lastReplanResetTick > 600) {
+            replanCount = 0;
+            lastReplanResetTick = currentTick;
+        }
+        replanCount++;
+        if (replanCount > MAX_REPLAN_COUNT) {
+            AiCompanionMod.LOGGER.warn("[PLANNER-V2] Replan suppressed: {} consecutive replans (max {})",
+                    replanCount, MAX_REPLAN_COUNT);
+            if (dialogueGenerator != null) {
+                dialogueGenerator.enqueueSpeech("잘 안 돼서 잠깐 쉴게. 다시 시도해줄래?", companion);
+            }
+            return;
+        }
 
         String reasonPayload = buildReplanPayload(execution, reason);
         UUID playerId = execution.initiatorPlayerId().orElse(null);
@@ -388,8 +474,12 @@ public final class TaskPlanner {
 
         AtomicBoolean speechSent = new AtomicBoolean(false);
 
+        if (latencyTracer != null) latencyTracer.recordLlmStart();
+
         return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
             .thenApply(response -> {
+                if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
+
                 if (response.statusCode() != 200) {
                     AiCompanionMod.LOGGER.warn("[PLANNER-V2] OpenAI status={}", response.statusCode());
                     // Fallback to non-streaming
@@ -409,6 +499,7 @@ public final class TaskPlanner {
                 return parseAndValidate(content.get(), token, speechSent.get());
             })
             .exceptionally(throwable -> {
+                if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
                 AiCompanionMod.LOGGER.warn("[PLANNER-V2] OpenAI request failed: {}", throwable.getMessage());
                 return null;
             });
@@ -447,7 +538,7 @@ public final class TaskPlanner {
                 .build();
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 AiCompanionMod.LOGGER.warn("[PLANNER-V2] OpenAI non-streaming status={}", response.statusCode());
                 return null;
             }
@@ -455,8 +546,14 @@ public final class TaskPlanner {
             JsonObject root = GSON.fromJson(response.body(), JsonObject.class);
             JsonArray choices = root.getAsJsonArray("choices");
             if (choices != null && !choices.isEmpty()) {
-                String content = choices.get(0).getAsJsonObject()
-                    .getAsJsonObject("message").get("content").getAsString();
+                JsonObject firstChoice = choices.get(0).getAsJsonObject();
+                JsonObject message = firstChoice != null ? firstChoice.getAsJsonObject("message") : null;
+                JsonElement contentEl = message != null ? message.get("content") : null;
+                if (contentEl == null) {
+                    AiCompanionMod.LOGGER.warn("[PLANNER-V2] OpenAI non-streaming: message or content is null");
+                    return null;
+                }
+                String content = contentEl.getAsString();
                 return parseAndValidate(content, token, false);
             }
             return null;
@@ -499,8 +596,12 @@ public final class TaskPlanner {
 
         AtomicBoolean speechSent = new AtomicBoolean(false);
 
+        if (latencyTracer != null) latencyTracer.recordLlmStart();
+
         return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
             .thenApply(response -> {
+                if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
+
                 if (response.statusCode() < 200 || response.statusCode() >= 300) {
                     AiCompanionMod.LOGGER.warn("[PLANNER-V2] Claude status={}", response.statusCode());
                     return sendClaudeNonStreaming(systemPrompt, userContent, apiKey, model, token);
@@ -519,6 +620,7 @@ public final class TaskPlanner {
                 return parseAndValidate(content.get(), token, speechSent.get());
             })
             .exceptionally(throwable -> {
+                if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
                 AiCompanionMod.LOGGER.warn("[PLANNER-V2] Claude request failed: {}", throwable.getMessage());
                 return null;
             });
@@ -561,7 +663,7 @@ public final class TaskPlanner {
                 for (JsonElement element : contentArray) {
                     if (!element.isJsonObject()) continue;
                     JsonObject item = element.getAsJsonObject();
-                    if ("text".equals(getStr(item, "type")) && item.has("text")) {
+                    if ("text".equals(getStr(item, "type")) && item.has("text") && !item.get("text").isJsonNull()) {
                         return parseAndValidate(item.get("text").getAsString(), token, false);
                     }
                 }
@@ -571,6 +673,119 @@ public final class TaskPlanner {
             AiCompanionMod.LOGGER.warn("[PLANNER-V2] Claude non-streaming failed: {}", e.getMessage());
             return null;
         }
+    }
+
+    // ── Ollama async ───────────────────────────────────────────────────────
+
+    private static final String OLLAMA_DEFAULT_HOST = "localhost";
+    private static final int OLLAMA_DEFAULT_PORT = 11434;
+    private static final String OLLAMA_DEFAULT_MODEL = "qwen3.5:9b";
+
+    private CompletableFuture<Plan> sendOllamaAsync(
+            CompanionEntity companion, ServerPlayerEntity player,
+            String systemPrompt, String userContent,
+            PlanToken token) {
+
+        // ── Circuit breaker: skip Ollama if too many consecutive failures ──
+        long now = System.currentTimeMillis();
+        if (ollamaConsecutiveFailures >= OLLAMA_CIRCUIT_THRESHOLD && now < ollamaCircuitOpenUntil) {
+            long remainingSec = (ollamaCircuitOpenUntil - now) / 1000;
+            AiCompanionMod.LOGGER.info("[PLANNER-V2] Ollama circuit OPEN ({}s remaining) — skipping to OpenAI", remainingSec);
+            return CompletableFuture.completedFuture(ollamaFallbackToOpenAi(systemPrompt, userContent, token));
+        }
+
+        dev.aicompanion.mod.config.CompanionConfig cfg = dev.aicompanion.mod.config.CompanionConfig.get();
+        String host = cfg.getOllamaHost() != null && !cfg.getOllamaHost().isBlank()
+            ? cfg.getOllamaHost() : OLLAMA_DEFAULT_HOST;
+        int port = cfg.getOllamaPort() > 0 ? cfg.getOllamaPort() : OLLAMA_DEFAULT_PORT;
+        String model = cfg.getOllamaModel() != null && !cfg.getOllamaModel().isBlank()
+            ? cfg.getOllamaModel() : OLLAMA_DEFAULT_MODEL;
+
+        String ollamaUrl = "http://" + host + ":" + port + "/api/chat";
+
+        JsonObject payload = new JsonObject();
+        payload.addProperty("model", model);
+        payload.addProperty("stream", false);
+        payload.addProperty("format", "json");
+
+        JsonArray messages = new JsonArray();
+        JsonObject systemMsg = new JsonObject();
+        systemMsg.addProperty("role", "system");
+        // Qwen3: /no_think disables internal thinking for clean JSON output
+        systemMsg.addProperty("content", "/no_think\n" + systemPrompt);
+        messages.add(systemMsg);
+        JsonObject userMsg = new JsonObject();
+        userMsg.addProperty("role", "user");
+        userMsg.addProperty("content", userContent);
+        messages.add(userMsg);
+        payload.add("messages", messages);
+
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(ollamaUrl))
+            .timeout(Duration.ofSeconds(8)) // fast-fail: if Ollama is unreachable, don't block the player
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(payload)))
+            .build();
+
+        if (latencyTracer != null) latencyTracer.recordLlmStart();
+
+        AiCompanionMod.LOGGER.info("[PLANNER-V2] Sending to Ollama: model={} url={}", model, ollamaUrl);
+
+        return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+            .thenApply(response -> {
+                if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
+
+                if (response.statusCode() != 200) {
+                    AiCompanionMod.LOGGER.warn("[PLANNER-V2] Ollama status={}, falling back to OpenAI", response.statusCode());
+                    ollamaConsecutiveFailures++;
+                    ollamaCircuitOpenUntil = System.currentTimeMillis() + OLLAMA_CIRCUIT_COOLDOWN_MS;
+                    return ollamaFallbackToOpenAi(systemPrompt, userContent, token);
+                }
+
+                try {
+                    JsonObject root = GSON.fromJson(response.body(), JsonObject.class);
+                    if (root.has("message") && root.getAsJsonObject("message").has("content")) {
+                        String content = root.getAsJsonObject("message").get("content").getAsString();
+                        Plan plan = parseAndValidate(content, token, false);
+                        // Success: reset circuit breaker
+                        ollamaConsecutiveFailures = 0;
+                        return plan;
+                    }
+                    AiCompanionMod.LOGGER.warn("[PLANNER-V2] Ollama response missing message.content, falling back to OpenAI");
+                    ollamaConsecutiveFailures++;
+                    ollamaCircuitOpenUntil = System.currentTimeMillis() + OLLAMA_CIRCUIT_COOLDOWN_MS;
+                    return ollamaFallbackToOpenAi(systemPrompt, userContent, token);
+                } catch (Exception e) {
+                    AiCompanionMod.LOGGER.warn("[PLANNER-V2] Ollama response parse failed: {}, falling back to OpenAI", e.getMessage());
+                    ollamaConsecutiveFailures++;
+                    ollamaCircuitOpenUntil = System.currentTimeMillis() + OLLAMA_CIRCUIT_COOLDOWN_MS;
+                    return ollamaFallbackToOpenAi(systemPrompt, userContent, token);
+                }
+            })
+            .exceptionally(throwable -> {
+                if (latencyTracer != null) latencyTracer.recordLlmEnd(model, 0);
+                AiCompanionMod.LOGGER.warn("[PLANNER-V2] Ollama request failed: {}, falling back to OpenAI", throwable.getMessage());
+                ollamaConsecutiveFailures++;
+                ollamaCircuitOpenUntil = System.currentTimeMillis() + OLLAMA_CIRCUIT_COOLDOWN_MS;
+                return ollamaFallbackToOpenAi(systemPrompt, userContent, token);
+            });
+    }
+
+    /**
+     * Fallback: when Ollama is unreachable, attempt OpenAI non-streaming as a backup.
+     * WARNING: 이 메서드는 동기 블로킹 HTTP 호출(httpClient.send)을 사용.
+     * thenApply/exceptionally 내에서 호출되므로 ForkJoinPool common pool 스레드를 점유.
+     * Ollama 실패 시에만 발생하는 비상 경로이므로 허용.
+     */
+    private Plan ollamaFallbackToOpenAi(String systemPrompt, String userContent, PlanToken token) {
+        String apiKey = resolveApiKey("OPENAI_API_KEY");
+        if (apiKey == null || apiKey.isBlank()) {
+            AiCompanionMod.LOGGER.warn("[PLANNER-V2] Ollama fallback failed: OPENAI_API_KEY not set");
+            return null;
+        }
+        String model = envOrDefault("OPENAI_MODEL", OPENAI_DEFAULT_MODEL);
+        AiCompanionMod.LOGGER.info("[PLANNER-V2] Ollama fallback -> OpenAI (model={})", model);
+        return sendOpenAiNonStreaming(systemPrompt, userContent, apiKey, model, token);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -644,6 +859,33 @@ public final class TaskPlanner {
                 }
             }
 
+            // Post-validation: remove unnecessary leading follow
+            // follow is only valid as a standalone step ("따라와").
+            // When followed by a self-navigating skill, the follow is redundant.
+            if (steps.size() >= 2 && "follow".equals(steps.get(0).skillName())) {
+                String second = steps.get(1).skillName();
+                java.util.Set<String> selfNav = java.util.Set.of(
+                    "mine_block", "goto", "attack", "harvest_crops", "explore",
+                    "scan_area", "find_block", "find_entity", "plant_seed",
+                    "place_block", "break_block", "build_structure", "dig_area",
+                    "fish", "light_area", "flee", "ride", "use_portal",
+                    "smelt", "craft", "store", "take_from_chest", "till_soil"
+                );
+                if (selfNav.contains(second)) {
+                    AiCompanionMod.LOGGER.info("[PLANNER-V2] Removed unnecessary leading 'follow' before '{}'", second);
+                    steps.remove(0);
+                }
+            }
+
+            // 대화형 질문 감지: LLM이 스킬을 생성했지만 원래 메시지가 질문이면 steps를 비움
+            if (!steps.isEmpty() && lastPlayerMessage != null) {
+                IntentType msgIntent = interpretIntent(lastPlayerMessage);
+                if (msgIntent == IntentType.SPEECH_ONLY) {
+                    AiCompanionMod.LOGGER.info("[PLANNER-V2] Conversation detected but LLM returned {} steps — forcing empty (speech-only)", steps.size());
+                    steps.clear();
+                }
+            }
+
             // Affordance scoring: filter out infeasible steps
             if (!steps.isEmpty() && lastCompanion != null) {
                 int beforeCount = steps.size();
@@ -677,12 +919,13 @@ public final class TaskPlanner {
             runtimeBlackboard.setActivePlanId(planId);
 
             Plan plan = new Plan(planId, token, List.copyOf(steps), speech, replanPolicy, poiRegistration);
+            if (latencyTracer != null) latencyTracer.recordPlanParsed(steps.size());
             AiCompanionMod.LOGGER.info("[PLANNER-V2] Parsed plan: id={} steps={} speech={}",
                 planId, steps.size(), speech != null ? speech.length() + "ch" : "none");
             return plan;
 
         } catch (Exception e) {
-            AiCompanionMod.LOGGER.warn("[PLANNER-V2] Parse failed: {}", e.getMessage());
+            AiCompanionMod.LOGGER.warn("[PLANNER-V2] Parse failed: {}", e.getMessage(), e);
             return null;
         }
     }
@@ -809,6 +1052,12 @@ public final class TaskPlanner {
         sb.append("- For build_structure without explicit coordinates, omit x/y/z and it will build in front of the companion.\n");
         sb.append("- For ride: mount nearby horse/pig/strider. args: {\"dismount\":true} to dismount.\n");
         sb.append("- For use_portal: travel to another dimension. args: {\"dimension\":\"the_nether\"/\"the_end\"/\"overworld\"}\n");
+        sb.append("- CRITICAL: follow는 오직 \"따라와\", \"따라가\" 등 명시적으로 플레이어를 따라가라는 명령에만 사용.\n");
+        sb.append("- 다른 스킬 앞에 follow를 넣지 마라. mine_block, goto, attack 등은 자체적으로 이동함.\n");
+        sb.append("- BAD: [follow, mine_block] — follow 불필요\n");
+        sb.append("- BAD: [follow, goto(villager)] — follow 불필요\n");
+        sb.append("- GOOD: [mine_block] — 알아서 이동함\n");
+        sb.append("- GOOD: [goto(target:villager)] — 알아서 이동함\n");
         sb.append("- CRITICAL: goto for movement. \"enter/go into\" is ALWAYS goto, NOT build_structure.\n");
         sb.append("- For goto: use x/y/z when coordinates are known. Do NOT use the companion's own current position as target (causes instant arrival). Use the PLAYER's position or a different location. If you don't know a specific location, use follow instead of goto.\n");
         sb.append("- POSITION AWARENESS: state has ownerX/Y/Z and ownerFacing. Calculate positions:\n");
@@ -861,16 +1110,92 @@ public final class TaskPlanner {
         sb.append("  \"오늘 어때?\" → {\"steps\":[],\"speech\":\"좋아! 오늘 날씨가 맑아서 기분 좋아~\"}\n");
         sb.append("  \"뭐하고 있어?\" → read currentSkill from state and describe it. NEVER generate explore or other skill steps.\n");
 
+        // ── Korean→English entity/block name translation table ──────────────
+        sb.append("\nKOREAN ENTITY/BLOCK NAMES (반드시 영문 Minecraft ID로 변환):\n");
+        sb.append("- 양→sheep, 소→cow, 말→horse, 돼지→pig, 닭→chicken, 토끼→rabbit, 고양이→cat, 늑대→wolf, 오셀롯→ocelot\n");
+        sb.append("- 좀비→zombie, 스켈레톤→skeleton, 크리퍼→creeper, 엔더맨→enderman, 거미→spider, 마녀→witch\n");
+        sb.append("- 주민→villager, 철골렘→iron_golem, 눈골렘→snow_golem, 약탈자→pillager, 위더→wither\n");
+        sb.append("- 나무→oak_log, 돌→stone, 흙→dirt, 모래→sand, 자갈→gravel, 점토→clay\n");
+        sb.append("- 문→oak_door, 울타리→oak_fence, 유리→glass, 횃불→torch, 사다리→ladder\n");
+        sb.append("- 침대→bed, 상자→chest, 화로→furnace, 작업대→crafting_table, 모루→anvil\n");
+        sb.append("- 다이아몬드→diamond, 철→iron_ingot, 금→gold_ingot, 석탄→coal, 에메랄드→emerald\n");
+        sb.append("- 물→water, 용암→lava, 눈→snow, 얼음→ice, 선인장→cactus\n");
+        sb.append("- 밀→wheat, 감자→potato, 당근→carrot, 사탕무→beetroot, 사과→apple\n\n");
+
+        // ── Korean verb → skill mapping ─────────────────────────────────────
+        sb.append("KOREAN VERB → SKILL MAPPING (반드시 이 매핑을 따라라):\n");
+        sb.append("- \"~한테 가봐\" / \"~쪽으로 가\" / \"~에게 가\" / \"~가까이 가봐\" → goto(target=entity/location), NEVER follow\n");
+        sb.append("- \"~잡아줘/잡아\" / \"~죽여줘/죽여\" / \"~공격해\" → attack(target=entity)\n");
+        sb.append("- \"~부숴/부숴줘/파괴해/캐줘\" → mine_block(block=target)\n");
+        sb.append("- \"~만들어줘/제작해\" → craft(item=target)\n");
+        sb.append("- \"~지어줘/건설해\" → build_structure(type=target)\n");
+        sb.append("- \"따라와/따라가\" → follow (ONLY for following the player, NEVER for approaching entities)\n");
+        sb.append("- Examples: \"말 가까이 가봐\"→goto(target:\"horse\"), \"말한테 가봐\"→goto(target:\"horse\"), \"말 죽여줘\"→attack(target:\"horse\")\n\n");
+
+        // ── Context isolation: each command is independent ──────────────────
+        sb.append("CRITICAL: 각 명령은 독립적으로 해석하라. 이전 대화의 엔티티/블록을 현재 명령에 혼합하지 마라.\n");
+        sb.append("\"말 가까이 가봐\"에서 \"말\"은 horse이지, 이전에 언급된 다른 엔티티가 아니다.\n\n");
+
+        // ── Args must be English Minecraft IDs ──────────────────────────────
+        sb.append("CRITICAL: args의 target/block/item 값은 반드시 영문 Minecraft ID여야 한다.\n");
+        sb.append("절대 한국어를 args에 넣지 마라. \"말\"→\"horse\", \"양\"→\"sheep\", \"문\"→\"oak_door\", \"나무\"→\"oak_log\"\n");
+        sb.append("Bad: {\"target\":\"말\"} / Good: {\"target\":\"horse\"}\n");
+        sb.append("Bad: {\"block\":\"문\"} / Good: {\"block\":\"oak_door\"}\n\n");
+
+        // ── Korean item disambiguation (common confusion points) ─────────────
+        sb.append("KOREAN ITEM DISAMBIGUATION (혼동 금지):\n");
+        sb.append("- 검 = SWORD (NOT pickaxe). 검 만들어 → craft(item=\"wooden_sword\" or \"stone_sword\" or \"iron_sword\").\n");
+        sb.append("  NEVER map 검 to pickaxe. 검≠곡괭이.\n");
+        sb.append("- 곡괭이 = pickaxe (wooden_pickaxe, stone_pickaxe, iron_pickaxe, diamond_pickaxe)\n");
+        sb.append("- 도끼 = axe (wooden_axe, stone_axe, iron_axe, diamond_axe)\n");
+        sb.append("- 삽 = shovel (wooden_shovel, stone_shovel, iron_shovel)\n");
+        sb.append("- 활 = bow\n");
+        sb.append("- 방패 = shield\n");
+        sb.append("- Quick reference: 검→sword | 곡괭이→pickaxe | 삽→shovel | 도끼→axe | 활→bow | 방패→shield\n\n");
+        sb.append("CAPABILITY QUESTIONS (기능 문의):\n");
+        sb.append("- \"니가 할 수 있는 게 뭐 있어?\", \"뭐 할 수 있어?\", \"어떤 걸 할 수 있어?\" → SPEECH ONLY.\n");
+        sb.append("  List major capabilities in speech (채광, 전투, 농사, 건축, 탐험 등). Return EMPTY steps[].\n");
+        sb.append("  NEVER start a skill in response to a capability question.\n\n");
+        sb.append("ITEM GIVING (아이템 줄게):\n");
+        sb.append("- \"줄게\", \"줄께\", \"드릴게\" (I will give you) → use accept_item skill. Player is offering an item.\n");
+        sb.append("  NEVER map \"줄게\" to mine_block or any other action.\n");
+        sb.append("  Example: \"이거 줄게\" → {\"steps\":[{\"skill\":\"accept_item\",\"args\":{}}],\"speech\":\"고마워!\"}\n\n");
+
         return sb.toString();
+    }
+
+    /** Max length for player messages embedded in LLM prompts. */
+    private static final int MAX_PLAYER_MESSAGE_LENGTH = 500;
+
+    /**
+     * Sanitizes a player message before embedding it in an LLM prompt.
+     * Strips role-prefix injection attempts and enforces length limits.
+     */
+    static String sanitizePlayerMessage(String raw) {
+        if (raw == null) return "";
+        String s = raw.strip();
+        // Strip role-prefix injection attempts (case-insensitive)
+        s = s.replaceAll("(?i)^(system|assistant|user)\\s*:", "").strip();
+        if (s.length() > MAX_PLAYER_MESSAGE_LENGTH) {
+            s = s.substring(0, MAX_PLAYER_MESSAGE_LENGTH);
+        }
+        return s;
     }
 
     private String buildUserContent(CompanionEntity companion, HotState hot, ColdContext cold, String message) {
         JsonObject content = new JsonObject();
-        content.addProperty("player_message", message);
+        content.addProperty("player_message", sanitizePlayerMessage(message));
         content.add("state", hot.toJson());
 
         if (cold != null) {
             content.add("context", cold.toJson());
+            // Reinforce context isolation: tell LLM to only use the current player_message
+            if (cold.currentCommandOnly()) {
+                content.addProperty("instruction",
+                    "IMPORTANT: Respond ONLY to the current player_message. " +
+                    "Do NOT reference entities, blocks, or targets from older_history. " +
+                    "older_history is background context only—never mix old targets into the current response.");
+            }
         }
 
         // Situation grounding: natural language description of current state
@@ -895,12 +1220,31 @@ public final class TaskPlanner {
             // lastSpeechText intentionally excluded — LLM copies it verbatim causing repetition
             truthJson.addProperty("lastCompletedSkill", truth.lastCompletedSkill());
             truthJson.addProperty("lastCompletedSummary", truth.lastCompletedSummary());
+            // Autonomy awareness for LLM context
+            truthJson.addProperty("autonomyGoal", truth.autonomyGoal());
+            truthJson.addProperty("autonomyGoalReason", truth.autonomyGoalReason());
+            truthJson.addProperty("autonomyIntentSource", truth.autonomyIntentSource());
+            truthJson.addProperty("autonomyActiveIntentCount", truth.autonomyActiveIntentCount());
             content.add("shared_truth", truthJson);
         }
 
         JsonObject plannerMemory = buildPlannerMemory(companion);
         if (plannerMemory.size() > 0) {
             content.add("planner_memory", plannerMemory);
+        }
+
+        // Session recap from MemoryFacade (V37-V39: memory as action input)
+        try {
+            var brain = companion.getBrainV2();
+            if (brain != null && brain.memoryFacade() != null) {
+                String recap = brain.memoryFacade().generateSessionRecap(
+                        companion.getWorld().getTime());
+                if (recap != null && !recap.isBlank()) {
+                    content.addProperty("session_recap", recap);
+                }
+            }
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[TaskPlanner] Swallowed exception", ignored);
         }
 
         // Environment context from PerceptionSystem (biome, altitude, light, weather, temperature)
@@ -1147,7 +1491,9 @@ public final class TaskPlanner {
             if (dist > 30) {
                 desc.append(" 주인과 ").append((int) dist).append("블록 떨어짐.");
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[TaskPlanner] Swallowed exception", ignored);
+        }
 
         return desc.toString();
     }
@@ -1175,7 +1521,9 @@ public final class TaskPlanner {
             try {
                 var pType = companion.getPersonalityType();
                 if (pType != null) personality = pType.name().toLowerCase(java.util.Locale.ROOT);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[TaskPlanner] Swallowed exception", ignored);
+            }
 
             try {
                 var rel = companion.getRelationshipState();
@@ -1185,7 +1533,9 @@ public final class TaskPlanner {
                     trustNorm = rel.trust() / 100.0f;
                     familiarity = rel.familiarity();
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[TaskPlanner] Swallowed exception", ignored);
+            }
 
             try {
                 var conf = companion.getConfidenceTracker();
@@ -1193,7 +1543,9 @@ public final class TaskPlanner {
                     double c = conf.getConfidence();
                     confidenceHint = c >= 0.7 ? "high" : (c >= 0.4 ? "medium" : "low");
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[TaskPlanner] Swallowed exception", ignored);
+            }
         }
 
         // Personality baseline
@@ -1312,6 +1664,13 @@ public final class TaskPlanner {
     private static String stripCodeFences(String text) {
         if (text == null) return "";
         String trimmed = text.trim();
+        // Qwen3 모델의 <think>...</think> 태그 제거
+        if (trimmed.contains("</think>")) {
+            int idx = trimmed.indexOf("</think>");
+            trimmed = trimmed.substring(idx + "</think>".length()).trim();
+        }
+        // <think> 없이 시작하는 경우도 처리
+        trimmed = trimmed.replaceAll("<think>.*?</think>", "").trim();
         if (trimmed.startsWith("```json")) trimmed = trimmed.substring(7);
         else if (trimmed.startsWith("```")) trimmed = trimmed.substring(3);
         if (trimmed.endsWith("```")) trimmed = trimmed.substring(0, trimmed.length() - 3);

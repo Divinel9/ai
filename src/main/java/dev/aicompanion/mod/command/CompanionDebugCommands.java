@@ -143,6 +143,27 @@ public final class CompanionDebugCommands {
                 + " gather_trend=" + blankToDash(companion.getMemorySystem().summarizeGatherResourceTrend(3))
                 + " farm_trend=" + blankToDash(companion.getMemorySystem().summarizeFarmingTargetTrend(3))
         ), false);
+
+        // V2 AutonomyLoop 상태
+        try {
+            var brain = companion.getBrainV2();
+            if (brain != null && brain.autonomyLoop() != null) {
+                var loop = brain.autonomyLoop();
+                source.sendFeedback(() -> Text.literal(
+                    "§6[V2 AutonomyLoop]§r " + loop.statusSummary()
+                ), false);
+                var goal = loop.deliberator().currentGoal();
+                source.sendFeedback(() -> Text.literal(
+                    "§6[V2 Goal]§r " + (goal != null ? goal.toString() : "NONE")
+                ), false);
+                source.sendFeedback(() -> Text.literal(
+                    "§6[V2 Critic]§r " + loop.critic().statusSummary()
+                ), false);
+            }
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[CompanionDebugCommands] Swallowed exception", ignored);
+        }
+
         return 1;
     }
 

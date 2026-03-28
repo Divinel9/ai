@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.item.ItemStack;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Resource planning for autonomous behavior.
@@ -98,7 +99,9 @@ public final class AutonomousResourceManager {
             for (ResourceNeed need : resourceNeeds.values()) {
                 need.currentAmount = counts.getOrDefault(need.resourceName, 0);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[AutonomousResourceManager] Swallowed exception", ignored);
+        }
     }
 
     public static final class ResourceNeed {

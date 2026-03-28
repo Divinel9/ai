@@ -8,6 +8,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+// TODO: Replace hardcoded RECIPES map with RecipeManager lookup at runtime.
+// Use world.getRecipeManager().listAllOfType(RecipeType.CRAFTING) to populate dynamically.
+// Ingredient lists can be extracted from ShapedRecipe/ShapelessRecipe instances.
 public final class KnowledgeCraftingDB {
     private static final Map<String, CraftingRecipe> RECIPES = new HashMap<>();
 

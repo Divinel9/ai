@@ -50,19 +50,19 @@ public final class AcceptItemSkill implements Skill {
         // Resolve target player from ctx or fall back to owner
         ServerPlayerEntity target = resolveTargetPlayer(companion, ctx);
         if (target == null) {
-            return SkillResult.failed("Owner not found");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "Owner not found", true);
         }
 
         double distSq = companion.squaredDistanceTo(target);
         if (distSq > 9.0) {
             companion.getNavigation().startMovingTo(target, 1.0);
             companion.getLookControl().lookAt(target, 30.0F, 30.0F);
-            return SkillResult.running("Moving to player");
+            return SkillResult.running("Moving to player", (float) ticksElapsed / TIMEOUT_TICKS);
         }
 
         var inv = companion.getInventoryController();
         if (inv != null && inv.estimatedFreeCapacity() <= 0) {
-            return SkillResult.failed("Inventory full");
+            return SkillResult.failed(FailureCode.INVENTORY_FULL, "Inventory full", true);
         }
 
         // Actively pick up nearby item entities
@@ -71,10 +71,23 @@ public final class AcceptItemSkill implements Skill {
             List<ItemEntity> items = serverWorld.getEntitiesByClass(
                 ItemEntity.class, pickupBox, e -> e.isAlive() && !e.isRemoved());
             for (ItemEntity itemEntity : items) {
+                // Check capacity before each pickup to avoid overflow
+                if (inv.estimatedFreeCapacity() <= 0) {
+                    break;
+                }
+                int countBefore = inv.totalItemCount();
                 inv.add(itemEntity.getStack().copy());
-                itemEntity.discard();
-                pickedUpCount++;
+                // Only discard the entity if the item was actually added
+                if (inv.totalItemCount() > countBefore) {
+                    itemEntity.discard();
+                    pickedUpCount++;
+                }
             }
+        }
+
+        // If we stopped because inventory is full, report it
+        if (inv != null && inv.estimatedFreeCapacity() <= 0 && pickedUpCount > 0) {
+            return SkillResult.success("Accepted " + pickedUpCount + " item(s), inventory now full");
         }
 
         if (pickedUpCount > 0 && ticksElapsed > 40) {
@@ -87,7 +100,7 @@ public final class AcceptItemSkill implements Skill {
             }
             return SkillResult.success("Accept item completed (no items dropped)");
         }
-        return SkillResult.running("Waiting for item");
+        return SkillResult.running("Waiting for item", (float) ticksElapsed / TIMEOUT_TICKS);
     }
 
     @Override

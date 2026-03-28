@@ -123,6 +123,8 @@ public final class CraftSkill implements Skill {
         Map.entry("다이아몬드", "diamond")
     );
 
+    // TODO: Replace FALLBACK_RECIPES with RecipeManager-based lookup. This massive hardcoded map
+    // duplicates data already available via world.getRecipeManager(). Keep as last-resort fallback only.
     // Fallback recipes: item_id -> list of "material xCount"
     private static final Map<String, List<String>> FALLBACK_RECIPES = buildFallbackRecipes();
 
@@ -340,7 +342,7 @@ public final class CraftSkill implements Skill {
             .controls(ControlLane.MOVE, ControlLane.LOOK, ControlLane.HAND)
             .timeoutTicks(600)
             .preconditions(Precondition.lifecycleReady())
-            .knownFailures(FailureCode.NO_ITEM, FailureCode.NO_RECIPE)
+            .knownFailures(FailureCode.NO_ITEM, FailureCode.NO_RECIPE, FailureCode.INVENTORY_FULL)
             .build();
     }
 
@@ -362,7 +364,7 @@ public final class CraftSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         if (this.craftedCount >= this.count) {
@@ -372,15 +374,9 @@ public final class CraftSkill implements Skill {
         // Resolve target item
         Identifier targetId = Identifier.of("minecraft", this.resolvedId);
         if (!Registries.ITEM.containsId(targetId)) {
-            return SkillResult.failed("unknown_item: " + this.resolvedId);
+            return SkillResult.failed(FailureCode.NO_ITEM, "unknown_item: " + this.resolvedId, false);
         }
         Item targetItem = Registries.ITEM.get(targetId);
-
-        // Check crafting table proximity for 3x3 recipes
-        boolean needsTable = !INVENTORY_CRAFTABLE.contains(this.resolvedId);
-        if (needsTable && !hasCraftingTableNearby(companion)) {
-            return SkillResult.failed("crafting_table_required: need a crafting table within " + CRAFTING_TABLE_RANGE + " blocks");
-        }
 
         AiCompanionMod.LOGGER.info("[CRAFT] resolvedId='{}' targetItem='{}' attempted={}", this.resolvedId, Registries.ITEM.getId(targetItem).getPath(), this.attempted);
 
@@ -395,13 +391,21 @@ public final class CraftSkill implements Skill {
                 for (var ing : node.ingredients()) {
                     graphIngredients.add(ing.itemId() + " x" + ing.count());
                 }
-                // Override crafting table check with graph data
+                // Use RecipeGraph's needsCraftingTable (accurate — based on actual grid size)
                 if (node.needsCraftingTable() && !hasCraftingTableNearby(companion)) {
-                    return SkillResult.failed("crafting_table_required: need a crafting table within " + CRAFTING_TABLE_RANGE + " blocks");
+                    return SkillResult.failed(FailureCode.NO_ITEM,
+                        "crafting_table_required: need a crafting table within " + CRAFTING_TABLE_RANGE + " blocks to craft " + this.resolvedId, true);
                 }
                 AiCompanionMod.LOGGER.info("[CRAFT] Using RecipeGraph for '{}': {}", this.resolvedId, graphIngredients);
                 return executeCraftWithFallback(companion, targetItem, graphIngredients);
             }
+        }
+
+        // RecipeGraph unavailable or has no entry — fall back to hardcoded check
+        boolean needsTable = !INVENTORY_CRAFTABLE.contains(this.resolvedId);
+        if (needsTable && !hasCraftingTableNearby(companion)) {
+            return SkillResult.failed(FailureCode.NO_ITEM,
+                "crafting_table_required: need a crafting table within " + CRAFTING_TABLE_RANGE + " blocks to craft " + this.resolvedId, true);
         }
 
         // 2. Fallback: hardcoded FALLBACK_RECIPES (backup for when graph isn't available)
@@ -422,7 +426,7 @@ public final class CraftSkill implements Skill {
             }
         }
 
-        return SkillResult.failed("no_recipe_found: " + this.resolvedId);
+        return SkillResult.failed(FailureCode.NO_RECIPE, "no_recipe_found: " + this.resolvedId, false);
     }
 
     private SkillResult executeCraftWithRecipeMatch(CompanionEntity companion, Item targetItem, RecipeMatch recipe) {
@@ -431,7 +435,7 @@ public final class CraftSkill implements Skill {
 
         Map<Item, Integer> requiredItems = resolveRequiredItems(recipe.ingredients, craftOperations);
         if (requiredItems.isEmpty()) {
-            return SkillResult.failed("material_resolve_failed: " + this.resolvedId);
+            return SkillResult.failed(FailureCode.NO_RECIPE, "material_resolve_failed: " + this.resolvedId, false);
         }
 
         InventoryController inv = companion.getInventoryController();
@@ -441,12 +445,14 @@ public final class CraftSkill implements Skill {
         for (Map.Entry<Item, Integer> entry : requiredItems.entrySet()) {
             int available = inv.getCount(entry.getKey());
             if (available < entry.getValue()) {
+                int deficit = entry.getValue() - available;
                 String itemName = Registries.ITEM.getId(entry.getKey()).getPath();
-                missing.add(itemName + " x" + (entry.getValue() - available));
+                missing.add(itemName + " " + deficit + "개 부족 (필요 " + entry.getValue() + ", 보유 " + available + ")");
             }
         }
         if (!missing.isEmpty()) {
-            return SkillResult.failed("missing_materials: " + String.join(", ", missing));
+            return SkillResult.failed(FailureCode.NO_ITEM,
+                "missing_materials: " + String.join(", ", missing), true);
         }
 
         // Consume materials
@@ -456,14 +462,27 @@ public final class CraftSkill implements Skill {
 
         // Create output
         int producedCount = recipe.output.getCount() * craftOperations;
+        int countBefore = inv.getCount(targetItem);
         inv.add(new ItemStack(targetItem, producedCount));
+        int countAfter = inv.getCount(targetItem);
         companion.swingHand(Hand.MAIN_HAND);
-        this.craftedCount += producedCount;
+
+        // Post-craft verification: ensure item actually entered inventory
+        int actuallyAdded = countAfter - countBefore;
+        if (actuallyAdded <= 0) {
+            AiCompanionMod.LOGGER.warn("[CRAFT] Post-craft verification failed: {} not added to inventory (before={}, after={})", this.resolvedId, countBefore, countAfter);
+            return SkillResult.failed(FailureCode.INVENTORY_FULL,
+                "craft_output_lost: " + this.resolvedId + " could not be added to inventory (inventory full?)", true);
+        }
+        this.craftedCount += actuallyAdded;
+        if (actuallyAdded < producedCount) {
+            AiCompanionMod.LOGGER.warn("[CRAFT] Partial craft: expected {} but only {} added to inventory", producedCount, actuallyAdded);
+        }
 
         if (this.craftedCount >= this.count) {
             return SkillResult.success("crafted " + this.craftedCount + " " + this.resolvedId);
         }
-        return SkillResult.running("crafting " + this.resolvedId + " " + this.craftedCount + "/" + this.count);
+        return SkillResult.running("crafting " + this.resolvedId + " " + this.craftedCount + "/" + this.count, (float) this.craftedCount / this.count);
     }
 
     private SkillResult executeCraftWithFallback(CompanionEntity companion, Item targetItem, List<String> ingredients) {
@@ -491,60 +510,114 @@ public final class CraftSkill implements Skill {
         }
 
         if (required.isEmpty()) {
-            return SkillResult.failed("fallback_recipe_parse_failed: " + this.resolvedId);
+            return SkillResult.failed(FailureCode.NO_RECIPE, "fallback_recipe_parse_failed: " + this.resolvedId, false);
         }
 
-        // Check availability — auto-craft sub-materials if possible
+        AiCompanionMod.LOGGER.info("[CRAFT] Chain: attempting main item {} with {} ingredients", this.resolvedId, required.size());
+
+        // Step 1: Determine total deficit for each ingredient (considering all ingredients together).
+        // We must craft sub-materials for ALL deficits BEFORE consuming anything,
+        // so that sub-crafting for ingredient B doesn't consume materials needed for ingredient A.
+        Map<Item, Integer> deficits = new LinkedHashMap<>();
         for (Map.Entry<Item, Integer> entry : required.entrySet()) {
             int available = inv.getCount(entry.getKey());
             AiCompanionMod.LOGGER.info("[CRAFT] Material check: {} need={} have={}", Registries.ITEM.getId(entry.getKey()).getPath(), entry.getValue(), available);
             if (available < entry.getValue()) {
-                int deficit = entry.getValue() - available;
-                String subItemId = Registries.ITEM.getId(entry.getKey()).getPath();
-                // Try to auto-craft the missing sub-material
-                if (FALLBACK_RECIPES.containsKey(subItemId)) {
-                    int crafted = autoCraftSubMaterial(companion, inv, subItemId, deficit);
-                    available += crafted;
-                }
-                if (available < entry.getValue()) {
-                    String itemName = Registries.ITEM.getId(entry.getKey()).getPath();
-                    missing.add(itemName + " x" + (entry.getValue() - available));
-                }
+                deficits.put(entry.getKey(), entry.getValue() - available);
+            }
+        }
+
+        // Step 2: Auto-craft sub-materials for each deficit.
+        // Process in order so earlier sub-crafts (e.g. oak_planks from oak_log) make
+        // materials available for later ones (e.g. sticks from oak_planks).
+        for (Map.Entry<Item, Integer> defEntry : deficits.entrySet()) {
+            String subItemId = Registries.ITEM.getId(defEntry.getKey()).getPath();
+            int deficit = defEntry.getValue();
+            int crafted = autoCraftSubMaterial(companion, inv, subItemId, deficit);
+            AiCompanionMod.LOGGER.info("[CRAFT] Chain: sub-crafted {} of {}, now attempting main item {}", crafted, subItemId, this.resolvedId);
+        }
+
+        // Step 3: Re-verify all materials are now available after sub-crafting.
+        for (Map.Entry<Item, Integer> entry : required.entrySet()) {
+            int available = inv.getCount(entry.getKey());
+            if (available < entry.getValue()) {
+                int finalDeficit = entry.getValue() - available;
+                String itemName = Registries.ITEM.getId(entry.getKey()).getPath();
+                missing.add(itemName + " " + finalDeficit + "개 부족 (필요 " + entry.getValue() + ", 보유 " + available + ")");
             }
         }
         if (!missing.isEmpty()) {
-            return SkillResult.failed("missing_materials: " + String.join(", ", missing));
+            return SkillResult.failed(FailureCode.NO_ITEM,
+                "missing_materials: " + String.join(", ", missing), true);
         }
+
+        AiCompanionMod.LOGGER.info("[CRAFT] Chain: all materials verified, consuming and producing {}", this.resolvedId);
 
         // Consume materials
         for (Map.Entry<Item, Integer> entry : required.entrySet()) {
             inv.consume(entry.getKey(), entry.getValue());
         }
 
-        // Create output
-        inv.add(new ItemStack(targetItem, 1));
+        // Create output — use RecipeGraph outputCount when available
+        int outputCount = 1;
+        dev.aicompanion.mod.data.RecipeGraphBuilder rgForOutput = dev.aicompanion.mod.data.RecipeGraphBuilder.getInstance();
+        if (rgForOutput != null && rgForOutput.isReady()) {
+            var nodeOpt = rgForOutput.findRecipe(this.resolvedId);
+            if (nodeOpt.isPresent()) {
+                outputCount = Math.max(1, nodeOpt.get().outputCount());
+            }
+        }
+        int countBefore = inv.getCount(targetItem);
+        inv.add(new ItemStack(targetItem, outputCount));
+        int countAfter = inv.getCount(targetItem);
         companion.swingHand(Hand.MAIN_HAND);
-        this.craftedCount++;
+
+        // Post-craft verification: ensure item actually entered inventory
+        int actuallyAdded = countAfter - countBefore;
+        if (actuallyAdded <= 0) {
+            AiCompanionMod.LOGGER.warn("[CRAFT] Post-craft verification failed: {} not added to inventory (before={}, after={})", this.resolvedId, countBefore, countAfter);
+            return SkillResult.failed(FailureCode.INVENTORY_FULL,
+                "craft_output_lost: " + this.resolvedId + " could not be added to inventory (inventory full?)", true);
+        }
+        this.craftedCount += actuallyAdded;
         AiCompanionMod.LOGGER.info("[CRAFT] Successfully crafted {} (resolvedId={}, targetItem={})", this.craftedCount, this.resolvedId, Registries.ITEM.getId(targetItem).getPath());
 
         if (this.craftedCount >= this.count) {
             return SkillResult.success("crafted " + this.craftedCount + " " + this.resolvedId);
         }
-        return SkillResult.running("crafting " + this.resolvedId + " " + this.craftedCount + "/" + this.count);
+        return SkillResult.running("crafting " + this.resolvedId + " " + this.craftedCount + "/" + this.count, (float) this.craftedCount / this.count);
     }
 
     /**
-     * Auto-craft a sub-material using FALLBACK_RECIPES (1 level deep).
+     * Auto-craft a sub-material (1 level deep).
+     * Consults RecipeGraph first for accurate output counts, then falls back to FALLBACK_RECIPES.
      * e.g. need oak_planks but have oak_log → craft oak_planks from oak_log.
      * Returns the number of items successfully crafted.
      */
     private static int autoCraftSubMaterial(CompanionEntity companion, InventoryController inv, String subItemId, int needed) {
-        List<String> subRecipe = FALLBACK_RECIPES.get(subItemId);
-        if (subRecipe == null) return 0;
+        // Try RecipeGraph first
+        List<String> subRecipe = null;
+        int outputPerCraft = 1;
+        dev.aicompanion.mod.data.RecipeGraphBuilder rg = dev.aicompanion.mod.data.RecipeGraphBuilder.getInstance();
+        if (rg != null && rg.isReady()) {
+            var node = rg.findRecipe(subItemId);
+            if (node.isPresent()) {
+                subRecipe = new ArrayList<>();
+                for (var ing : node.get().ingredients()) {
+                    subRecipe.add(ing.itemId() + " x" + ing.count());
+                }
+                outputPerCraft = Math.max(1, node.get().outputCount());
+            }
+        }
+        // Fallback to hardcoded recipes
+        if (subRecipe == null) {
+            subRecipe = FALLBACK_RECIPES.get(subItemId);
+            if (subRecipe == null) return 0;
+            // Hardcoded output counts for common sub-materials
+            outputPerCraft = subItemId.endsWith("_planks") ? 4 : subItemId.equals("stick") ? 4 : 1;
+        }
 
         int totalCrafted = 0;
-        // Determine output count per craft (e.g. oak_log→oak_planks gives 4)
-        int outputPerCraft = subItemId.endsWith("_planks") ? 4 : subItemId.equals("stick") ? 4 : 1;
 
         int craftAttempts = (int) Math.ceil((double) needed / outputPerCraft);
         for (int attempt = 0; attempt < craftAttempts; attempt++) {

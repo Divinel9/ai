@@ -102,7 +102,14 @@ public final class VoiceNetworking {
                 AiCompanionMod.LOGGER.warn("Voice transcription task failed.", throwable);
                 return Optional.empty();
             })
-            .thenAccept(result -> player.getServer().execute(() -> finishAudioHandling(player, result)));
+            .thenAccept(result -> {
+                var server = player.getServer();
+                if (server != null) {
+                    server.execute(() -> finishAudioHandling(player, result));
+                } else {
+                    AiCompanionMod.LOGGER.warn("Player server is null when finishing audio handling");
+                }
+            });
     }
 
     private static void finishAudioHandling(ServerPlayerEntity player, Optional<SpeechInput> result) {
@@ -138,6 +145,9 @@ public final class VoiceNetworking {
     }
 
     private static boolean isDuplicateTranscript(ServerPlayerEntity player, SpeechInput input) {
+        if (player == null) {
+            return false;
+        }
         boolean duplicate = TRANSCRIPT_DEDUPLICATOR.shouldSuppress(player.getUuid(), input, System.currentTimeMillis());
         if (duplicate) {
             VoiceRuntimeDiagnostics.INSTANCE.recordTranscriptSuppressed();

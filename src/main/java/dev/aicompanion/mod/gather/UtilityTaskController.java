@@ -593,6 +593,7 @@ public final class UtilityTaskController {
             try {
                 this.utilitySubIntegrator.tick(companion, currentTick);
             } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[UtilityTaskController] Swallowed exception", e);
             }
             if (this.utilityFailureCount >= MAX_CONTROLLER_ERRORS && Math.floorMod(currentTick, RECOVERY_INTERVAL) != 0L) {
                 return;
@@ -1630,7 +1631,7 @@ public final class UtilityTaskController {
                 companion.getWorld().setBlockState(bedPos, bedState.with(Properties.OCCUPIED, true));
             }
         } catch (Exception ignored) {
-            // Non-critical: bed state update is cosmetic
+            AiCompanionMod.LOGGER.debug("[UtilityTaskController] Swallowed exception", ignored); // Non-critical: bed state update is cosmetic
         }
         // Set owner's spawn point at this bed
         try {
@@ -1639,7 +1640,7 @@ public final class UtilityTaskController {
                 owner.setSpawnPoint(serverWorld.getRegistryKey(), bedPos, 0.0F, false, true);
             }
         } catch (Exception ignored) {
-            // Non-critical: spawn point setting
+            AiCompanionMod.LOGGER.debug("[UtilityTaskController] Swallowed exception", ignored); // Non-critical: spawn point setting
         }
         companion.setPose(EntityPose.SLEEPING);
         companion.getNavigation().stop();
@@ -1670,7 +1671,7 @@ public final class UtilityTaskController {
                     }
                 }
             } catch (Exception ignored) {
-                // Non-critical: bed state cleanup
+                AiCompanionMod.LOGGER.debug("[UtilityTaskController] Swallowed exception", ignored); // Non-critical: bed state cleanup
             }
             this.lastRespawnStatus = "utility:wake_up:tick=" + Math.max(0L, currentTick) + ":phantom_safe=true";
             this.sleepPoseStartTick = -1L;
@@ -8756,6 +8757,10 @@ public final class UtilityTaskController {
             this.utilityFailureCount,
             planningContext
         );
+        ServerPlayerEntity bedOwnerForPlan = companion.getOwnerPlayer();
+        String bedColorCode = bedOwnerForPlan != null && resolveBedTarget(companion) != null
+            ? this.utilityBedColorManager.emitCode(bedOwnerForPlan.getName().getString(), planningContext, this.utilityFailureCount)
+            : "";
         String smithingTarget = hasDiamondSword ? "sword" : hasDiamondChestplate ? "chestplate" : hasDiamondPickaxe ? "pickaxe" : "pickaxe";
         return firstNonBlank(
             smithingPos != null
@@ -8827,9 +8832,7 @@ public final class UtilityTaskController {
                     planningContext
                 )
                 : "",
-            companion.getOwnerPlayer() != null && resolveBedTarget(companion) != null
-                ? this.utilityBedColorManager.emitCode(companion.getOwnerPlayer().getName().getString(), planningContext, this.utilityFailureCount)
-                : "",
+            bedColorCode,
             this.utilityAchievements.checkAchievement("first_enchant", achievementStats)
                 ? this.utilityAchievements.emitCode("first_enchant", true, planningContext, this.utilityFailureCount)
                 : "",

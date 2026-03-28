@@ -42,6 +42,10 @@ public record SkillResult(
         return new SkillResult(Status.RUNNING, null, null, progress, false);
     }
 
+    public static SkillResult running(String summary, float progress) {
+        return new SkillResult(Status.RUNNING, null, summary, progress, false);
+    }
+
     public static SkillResult failed(FailureCode code, String summary, boolean replannable) {
         return new SkillResult(Status.FAILED, code, summary, 0f, replannable);
     }

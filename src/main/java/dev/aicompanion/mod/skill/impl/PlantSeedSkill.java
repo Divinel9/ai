@@ -57,19 +57,19 @@ public final class PlantSeedSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         var inv = companion.getInventoryController();
         if (inv == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_inventory", true);
         }
 
         // Check if we have seeds before searching for a spot (peek only, don't extract yet)
         if (!hasSeedInInventory(companion)) {
             return this.planted > 0
                 ? SkillResult.success("planted " + this.planted + " seeds")
-                : SkillResult.failed("no_seeds_in_inventory");
+                : SkillResult.failed(FailureCode.NO_ITEM, "no_seeds_in_inventory", true);
         }
 
         if (this.currentTarget == null) {
@@ -77,7 +77,7 @@ public final class PlantSeedSkill implements Skill {
             if (this.currentTarget == null) {
                 return this.planted > 0
                     ? SkillResult.success("planted " + this.planted + " seeds")
-                    : SkillResult.failed("no_farmland_available");
+                    : SkillResult.failed(FailureCode.TARGET_GONE, "no_farmland_available", true);
             }
         }
 
@@ -86,7 +86,7 @@ public final class PlantSeedSkill implements Skill {
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
                 currentTarget.getX() + 0.5, currentTarget.getY(), currentTarget.getZ() + 0.5, 1.0);
-            return SkillResult.running("moving to farmland " + this.planted);
+            return SkillResult.running("moving to farmland " + this.planted, Math.max(0.01f, Math.min(0.99f, (float) this.planted * 0.1f)));
         }
 
         // Verify spot is still valid
@@ -94,7 +94,7 @@ public final class PlantSeedSkill implements Skill {
         BlockPos cropPos = this.currentTarget.up();
         if (!ground.isOf(Blocks.FARMLAND) || !serverWorld.getBlockState(cropPos).isAir()) {
             this.currentTarget = null;
-            return SkillResult.running("spot invalid, finding next");
+            return SkillResult.running("spot invalid, finding next", Math.max(0.01f, Math.min(0.99f, (float) this.planted * 0.1f)));
         }
 
         // Extract seed ONCE right before planting
@@ -102,14 +102,14 @@ public final class PlantSeedSkill implements Skill {
         if (seedStack == null || seedStack.isEmpty()) {
             return this.planted > 0
                 ? SkillResult.success("planted " + this.planted + " seeds")
-                : SkillResult.failed("no_seeds_in_inventory");
+                : SkillResult.failed(FailureCode.NO_ITEM, "no_seeds_in_inventory", true);
         }
 
         Block cropBlock = seedToCrop(seedStack.getItem());
         if (cropBlock == null) {
             // Return the extracted seed back to inventory since we can't use it
             inv.add(seedStack);
-            return SkillResult.failed("unsupported_seed_type");
+            return SkillResult.failed(FailureCode.NO_ITEM, "unsupported_seed_type", true);
         }
 
         companion.swingHand(Hand.MAIN_HAND);
@@ -118,7 +118,7 @@ public final class PlantSeedSkill implements Skill {
         this.planted++;
         this.currentTarget = null;
 
-        return SkillResult.running("planting " + this.planted);
+        return SkillResult.running("planting " + this.planted, Math.max(0.01f, Math.min(0.99f, (float) this.planted * 0.1f)));
     }
 
     /** All plantable seed items in priority order. */

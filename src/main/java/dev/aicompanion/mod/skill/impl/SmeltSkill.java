@@ -165,7 +165,7 @@ public final class SmeltSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         return switch (this.state) {
@@ -181,16 +181,16 @@ public final class SmeltSkill implements Skill {
                             serverWorld.setBlockState(placePos, Blocks.FURNACE.getDefaultState());
                             this.furnacePos = placePos;
                             this.state = State.MOVE_TO_FURNACE;
-                            yield SkillResult.running("placed furnace");
+                            yield SkillResult.running("placed furnace", 0.05f);
                         } else {
                             // Return furnace to inventory if placement failed
                             placeInv.add(new ItemStack(Items.FURNACE, 1));
                         }
                     }
-                    yield SkillResult.failed("no_furnace_nearby (need a furnace block or a placed furnace)");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "no_furnace_nearby (need a furnace block or a placed furnace)", true);
                 }
                 this.state = State.MOVE_TO_FURNACE;
-                yield SkillResult.running("found furnace");
+                yield SkillResult.running("found furnace", 0.05f);
             }
             case MOVE_TO_FURNACE -> {
                 double distSq = companion.squaredDistanceTo(
@@ -198,18 +198,21 @@ public final class SmeltSkill implements Skill {
                 if (distSq > REACH_SQ) {
                     companion.getNavigation().startMovingTo(
                         furnacePos.getX() + 0.5, furnacePos.getY(), furnacePos.getZ() + 0.5, 1.0);
-                    yield SkillResult.running("moving to furnace");
+                    yield SkillResult.running("moving to furnace", 0.08f);
                 }
                 this.state = State.INSERT_ITEMS;
-                yield SkillResult.running("at furnace");
+                yield SkillResult.running("at furnace", 0.1f);
             }
             case INSERT_ITEMS -> {
                 BlockEntity blockEntity = serverWorld.getBlockEntity(furnacePos);
                 if (!(blockEntity instanceof AbstractFurnaceBlockEntity furnace)) {
-                    yield SkillResult.failed("furnace_not_accessible");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "furnace_not_accessible", true);
                 }
 
                 InventoryController inv = companion.getInventoryController();
+                if (inv == null) {
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+                }
 
                 // Find input item from companion inventory
                 Item inputItem = findInputItemFromInventory(inv);
@@ -217,13 +220,13 @@ public final class SmeltSkill implements Skill {
                     if (this.smeltedCount > 0) {
                         yield SkillResult.success("smelted " + this.smeltedCount + " (no more input)");
                     }
-                    yield SkillResult.failed("no_smeltable_item_in_inventory");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_smeltable_item_in_inventory", true);
                 }
 
                 // Check if furnace input slot is available
                 ItemStack currentInput = furnace.getStack(0);
                 if (!currentInput.isEmpty() && !currentInput.isOf(inputItem)) {
-                    yield SkillResult.failed("furnace_input_slot_occupied");
+                    yield SkillResult.failed(FailureCode.INVENTORY_FULL, "furnace_input_slot_occupied", true);
                 }
 
                 // Determine how many to insert
@@ -234,7 +237,7 @@ public final class SmeltSkill implements Skill {
                     insertable = Math.min(insertable, currentInput.getMaxCount() - currentInput.getCount());
                 }
                 if (insertable <= 0) {
-                    yield SkillResult.failed("cannot_insert_more");
+                    yield SkillResult.failed(FailureCode.INVENTORY_FULL, "cannot_insert_more", true);
                 }
 
                 // Check and insert fuel if needed
@@ -242,18 +245,18 @@ public final class SmeltSkill implements Skill {
                 if (needsFuel) {
                     Item fuelItem = findAvailableFuel(inv);
                     if (fuelItem == null) {
-                        yield SkillResult.failed("no_fuel_available (need coal, charcoal, planks, etc.)");
+                        yield SkillResult.failed(FailureCode.NO_ITEM, "no_fuel_available (need coal, charcoal, planks, etc.)", true);
                     }
                     // Consume fuel from inventory and place in furnace
                     if (!inv.consume(fuelItem, 1)) {
-                        yield SkillResult.failed("fuel_consume_failed");
+                        yield SkillResult.failed(FailureCode.EXCEPTION, "fuel_consume_failed", true);
                     }
                     furnace.setStack(1, new ItemStack(fuelItem, 1));
                 }
 
                 // Consume input from companion inventory
                 if (!inv.consume(inputItem, insertable)) {
-                    yield SkillResult.failed("input_consume_failed");
+                    yield SkillResult.failed(FailureCode.EXCEPTION, "input_consume_failed", true);
                 }
 
                 // Place input in furnace slot 0
@@ -270,19 +273,19 @@ public final class SmeltSkill implements Skill {
                 this.pendingCount = insertable;
                 this.insertTick = serverWorld.getTime();
                 this.state = State.WAIT_SMELT;
-                yield SkillResult.running("inserted " + insertable + " items into furnace");
+                yield SkillResult.running("inserted " + insertable + " items into furnace", Math.min(0.99f, (float) this.smeltedCount / this.targetCount + 0.1f));
             }
             case WAIT_SMELT -> {
                 BlockEntity blockEntity = serverWorld.getBlockEntity(furnacePos);
                 if (!(blockEntity instanceof AbstractFurnaceBlockEntity furnace)) {
-                    yield SkillResult.failed("furnace_disappeared");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "furnace_disappeared", true);
                 }
 
                 // Check output slot
                 ItemStack output = furnace.getStack(2);
                 if (!output.isEmpty()) {
                     this.state = State.COLLECT;
-                    yield SkillResult.running("smelting done, collecting");
+                    yield SkillResult.running("smelting done, collecting", Math.min(0.99f, (float) this.smeltedCount / this.targetCount + 0.05f));
                 }
 
                 // Check if input slot is empty (all items smelted, output collected by someone else or stacked)
@@ -291,7 +294,7 @@ public final class SmeltSkill implements Skill {
                     // Smelting might be complete but output was auto-collected
                     // or furnace was emptied externally
                     this.state = State.INSERT_ITEMS;
-                    yield SkillResult.running("furnace empty, re-checking " + this.smeltedCount + "/" + this.targetCount);
+                    yield SkillResult.running("furnace empty, re-checking " + this.smeltedCount + "/" + this.targetCount, Math.min(0.99f, (float) this.smeltedCount / this.targetCount));
                 }
 
                 // Estimate remaining time
@@ -303,26 +306,33 @@ public final class SmeltSkill implements Skill {
                 if (furnace.getStack(1).isEmpty() && !input.isEmpty()) {
                     // Try to add more fuel
                     InventoryController inv = companion.getInventoryController();
+                    if (inv != null) {
                     Item fuelItem = findAvailableFuel(inv);
                     if (fuelItem != null && inv.consume(fuelItem, 1)) {
                         furnace.setStack(1, new ItemStack(fuelItem, 1));
                         furnace.markDirty();
                     }
+                    }
                 }
 
-                yield SkillResult.running("waiting for smelt " + this.smeltedCount + "/" + this.targetCount + " (~" + (remaining / 20) + "s left)");
+                float smeltProgress = estimatedTotal > 0 ? Math.min(0.99f, (float)(this.smeltedCount * SMELT_TICKS_PER_ITEM + elapsed) / (this.targetCount * SMELT_TICKS_PER_ITEM)) : 0.5f;
+                yield SkillResult.running("waiting for smelt " + this.smeltedCount + "/" + this.targetCount + " (~" + (remaining / 20) + "s left)", smeltProgress);
             }
             case COLLECT -> {
                 BlockEntity blockEntity = serverWorld.getBlockEntity(furnacePos);
                 if (!(blockEntity instanceof AbstractFurnaceBlockEntity furnace)) {
-                    yield SkillResult.failed("furnace_disappeared");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "furnace_disappeared", true);
                 }
 
                 // Collect output from slot 2
                 ItemStack output = furnace.getStack(2);
                 if (!output.isEmpty()) {
                     int collected = output.getCount();
-                    companion.getInventoryController().add(output.copy());
+                    InventoryController collectInv = companion.getInventoryController();
+                    if (collectInv == null) {
+                        yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+                    }
+                    collectInv.add(output.copy());
                     furnace.setStack(2, ItemStack.EMPTY);
                     furnace.markDirty();
                     companion.swingHand(Hand.MAIN_HAND);
@@ -335,7 +345,7 @@ public final class SmeltSkill implements Skill {
 
                 // More items to smelt? Go back to insert
                 this.state = State.INSERT_ITEMS;
-                yield SkillResult.running("collected, continuing " + this.smeltedCount + "/" + this.targetCount);
+                yield SkillResult.running("collected, continuing " + this.smeltedCount + "/" + this.targetCount, Math.min(0.99f, (float) this.smeltedCount / this.targetCount));
             }
         };
     }

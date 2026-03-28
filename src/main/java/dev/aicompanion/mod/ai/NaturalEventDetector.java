@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Detect natural events: sunrise/sunset, first snow, rain start/stop, full moon rise.
@@ -77,7 +78,7 @@ public final class NaturalEventDetector {
             }
             this.lastMoonPhase = moonPhase;
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[NaturalEventDetector] Swallowed exception", e); // Silently recover
         }
     }
 }

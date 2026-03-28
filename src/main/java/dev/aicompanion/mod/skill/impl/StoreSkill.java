@@ -53,7 +53,7 @@ public final class StoreSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         // Resolve item filter and target pos from ctx
@@ -77,7 +77,7 @@ public final class StoreSkill implements Skill {
                 this.chestPos = findChestForItem(companion, itemFilter);
             }
             if (this.chestPos == null) {
-                return SkillResult.failed("no_chest_nearby");
+                return SkillResult.failed(FailureCode.TARGET_GONE, "no_chest_nearby", true);
             }
         }
 
@@ -86,7 +86,7 @@ public final class StoreSkill implements Skill {
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(chestPos.getX() + 0.5, chestPos.getY(), chestPos.getZ() + 0.5, 1.0);
             companion.getLookControl().lookAt(chestPos.getX() + 0.5, chestPos.getY() + 0.5, chestPos.getZ() + 0.5);
-            return SkillResult.running("moving to chest");
+            return SkillResult.running("moving to chest", 0.3f);
         }
 
         // Interact with block (ManipulationEngine animation + validation)
@@ -98,12 +98,37 @@ public final class StoreSkill implements Skill {
         // BlockEntity -> Inventory cast
         Inventory containerInventory = toInventory(serverWorld.getBlockEntity(this.chestPos));
         if (containerInventory == null) {
-            return SkillResult.failed("cannot_open_chest");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "cannot_open_chest", true);
         }
 
         // Move hand items to inventory first so they can be stored
         InventoryController inv = companion.getInventoryController();
+        if (inv == null) {
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+        }
         moveHandItemsToInventory(companion, inv);
+
+        // Pre-check: does the chest have any free space?
+        boolean chestHasSpace = false;
+        for (int slot = 0; slot < containerInventory.size(); slot++) {
+            ItemStack slotStack = containerInventory.getStack(slot);
+            if (slotStack.isEmpty() || slotStack.getCount() < slotStack.getMaxCount()) {
+                chestHasSpace = true;
+                break;
+            }
+        }
+        if (!chestHasSpace) {
+            return SkillResult.failed(FailureCode.INVENTORY_FULL, "chest_full", true);
+        }
+
+        // Pre-check: does the companion have items to store?
+        boolean hasMatchingItems = inv.countMatchingTarget(itemFilter) > 0;
+        if (!hasMatchingItems && !itemFilter.isEmpty()) {
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_matching_items_in_inventory", true);
+        }
+
+        // Snapshot inventory state before transfer for verification
+        int invCountBefore = inv.totalItemCount();
 
         // InventoryController: slot-by-slot transfer + markDirty()
         boolean stored = inv.storeMatchingInInventory(containerInventory, itemFilter, itemCount);
@@ -111,7 +136,13 @@ public final class StoreSkill implements Skill {
         companion.swingHand(Hand.MAIN_HAND);
 
         if (!stored) {
-            return SkillResult.failed("nothing_to_store_or_chest_full");
+            return SkillResult.failed(FailureCode.NO_ITEM, "nothing_to_store", true);
+        }
+
+        // Post-transfer verification: confirm items actually left the inventory
+        int invCountAfter = inv.totalItemCount();
+        if (invCountAfter >= invCountBefore) {
+            return SkillResult.failed(FailureCode.VERIFICATION_FAILED, "store_verification_failed", true);
         }
 
         // Remember this chest location with its storage category

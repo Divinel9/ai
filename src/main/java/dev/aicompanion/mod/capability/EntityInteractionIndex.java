@@ -51,7 +51,7 @@ public final class EntityInteractionIndex {
     /**
      * Build the index by scanning the entity type registry.
      */
-    public static EntityInteractionIndex build() {
+    public static synchronized EntityInteractionIndex build() {
         EntityInteractionIndex index = new EntityInteractionIndex();
         int count = 0;
 
@@ -68,7 +68,7 @@ public final class EntityInteractionIndex {
                     count++;
                 }
             } catch (Exception e) {
-                // Skip problematic entity types
+                AiCompanionMod.LOGGER.debug("[EntityInteraction] Failed to classify entity type: {}", e.getMessage());
             }
         }
 
@@ -272,7 +272,7 @@ public final class EntityInteractionIndex {
                 }
             }
         } catch (Exception e) {
-            // Reflection failed, use string-based fallback
+            AiCompanionMod.LOGGER.debug("[EntityInteraction] Reflection failed for entity type, using fallback: {}", e.getMessage());
         }
 
         // String-based classification as fallback when reflection fails

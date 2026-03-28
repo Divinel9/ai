@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.relationship;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class RelationshipSystemIntegrator {
     static final int RELATIONSHIP_TICK_INTERVAL = 20;
@@ -17,6 +18,7 @@ public final class RelationshipSystemIntegrator {
         try {
             this.relationshipSubsystemIntegrator.tick(companion);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[RelationshipSystemIntegrator] Swallowed exception", ignored);
         }
         RelationshipState state = companion.getRelationshipState();
         decayController.applyIdleDecay(state, gameTick);

@@ -6,6 +6,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Formation following.
@@ -66,7 +67,7 @@ public final class CompanionFormationFollower {
 
             this.updateCooldown = UPDATE_INTERVAL;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionFormationFollower] Swallowed exception", ignored); // safety
         }
     }
 

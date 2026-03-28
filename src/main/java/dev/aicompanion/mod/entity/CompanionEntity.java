@@ -188,6 +188,7 @@ public class CompanionEntity extends PathAwareEntity {
     private static final String DEMONSTRATION_STORE_KEY = "DemonstrationStore";
     private static final String FIRST_CONTACT_COMPLETE_KEY = "FirstContactComplete";
     private static final String PROHIBITION_REGISTRY_KEY = "ProhibitionRegistry";
+    private static final String MEMORY_FACADE_KEY = "MemoryFacadeState";
     private static final String SIT_CONTROLLER_SITTING_KEY = "SitControllerSitting";
     private static final String LONG_TERM_GOAL_MANAGER_KEY = "LongTermGoalManager";
     private static final String COMPANION_DIARY_KEY = "CompanionDiary";
@@ -226,7 +227,8 @@ public class CompanionEntity extends PathAwareEntity {
     private boolean firstLineSent;
     private boolean firstContactComplete;
     private Text savedDisplayName;
-    private final CompanionBrain brain = new CompanionBrain();
+    /** Lazy: only created on first access. V1 brain is never ticked; V2 is sole runtime authority. */
+    private CompanionBrain brain; // Lazy: only created for NBT compatibility and legacy subsystem accessors
     private final dev.aicompanion.mod.ai.CompanionBrainV2 brainV2 = new dev.aicompanion.mod.ai.CompanionBrainV2();
     private final CompanionLifecycleManager lifecycleManager = new CompanionLifecycleManager();
     private CompanionPerceptionSnapshot perceptionSnapshot = CompanionPerceptionSnapshot.empty();
@@ -417,7 +419,7 @@ public class CompanionEntity extends PathAwareEntity {
             this.setPose(EntityPose.STANDING);
         }
         // V2 brain — canonical runtime (sole authority)
-        this.brainV2.tickServer(this);
+        if (this.brainV2 != null) { this.brainV2.tickServer(this); }
         // V1 brain disabled — V2 is sole runtime authority
         if (this.sitController.isSitting()) {
             this.getNavigation().stop();
@@ -443,7 +445,12 @@ public class CompanionEntity extends PathAwareEntity {
             } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionMapCreator tick failed", ex); }
         }
         if (legacySubsystemsEnabled && entityTickTime % 40 == 3) {
-            try { this.soloMissionController.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("SoloMissionController tick failed", ex); }
+            // V2 AutonomyLoop 활성 시 SoloMissionController 건너뜀
+            try {
+                if (this.brainV2 == null || this.brainV2.autonomyLoop() == null || !this.brainV2.autonomyLoop().isEnabled()) {
+                    this.soloMissionController.tick(this);
+                }
+            } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("SoloMissionController tick failed", ex); }
         }
         if (legacySubsystemsEnabled && entityTickTime % 40 == 5) {
             try { this.companionDiary.tick(this); } catch (Exception ex) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("CompanionDiary tick failed", ex); }
@@ -507,10 +514,12 @@ public class CompanionEntity extends PathAwareEntity {
         // Adjust movement speed based on emotion, personality, and fatigue (every 10 ticks)
         if (entityTickTime % 10 == 0) {
             try {
+                // V2: use companion foodLevel as fatigue proxy instead of V1 brain.getFatigueTracker()
+                boolean fatigued = this.getFoodLevel() <= 6;
                 double modifiedSpeed = CompanionSpeedModifier.calculate(
                     this.emotionController.getCurrent(),
                     this.getOperationalPersonalityType(),
-                    this.brain.getFatigueTracker().isFatigued()
+                    fatigued
                 );
                 this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED).setBaseValue(modifiedSpeed);
             } catch (Exception exception) {
@@ -820,7 +829,7 @@ public class CompanionEntity extends PathAwareEntity {
             if (source.getAttacker() != null) {
                 this.memorySystem.recordCombatStat(source.getAttacker().getType(), false, amount);
             }
-            this.brain.getCombatController().onDamageTaken(this, source);
+            // V1 brain.getCombatController().onDamageTaken removed — V2 handles damage via reactive intent
             // R-H1: Armor durability loss on hit (player-equivalent)
             int slotIndex = 0;
             for (ItemStack armorPiece : getArmorItems()) {
@@ -1105,24 +1114,24 @@ public class CompanionEntity extends PathAwareEntity {
         this.confidenceNbtSerializer.writeMasteryNbt(confidenceNbt, this.masteryTracker);
         nbt.put("ConfidenceState", confidenceNbt);
         NbtCompound emotionLearningNbt = new NbtCompound();
-        this.brain.getEmotionLearningModifier().writeNbt(emotionLearningNbt);
+        ensureBrainForNbt().getEmotionLearningModifier().writeNbt(emotionLearningNbt);
         nbt.put(EMOTION_LEARNING_MODIFIER_KEY, emotionLearningNbt);
         NbtCompound relationshipLearningNbt = new NbtCompound();
-        this.brain.getRelationshipLearningModifier().writeNbt(relationshipLearningNbt);
+        ensureBrainForNbt().getRelationshipLearningModifier().writeNbt(relationshipLearningNbt);
         nbt.put(RELATIONSHIP_LEARNING_MODIFIER_KEY, relationshipLearningNbt);
         NbtCompound dialogueEvolutionNbt = new NbtCompound();
-        this.brain.getDialogueSkillEvolutionManager().writeNbt(dialogueEvolutionNbt);
+        ensureBrainForNbt().getDialogueSkillEvolutionManager().writeNbt(dialogueEvolutionNbt);
         nbt.put(DIALOGUE_SKILL_EVOLUTION_MANAGER_KEY, dialogueEvolutionNbt);
         NbtCompound dialogueSkillLibraryNbt = new NbtCompound();
-        this.brain.getDialogueSkillLibrary().saveToNbt(dialogueSkillLibraryNbt);
+        ensureBrainForNbt().getDialogueSkillLibrary().saveToNbt(dialogueSkillLibraryNbt);
         nbt.put(DIALOGUE_SKILL_LIBRARY_KEY, dialogueSkillLibraryNbt);
-        NbtCompound autoCurriculumNbt = this.brain.getAutoCurriculum().writeNbt();
+        NbtCompound autoCurriculumNbt = ensureBrainForNbt().getAutoCurriculum().writeNbt();
         nbt.put(AUTO_CURRICULUM_KEY, autoCurriculumNbt);
         NbtCompound selfVerifierNbt = new NbtCompound();
-        this.brain.getSelfVerifier().writeNbt(selfVerifierNbt);
+        ensureBrainForNbt().getSelfVerifier().writeNbt(selfVerifierNbt);
         nbt.put(SELF_VERIFIER_KEY, selfVerifierNbt);
         NbtCompound codeGeneratorNbt = new NbtCompound();
-        this.brain.getCodeGenerator().writeNbt(codeGeneratorNbt);
+        ensureBrainForNbt().getCodeGenerator().writeNbt(codeGeneratorNbt);
         nbt.put(CODE_GENERATOR_KEY, codeGeneratorNbt);
         this.companionDiary.writeNbt(nbt);
         NbtCompound petSystemNbt = new NbtCompound();
@@ -1134,10 +1143,10 @@ public class CompanionEntity extends PathAwareEntity {
         NbtCompound learningSystemNbt = new NbtCompound();
         this.learningSystemManager.writeNbt(learningSystemNbt);
         nbt.put(LEARNING_SYSTEM_MANAGER_KEY, learningSystemNbt);
-        this.brain.writeAdaptiveV6Nbt(nbt);
-        this.brain.getAutonomousActivityController().writeNbt(nbt);
-        this.brain.getObservationReportHandler().writeNbt(nbt);
-        this.brain.getGatherController().writeNbt(nbt);
+        ensureBrainForNbt().writeAdaptiveV6Nbt(nbt);
+        ensureBrainForNbt().getAutonomousActivityController().writeNbt(nbt);
+        ensureBrainForNbt().getObservationReportHandler().writeNbt(nbt);
+        ensureBrainForNbt().getGatherController().writeNbt(nbt);
         NbtCompound inventoryNbt = new NbtCompound();
         this.inventoryController.writeNbt(inventoryNbt);
         nbt.put("CompanionInventory", inventoryNbt);
@@ -1157,14 +1166,20 @@ public class CompanionEntity extends PathAwareEntity {
         NbtCompound soloMissionNbt = new NbtCompound();
         this.soloMissionController.writeNbt(soloMissionNbt);
         nbt.put(SOLO_MISSION_CONTROLLER_KEY, soloMissionNbt);
-        nbt.put(BUILD_CONTROLLER_STATE_KEY, this.brain.getBuildController().serializePausedBuildToNbt());
-        nbt.put(BUILD_CONTROLLER_LEARNING_KEY, this.brain.getBuildController().serializeBuildLearningToNbt());
+        nbt.put(BUILD_CONTROLLER_STATE_KEY, ensureBrainForNbt().getBuildController().serializePausedBuildToNbt());
+        nbt.put(BUILD_CONTROLLER_LEARNING_KEY, ensureBrainForNbt().getBuildController().serializeBuildLearningToNbt());
         NbtCompound digControllerNbt = new NbtCompound();
-        this.brain.getDigController().writeNbt(digControllerNbt);
+        ensureBrainForNbt().getDigController().writeNbt(digControllerNbt);
         nbt.put(DIG_CONTROLLER_STATE_KEY, digControllerNbt);
         NbtCompound prohibitionNbt = new NbtCompound();
         this.prohibitionRegistry.writeNbt(prohibitionNbt);
         nbt.put(PROHIBITION_REGISTRY_KEY, prohibitionNbt);
+        // MemoryFacade persistence (promises, item ledger, skill stats, failure atlas, preferences, routes, reflections)
+        if (this.brainV2 != null && this.brainV2.memoryFacade() != null) {
+            NbtCompound memoryFacadeNbt = new NbtCompound();
+            this.brainV2.memoryFacade().writeNbt(memoryFacadeNbt);
+            nbt.put(MEMORY_FACADE_KEY, memoryFacadeNbt);
+        }
         nbt.putBoolean(SIT_CONTROLLER_SITTING_KEY, this.sitController.isSitting());
         // Hunger system persistence
         nbt.putInt(FOOD_LEVEL_KEY, this.foodLevel);
@@ -1432,25 +1447,25 @@ public class CompanionEntity extends PathAwareEntity {
             this.confidenceNbtSerializer.readMasteryNbt(confidenceNbt, this.masteryTracker);
         }
         if (nbt.contains(EMOTION_LEARNING_MODIFIER_KEY)) {
-            this.brain.getEmotionLearningModifier().readNbt(nbt.getCompound(EMOTION_LEARNING_MODIFIER_KEY));
+            ensureBrainForNbt().getEmotionLearningModifier().readNbt(nbt.getCompound(EMOTION_LEARNING_MODIFIER_KEY));
         }
         if (nbt.contains(RELATIONSHIP_LEARNING_MODIFIER_KEY)) {
-            this.brain.getRelationshipLearningModifier().readNbt(nbt.getCompound(RELATIONSHIP_LEARNING_MODIFIER_KEY));
+            ensureBrainForNbt().getRelationshipLearningModifier().readNbt(nbt.getCompound(RELATIONSHIP_LEARNING_MODIFIER_KEY));
         }
         if (nbt.contains(DIALOGUE_SKILL_EVOLUTION_MANAGER_KEY)) {
-            this.brain.getDialogueSkillEvolutionManager().readNbt(nbt.getCompound(DIALOGUE_SKILL_EVOLUTION_MANAGER_KEY));
+            ensureBrainForNbt().getDialogueSkillEvolutionManager().readNbt(nbt.getCompound(DIALOGUE_SKILL_EVOLUTION_MANAGER_KEY));
         }
         if (nbt.contains(DIALOGUE_SKILL_LIBRARY_KEY)) {
-            this.brain.getDialogueSkillLibrary().loadFromNbt(nbt.getCompound(DIALOGUE_SKILL_LIBRARY_KEY));
+            ensureBrainForNbt().getDialogueSkillLibrary().loadFromNbt(nbt.getCompound(DIALOGUE_SKILL_LIBRARY_KEY));
         }
         if (nbt.contains(AUTO_CURRICULUM_KEY)) {
-            this.brain.getAutoCurriculum().readNbt(nbt.getCompound(AUTO_CURRICULUM_KEY));
+            ensureBrainForNbt().getAutoCurriculum().readNbt(nbt.getCompound(AUTO_CURRICULUM_KEY));
         }
         if (nbt.contains(SELF_VERIFIER_KEY)) {
-            this.brain.getSelfVerifier().readNbt(nbt.getCompound(SELF_VERIFIER_KEY));
+            ensureBrainForNbt().getSelfVerifier().readNbt(nbt.getCompound(SELF_VERIFIER_KEY));
         }
         if (nbt.contains(CODE_GENERATOR_KEY)) {
-            this.brain.getCodeGenerator().readNbt(nbt.getCompound(CODE_GENERATOR_KEY));
+            ensureBrainForNbt().getCodeGenerator().readNbt(nbt.getCompound(CODE_GENERATOR_KEY));
         }
         if (nbt.contains(COMPANION_DIARY_KEY)) {
             this.companionDiary.readNbt(nbt);
@@ -1464,10 +1479,10 @@ public class CompanionEntity extends PathAwareEntity {
         if (nbt.contains(LEARNING_SYSTEM_MANAGER_KEY)) {
             this.learningSystemManager.readNbt(nbt.getCompound(LEARNING_SYSTEM_MANAGER_KEY));
         }
-        this.brain.readAdaptiveV6Nbt(nbt);
-        this.brain.getAutonomousActivityController().readNbt(nbt);
-        this.brain.getObservationReportHandler().readNbt(nbt);
-        this.brain.getGatherController().readNbt(nbt);
+        ensureBrainForNbt().readAdaptiveV6Nbt(nbt);
+        ensureBrainForNbt().getAutonomousActivityController().readNbt(nbt);
+        ensureBrainForNbt().getObservationReportHandler().readNbt(nbt);
+        ensureBrainForNbt().getGatherController().readNbt(nbt);
         if (nbt.contains("CompanionInventory")) {
             this.inventoryController.readNbt(nbt.getCompound("CompanionInventory"));
         }
@@ -1488,19 +1503,23 @@ public class CompanionEntity extends PathAwareEntity {
             this.soloMissionController.readNbt(nbt.getCompound(SOLO_MISSION_CONTROLLER_KEY));
         }
         if (nbt.contains(BUILD_CONTROLLER_STATE_KEY)) {
-            this.brain.getBuildController().deserializePausedBuildFromNbt(nbt.getCompound(BUILD_CONTROLLER_STATE_KEY));
+            ensureBrainForNbt().getBuildController().deserializePausedBuildFromNbt(nbt.getCompound(BUILD_CONTROLLER_STATE_KEY));
         }
         if (nbt.contains(BUILD_CONTROLLER_LEARNING_KEY)) {
-            this.brain.getBuildController().deserializeBuildLearningFromNbt(nbt.getCompound(BUILD_CONTROLLER_LEARNING_KEY));
+            ensureBrainForNbt().getBuildController().deserializeBuildLearningFromNbt(nbt.getCompound(BUILD_CONTROLLER_LEARNING_KEY));
         }
         if (nbt.contains(DIG_CONTROLLER_STATE_KEY)) {
-            this.brain.getDigController().readNbt(nbt.getCompound(DIG_CONTROLLER_STATE_KEY));
+            ensureBrainForNbt().getDigController().readNbt(nbt.getCompound(DIG_CONTROLLER_STATE_KEY));
         }
         if (nbt.contains("CustomNameString")) {
             this.setCustomName(Text.literal(nbt.getString("CustomNameString")));
         }
         if (nbt.contains(PROHIBITION_REGISTRY_KEY)) {
             this.prohibitionRegistry.readNbt(nbt.getCompound(PROHIBITION_REGISTRY_KEY));
+        }
+        // MemoryFacade persistence restore (deferred if facade not yet initialized)
+        if (nbt.contains(MEMORY_FACADE_KEY) && this.brainV2 != null) {
+            this.brainV2.loadFacadeNbt(nbt.getCompound(MEMORY_FACADE_KEY));
         }
         if (nbt.contains(SIT_CONTROLLER_SITTING_KEY) && nbt.getBoolean(SIT_CONTROLLER_SITTING_KEY)) {
             this.sitController.sit();
@@ -2034,12 +2053,18 @@ public class CompanionEntity extends PathAwareEntity {
         this.personalityType = type;
     }
 
-    public CompanionBrain getCompanionBrain() {
+    /** Lazy-initialise V1 brain on first access. V1 is never ticked; V2 is sole runtime authority. */
+    private CompanionBrain ensureBrainForNbt() {
+        if (this.brain == null) { this.brain = new CompanionBrain(); }
         return this.brain;
     }
 
+    public CompanionBrain getCompanionBrain() {
+        return ensureBrainForNbt();
+    }
+
     public CompanionBrain getCompanionBrainDirect() {
-        return this.brain;
+        return ensureBrainForNbt();
     }
 
     public CompanionStatusData getStatusData() {

@@ -606,7 +606,8 @@ public final class AutoDailyRoutine {
             .or(() -> storagePoi.map(PointOfInterestMemory::position).map(BlockPos::toImmutable))
             .or(() -> workstationPos.map(BlockPos::toImmutable));
         double healthRatio = companion.getMaxHealth() <= 0.0D ? 1.0D : companion.getHealth() / companion.getMaxHealth();
-        double toolTier = detectEquipmentTier(companion.getInventoryController());
+        InventoryController inv = companion.getInventoryController();
+        double toolTier = inv != null ? detectEquipmentTier(inv) : 0.0D;
         return new RoutineContext(
             getCurrentPhase(timeOfDay),
             timeOfDay,
@@ -615,8 +616,8 @@ public final class AutoDailyRoutine {
             world.isThundering(),
             healthRatio,
             snapshot.companionFoodLevel(),
-            companion.getInventoryController().estimatedFreeCapacity(),
-            companion.getInventoryController().countMatchingTarget("food"),
+            inv != null ? inv.estimatedFreeCapacity() : 0,
+            inv != null ? inv.countMatchingTarget("food") : 0,
             snapshot.nearbyHostileCount(),
             snapshot.nearbyHazardBlocks(),
             snapshot.nearbyVillagerCount(),
@@ -783,7 +784,8 @@ public final class AutoDailyRoutine {
         if (context.foodItems() < MORNING_CHECK_FOOD_MIN) {
             missing.add("food");
         }
-        if (context.toolTier() <= TIER_WOOD || companion.getInventoryController().countMatchingTarget("pickaxe") == 0) {
+        InventoryController inv = companion.getInventoryController();
+        if (context.toolTier() <= TIER_WOOD || (inv != null && inv.countMatchingTarget("pickaxe") == 0)) {
             missing.add("tool");
         }
         if (!missing.isEmpty()) {
@@ -911,7 +913,8 @@ public final class AutoDailyRoutine {
                     true
                 );
             }
-            String seedTarget = preferredSeedTarget(companion.getInventoryController());
+            InventoryController invForSeed = companion.getInventoryController();
+            String seedTarget = invForSeed != null ? preferredSeedTarget(invForSeed) : "";
             if (scan.emptyPlots() > 0 && !seedTarget.isBlank()) {
                 return new RoutineCandidate(
                     Activity.FARM_PLANT,
@@ -937,12 +940,16 @@ public final class AutoDailyRoutine {
         List<AnimalEntity> hungryAnimals = world.getEntitiesByClass(
             AnimalEntity.class,
             animalBox,
-            animal -> animal.isAlive() && animal.canEat() && companion.getInventoryController().hasBreedingFoodFor(animal)
+            animal -> {
+                InventoryController invAnimal = companion.getInventoryController();
+                return animal.isAlive() && animal.canEat() && invAnimal != null && invAnimal.hasBreedingFoodFor(animal);
+            }
         );
         if (hungryAnimals.isEmpty()) {
             return Optional.empty();
         }
-        String animalTarget = companion.getInventoryController().preferredAnimalTarget();
+        InventoryController invAnimalTarget = companion.getInventoryController();
+        String animalTarget = invAnimalTarget != null ? invAnimalTarget.preferredAnimalTarget() : "";
         return Optional.of(new RoutineCandidate(
             Activity.ANIMAL_CARE,
             CompanionDirective.ANIMALS_ASSIST,
@@ -1018,7 +1025,8 @@ public final class AutoDailyRoutine {
 
     private RoutineCandidate selectDuskCandidate(CompanionEntity companion, RoutineContext context) {
         if (context.homeAnchor().isPresent()) {
-            if (context.freeCapacity() <= FULL_INVENTORY_THRESHOLD || companion.getInventoryController().isInventoryPressured()) {
+            InventoryController invDusk = companion.getInventoryController();
+            if (context.freeCapacity() <= FULL_INVENTORY_THRESHOLD || (invDusk != null && invDusk.isInventoryPressured())) {
                 return new RoutineCandidate(
                     Activity.ORGANIZE,
                     CompanionDirective.INVENTORY_ASSIST,
@@ -1124,7 +1132,7 @@ public final class AutoDailyRoutine {
                 "routine:offline:farm_safe",
                 FARM_CHECK_PRIORITY,
                 "harvest_ripe",
-                preferredSeedTarget(companion.getInventoryController()),
+                companion.getInventoryController() != null ? preferredSeedTarget(companion.getInventoryController()) : "",
                 context.farmPoi().get().position(),
                 routineAutonomyLevel(companion, null) >= ROUTINE_MIN_AUTONOMY_LEVEL
             );
@@ -1249,6 +1257,7 @@ public final class AutoDailyRoutine {
 
     private double miningScore(CompanionEntity companion, RoutineContext context) {
         InventoryController inventory = companion.getInventoryController();
+        if (inventory == null) return 0.0D;
         double toolReady = inventory.countMatchingTarget("pickaxe") > 0 ? TOOL_BONUS : -0.2D;
         double oreNeed = inventory.countMatchingTarget("coal") < FUEL_STOCKPILE_MIN / 2 ? ORE_NEED_BONUS : 0.05D;
         double success = companion.getMemorySystem().getActionOutcome("gather_coal").successRate();
@@ -1266,6 +1275,7 @@ public final class AutoDailyRoutine {
 
     private double buildingScore(CompanionEntity companion, RoutineContext context) {
         InventoryController inventory = companion.getInventoryController();
+        if (inventory == null) return 0.0D;
         boolean noShelter = context.homeAnchor().isEmpty();
         boolean materialReady = inventory.countMatchingTarget("wood") >= 16 || inventory.countMatchingTarget("stone") >= 16;
         double playerBuildBias = companion.getHabitAnalyzer().snapshot().baseAffinity() > 0.45D ? 0.15D : 0.0D;
@@ -1294,7 +1304,8 @@ public final class AutoDailyRoutine {
     }
 
     private double tradeScore(CompanionEntity companion, RoutineContext context) {
-        double emeraldBonus = companion.getInventoryController().countMatchingTarget("emerald") > 6 ? EMERALD_SURPLUS_BONUS : 0.0D;
+        InventoryController invTrade = companion.getInventoryController();
+        double emeraldBonus = invTrade != null && invTrade.countMatchingTarget("emerald") > 6 ? EMERALD_SURPLUS_BONUS : 0.0D;
         boolean villageNear = context.villagerCount() > 0 || companion.getMemorySystem().findPointsOfInterest("merchant").size() > 0;
         return TRADE_BASE_SCORE
             + emeraldBonus
@@ -1315,9 +1326,11 @@ public final class AutoDailyRoutine {
     }
 
     private double fuelStockpileScore(CompanionEntity companion, RoutineContext context) {
-        int fuel = companion.getInventoryController().countMatchingTarget("coal")
-            + companion.getInventoryController().countMatchingTarget("charcoal")
-            + companion.getInventoryController().countMatchingTarget("log");
+        InventoryController invFuel = companion.getInventoryController();
+        if (invFuel == null) return 0.0D;
+        int fuel = invFuel.countMatchingTarget("coal")
+            + invFuel.countMatchingTarget("charcoal")
+            + invFuel.countMatchingTarget("log");
         if (fuel >= FUEL_STOCKPILE_MIN) {
             return 0.0D;
         }
@@ -1707,7 +1720,8 @@ public final class AutoDailyRoutine {
     }
 
     private String chooseMiningTarget(CompanionEntity companion, RoutineContext context) {
-        if (companion.getInventoryController().countMatchingTarget("coal") < FUEL_STOCKPILE_MIN) {
+        InventoryController invMining = companion.getInventoryController();
+        if (invMining != null && invMining.countMatchingTarget("coal") < FUEL_STOCKPILE_MIN) {
             return "coal";
         }
         if (context.altitude() < LOW_ALTITUDE_Y) {
@@ -1744,7 +1758,8 @@ public final class AutoDailyRoutine {
     }
 
     private String preferredCropTarget(CompanionEntity companion, FarmScan scan) {
-        String preferred = companion.getInventoryController().preferredPlantingTarget();
+        InventoryController invCrop = companion.getInventoryController();
+        String preferred = invCrop != null ? invCrop.preferredPlantingTarget() : "";
         return preferred.isBlank() ? "wheat" : preferred;
     }
 

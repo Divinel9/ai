@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.entity;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Body posture management.
@@ -36,7 +37,7 @@ public final class CompanionPostureController {
             this.current = posture;
             this.transitionTicks = TRANSITION_DURATION;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionPostureController] Swallowed exception", ignored); // safety
         }
     }
 
@@ -46,7 +47,7 @@ public final class CompanionPostureController {
                 this.transitionTicks--;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionPostureController] Swallowed exception", ignored); // safety
         }
     }
 

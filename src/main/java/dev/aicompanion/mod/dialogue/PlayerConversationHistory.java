@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentMap;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class PlayerConversationHistory {
     public static final int MAX_CONVERSATION_HISTORY = 20;
@@ -103,7 +104,7 @@ public final class PlayerConversationHistory {
                     )
                 );
             } catch (Exception e) {
-                // Skip corrupted entries silently
+                AiCompanionMod.LOGGER.debug("[PlayerConversationHistory] Swallowed exception", e); // Skip corrupted entries silently
             }
         }
     }

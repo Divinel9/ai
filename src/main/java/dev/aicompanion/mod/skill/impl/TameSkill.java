@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.skill.impl;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.dialogue.RegistryLexicon;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
@@ -65,7 +66,7 @@ public final class TameSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         if (this.tamed) {
@@ -74,18 +75,18 @@ public final class TameSkill implements Skill {
 
         var inv = companion.getInventoryController();
         if (inv == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_inventory", true);
         }
 
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner == null) {
-            return SkillResult.failed("no_owner");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "no_owner", true);
         }
 
         if (this.target == null || !this.target.isAlive()) {
             this.target = findTameableAnimal(companion);
             if (this.target == null) {
-                return SkillResult.failed("no_tameable_animal");
+                return SkillResult.failed(FailureCode.TARGET_GONE, "no_tameable_animal", true);
             }
         }
 
@@ -94,7 +95,7 @@ public final class TameSkill implements Skill {
             double speed = (this.target instanceof CatEntity) ? 0.6 : 0.9;
             companion.getNavigation().startMovingTo(
                 this.target.getX(), this.target.getY(), this.target.getZ(), speed);
-            return SkillResult.running("approaching " + getAnimalType(this.target));
+            return SkillResult.running("approaching " + getAnimalType(this.target), 0.3f);
         }
 
         String type = getAnimalType(this.target);
@@ -102,7 +103,7 @@ public final class TameSkill implements Skill {
         // Check and consume required item
         if (this.target instanceof WolfEntity) {
             if (inv.countMatchingTarget("bone") <= 0) {
-                return SkillResult.failed("no_bone");
+                return SkillResult.failed(FailureCode.NO_ITEM, "no_bone", true);
             }
             inv.extractMatchingStacks("bone", 1);
         } else if (this.target instanceof CatEntity) {
@@ -111,7 +112,7 @@ public final class TameSkill implements Skill {
             } else if (inv.countMatchingTarget("salmon") > 0) {
                 inv.extractMatchingStacks("salmon", 1);
             } else {
-                return SkillResult.failed("no_fish");
+                return SkillResult.failed(FailureCode.NO_ITEM, "no_fish", true);
             }
         } else if (this.target instanceof ParrotEntity) {
             boolean hasSeeds = false;
@@ -123,7 +124,7 @@ public final class TameSkill implements Skill {
                 }
             }
             if (!hasSeeds) {
-                return SkillResult.failed("no_seeds");
+                return SkillResult.failed(FailureCode.NO_ITEM, "no_seeds", true);
             }
         } else if (this.target instanceof HorseEntity horse) {
             // Horse taming: try to bond
@@ -132,7 +133,7 @@ public final class TameSkill implements Skill {
                 this.tamed = true;
                 return SkillResult.success("tamed horse");
             }
-            return SkillResult.failed("horse_tame_failed");
+            return SkillResult.failed(FailureCode.EXCEPTION, "horse_tame_failed", true);
         }
 
         // Attempt tame via setOwner reflection
@@ -142,7 +143,7 @@ public final class TameSkill implements Skill {
             return SkillResult.success("tamed " + type);
         }
 
-        return SkillResult.failed("tame_failed: " + type);
+        return SkillResult.failed(FailureCode.EXCEPTION, "tame_failed: " + type, true);
     }
 
     private AnimalEntity findTameableAnimal(CompanionEntity companion) {
@@ -214,7 +215,13 @@ public final class TameSkill implements Skill {
                     }
                 }
             }
-        } catch (ReflectiveOperationException ignored) {}
+        } catch (ReflectiveOperationException e) {
+            AiCompanionMod.LOGGER.warn("[TameSkill] setOwner reflection failed for {}: {}",
+                animal.getType().getUntranslatedName(), e.getMessage());
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.error("[TameSkill] Unexpected error in setOwner for {}: {}",
+                animal.getType().getUntranslatedName(), e.getMessage(), e);
+        }
         return false;
     }
 
@@ -224,7 +231,14 @@ public final class TameSkill implements Skill {
                 net.minecraft.entity.player.PlayerEntity.class);
             bond.invoke(horse, owner);
             return horse.isTame();
-        } catch (ReflectiveOperationException ignored) {}
+        } catch (NoSuchMethodException e) {
+            AiCompanionMod.LOGGER.warn("[TameSkill] bondWithPlayer method not found on {}: {}",
+                horse.getClass().getSimpleName(), e.getMessage());
+        } catch (ReflectiveOperationException e) {
+            AiCompanionMod.LOGGER.warn("[TameSkill] bondWithPlayer reflection failed: {}", e.getMessage());
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.error("[TameSkill] Unexpected error in bondWithPlayer: {}", e.getMessage(), e);
+        }
         return false;
     }
 

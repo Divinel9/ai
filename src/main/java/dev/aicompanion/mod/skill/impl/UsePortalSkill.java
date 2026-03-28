@@ -71,7 +71,7 @@ public final class UsePortalSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         String resolvedTarget = this.targetDimension.isEmpty()
@@ -87,14 +87,14 @@ public final class UsePortalSkill implements Skill {
         if (this.targetPortalPos == null) {
             this.targetPortalPos = findPortal(companion, serverWorld, resolvedTarget);
             if (this.targetPortalPos == null) {
-                return SkillResult.failed("no portal found for " + resolvedTarget);
+                return SkillResult.failed(FailureCode.TARGET_GONE, "no portal found for " + resolvedTarget, true);
             }
         }
 
         // Navigation timeout
         this.ticksSinceNavStart++;
         if (this.ticksSinceNavStart > NAV_TIMEOUT_TICKS) {
-            return SkillResult.failed("portal navigation timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "portal navigation timeout", true);
         }
 
         // Check distance
@@ -106,7 +106,7 @@ public final class UsePortalSkill implements Skill {
                 this.targetPortalPos.getZ() + 0.5,
                 APPROACH_SPEED
             );
-            return SkillResult.running("approaching portal, dist=" + (int) Math.sqrt(distSq));
+            return SkillResult.running("approaching portal, dist=" + (int) Math.sqrt(distSq), Math.max(0.01f, Math.min(0.99f, (float) this.ticksSinceNavStart / (float) NAV_TIMEOUT_TICKS)));
         }
 
         // Enter portal

@@ -1075,6 +1075,11 @@ public final class LongTermGoalManager {
     }
 
     private void maybeGenerateAutomaticGoals(CompanionEntity companion, ServerWorld world) {
+        // V2: automatic goal generation disabled — IntentArena/GoalDeliberator is sole authority
+        return;
+    }
+    @SuppressWarnings("unused")
+    private void maybeGenerateAutomaticGoalsLegacy(CompanionEntity companion, ServerWorld world) {
         if (allGoals().size() >= MAX_ACTIVE_GOALS) {
             return;
         }
@@ -1120,9 +1125,11 @@ public final class LongTermGoalManager {
     }
 
     private Optional<LongTermGoal> autoNetherGoal(CompanionEntity companion, long tick) {
+        var inv = companion.getInventoryController();
+        if (inv == null) return Optional.empty();
         boolean geared = equipmentPieces(companion, "iron") >= FULL_SET_PIECES;
-        boolean obsidianReady = companion.getInventoryController().countMatchingTarget("obsidian") >= OBSIDIAN_NEEDED;
-        boolean foodReady = companion.getInventoryController().countMatchingTarget("food") >= NETHER_FOOD_MIN;
+        boolean obsidianReady = inv.countMatchingTarget("obsidian") >= OBSIDIAN_NEEDED;
+        boolean foodReady = inv.countMatchingTarget("food") >= NETHER_FOOD_MIN;
         if (!(geared && obsidianReady && foodReady) || findGoalByTarget("nether_portal").isPresent()) {
             return Optional.empty();
         }
@@ -1132,10 +1139,12 @@ public final class LongTermGoalManager {
     }
 
     private Optional<LongTermGoal> autoEmeraldGoal(CompanionEntity companion, long tick) {
+        var inv = companion.getInventoryController();
+        if (inv == null) return Optional.empty();
         if (nearbyVillagers(companion) == 0 || findGoalByCategory(GoalCategory.ECONOMY).isPresent()) {
             return Optional.empty();
         }
-        int emeralds = companion.getInventoryController().countMatchingTarget("emerald");
+        int emeralds = inv.countMatchingTarget("emerald");
         int target = Math.max(MIN_EMERALD_TARGET, (int) Math.ceil(Math.max(1, emeralds) * TARGET_MULTIPLIER));
         return Optional.of(template("emerald_savings").instantiate(tick, "auto_emerald", target)
             .withMeasuredProgress(emeralds, emeralds / (double) target, tick)
@@ -1154,7 +1163,9 @@ public final class LongTermGoalManager {
     }
 
     private Optional<LongTermGoal> autoEnderGoal(CompanionEntity companion, long tick) {
-        boolean blazeReady = companion.getInventoryController().countMatchingTarget("blaze_rod") >= BLAZE_ROD_MIN;
+        var inv = companion.getInventoryController();
+        if (inv == null) return Optional.empty();
+        boolean blazeReady = inv.countMatchingTarget("blaze_rod") >= BLAZE_ROD_MIN;
         if (!blazeReady || findGoalByTarget("ender_portal").isPresent()) {
             return Optional.empty();
         }
@@ -1163,7 +1174,9 @@ public final class LongTermGoalManager {
     }
 
     private Optional<LongTermGoal> autoBeaconGoal(CompanionEntity companion, long tick) {
-        if (companion.getInventoryController().countMatchingTarget("wither_skeleton_skull") < WITHER_SKULL_NEEDED || findGoalByTarget("beacon").isPresent()) {
+        var inv = companion.getInventoryController();
+        if (inv == null) return Optional.empty();
+        if (inv.countMatchingTarget("wither_skeleton_skull") < WITHER_SKULL_NEEDED || findGoalByTarget("beacon").isPresent()) {
             return Optional.empty();
         }
         return Optional.of(template("beacon_build").instantiate(tick, "auto_beacon", 1)
@@ -1179,9 +1192,11 @@ public final class LongTermGoalManager {
     }
 
     private Optional<LongTermGoal> autoSelfSufficientGoal(CompanionEntity companion, long tick) {
-        int food = companion.getInventoryController().countMatchingTarget("food");
-        int weapons = companion.getInventoryController().countMatchingTarget("iron_sword")
-            + companion.getInventoryController().countMatchingTarget("diamond_sword");
+        var inv = companion.getInventoryController();
+        if (inv == null) return Optional.empty();
+        int food = inv.countMatchingTarget("food");
+        int weapons = inv.countMatchingTarget("iron_sword")
+            + inv.countMatchingTarget("diamond_sword");
         if (food < FOOD_AUTO_THRESHOLD && weapons < WEAPON_AUTO_THRESHOLD && findGoalByTarget("automation").isEmpty()) {
             return Optional.of(template("self_sufficient").instantiate(tick, "auto_self_sufficient", 1)
                 .withStatus("goal:suggest:self_sufficient"));
@@ -1231,8 +1246,14 @@ public final class LongTermGoalManager {
     }
 
     private void reprioritizeGoals(CompanionEntity companion, ServerWorld world) {
+        // V2: automatic goal generation disabled — IntentArena/GoalDeliberator is sole authority
+        return;
+    }
+    @SuppressWarnings("unused")
+    private void reprioritizeGoalsLegacy(CompanionEntity companion, ServerWorld world) {
         double dangerBoost = companion.getBehaviorSettings().getLastDangerScore() >= DANGER_INTERRUPT_THRESHOLD ? DANGER_PRIORITY_BOOST : 0.0D;
-        boolean resourceRich = companion.getInventoryController().estimatedFreeCapacity() > 8;
+        var inv = companion.getInventoryController();
+        boolean resourceRich = inv != null && inv.estimatedFreeCapacity() > 8;
         List<LongTermGoal> reprioritized = new ArrayList<>();
         for (LongTermGoal goal : this.queuedGoals) {
             double priority = goal.priorityScore();
@@ -1256,7 +1277,8 @@ public final class LongTermGoalManager {
         Map<String, Integer> demand = this.resourcePlanner.aggregateDemand(allGoals());
         for (LongTermGoal goal : allGoals()) {
             String protectedKey = goal.protectedResourceKey();
-            if (!protectedKey.isBlank() && demand.getOrDefault(protectedKey, 0) > companion.getInventoryController().countMatchingTarget(protectedKey)) {
+            var inv = companion.getInventoryController();
+            if (inv != null && !protectedKey.isBlank() && demand.getOrDefault(protectedKey, 0) > inv.countMatchingTarget(protectedKey)) {
                 updateGoal(goal.withStatus("goal:conflict:resource=" + protectedKey + ":split=" + format(RESOURCE_SPLIT_RATIO)));
             }
             if (goal.category() == GoalCategory.FARMING && findGoalByCategory(GoalCategory.ECONOMY).isPresent()) {
@@ -1271,7 +1293,8 @@ public final class LongTermGoalManager {
             return;
         }
         String metric = this.activeGoal.competingMetric().isBlank() ? this.activeGoal.target() : this.activeGoal.competingMetric();
-        if (metric.contains("diamond") && companion.getInventoryController().countMatchingTarget("diamond") < Math.max(1, this.activeGoal.currentCount())) {
+        var inv = companion.getInventoryController();
+        if (inv != null && metric.contains("diamond") && inv.countMatchingTarget("diamond") < Math.max(1, this.activeGoal.currentCount())) {
             this.lastEventCode = "goal:competition:push";
             emitEvent("competition", this.activeGoal.id(), world.getTime());
         }
@@ -1298,6 +1321,11 @@ public final class LongTermGoalManager {
     }
 
     private void maybeSuggestGoals(CompanionEntity companion, ServerWorld world) {
+        // V2: automatic goal generation disabled — IntentArena/GoalDeliberator is sole authority
+        return;
+    }
+    @SuppressWarnings("unused")
+    private void maybeSuggestGoalsLegacy(CompanionEntity companion, ServerWorld world) {
         if (world.getTime() - this.lastSuggestionTick < SUGGESTION_COOLDOWN_TICKS) {
             return;
         }
@@ -1394,31 +1422,36 @@ public final class LongTermGoalManager {
     }
 
     private GoalMeasurement measureNetherPreparation(CompanionEntity companion) {
+        var inv = companion.getInventoryController();
+        if (inv == null) return new GoalMeasurement(0, 0.0D, "goal:progress:nether_prep:0/" + NETHER_CHECK_ITEMS);
         int complete = 0;
-        if (companion.getInventoryController().countMatchingTarget("obsidian") >= OBSIDIAN_NEEDED) {
+        if (inv.countMatchingTarget("obsidian") >= OBSIDIAN_NEEDED) {
             complete++;
         }
-        if (companion.getInventoryController().countMatchingTarget("flint_and_steel") > 0) {
+        if (inv.countMatchingTarget("flint_and_steel") > 0) {
             complete++;
         }
-        if (companion.getInventoryController().countMatchingTarget("diamond_pickaxe") > 0 || companion.getInventoryController().countMatchingTarget("iron_pickaxe") > 0) {
+        if (inv.countMatchingTarget("diamond_pickaxe") > 0 || inv.countMatchingTarget("iron_pickaxe") > 0) {
             complete++;
         }
-        if (companion.getInventoryController().countMatchingTarget("food") >= NETHER_FOOD_MIN) {
+        if (inv.countMatchingTarget("food") >= NETHER_FOOD_MIN) {
             complete++;
         }
         return new GoalMeasurement(complete, complete / (double) NETHER_CHECK_ITEMS, "goal:progress:nether_prep:" + complete + "/" + NETHER_CHECK_ITEMS);
     }
 
     private GoalMeasurement measureEmeraldSavings(CompanionEntity companion, int target) {
-        int current = companion.getInventoryController().countMatchingTarget("emerald");
+        var inv = companion.getInventoryController();
+        if (inv == null) return new GoalMeasurement(0, 0.0D, "goal:progress:emerald:0/" + Math.max(1, target));
+        int current = inv.countMatchingTarget("emerald");
         return new GoalMeasurement(current, current / (double) Math.max(1, target), "goal:progress:emerald:" + current + "/" + Math.max(1, target));
     }
 
     private FarmProgress measureFarmProgress(CompanionEntity companion) {
         int farmland = companion.getPerceptionSnapshot().nearbyFarmlandBlocks() + companion.getMemorySystem().findPointsOfInterest("farm").size() * 9;
         Set<String> cropTypes = new LinkedHashSet<>();
-        String preferred = companion.getInventoryController().preferredPlantingTarget();
+        var inv = companion.getInventoryController();
+        String preferred = inv != null ? inv.preferredPlantingTarget() : "";
         if (!preferred.isBlank()) {
             cropTypes.add(preferred);
         }
@@ -1431,11 +1464,13 @@ public final class LongTermGoalManager {
     }
 
     private GoalMeasurement measureEnderPreparation(CompanionEntity companion) {
+        var inv = companion.getInventoryController();
+        if (inv == null) return new GoalMeasurement(0, 0.0D, "goal:progress:ender_prep:0/3");
         int complete = 0;
-        if (companion.getInventoryController().countMatchingTarget("blaze_rod") >= BLAZE_ROD_MIN) {
+        if (inv.countMatchingTarget("blaze_rod") >= BLAZE_ROD_MIN) {
             complete++;
         }
-        if (companion.getInventoryController().countMatchingTarget("ender_pearl") >= ENDER_PEARL_MIN) {
+        if (inv.countMatchingTarget("ender_pearl") >= ENDER_PEARL_MIN) {
             complete++;
         }
         if (companion.getMemorySystem().findPointsOfInterest("portal").size() > 0) {
@@ -1445,14 +1480,16 @@ public final class LongTermGoalManager {
     }
 
     private GoalMeasurement measureBeaconProgress(CompanionEntity companion) {
+        var inv = companion.getInventoryController();
+        if (inv == null) return new GoalMeasurement(0, 0.0D, "goal:progress:beacon:0/3");
         int complete = 0;
-        if (companion.getInventoryController().countMatchingTarget("wither_skeleton_skull") >= WITHER_SKULL_NEEDED) {
+        if (inv.countMatchingTarget("wither_skeleton_skull") >= WITHER_SKULL_NEEDED) {
             complete++;
         }
-        if (companion.getInventoryController().countMatchingTarget("nether_star") > 0) {
+        if (inv.countMatchingTarget("nether_star") > 0) {
             complete++;
         }
-        if (companion.getInventoryController().countMatchingTarget("beacon") > 0) {
+        if (inv.countMatchingTarget("beacon") > 0) {
             complete++;
         }
         return new GoalMeasurement(complete, complete / 3.0D, "goal:progress:beacon:" + complete + "/3");
@@ -1467,10 +1504,12 @@ public final class LongTermGoalManager {
     }
 
     private GoalMeasurement measureSelfSufficientProgress(CompanionEntity companion) {
-        int food = companion.getInventoryController().countMatchingTarget("food");
-        int weaponCount = companion.getInventoryController().countMatchingTarget("iron_sword")
-            + companion.getInventoryController().countMatchingTarget("diamond_sword")
-            + companion.getInventoryController().countMatchingTarget("netherite_sword");
+        var inv = companion.getInventoryController();
+        if (inv == null) return new GoalMeasurement(0, 0.0D, "goal:progress:self_sufficient:0.00");
+        int food = inv.countMatchingTarget("food");
+        int weaponCount = inv.countMatchingTarget("iron_sword")
+            + inv.countMatchingTarget("diamond_sword")
+            + inv.countMatchingTarget("netherite_sword");
         int potionSystem = companion.getMemorySystem().findPointsOfInterest("workstation").stream().anyMatch(poi -> poi.label().contains("brewing")) ? 1 : 0;
         double progress = clamp(
             Math.min(1.0D, food / (double) FOOD_AUTO_THRESHOLD) * 0.4D
@@ -1481,7 +1520,9 @@ public final class LongTermGoalManager {
     }
 
     private GoalMeasurement genericMeasurement(CompanionEntity companion, LongTermGoal goal) {
-        int current = companion.getInventoryController().countMatchingTarget(goal.target());
+        var inv = companion.getInventoryController();
+        if (inv == null) return new GoalMeasurement(0, 0.0D, "goal:progress:" + goal.target() + ":0/" + goal.targetCount());
+        int current = inv.countMatchingTarget(goal.target());
         double progress = current / (double) Math.max(1, goal.targetCount());
         return new GoalMeasurement(current, progress, "goal:progress:" + goal.target() + ":" + current + "/" + goal.targetCount());
     }
@@ -1746,7 +1787,8 @@ public final class LongTermGoalManager {
         String action = sanitize(step.actionId());
         String target = sanitize(step.target());
         if (action.contains("gather") || action.contains("craft")) {
-            return companion.getInventoryController().countMatchingTarget(target) >= step.targetCount();
+            var inv = companion.getInventoryController();
+            return inv != null && inv.countMatchingTarget(target) >= step.targetCount();
         }
         if (target.contains("house") || target.contains("portal")) {
             return companion.getMemorySystem().snapshotPointsOfInterest().stream().anyMatch(poi -> poi.kind().contains(target) || poi.label().contains(target));
@@ -1825,13 +1867,15 @@ public final class LongTermGoalManager {
     }
 
     private int equipmentPieces(CompanionEntity companion, String material) {
+        var inv = companion.getInventoryController();
+        if (inv == null) return 0;
         String prefix = sanitize(material);
-        int armor = companion.getInventoryController().countMatchingTarget(prefix + "_helmet")
-            + companion.getInventoryController().countMatchingTarget(prefix + "_chestplate")
-            + companion.getInventoryController().countMatchingTarget(prefix + "_leggings")
-            + companion.getInventoryController().countMatchingTarget(prefix + "_boots");
-        int weapons = companion.getInventoryController().countMatchingTarget(prefix + "_sword") > 0 ? 1 : 0;
-        int tools = companion.getInventoryController().countMatchingTarget(prefix + "_pickaxe") > 0 ? 1 : 0;
+        int armor = inv.countMatchingTarget(prefix + "_helmet")
+            + inv.countMatchingTarget(prefix + "_chestplate")
+            + inv.countMatchingTarget(prefix + "_leggings")
+            + inv.countMatchingTarget(prefix + "_boots");
+        int weapons = inv.countMatchingTarget(prefix + "_sword") > 0 ? 1 : 0;
+        int tools = inv.countMatchingTarget(prefix + "_pickaxe") > 0 ? 1 : 0;
         return armor + weapons + tools;
     }
 

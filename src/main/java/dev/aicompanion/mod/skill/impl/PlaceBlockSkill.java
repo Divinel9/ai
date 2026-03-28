@@ -81,7 +81,7 @@ public final class PlaceBlockSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
         }
 
         // 1. 목표 위치 ADJACENT로 이동 (블록 위에 서지 않도록)
@@ -101,32 +101,32 @@ public final class PlaceBlockSkill implements Skill {
                 navTarget.getZ() + 0.5,
                 1.0
             );
-            return SkillResult.running("moving to placement pos");
+            return SkillResult.running("moving to placement pos", 0.3f);
         }
 
         // 2. 블록 찾기
         Block block = Registries.BLOCK.get(Identifier.of("minecraft", this.blockId));
         if (block == Blocks.AIR) {
-            return SkillResult.failed("unknown_block: " + this.blockId);
+            return SkillResult.failed(FailureCode.NO_ITEM, "unknown_block: " + this.blockId, false);
         }
 
         // 3. 배치
         BlockState currentState = serverWorld.getBlockState(this.targetPos);
         if (!currentState.isAir() && !currentState.isLiquid()) {
-            return SkillResult.failed("pos_occupied");
+            return SkillResult.failed(FailureCode.PROTECTED_BLOCK, "pos_occupied", true);
         }
 
         // 4. Place block (ManipulationEngine preferred)
         if (engine != null) {
             if (!engine.placeBlock(companion, serverWorld, this.targetPos, block)) {
-                return SkillResult.failed("no_block_in_inventory: " + this.blockId);
+                return SkillResult.failed(FailureCode.NO_ITEM, "no_block_in_inventory: " + this.blockId, true);
             }
         } else {
             var inv = companion.getInventoryController();
             if (inv != null) {
                 Item blockItem = block.asItem();
                 if (blockItem != Items.AIR && inv.getCount(blockItem) <= 0) {
-                    return SkillResult.failed("no_block_in_inventory: " + this.blockId);
+                    return SkillResult.failed(FailureCode.NO_ITEM, "no_block_in_inventory: " + this.blockId, true);
                 }
                 if (blockItem != Items.AIR) {
                     inv.consume(blockItem, 1);
@@ -139,6 +139,13 @@ public final class PlaceBlockSkill implements Skill {
                 this.targetPos.getY() + 0.5,
                 this.targetPos.getZ() + 0.5);
             serverWorld.setBlockState(this.targetPos, block.getDefaultState());
+
+            // 배치 확인: 실제로 블록이 배치되었는지 world state 검증
+            BlockState placedState = serverWorld.getBlockState(this.targetPos);
+            if (placedState.isAir()) {
+                return SkillResult.failed(FailureCode.VERIFICATION_FAILED,
+                        "placed but verification failed: block is still air at " + this.targetPos.toShortString(), true);
+            }
         }
         return SkillResult.success("placed " + this.blockId + " at " + this.targetPos.toShortString());
     }

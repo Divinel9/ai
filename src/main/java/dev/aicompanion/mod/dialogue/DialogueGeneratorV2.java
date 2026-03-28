@@ -12,12 +12,15 @@ import dev.aicompanion.mod.voice.VoiceSystem;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 
-import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -56,6 +59,7 @@ public final class DialogueGeneratorV2 {
         Map.entry("patrol.ack", List.of("순찰 시작!", "주변을 돌아볼게.", "알겠어!")),
         Map.entry("explore.ack", List.of("탐험 가자!", "신나겠다~", "가보자!")),
         Map.entry("scan.ack", List.of("주변을 살펴볼게.", "확인 중...", "두리번두리번")),
+        Map.entry("scan_area.ack", List.of("주변을 살펴볼게.", "뭐가 있나 볼게~", "확인해볼게!")),
         Map.entry("emote.wave", List.of("안녕!", "반가워~", "여기야!")),
         Map.entry("emote.nod", List.of("응!", "그래!", "알겠어.")),
         Map.entry("emote.shake", List.of("아니야.", "안 돼.", "음...")),
@@ -71,6 +75,10 @@ public final class DialogueGeneratorV2 {
         Map.entry("accept_item.ack", List.of("고마워!", "받을게!", "잘 쓸게~")),
         Map.entry("return_item.ack", List.of("돌려줄게!", "여기!", "받아~")),
         Map.entry("equip_best_weapon.ack", List.of("무장할게!", "좋은 무기로 바꿀게.", "준비 완료!")),
+        Map.entry("retreat.ack", List.of("뒤로 물러날게!", "후퇴!", "잠깐 빠질게!")),
+        Map.entry("equip_item.ack", List.of("장착할게!", "바꿀게.", "준비!")),
+        Map.entry("use_item.ack", List.of("사용할게!", "쓸게~", "알겠어!")),
+        Map.entry("emote.ack", List.of("응!", "알겠어~", "좋아!")),
         // Animal & farming skills
         Map.entry("breed.ack", List.of("번식시킬게!", "교배 시작~", "알겠어!")),
         Map.entry("feed.ack", List.of("먹이줄게!", "밥 줄게~", "알겠어!")),
@@ -105,14 +113,34 @@ public final class DialogueGeneratorV2 {
         // System/error keys
         Map.entry("lifecycle.locked", List.of("잠깐만, 아직 준비 중이야...", "조금만 기다려줘.", "아직 초기화 중...")),
         Map.entry("error.unknown_skill", List.of("그건 못 하겠어...", "뭘 해야 하는지 모르겠어.", "음... 잘 모르겠어.")),
-        Map.entry("busy.ack", List.of("지금 바빠!", "잠깐만, 하는 중이야.", "조금만 기다려!"))
+        Map.entry("busy.ack", List.of("지금 바빠!", "잠깐만, 하는 중이야.", "조금만 기다려!")),
+        // Autonomy-initiated action templates
+        Map.entry("autonomy.eat", List.of("배고파서 먹을게", "체력 회복 좀 할게", "잠깐 먹고 올게")),
+        Map.entry("autonomy.flee", List.of("위험해! 도망칠게!", "적이 많아, 피할게!", "일단 빠질게!")),
+        Map.entry("autonomy.defend", List.of("적이 왔어, 막을게!", "내가 지킬게!", "조심해, 적이야!")),
+        Map.entry("autonomy.explore", List.of("주변 좀 둘러볼게", "탐색 좀 할게", "뭐 있나 봐볼게")),
+        Map.entry("autonomy.organize", List.of("인벤토리 정리할게", "짐 좀 정리할게", "상자에 넣어둘게")),
+        Map.entry("autonomy.light_area", List.of("어두우니까 불 좀 켤게", "횃불 놓을게", "조명 설치할게")),
+        Map.entry("autonomy.regroup", List.of("밤이라 집에 갈게", "안전한 곳으로 갈게", "위험하니까 돌아갈게")),
+        Map.entry("autonomy.follow_player", List.of("따라갈게", "옆에 있을게", "같이 가자")),
+        Map.entry("autonomy.follow", List.of("따라갈게", "옆에 있을게", "같이 가자")),
+        Map.entry("autonomy.goto", List.of("이동할게", "가볼게", "거기로 갈게")),
+        Map.entry("autonomy.stay", List.of("잠깐 멈출게", "여기 있을게", "대기할게")),
+        Map.entry("autonomy.store", List.of("정리할게", "상자에 넣을게", "보관할게")),
+        Map.entry("autonomy.equip_best_weapon", List.of("무장할게", "좋은 무기로 바꿀게", "장비 교체!"))
     );
 
     // ── State ───────────────────────────────────────────────────────────────
-    private final Deque<SpeechEnvelope> pending = new ArrayDeque<>();
+    private final Deque<SpeechEnvelope> pending = new ConcurrentLinkedDeque<>();
     private final DialogueModelClient llmClient;
     private final ResponseLengthAdapter responseLengthAdapter = new ResponseLengthAdapter();
     private volatile SharedTruth latestTruth;
+
+    /** Tracks the last 10 delivered speech texts for duplicate suppression. */
+    private final Deque<String> recentSpeeches = new ConcurrentLinkedDeque<>();
+    /** O(1) mirror of recentSpeeches for fast .contains() lookups. */
+    private final Set<String> recentSpeechSet = ConcurrentHashMap.newKeySet();
+    private static final int MAX_RECENT_SPEECHES = 10;
 
     // ── Diagnostic systems (optional, set from BrainV2) ─────────────────────
     private TruthChecker truthChecker;
@@ -177,6 +205,12 @@ public final class DialogueGeneratorV2 {
      * @param companion the companion speaking
      */
     public void enqueueSpeech(String text, CompanionEntity companion) {
+        if (text == null || text.isBlank()) return;
+        // 중복 억제: recentSpeechSet O(1) lookup
+        if (recentSpeechSet.contains(text)) {
+            AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] Suppressed duplicate enqueueSpeech: {}", text.length() > 30 ? text.substring(0, 30) + "..." : text);
+            return;
+        }
         pending.addLast(SpeechEnvelope.direct(text, companion.getUuid()));
     }
 
@@ -280,6 +314,8 @@ public final class DialogueGeneratorV2 {
      */
     public void clearAll() {
         pending.clear();
+        recentSpeeches.clear();
+        recentSpeechSet.clear();
     }
 
     // ── SharedTruth ─────────────────────────────────────────────────────────
@@ -310,6 +346,9 @@ public final class DialogueGeneratorV2 {
         if (owner == null || text == null || text.isBlank()) {
             return;
         }
+
+        // NOTE: duplicate suppression is handled at enqueue time (enqueueSpeech),
+        // so no redundant check here in deliverChat.
 
         // Adapt response length based on combat state and social style
         String adaptedText = text;
@@ -354,8 +393,22 @@ public final class DialogueGeneratorV2 {
             }
         }
 
+        // Truncate overly long non-template speeches
+        text = suppressLongResponse(text, 120);
+
         String displayName = companion.getDisplayName().getString();
         owner.sendMessage(Text.literal("<" + displayName + "> " + text), false);
+
+        // Track delivered speech for duplicate suppression (deque + set mirror)
+        recentSpeeches.addLast(text);
+        recentSpeechSet.add(text);
+        if (recentSpeeches.size() > MAX_RECENT_SPEECHES) {
+            String removed = recentSpeeches.pollFirst();
+            if (removed != null) {
+                recentSpeechSet.remove(removed);
+            }
+        }
+
         recordDeliveredSpeech(companion, owner, text, "chat");
     }
 
@@ -381,7 +434,8 @@ public final class DialogueGeneratorV2 {
 
     private String chooseAckText(String speechKey, CompanionEntity companion) {
         if (speechKey == null || speechKey.isBlank()) {
-            // Extract skill name from key pattern "xxx.ack" if possible
+            // Intentional hardcoded Korean fallback: used when no speechKey is provided.
+            // This is a last-resort generic acknowledgment, not a pattern-match bypass.
             return "알겠어.";
         }
 
@@ -396,9 +450,9 @@ public final class DialogueGeneratorV2 {
         // 2) Fall back to templates as low-latency backup
         List<String> variants = SPEECH_TEMPLATES.get(speechKey);
         if (variants == null || variants.isEmpty()) {
-            // No template for this key — build a minimal grounded fallback from the key itself
-            String skillPart = speechKey.contains(".") ? speechKey.substring(0, speechKey.indexOf('.')) : speechKey;
-            return skillPart.replace('_', ' ') + " 시작.";
+            // Intentional hardcoded Korean fallback: no template found for this speechKey.
+            // Safe last-resort; all known keys have templates, so this rarely fires.
+            return "알겠어!";
         }
 
         String lastSpeech = truth != null ? truth.lastSpeechText() : "";
@@ -424,10 +478,9 @@ public final class DialogueGeneratorV2 {
         return switch (speechKey) {
             // Movement
             case "follow.ack" -> {
-                String dest = truth.destination();
-                yield (dest != null && !dest.isBlank())
-                    ? "따라갈게, " + dest + " 쪽이지?"
-                    : null;
+                // follow always targets the player — ignore stale destination
+                // from previous skills (e.g. explore) and fall back to template
+                yield null;
             }
             case "goto.ack" -> {
                 String dest = truth.destination();
@@ -435,21 +488,34 @@ public final class DialogueGeneratorV2 {
                     ? dest + " 쪽으로 갈게!"
                     : null;
             }
-            // Mining
+            // Mining — mention target block/position
             case "mine_block.ack", "mine.ack" -> {
                 String target = truth.currentTargetPos();
+                String goal = truth.currentGoal();
+                if (goal != null && !goal.isBlank() && !goal.equals(truth.currentSkill())) {
+                    yield goal + " 캐러 갈게!";
+                }
                 yield (target != null && !target.isEmpty())
                     ? target + " 쪽으로 가서 캘게!"
                     : null;
             }
-            // Combat & defense
-            case "attack.ack", "defend.ack" -> {
+            // Combat
+            case "attack.ack" -> {
                 String threat = truth.nearestThreat();
                 int count = truth.visibleThreatCount();
                 if (threat != null && !"none".equals(threat)) {
                     yield threat + (count > 1 ? " 외 " + (count - 1) + "마리" : "") + " 상대할게!";
                 }
                 yield null;
+            }
+            // Defense — mention threat info
+            case "defend.ack" -> {
+                String threat = truth.nearestThreat();
+                int count = truth.visibleThreatCount();
+                if (threat != null && !"none".equals(threat)) {
+                    yield threat + (count > 1 ? " " + count + "마리" : "") + " 막을게!";
+                }
+                yield count > 0 ? "적 " + count + "마리 감지, 방어할게!" : null;
             }
             case "flee.ack" -> {
                 String threat = truth.nearestThreat();
@@ -461,24 +527,33 @@ public final class DialogueGeneratorV2 {
             case "guard_area.ack" -> {
                 String poi = truth.nearbyPoiSummary();
                 yield (poi != null && !poi.isEmpty())
-                    ? "이 근처 지킬게! (" + poi.split(";")[0].trim() + ")"
+                    ? "이 근처 지킬게! (" + translatePoiToKorean(poi.split(";")[0].trim()) + ")"
                     : null;
             }
-            // Exploration
+            // Exploration — mention direction/biome/destination
             case "explore.ack" -> {
+                String dest = truth.destination();
                 String conf = truth.confidenceHint();
+                if (dest != null && !dest.isBlank()) {
+                    yield dest + " 방향으로 탐험해볼게!";
+                }
+                String poi = truth.nearbyPoiSummary();
+                if (poi != null && !poi.isEmpty()) {
+                    yield translatePoiToKorean(poi.split(";")[0].trim()) + " 근처 탐험해볼게!";
+                }
                 yield "low".equals(conf)
                     ? "조심하면서 탐험해볼게..."
                     : null;
             }
-            // Inventory state-aware
+            // Eat — mention health level and food availability
             case "eat.ack" -> {
                 String inv = truth.inventorySummary();
-                int food = 0;
-                if (inv != null && inv.contains("[food]")) {
-                    food = 1; // at least some food
+                String conf = truth.confidenceHint();
+                boolean hasFood = inv != null && inv.contains("[food]");
+                if ("low".equals(conf)) {
+                    yield hasFood ? "체력이 낮아서 얼른 먹을게!" : "체력이 낮은데 먹을 게 없어...";
                 }
-                yield food > 0 ? "먹을 거 있으니까 먹을게!" : null;
+                yield hasFood ? "먹을 거 있으니까 먹을게!" : null;
             }
             case "store.ack" -> {
                 String inv = truth.inventorySummary();
@@ -500,7 +575,7 @@ public final class DialogueGeneratorV2 {
                 int threats = truth.visibleThreatCount();
                 if (threats > 0) yield "주변에 적이 있어, 순찰하면서 살펴볼게.";
                 yield (poi != null && !poi.isEmpty())
-                    ? "이 근처 순찰할게."
+                    ? translatePoiToKorean(poi.split(";")[0].trim()) + " 근처 순찰할게."
                     : null;
             }
             // Scan with threat info
@@ -510,8 +585,175 @@ public final class DialogueGeneratorV2 {
                     ? "주변에 적 " + threats + "마리 감지, 살펴볼게."
                     : null;
             }
+            // Scan area — mention current location/biome info
+            case "scan_area.ack" -> {
+                String poi = truth.nearbyPoiSummary();
+                int threats = truth.visibleThreatCount();
+                if (poi != null && !poi.isEmpty()) {
+                    yield translatePoiToKorean(poi.split(";")[0].trim()) + " 근처 스캔할게!";
+                }
+                yield threats > 0
+                    ? "주변에 적 " + threats + "마리 있어, 스캔할게."
+                    : null;
+            }
+            // Give item — mention item name if available
+            case "give_item.ack", "give.ack" -> {
+                String inv = truth.inventorySummary();
+                String reserved = truth.reservedItems();
+                if (reserved != null && !reserved.isBlank()) {
+                    yield reserved.split(",")[0].trim() + " 줄게!";
+                }
+                yield (inv != null && !inv.equals("empty") && !inv.equals("unknown"))
+                    ? "인벤토리에서 꺼내줄게!"
+                    : null;
+            }
+            // Dig area — mention area description
+            case "dig_area.ack" -> {
+                String target = truth.currentTargetPos();
+                String goal = truth.currentGoal();
+                if (goal != null && !goal.isBlank() && !goal.equals(truth.currentSkill())) {
+                    yield goal + " 팔게!";
+                }
+                yield (target != null && !target.isEmpty())
+                    ? target + " 근처 파볼게!"
+                    : null;
+            }
+            // Build structure — mention what's being built
+            case "build_structure.ack" -> {
+                String goal = truth.currentGoal();
+                String dest = truth.destination();
+                if (goal != null && !goal.isBlank() && !goal.equals(truth.currentSkill())) {
+                    yield goal + " 지을게!";
+                }
+                yield (dest != null && !dest.isBlank())
+                    ? dest + " 쪽에 지을게!"
+                    : null;
+            }
+            // ── Autonomy-initiated actions (grounded from SharedTruth) ─────────
+            case "autonomy.eat" -> {
+                String conf = truth.confidenceHint();
+                yield "low".equals(conf) ? "체력이 낮아서 먹을게" : "배고파서 먹을게";
+            }
+            case "autonomy.flee" -> {
+                int threats = truth.visibleThreatCount();
+                yield threats > 0 ? "적 " + threats + "마리 감지, 피할게!" : "위험해서 도망칠게!";
+            }
+            case "autonomy.defend" -> {
+                String threat = truth.nearestThreat();
+                yield (threat != null && !"none".equals(threat))
+                    ? threat + " 막을게!" : "적이 왔어, 방어할게!";
+            }
+            case "autonomy.explore" -> {
+                String poi = truth.nearbyPoiSummary();
+                if (poi != null && !poi.isEmpty()) {
+                    String friendly = translatePoiToKorean(poi.split(";")[0].trim());
+                    yield friendly + " 근처 둘러볼게";
+                }
+                yield "주변 좀 둘러볼게";
+            }
+            case "autonomy.organize" -> {
+                String inv = truth.inventorySummary();
+                boolean hasManyItems = inv != null && !inv.equals("empty") && !inv.equals("unknown")
+                    && inv.contains(",");
+                yield hasManyItems ? "짐이 많아서 정리할게" : "인벤토리 정리할게";
+            }
+            case "autonomy.regroup" -> {
+                String conf = truth.confidenceHint();
+                yield "low".equals(conf) ? "위험하니까 안전한 곳으로 갈게" : "돌아갈 시간이야";
+            }
             default -> null;
         };
+    }
+
+    /**
+     * Translates a raw POI summary entry (e.g. "cave:cave_entrance@26m") into
+     * a Korean-friendly display string (e.g. "동굴 입구(26m)").
+     * Strips the internal kind:label format and distance suffix.
+     */
+    private static String translatePoiToKorean(String rawPoi) {
+        if (rawPoi == null || rawPoi.isBlank()) return "주변";
+
+        // Extract distance suffix if present (e.g. "@26m")
+        String distancePart = "";
+        String body = rawPoi;
+        int atIdx = rawPoi.lastIndexOf('@');
+        if (atIdx >= 0) {
+            distancePart = rawPoi.substring(atIdx + 1); // "26m"
+            body = rawPoi.substring(0, atIdx);          // "cave:cave_entrance"
+        }
+
+        // Strip kind prefix (e.g. "cave:" from "cave:cave_entrance")
+        int colonIdx = body.indexOf(':');
+        String label = colonIdx >= 0 ? body.substring(colonIdx + 1) : body;
+        String kind = colonIdx >= 0 ? body.substring(0, colonIdx) : "";
+
+        // Translate known labels/kinds to Korean
+        String korean = translatePoiLabel(kind, label);
+
+        if (!distancePart.isBlank()) {
+            return korean + "(" + distancePart + ")";
+        }
+        return korean;
+    }
+
+    private static String translatePoiLabel(String kind, String label) {
+        // Normalize underscores to aid matching
+        String normLabel = label.toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        String normKind = kind.toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+
+        // Known translations (kind + label combinations)
+        if (normKind.contains("cave") || normLabel.contains("cave")) {
+            if (normLabel.contains("entrance")) return "동굴 입구";
+            if (normLabel.contains("exit")) return "동굴 출구";
+            return "동굴";
+        }
+        if (normKind.contains("village") || normLabel.contains("village")) return "마을";
+        if (normKind.contains("temple") || normLabel.contains("temple")) return "사원";
+        if (normKind.contains("ruin") || normLabel.contains("ruin")) return "폐허";
+        if (normKind.contains("mine") || normLabel.contains("mine")) {
+            if (normLabel.contains("shaft")) return "폐광";
+            return "광산";
+        }
+        if (normKind.contains("dungeon") || normLabel.contains("dungeon")) return "던전";
+        if (normKind.contains("stronghold") || normLabel.contains("stronghold")) return "요새";
+        if (normKind.contains("monument") || normLabel.contains("monument")) return "해저 신전";
+        if (normKind.contains("mansion") || normLabel.contains("mansion")) return "대저택";
+        if (normKind.contains("outpost") || normLabel.contains("outpost")) return "전초기지";
+        if (normKind.contains("fortress") || normLabel.contains("fortress")) return "네더 요새";
+        if (normKind.contains("bastion") || normLabel.contains("bastion")) return "보루 잔해";
+        if (normKind.contains("portal") || normLabel.contains("portal")) return "포탈";
+        if (normKind.contains("spawner") || normLabel.contains("spawner")) return "스포너";
+        if (normKind.contains("water") || normLabel.contains("water")) {
+            if (normLabel.contains("lake")) return "호수";
+            if (normLabel.contains("river")) return "강";
+            return "물";
+        }
+        if (normKind.contains("lava") || normLabel.contains("lava")) return "용암";
+        if (normKind.contains("farm") || normLabel.contains("farm")) return "농장";
+        if (normKind.contains("house") || normLabel.contains("house")) return "집";
+        if (normKind.contains("chest") || normLabel.contains("chest")) return "상자";
+        if (normKind.contains("base") || normLabel.contains("base")) return "거점";
+        if (normKind.contains("camp") || normLabel.contains("camp")) return "캠프";
+
+        // Fallback: if label is short enough, use it directly; otherwise use kind
+        if (!label.isBlank() && label.length() <= 12) return label;
+        if (!kind.isBlank() && kind.length() <= 12) return kind;
+        return "주변";
+    }
+
+    /**
+     * Truncates responses that exceed maxLength characters, appending "..." at the cut point.
+     * Template speeches are typically short, so this mainly affects LLM-generated or direct text.
+     *
+     * @param text      the speech text
+     * @param maxLength maximum allowed character count
+     * @return the original text if within limit, or truncated text with "..."
+     */
+    String suppressLongResponse(String text, int maxLength) {
+        if (text == null || text.length() <= maxLength) {
+            return text;
+        }
+        return text.substring(0, maxLength) + "...";
     }
 
     private ServerPlayerEntity resolveAudience(CompanionEntity companion) {
@@ -527,6 +769,7 @@ public final class DialogueGeneratorV2 {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] Swallowed exception", ignored);
         }
         return null;
     }
@@ -537,6 +780,7 @@ public final class DialogueGeneratorV2 {
                 companion.getBrainV2().runtimeBlackboard().recordSpeech(text, source);
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] Swallowed exception", ignored);
         }
         try {
             if (owner != null && companion.getConversationHistory() != null) {
@@ -546,6 +790,7 @@ public final class DialogueGeneratorV2 {
                         playerMessage = companion.getBrainV2().runtimeBlackboard().lastPlayerMessage();
                     }
                 } catch (Exception ignored) {
+                    AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] Swallowed exception", ignored);
                 }
                 if (playerMessage != null && !playerMessage.isBlank()) {
                     companion.getConversationHistory().recordExchange(owner.getUuid(), playerMessage, text, companion.getWorld().getTime());

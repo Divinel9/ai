@@ -13,6 +13,7 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class SurfaceResourceMapper {
     static final int SCAN_RADIUS = 48;
@@ -96,6 +97,7 @@ public final class SurfaceResourceMapper {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SurfaceResourceMapper] Swallowed exception", ignored);
         }
         return forests;
     }
@@ -114,6 +116,7 @@ public final class SurfaceResourceMapper {
                 villages++;
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SurfaceResourceMapper] Swallowed exception", ignored);
         }
         return villages;
     }
@@ -139,6 +142,7 @@ public final class SurfaceResourceMapper {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SurfaceResourceMapper] Swallowed exception", ignored);
         }
         return herds;
     }
@@ -165,6 +169,7 @@ public final class SurfaceResourceMapper {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SurfaceResourceMapper] Swallowed exception", ignored);
         }
     }
 
@@ -188,6 +193,7 @@ public final class SurfaceResourceMapper {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SurfaceResourceMapper] Swallowed exception", ignored);
         }
     }
 }

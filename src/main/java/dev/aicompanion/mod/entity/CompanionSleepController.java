@@ -7,6 +7,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Sleep behavior.
@@ -33,7 +34,7 @@ public final class CompanionSleepController {
             this.phase = SleepPhase.FINDING_BED;
             this.phaseTicks = 0;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionSleepController] Swallowed exception", ignored); // safety
         }
     }
 
@@ -44,7 +45,7 @@ public final class CompanionSleepController {
                 this.phaseTicks = 0;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionSleepController] Swallowed exception", ignored); // safety
         }
     }
 
@@ -87,7 +88,7 @@ public final class CompanionSleepController {
                 default -> { /* AWAKE */ }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionSleepController] Swallowed exception", ignored); // safety
         }
     }
 

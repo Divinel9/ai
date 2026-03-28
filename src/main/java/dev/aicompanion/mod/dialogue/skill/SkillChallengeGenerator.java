@@ -10,6 +10,7 @@ import java.util.Optional;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class SkillChallengeGenerator {
     public static final int MAX_ACTIVE_CHALLENGES = 5;
@@ -115,7 +116,7 @@ public final class SkillChallengeGenerator {
                 }
             }
         } catch (Exception e) {
-            // return empty
+            AiCompanionMod.LOGGER.debug("[SkillChallengeGenerator] Swallowed exception", e); // return empty
         }
         return Optional.empty();
     }

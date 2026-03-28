@@ -98,22 +98,22 @@ public final class CookSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         this.ticksElapsed++;
         if (this.ticksElapsed > SESSION_TIMEOUT) {
-            return SkillResult.failed("cook_timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "cook_timeout", true);
         }
 
         return switch (this.state) {
             case FIND_CAMPFIRE -> {
                 this.campfirePos = findCampfire(companion, serverWorld);
                 if (this.campfirePos == null) {
-                    yield SkillResult.failed("no_campfire_found");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_campfire_found", true);
                 }
                 this.state = State.APPROACH;
-                yield SkillResult.running("found campfire");
+                yield SkillResult.running("found campfire", 0.1f);
             }
             case APPROACH -> {
                 double distSq = companion.squaredDistanceTo(
@@ -121,49 +121,55 @@ public final class CookSkill implements Skill {
                 if (distSq > REACH_SQ) {
                     companion.getNavigation().startMovingTo(
                         campfirePos.getX() + 0.5, campfirePos.getY(), campfirePos.getZ() + 0.5, 1.0);
-                    yield SkillResult.running("moving to campfire");
+                    yield SkillResult.running("moving to campfire", 0.2f);
                 }
                 companion.getNavigation().stop();
                 this.state = State.PLACE_FOOD;
-                yield SkillResult.running("at campfire");
+                yield SkillResult.running("at campfire", 0.3f);
             }
             case PLACE_FOOD -> {
                 InventoryController inv = companion.getInventoryController();
+                if (inv == null) {
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+                }
                 this.cookingItem = findCookableItem(inv);
                 if (this.cookingItem == null) {
-                    yield SkillResult.failed("no_cookable_food");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_cookable_food", true);
                 }
                 if (!inv.consume(this.cookingItem, 1)) {
-                    yield SkillResult.failed("consume_failed");
+                    yield SkillResult.failed(FailureCode.EXCEPTION, "consume_failed", false);
                 }
                 companion.swingHand(Hand.MAIN_HAND);
                 this.cookStartTick = serverWorld.getTime();
                 this.state = State.WAIT;
                 String itemId = Registries.ITEM.getId(this.cookingItem).getPath();
-                yield SkillResult.running("placed " + itemId + " on campfire");
+                yield SkillResult.running("placed " + itemId + " on campfire", 0.4f);
             }
             case WAIT -> {
                 // Verify campfire still exists and is lit
                 BlockState bs = serverWorld.getBlockState(campfirePos);
                 if (!(bs.getBlock() instanceof CampfireBlock)) {
-                    yield SkillResult.failed("campfire_destroyed");
+                    yield SkillResult.failed(FailureCode.TARGET_GONE, "campfire_destroyed", true);
                 }
                 if (bs.contains(CampfireBlock.LIT) && !bs.get(CampfireBlock.LIT)) {
-                    yield SkillResult.failed("campfire_not_lit");
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "campfire_not_lit", true);
                 }
 
                 long elapsed = serverWorld.getTime() - this.cookStartTick;
                 if (elapsed >= CAMPFIRE_COOK_TICKS) {
                     this.state = State.COLLECT;
-                    yield SkillResult.running("cooking done, collecting");
+                    yield SkillResult.running("cooking done, collecting", 0.9f);
                 }
                 int pct = (int) (elapsed * 100 / CAMPFIRE_COOK_TICKS);
-                yield SkillResult.running("cooking " + pct + "%");
+                yield SkillResult.running("cooking " + pct + "%", 0.4f + 0.5f * elapsed / CAMPFIRE_COOK_TICKS);
             }
             case COLLECT -> {
                 Item result = COOK_RECIPES.get(this.cookingItem);
                 if (result == null) result = this.cookingItem;
                 InventoryController inv = companion.getInventoryController();
+                if (inv == null) {
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+                }
                 inv.add(new ItemStack(result, 1));
                 companion.swingHand(Hand.MAIN_HAND);
                 String resultId = Registries.ITEM.getId(result).getPath();

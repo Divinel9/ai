@@ -49,7 +49,9 @@ public final class UtilityFishingController {
                 return result;
             }
 
-            ServerWorld world = (ServerWorld) companion.getWorld();
+            if (!(companion.getWorld() instanceof ServerWorld world)) {
+                return "fishing:error:not_server";
+            }
             long currentTick = world.getTime();
 
             return switch (state) {
@@ -165,7 +167,9 @@ public final class UtilityFishingController {
             totalJunk++;
         }
 
-        companion.getInventoryController().add(catchStack);
+        if (companion.getInventoryController() != null) {
+            companion.getInventoryController().add(catchStack);
+        }
         state = State.CASTING;
         return "fishing:caught=" + catchId
             + ":count=" + catchStack.getCount()

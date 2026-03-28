@@ -23,7 +23,7 @@ public final class WeaponSelector {
         return weapons.stream()
             .filter(stack -> remainingDurability(stack) > DURABILITY_LOW_THRESHOLD)
             .max(Comparator.comparingInt(stack -> scoreItemName(stack.getItem().toString(), targetName)))
-            .orElse(weapons.getFirst());
+            .orElse(weapons.isEmpty() ? ItemStack.EMPTY : weapons.getFirst());
     }
 
     public ItemStack selectWeaponForEnemy(String enemyType, List<ItemStack> availableWeapons) {
@@ -39,7 +39,7 @@ public final class WeaponSelector {
         return availableWeapons.stream()
             .filter(stack -> selectedName.equals(stack.getItem().toString()))
             .findFirst()
-            .orElse(availableWeapons.getFirst());
+            .orElse(availableWeapons.isEmpty() ? ItemStack.EMPTY : availableWeapons.getFirst());
     }
 
     public String selectBestWeaponName(String targetName, List<WeaponOption> weapons) {
@@ -50,7 +50,7 @@ public final class WeaponSelector {
         return weapons.stream()
             .filter(option -> option != null && option.durabilityRatio() > DURABILITY_LOW_THRESHOLD)
             .max(Comparator.comparingInt(option -> scoreItemName(option.itemName(), resolvedTarget)))
-            .orElse(weapons.getFirst())
+            .orElse(weapons.isEmpty() ? new WeaponOption("", 0) : weapons.getFirst())
             .itemName();
     }
 

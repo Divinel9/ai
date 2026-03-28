@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Builds small memorials at death locations, boss kill locations,
@@ -49,6 +50,7 @@ public final class MemorialBuilder {
         try {
             if (cooldown > 0) cooldown--;
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[MemorialBuilder] Swallowed exception", ignored);
         }
     }
 

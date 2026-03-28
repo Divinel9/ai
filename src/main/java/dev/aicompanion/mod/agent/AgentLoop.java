@@ -90,6 +90,7 @@ public final class AgentLoop {
      * CompanionInteractionRuntime 에서 호출됩니다.
      */
     public void handleInput(CompanionEntity companion, ServerPlayerEntity player, String message) {
+        if (true) return; // V2: AgentLoop disabled — AutonomyLoop+SkillExecutorV2 is sole authority
         UUID id = companion.getUuid();
 
         // 이미 진행 중인 요청이 있으면 이전 것 취소
@@ -120,6 +121,7 @@ public final class AgentLoop {
      * EXECUTING 상태일 때 pendingCalls 를 실행합니다.
      */
     public void tick(CompanionEntity companion) {
+        if (true) return; // V2: AgentLoop disabled — AutonomyLoop+SkillExecutorV2 is sole authority
         UUID id = companion.getUuid();
         this.sessionManager.touchActivity(id);
 

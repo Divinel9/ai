@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.observation;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
@@ -354,7 +355,8 @@ public final class ObservationSubsystemIntegrator {
         for (int index : scheduledIndices(currentTick)) {
             try {
                 this.allInvokers.get(index).invoke(companion, currentTick);
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                AiCompanionMod.LOGGER.debug("ObservationSubsystem tick failed for invoker at index {}: {}", index, ex.getMessage(), ex);
             }
         }
     }
@@ -445,6 +447,7 @@ public final class ObservationSubsystemIntegrator {
                 constructor.setAccessible(true);
                 return constructor;
             } catch (ReflectiveOperationException exception) {
+                AiCompanionMod.LOGGER.debug("No no-arg constructor for {}: {}", type.getSimpleName(), exception.getMessage());
                 return null;
             }
         }
@@ -534,6 +537,7 @@ public final class ObservationSubsystemIntegrator {
                 try {
                     return constructor.newInstance();
                 } catch (ReflectiveOperationException exception) {
+                    AiCompanionMod.LOGGER.debug("Failed to create default value for {}: {}", type.getSimpleName(), exception.getMessage());
                     return null;
                 }
             }

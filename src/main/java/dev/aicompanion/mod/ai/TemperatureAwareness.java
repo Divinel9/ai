@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.world.biome.Biome;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Biome temperature awareness: suggest water/shade in deserts, shelter/warmth in snow,
@@ -40,7 +41,7 @@ public final class TemperatureAwareness {
 
             this.lastTemperatureZone = zone;
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[TemperatureAwareness] Swallowed exception", e); // Silently recover
         }
     }
 

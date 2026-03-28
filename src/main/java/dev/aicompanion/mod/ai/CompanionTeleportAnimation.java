@@ -8,6 +8,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Teleport visual effect.
@@ -42,7 +43,7 @@ public final class CompanionTeleportAnimation {
                         SoundEvents.ENTITY_ENDERMAN_TELEPORT, SoundCategory.NEUTRAL, 0.8F, 1.0F);
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionTeleportAnimation] Swallowed exception", ignored); // safety
         }
     }
 
@@ -76,7 +77,7 @@ public final class CompanionTeleportAnimation {
                 default -> { /* NONE */ }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionTeleportAnimation] Swallowed exception", ignored); // safety
         }
     }
 

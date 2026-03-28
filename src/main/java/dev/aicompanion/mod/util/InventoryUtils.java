@@ -9,6 +9,7 @@ public final class InventoryUtils {
     public static boolean isFood(ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.getItem().getComponents() != null;
     }
+    // TODO: Replace string-matching isTool with instanceof MiningToolItem check via Registries.ITEM.get().
     public static boolean isTool(String itemId) {
         return itemId.contains("pickaxe") || itemId.contains("axe") || itemId.contains("shovel") || itemId.contains("hoe");
     }

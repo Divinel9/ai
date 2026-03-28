@@ -276,6 +276,8 @@ public final class GatherController {
     }
 
     public void tick(CompanionEntity companion) {
+        // V2 guard: gather controllers must not run independent behavior when SkillExecutorV2 is active
+        if (companion != null && companion.getBrainV2() != null) return;
         if (companion == null || companion.getWorld() == null) {
             return;
         }
@@ -295,6 +297,7 @@ public final class GatherController {
         try {
             this.gatherSubIntegrator.tick(companion, currentTick);
         } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[GatherController] Swallowed exception", e);
         }
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner == null || companion.isInFirstContactSequence() || companion.getTarget() != null) {

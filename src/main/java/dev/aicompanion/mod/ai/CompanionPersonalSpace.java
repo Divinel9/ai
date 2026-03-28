@@ -6,6 +6,7 @@ import net.minecraft.block.DoorBlock;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Maintain personal space.
@@ -44,7 +45,7 @@ public final class CompanionPersonalSpace {
                 this.cooldown = REPOSITION_COOLDOWN;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionPersonalSpace] Swallowed exception", ignored); // safety
         }
     }
 

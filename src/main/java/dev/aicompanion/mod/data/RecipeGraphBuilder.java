@@ -196,27 +196,60 @@ public final class RecipeGraphBuilder {
     private static volatile Field shapelessIngredientsField;
     private static volatile boolean reflectionResolved;
 
-    private static void resolveReflection() {
+    private static synchronized void resolveReflection() {
         if (reflectionResolved) return;
         reflectionResolved = true;
-        try {
-            shapedResultField = ShapedRecipe.class.getDeclaredField("result");
-            shapedResultField.setAccessible(true);
-        } catch (Exception e) {
-            AiCompanionMod.LOGGER.warn("[RecipeGraph] Cannot reflect ShapedRecipe.result: {}", e.getMessage());
+        // Minecraft 1.21.4에서 필드 이름이 바뀔 수 있으므로 여러 이름 시도
+        shapedResultField = tryResolveField(ShapedRecipe.class, "result", "output", "resultStack", "field_17345");
+        shapelessResultField = tryResolveField(ShapelessRecipe.class, "result", "output", "resultStack", "field_17347");
+        shapelessIngredientsField = tryResolveListField(ShapelessRecipe.class, "ingredients", "input", "ingredientList", "field_17348");
+        if (shapedResultField == null) AiCompanionMod.LOGGER.warn("[RecipeGraph] ShapedRecipe result field not found");
+        if (shapelessResultField == null) AiCompanionMod.LOGGER.warn("[RecipeGraph] ShapelessRecipe result field not found");
+        if (shapelessIngredientsField == null) AiCompanionMod.LOGGER.warn("[RecipeGraph] ShapelessRecipe ingredients field not found");
+    }
+
+    /**
+     * Resolve a List-typed field by name, with fallback to first List field.
+     * Used for ingredient lists to avoid accidentally matching an ItemStack field.
+     */
+    private static Field tryResolveListField(Class<?> clazz, String... names) {
+        for (String name : names) {
+            try {
+                Field f = clazz.getDeclaredField(name);
+                f.setAccessible(true);
+                AiCompanionMod.LOGGER.info("[RecipeGraph] Resolved {}.{}", clazz.getSimpleName(), name);
+                return f;
+            } catch (NoSuchFieldException ignored) {}
         }
-        try {
-            shapelessResultField = ShapelessRecipe.class.getDeclaredField("result");
-            shapelessResultField.setAccessible(true);
-        } catch (Exception e) {
-            AiCompanionMod.LOGGER.warn("[RecipeGraph] Cannot reflect ShapelessRecipe.result: {}", e.getMessage());
+        // Fallback: find first List-typed field
+        for (Field f : clazz.getDeclaredFields()) {
+            if (f.getType() == java.util.List.class) {
+                f.setAccessible(true);
+                AiCompanionMod.LOGGER.info("[RecipeGraph] Resolved {}.{} (by List type match)", clazz.getSimpleName(), f.getName());
+                return f;
+            }
         }
-        try {
-            shapelessIngredientsField = ShapelessRecipe.class.getDeclaredField("ingredients");
-            shapelessIngredientsField.setAccessible(true);
-        } catch (Exception e) {
-            AiCompanionMod.LOGGER.warn("[RecipeGraph] Cannot reflect ShapelessRecipe.ingredients: {}", e.getMessage());
+        return null;
+    }
+
+    private static Field tryResolveField(Class<?> clazz, String... names) {
+        for (String name : names) {
+            try {
+                Field f = clazz.getDeclaredField(name);
+                f.setAccessible(true);
+                AiCompanionMod.LOGGER.info("[RecipeGraph] Resolved {}.{}", clazz.getSimpleName(), name);
+                return f;
+            } catch (NoSuchFieldException ignored) {}
         }
+        // 모든 이름 실패 시 모든 필드를 순회해서 ItemStack 타입 찾기
+        for (Field f : clazz.getDeclaredFields()) {
+            if (f.getType() == net.minecraft.item.ItemStack.class) {
+                f.setAccessible(true);
+                AiCompanionMod.LOGGER.info("[RecipeGraph] Resolved {}.{} (by type match)", clazz.getSimpleName(), f.getName());
+                return f;
+            }
+        }
+        return null;
     }
 
     private static ItemStack getResult(ShapedRecipe shaped) {
@@ -224,8 +257,11 @@ public final class RecipeGraphBuilder {
         if (shapedResultField != null) {
             try {
                 return (ItemStack) shapedResultField.get(shaped);
-            } catch (Exception e) { /* fall through */ }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[RecipeGraph] Failed to read ShapedRecipe result via reflection: {}", e.getMessage());
+            }
         }
+        AiCompanionMod.LOGGER.debug("[RecipeGraph] Returning EMPTY for ShapedRecipe — shapedResultField={}", shapedResultField != null ? "resolved" : "null");
         return ItemStack.EMPTY;
     }
 
@@ -234,8 +270,11 @@ public final class RecipeGraphBuilder {
         if (shapelessResultField != null) {
             try {
                 return (ItemStack) shapelessResultField.get(shapeless);
-            } catch (Exception e) { /* fall through */ }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[RecipeGraph] Failed to read ShapelessRecipe result via reflection: {}", e.getMessage());
+            }
         }
+        AiCompanionMod.LOGGER.debug("[RecipeGraph] Returning EMPTY for ShapelessRecipe — shapelessResultField={}", shapelessResultField != null ? "resolved" : "null");
         return ItemStack.EMPTY;
     }
 
@@ -331,7 +370,7 @@ public final class RecipeGraphBuilder {
                 return Registries.ITEM.getId(item).getPath();
             }
         } catch (Exception e) {
-            // Fallback: ignore
+            AiCompanionMod.LOGGER.debug("[RecipeGraph] Failed to resolve ingredient item ID: {}", e.getMessage());
         }
         return null;
     }

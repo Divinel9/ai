@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Optimize daily routines based on past performance.
@@ -36,7 +37,7 @@ public final class RoutineOptimizer {
             companion.getBehaviorSettings().setLastWorkCycleSummary(
                 "routine:optimized:activities=" + this.currentRoutineOrder.size());
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[RoutineOptimizer] Swallowed exception", e); // silently handle
         }
     }
 
@@ -46,7 +47,7 @@ public final class RoutineOptimizer {
                 activity, k -> new ActivityRecord(k));
             record.addOutcome(durationTicks, success);
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[RoutineOptimizer] Swallowed exception", e); // silently handle
         }
     }
 

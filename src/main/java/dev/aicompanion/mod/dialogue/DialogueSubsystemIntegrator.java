@@ -11,6 +11,7 @@ import dev.aicompanion.mod.dialogue.skill.SkillUnlockNotifier;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.util.SubsystemInvocationSupport;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class DialogueSubsystemIntegrator {
     private final AchievementCongratulator achievementCongratulator = new AchievementCongratulator();
@@ -201,6 +202,7 @@ public final class DialogueSubsystemIntegrator {
             try {
                 SubsystemInvocationSupport.invokeMessage(subsystem, companion, message, gameTick);
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[DialogueSubsystemIntegrator] Swallowed exception", ignored);
             }
         }
         return message == null ? "" : message;
@@ -215,6 +217,7 @@ public final class DialogueSubsystemIntegrator {
             try {
                 SubsystemInvocationSupport.invokeTick(this.messageSubsystems.get(index), companion, gameTick);
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[DialogueSubsystemIntegrator] Swallowed exception", ignored);
             }
         }
     }

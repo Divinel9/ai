@@ -41,12 +41,14 @@ public final class BreedSkill implements Skill {
 
     private enum Phase { FIND, APPROACH_FIRST, FEED_FIRST, APPROACH_SECOND, FEED_SECOND, DONE }
 
+    private static final int SEARCH_TIMEOUT_TICKS = 40;
     private Phase phase = Phase.FIND;
     private AnimalEntity first;
     private AnimalEntity second;
     private String animalType;
     private int bred;
     private String targetAnimalType; // optional: from ctx.args() "target" field
+    private int searchTicks;
 
     @Override
     public String name() { return "breed"; }
@@ -74,12 +76,12 @@ public final class BreedSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         var inv = companion.getInventoryController();
         if (inv == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
         }
 
         return switch (this.phase) {
@@ -91,7 +93,7 @@ public final class BreedSkill implements Skill {
             case DONE -> {
                 this.bred++;
                 this.phase = Phase.FIND;
-                yield SkillResult.running("bred pair (total: " + this.bred + ")");
+                yield SkillResult.running("bred pair (total: " + this.bred + ")", 0.95f);
             }
         };
     }
@@ -114,10 +116,16 @@ public final class BreedSkill implements Skill {
             .toList();
 
         if (candidates.size() < 2) {
-            return this.bred > 0
-                ? SkillResult.success("bred " + this.bred + " pairs")
-                : SkillResult.failed("need_2_animals");
+            if (this.bred > 0) {
+                return SkillResult.success("bred " + this.bred + " pairs");
+            }
+            this.searchTicks++;
+            if (this.searchTicks >= SEARCH_TIMEOUT_TICKS) {
+                return SkillResult.failed(FailureCode.TARGET_GONE, "need_2_animals", true);
+            }
+            return SkillResult.running("searching for animal pair", (float) this.searchTicks / SEARCH_TIMEOUT_TICKS * 0.1f);
         }
+        this.searchTicks = 0;
 
         this.first = candidates.get(0);
         this.second = candidates.get(1);
@@ -127,32 +135,32 @@ public final class BreedSkill implements Skill {
         if (foodItem.isEmpty() || companion.getInventoryController().countMatchingTarget(foodItem) < 2) {
             return this.bred > 0
                 ? SkillResult.success("bred " + this.bred + " pairs (out of food)")
-                : SkillResult.failed("not_enough_food");
+                : SkillResult.failed(FailureCode.NO_ITEM, "not_enough_food", true);
         }
 
         this.phase = Phase.APPROACH_FIRST;
-        return SkillResult.running("found pair of " + this.animalType);
+        return SkillResult.running("found pair of " + this.animalType, 0.1f);
     }
 
     private SkillResult tickApproach(CompanionEntity companion, AnimalEntity target, Phase nextPhase) {
         if (target == null || !target.isAlive()) {
             this.phase = Phase.FIND;
-            return SkillResult.running("target lost, finding new pair");
+            return SkillResult.running("target lost, finding new pair", 0.15f);
         }
         double distSq = companion.squaredDistanceTo(target);
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
                 target.getX(), target.getY(), target.getZ(), 1.0);
-            return SkillResult.running("approaching " + this.animalType);
+            return SkillResult.running("approaching " + this.animalType, 0.3f);
         }
         this.phase = nextPhase;
-        return SkillResult.running("reached " + this.animalType);
+        return SkillResult.running("reached " + this.animalType, 0.5f);
     }
 
     private SkillResult tickFeed(CompanionEntity companion, AnimalEntity target, Phase nextPhase) {
         if (target == null || !target.isAlive()) {
             this.phase = Phase.FIND;
-            return SkillResult.running("target lost");
+            return SkillResult.running("target lost", 0.2f);
         }
 
         String foodItem = ANIMAL_FOOD.getOrDefault(this.animalType, "");
@@ -160,15 +168,17 @@ public final class BreedSkill implements Skill {
         if (inv.countMatchingTarget(foodItem) <= 0) {
             return this.bred > 0
                 ? SkillResult.success("bred " + this.bred + " pairs (out of food)")
-                : SkillResult.failed("no_food");
+                : SkillResult.failed(FailureCode.NO_ITEM, "no_food", true);
         }
 
         inv.extractMatchingStacks(foodItem, 1);
         companion.swingHand(Hand.MAIN_HAND);
         ServerPlayerEntity owner = companion.getOwnerPlayer();
-        target.lovePlayer(owner);
+        if (owner != null) {
+            target.lovePlayer(owner);
+        }
         this.phase = nextPhase;
-        return SkillResult.running("fed " + this.animalType);
+        return SkillResult.running("fed " + this.animalType, 0.7f);
     }
 
     private boolean matchesTargetType(AnimalEntity animal) {

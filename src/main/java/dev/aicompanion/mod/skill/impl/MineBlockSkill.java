@@ -2,6 +2,7 @@ package dev.aicompanion.mod.skill.impl;
 
 import dev.aicompanion.mod.build.VeinTracker;
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.worldmodel.ManipulationEngine;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillResult;
@@ -36,7 +37,7 @@ import java.util.Set;
 public final class MineBlockSkill implements Skill {
     private static final double REACH_DISTANCE_SQ = 6.25D; // 2.5 blocks
     private static final int SCAN_RADIUS = 24;
-    private static final int SCAN_HEIGHT = 16;
+    private static final int SCAN_HEIGHT = 48; // 16→48: 고지대(Y=80+)에서도 stone 레이어(Y=0~60) 탐색 가능
     private static final int BREAK_STAGES = 10;
     private static final int MAX_VEIN_SIZE = 64;
     private static final int VEIN_SCAN_RADIUS = 2;
@@ -119,6 +120,12 @@ public final class MineBlockSkill implements Skill {
     private double miningProgress;
     private BlockPos progressiveMiningPos;
 
+    // Navigation failure tracking: if pathfinder gives up, skip to next target
+    private int navFailTicks;
+    private static final int NAV_FAIL_THRESHOLD = 40; // 2 seconds at 20 TPS
+    private static final int MAX_SKIPPED_TARGETS = 3;
+    private int skippedTargets;
+
     // Vein following state
     private final List<BlockPos> veinQueue = new ArrayList<>();
 
@@ -166,14 +173,14 @@ public final class MineBlockSkill implements Skill {
             .controls(ControlLane.MOVE, ControlLane.LOOK, ControlLane.HAND)
             .timeoutTicks(2400)
             .preconditions(Precondition.lifecycleReady(), Precondition.hasFreeSlots(1))
-            .knownFailures(FailureCode.STUCK, FailureCode.NO_PATH, FailureCode.TOOL_BROKEN, FailureCode.INVENTORY_FULL, FailureCode.PROTECTED_BLOCK)
+            .knownFailures(FailureCode.STUCK, FailureCode.NO_PATH, FailureCode.TOOL_BROKEN, FailureCode.INVENTORY_FULL, FailureCode.PROTECTED_BLOCK, FailureCode.VERIFICATION_FAILED)
             .build();
     }
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // 1. Find target if none
@@ -192,7 +199,7 @@ public final class MineBlockSkill implements Skill {
                     if (this.minedCount > 0) {
                         return SkillResult.success("mined " + this.minedCount + " (no more found)");
                     }
-                    return SkillResult.failed("block_not_found: " + this.blockId);
+                    return SkillResult.failed(FailureCode.TARGET_GONE, "block_not_found: " + this.blockId, true);
                 }
                 // If target is ore, scan vein via BFS
                 if (isOreBlock(serverWorld, this.currentTarget)) {
@@ -205,39 +212,62 @@ public final class MineBlockSkill implements Skill {
         if (hasAdjacentLava(serverWorld, this.currentTarget)) {
             this.currentTarget = null;
             resetMiningProgress(companion, serverWorld);
-            return SkillResult.running("lava nearby, skipping block " + this.minedCount + "/" + this.targetCount);
+            return SkillResult.running("lava nearby, skipping block " + this.minedCount + "/" + this.targetCount, computeProgress());
         }
         if (hasAdjacentWater(serverWorld, this.currentTarget)) {
             // Water is less dangerous but still risky underground
             if (this.currentTarget.getY() < 0) {
                 this.currentTarget = null;
                 resetMiningProgress(companion, serverWorld);
-                return SkillResult.running("water flood risk, skipping block " + this.minedCount + "/" + this.targetCount);
+                return SkillResult.running("water flood risk, skipping block " + this.minedCount + "/" + this.targetCount, computeProgress());
             }
         }
         if (hasFallDanger(serverWorld, this.currentTarget)) {
             this.currentTarget = null;
             resetMiningProgress(companion, serverWorld);
-            return SkillResult.running("fall danger, skipping block " + this.minedCount + "/" + this.targetCount);
+            return SkillResult.running("fall danger, skipping block " + this.minedCount + "/" + this.targetCount, computeProgress());
         }
         if (hasFallingBlockAbove(serverWorld, this.currentTarget)) {
             this.currentTarget = null;
             resetMiningProgress(companion, serverWorld);
-            return SkillResult.running("falling block above, skipping " + this.minedCount + "/" + this.targetCount);
+            return SkillResult.running("falling block above, skipping " + this.minedCount + "/" + this.targetCount, computeProgress());
         }
 
-        // 3. Navigate to target (horizontal distance)
+        // 3. Navigate to target (3D distance — must be within reach horizontally AND vertically)
         double horizontalDistSq = horizontalDistanceSq(companion, this.currentTarget);
+        double verticalDist = Math.abs(companion.getY() - (this.currentTarget.getY() + 0.5));
 
-        if (horizontalDistSq > 4.0D) { // within 2 blocks horizontal
+        if (horizontalDistSq > 4.0D || verticalDist > 2.5D) { // within 2 blocks horizontal AND 2.5 blocks vertical
+            // Navigate to a position adjacent to the target block, at the block's Y level
+            // For elevated blocks (trees), this lets the pathfinder find a route upward
+            boolean navWasIdle = companion.getNavigation().isIdle();
             companion.getNavigation().startMovingTo(
                 this.currentTarget.getX() + 0.5,
-                companion.getBlockPos().getY(),
+                this.currentTarget.getY(),
                 this.currentTarget.getZ() + 0.5,
                 1.0
             );
-            return SkillResult.running("navigating to " + this.blockId + " " + this.minedCount + "/" + this.targetCount);
+            // If navigation immediately gave up (idle after startMovingTo), pathfinder found no path
+            if (companion.getNavigation().isIdle()) {
+                this.navFailTicks++;
+            } else {
+                this.navFailTicks = 0;
+            }
+            if (this.navFailTicks >= NAV_FAIL_THRESHOLD) {
+                this.navFailTicks = 0;
+                this.skippedTargets++;
+                this.currentTarget = null;
+                resetMiningProgress(companion, serverWorld);
+                if (this.skippedTargets >= MAX_SKIPPED_TARGETS) {
+                    return SkillResult.failed(FailureCode.NO_PATH, "no_path: cannot reach " + this.blockId + " after " + MAX_SKIPPED_TARGETS + " attempts", true);
+                }
+                return SkillResult.running("no path to target, trying alternate " + this.blockId + " " + this.minedCount + "/" + this.targetCount, computeProgress());
+            }
+            return SkillResult.running("navigating to " + this.blockId + " " + this.minedCount + "/" + this.targetCount, computeProgress());
         }
+        // Successfully in range — reset nav fail / skip counters
+        this.navFailTicks = 0;
+        this.skippedTargets = 0;
 
         // Look at target block
         companion.getLookControl().lookAt(
@@ -252,6 +282,17 @@ public final class MineBlockSkill implements Skill {
             engine.autoEquipBestTool(companion, serverWorld.getBlockState(this.currentTarget));
         } else {
             autoEquipTool(companion, serverWorld.getBlockState(this.currentTarget));
+        }
+
+        // 3.5.1 Pre-mining tool check: if block requires a tool, verify we have one
+        BlockState preCheckState = serverWorld.getBlockState(this.currentTarget);
+        if (preCheckState.isToolRequired()) {
+            ItemStack preCheckTool = companion.getMainHandStack();
+            if (preCheckTool.isEmpty() || !preCheckTool.isSuitableFor(preCheckState)) {
+                return this.minedCount > 0
+                    ? SkillResult.success("mined " + this.minedCount + " (no suitable tool)")
+                    : SkillResult.failed(FailureCode.TOOL_BROKEN, "no suitable tool for " + this.blockId, true);
+            }
         }
 
         // 3.6 Tool break prevention: stop mining if tool is about to break
@@ -272,7 +313,7 @@ public final class MineBlockSkill implements Skill {
                     // No replacement found, stop mining to preserve tool
                     return this.minedCount > 0
                         ? SkillResult.success("mined " + this.minedCount + " (tool low durability)")
-                        : SkillResult.failed("tool_low_durability");
+                        : SkillResult.failed(FailureCode.TOOL_BROKEN, "tool_low_durability", true);
                 }
             }
         }
@@ -282,7 +323,7 @@ public final class MineBlockSkill implements Skill {
         if (state.isAir()) {
             this.currentTarget = null;
             resetMiningProgress(companion, serverWorld);
-            return SkillResult.running("mining " + this.blockId + " " + this.minedCount + "/" + this.targetCount);
+            return SkillResult.running("mining " + this.blockId + " " + this.minedCount + "/" + this.targetCount, computeProgress());
         }
 
         // Track which block we are progressively mining
@@ -298,7 +339,7 @@ public final class MineBlockSkill implements Skill {
             // Unbreakable block (bedrock etc.)
             this.currentTarget = null;
             resetMiningProgress(companion, serverWorld);
-            return SkillResult.running("unbreakable block, skipping " + this.minedCount + "/" + this.targetCount);
+            return SkillResult.running("unbreakable block, skipping " + this.minedCount + "/" + this.targetCount, computeProgress());
         }
 
         this.miningProgress += delta;
@@ -309,7 +350,7 @@ public final class MineBlockSkill implements Skill {
         serverWorld.setBlockBreakingInfo(companion.getId(), this.currentTarget, Math.max(0, crackStage));
 
         if (this.miningProgress < 1.0) {
-            return SkillResult.running("mining " + this.blockId + " (crack " + crackStage + "/" + (BREAK_STAGES - 1) + ") " + this.minedCount + "/" + this.targetCount);
+            return SkillResult.running("mining " + this.blockId + " (crack " + crackStage + "/" + (BREAK_STAGES - 1) + ") " + this.minedCount + "/" + this.targetCount, computeProgress());
         }
 
         // 5. Mining complete - collect drops into inventory
@@ -323,9 +364,20 @@ public final class MineBlockSkill implements Skill {
         companion.swingHand(Hand.MAIN_HAND);
         serverWorld.breakBlock(this.currentTarget, false, companion); // false = don't drop items (we handle it)
 
+        // Post-break world state verification: confirm block was actually removed
+        BlockState postBreakState = serverWorld.getBlockState(this.currentTarget);
+        if (!postBreakState.isAir() && !postBreakState.isLiquid()) {
+            resetMiningProgress(companion, serverWorld);
+            return SkillResult.failed(FailureCode.VERIFICATION_FAILED,
+                    "block still present after break at " + this.currentTarget.toShortString(), true);
+        }
+
         // Add drops to companion inventory
-        for (ItemStack drop : drops) {
-            companion.getInventoryController().add(drop);
+        InventoryController dropInv = companion.getInventoryController();
+        if (dropInv != null) {
+            for (ItemStack drop : drops) {
+                dropInv.add(drop);
+            }
         }
 
         // Tool durability damage
@@ -347,7 +399,7 @@ public final class MineBlockSkill implements Skill {
             BlockPos above = this.currentTarget.up();
             if (isLog(serverWorld, above)) {
                 this.currentTarget = above;
-                return SkillResult.running("chopping upward " + this.minedCount + "/" + this.targetCount);
+                return SkillResult.running("chopping upward " + this.minedCount + "/" + this.targetCount, computeProgress());
             }
         }
 
@@ -357,7 +409,14 @@ public final class MineBlockSkill implements Skill {
         if (this.minedCount >= this.targetCount) {
             return SkillResult.success("mined " + this.minedCount + " " + this.blockId);
         }
-        return SkillResult.running("mining " + this.blockId + " " + this.minedCount + "/" + this.targetCount);
+        return SkillResult.running("mining " + this.blockId + " " + this.minedCount + "/" + this.targetCount, computeProgress());
+    }
+
+    /** Compute skill progress as minedCount / targetCount, clamped to [0.01, 0.99]. */
+    private float computeProgress() {
+        if (this.targetCount <= 0) return 0.01f;
+        float raw = (float) this.minedCount / this.targetCount;
+        return Math.max(0.01f, Math.min(0.99f, raw));
     }
 
     @Override
@@ -542,11 +601,24 @@ public final class MineBlockSkill implements Skill {
         BlockPos bestBuried = null;
         double bestBuriedScore = Double.MAX_VALUE;
 
+        boolean wantLog = isWoodHarvestRequest();
+
         for (int dx = -SCAN_RADIUS; dx <= SCAN_RADIUS; dx++) {
             for (int dy = -SCAN_HEIGHT; dy <= SCAN_HEIGHT; dy++) {
                 for (int dz = -SCAN_RADIUS; dz <= SCAN_RADIUS; dz++) {
                     BlockPos pos = center.add(dx, dy, dz);
                     if (!isTargetBlock(world, pos)) continue;
+
+                    // For log/tree targets: skip blocks high up if there's a lower log
+                    // in the same column (prefer trunk base so companion can actually reach it)
+                    if (wantLog && isLog(world, pos)) {
+                        BlockPos trunk = findTrunkBase(world, pos);
+                        if (trunk != null && !trunk.equals(pos)) {
+                            // There's a lower log in this column; skip this elevated one
+                            // (the lower one will be found in a different iteration)
+                            continue;
+                        }
+                    }
 
                     double distSq = companion.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
 
@@ -560,6 +632,11 @@ public final class MineBlockSkill implements Skill {
                         // Score: prefer closer, prefer safe (no falling blocks above)
                         double score = distSq;
                         if (hasFallingBlockAbove(world, pos)) score += 500.0; // penalty
+                        // For logs, prefer blocks closer to companion's Y level (reachable)
+                        if (wantLog) {
+                            double yDiff = Math.abs(pos.getY() - center.getY());
+                            score += yDiff * 10.0; // penalty for elevation difference
+                        }
                         if (score < bestExposedScore) {
                             bestExposedScore = score;
                             bestExposed = pos;
@@ -577,6 +654,25 @@ public final class MineBlockSkill implements Skill {
 
         // Prefer exposed blocks, fall back to buried
         return bestExposed != null ? bestExposed : bestBuried;
+    }
+
+    /**
+     * For a log block, find the lowest log in the same column (trunk base).
+     * Returns the input pos if it IS the trunk base, or the lowest log position.
+     * Returns null if the block below is not a log (meaning this IS the base).
+     */
+    private BlockPos findTrunkBase(ServerWorld world, BlockPos logPos) {
+        BlockPos current = logPos;
+        // Walk down to find the lowest log in this column
+        for (int i = 0; i < 20; i++) {
+            BlockPos below = current.down();
+            if (isLog(world, below)) {
+                current = below;
+            } else {
+                break;
+            }
+        }
+        return current;
     }
 
     /** Check if ore has at least one exposed (air) face (from MiningOreDetector) */

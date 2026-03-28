@@ -1,5 +1,7 @@
 package dev.aicompanion.mod.relationship;
 
+import dev.aicompanion.mod.AiCompanionMod;
+
 /**
  * Emotional support for the player.
  * Detects player death, long absence, low health, and idle states,
@@ -89,6 +91,7 @@ public final class EmotionalSupportSystem {
         try {
             if (cooldown > 0) cooldown--;
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[EmotionalSupportSystem] Swallowed exception", ignored);
         }
     }
 

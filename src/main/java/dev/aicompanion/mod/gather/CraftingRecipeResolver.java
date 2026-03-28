@@ -8,6 +8,8 @@ import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 
+// TODO: Replace hardcoded RECIPES with RecipeManager lookup. Duplicate of CraftSkill.FALLBACK_RECIPES
+// and KnowledgeCraftingDB — consolidate into a single registry-backed recipe resolver.
 public final class CraftingRecipeResolver {
     public record Recipe(String output, Map<Item, Integer> ingredients) {}
     public record ResolveResult(String item, boolean found, Recipe recipe, String statusCode) {}

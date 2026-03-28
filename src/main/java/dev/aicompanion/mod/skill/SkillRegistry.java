@@ -26,4 +26,9 @@ public interface SkillRegistry {
 
     /** Returns all registered skill names (including non-prompt-visible ones). */
     List<String> allSkillNames();
+
+    /** Returns true if the given skill name is registered. */
+    default boolean hasSkill(String skillName) {
+        return skillName != null && allSkillNames().contains(skillName);
+    }
 }

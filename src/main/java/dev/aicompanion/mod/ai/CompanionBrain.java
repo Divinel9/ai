@@ -4790,7 +4790,7 @@ public final class CompanionBrain {
                 double trustLevel = companion.getRelationshipState().getCombatLoyalty();
                 applyRelationshipModifier(candidate, trustLevel);
             } catch (Exception e) {
-                // Relationship state not available
+                AiCompanionMod.LOGGER.debug("[CompanionBrain] Swallowed exception", e); // Relationship state not available
             }
         } catch (Exception e) {
             AiCompanionMod.LOGGER.debug("Failed to apply contextual modifiers: {}", e.getMessage());
@@ -11329,9 +11329,15 @@ public final class CompanionBrain {
         }
 
         // === 자율행동: idle 상태에서 로컬 LLM 판단 ===
+        // Migration: Legacy controller disabled when AutonomyLoop (skill/intent/) is active.
+        // AutonomyLoop subsumes autonomous behavior decisions via IntentArena + GoalDeliberator.
         try {
             if (companion.getOwnerPlayer() != null && this.skillExecutor.isIdle()) {
-                this.autonomousBehaviorController.tick(companion, this.skillExecutor);
+                if (isAutonomyLoopActive(companion)) {
+                    AiCompanionMod.LOGGER.debug("[BRAIN] Skipping legacy AutonomousBehaviorController — AutonomyLoop is active");
+                } else {
+                    this.autonomousBehaviorController.tick(companion, this.skillExecutor);
+                }
             }
         } catch (Exception e) {
             AiCompanionMod.LOGGER.debug("[BRAIN] AutonomousBehavior tick failed", e);
@@ -11405,9 +11411,11 @@ public final class CompanionBrain {
             safeTick(companion, this.combatController::tick, "combat");
         }
         // gatherController: only when in gather/dig directive
+        // Migration: Legacy GatherController disabled when AutonomyLoop is active.
+        // AutonomyLoop handles gather planning/execution via SkillExecutorV2.
         boolean gatherNeeded = directive == CompanionDirective.GATHER_RESOURCE
             || directive == CompanionDirective.DIG_TERRAIN;
-        if (gatherNeeded) {
+        if (gatherNeeded && !isAutonomyLoopActive(companion)) {
             safeTick(companion, this.gatherController::tick, "gather");
         }
 
@@ -11811,10 +11819,13 @@ public final class CompanionBrain {
         if (phase == 6) {
             safeTick(companion, entity -> {
                 tickControllerCoordination(entity, tickCount);
-                driveBuildController(entity, tickCount);
-                driveGatherController(entity, tickCount);
-                driveCombatController(entity, tickCount);
-                driveFarmingController(entity, tickCount);
+                // V2 AutonomyLoop 활성 시 V1 도메인 드라이버 건너뜀
+                if (!isAutonomyLoopActive(entity)) {
+                    driveBuildController(entity, tickCount);
+                    driveGatherController(entity, tickCount);
+                    driveCombatController(entity, tickCount);
+                    driveFarmingController(entity, tickCount);
+                }
             }, "brainControllerCoord");
         }
         // Section 5: Perception processing (every 20 ticks, phase 8)
@@ -11866,13 +11877,19 @@ public final class CompanionBrain {
             safeTick(companion, entity -> tickEconomyIntelligence(entity, tickCount), "brainEconomy");
         }
 
-        tickTaskControllers(companion);
+        // Migration: Legacy gather task controllers disabled when AutonomyLoop is active.
+        if (!isAutonomyLoopActive(companion)) {
+            tickTaskControllers(companion);
+        }
         // 건축/굴착은 해당 directive일 때만 매 틱
         // directive already declared above (TASK 2)
-        if (directive == CompanionDirective.BUILD_STRUCTURE) {
-            this.buildController.tick(companion);
-        } else if (directive == CompanionDirective.DIG_TERRAIN) {
-            this.digController.tick(companion);
+        // V2 AutonomyLoop 활성 시 V1 도메인 컨트롤러 건너뜀
+        if (!isAutonomyLoopActive(companion)) {
+            if (directive == CompanionDirective.BUILD_STRUCTURE) {
+                this.buildController.tick(companion);
+            } else if (directive == CompanionDirective.DIG_TERRAIN) {
+                this.digController.tick(companion);
+            }
         }
         // 습관 분석은 100틱마다
         if (owner != null && tickCount % 100 == 0) {
@@ -11883,13 +11900,21 @@ public final class CompanionBrain {
         monitorDirectiveProgress(companion, directive, tickCount);
 
         if (directive == CompanionDirective.FOLLOW_PLAYER || directive == CompanionDirective.OBSERVE_WORLD) {
-            this.idleBehaviorController.tick(companion);
+            // Migration: Legacy IdleBehaviorController disabled when AutonomyLoop is active.
+            // AutonomyLoop handles idle wander/look/curiosity via AutonomousIntentSource.
+            if (isAutonomyLoopActive(companion)) {
+                AiCompanionMod.LOGGER.debug("[BRAIN] Skipping legacy IdleBehaviorController — AutonomyLoop is active");
+            } else {
+                this.idleBehaviorController.tick(companion);
+            }
             if (tickCount % 40 == 0) {
-                this.idleBehaviorController.tryScheduleMonologue(
-                    companion.getWorld().getTime(),
-                    false,
-                    companion.getBehaviorSettings().getLastWorkCycleSummary().startsWith("combat:")
-                ).ifPresent(companion.getBehaviorSettings()::setLastWorkCycleSummary);
+                if (!isAutonomyLoopActive(companion)) {
+                    this.idleBehaviorController.tryScheduleMonologue(
+                        companion.getWorld().getTime(),
+                        false,
+                        companion.getBehaviorSettings().getLastWorkCycleSummary().startsWith("combat:")
+                    ).ifPresent(companion.getBehaviorSettings()::setLastWorkCycleSummary);
+                }
                 this.autonomousSuggestion.tick(companion);
             }
             this.fatigueTracker.tickRest();
@@ -17919,6 +17944,21 @@ public final class CompanionBrain {
             }
         } catch (RuntimeException e) {
             AiCompanionMod.LOGGER.debug("tickEconomyIntelligence error: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Migration helper: returns true if the new AutonomyLoop (skill/intent/) is enabled,
+     * meaning legacy autonomous controllers should yield to it.
+     */
+    private boolean isAutonomyLoopActive(CompanionEntity companion) {
+        try {
+            var brainV2 = companion.getBrainV2();
+            return brainV2 != null
+                && brainV2.autonomyLoop() != null
+                && brainV2.autonomyLoop().isEnabled();
+        } catch (Exception e) {
+            return false; // If V2 brain is unavailable, allow legacy controllers to run
         }
     }
 }

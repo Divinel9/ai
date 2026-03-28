@@ -817,7 +817,9 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
                 try {
                     com.google.gson.JsonParser.parseString(candidate);
                     return Optional.of(candidate);
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) {
+                    AiCompanionMod.LOGGER.debug("[OpenAiDialogueModelClient] Swallowed exception", ignored);
+                }
             }
         }
         if (content == null || content.isJsonNull()) {

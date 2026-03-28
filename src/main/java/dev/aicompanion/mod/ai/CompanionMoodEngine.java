@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.nbt.NbtCompound;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Internal mood system affecting all decisions.
@@ -45,11 +46,14 @@ public final class CompanionMoodEngine {
             companion.getBehaviorSettings().setLastWorkCycleSummary(
                 "mood:" + this.currentLevel.name().toLowerCase() + ":" + String.format("%.2f", this.mood));
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[CompanionMoodEngine] Swallowed exception", e); // silently handle
         }
     }
 
     private void applyEnvironmentalEffects(CompanionPerceptionSnapshot snapshot) {
+        if (snapshot == null) {
+            return;
+        }
         if (snapshot.isCompanionHungry()) {
             adjustMood(-HUNGRY_PENALTY);
         }

@@ -9,6 +9,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 
 public final class InventoryEquipmentSelector {
+    // TODO: Replace hardcoded WEAPON_DAMAGE/ARMOR_DEFENSE/PICKAXE_TIER with attribute-based lookups.
+    // Use item.getAttributeModifiers() to read attack damage, armor values at runtime.
     private static final Map<Item, Integer> WEAPON_DAMAGE = Map.ofEntries(
         Map.entry(Items.NETHERITE_SWORD, 8), Map.entry(Items.DIAMOND_SWORD, 7),
         Map.entry(Items.IRON_SWORD, 6), Map.entry(Items.STONE_SWORD, 5),

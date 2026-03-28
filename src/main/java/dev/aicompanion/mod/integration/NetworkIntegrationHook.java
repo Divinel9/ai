@@ -1,9 +1,10 @@
 package dev.aicompanion.mod.integration;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.util.Identifier;
@@ -18,8 +19,8 @@ public final class NetworkIntegrationHook implements ModIntegrationManager.Integ
     private static final Logger LOGGER = LoggerFactory.getLogger("NetworkIntegrationHook");
 
     private boolean enabled;
-    private final Map<Identifier, List<Consumer<byte[]>>> packetHandlers = new HashMap<>();
-    private final List<BiConsumer<Identifier, byte[]>> globalListeners = new ArrayList<>();
+    private final Map<Identifier, List<Consumer<byte[]>>> packetHandlers = new ConcurrentHashMap<>();
+    private final List<BiConsumer<Identifier, byte[]>> globalListeners = new CopyOnWriteArrayList<>();
 
     @Override
     public void enable() {

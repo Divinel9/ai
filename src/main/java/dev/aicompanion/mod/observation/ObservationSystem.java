@@ -33,6 +33,7 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.Heightmap;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class ObservationSystem {
     private static final int SPAWNER_SCAN_RADIUS = 8;
@@ -48,6 +49,7 @@ public final class ObservationSystem {
         try {
             this.obsSubIntegrator.tick(companion, currentTick);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[ObservationSystem] Swallowed exception", ignored);
         }
         BlockPos center = companion.getBlockPos();
         for (int dx = -SPAWNER_SCAN_RADIUS; dx <= SPAWNER_SCAN_RADIUS; dx++) {

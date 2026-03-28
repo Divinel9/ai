@@ -589,6 +589,8 @@ public final class CompanionPerceptionSystem {
         return 3;
     }
 
+    private static final int MAX_DETECT_TICK_ENTRIES = 200;
+
     private void handleDetectEvents(CompanionEntity companion, List<Entity> visibleEntities) {
         long tick = companion.getWorld().getTime();
         Set<UUID> currentVisible = new HashSet<>();
@@ -608,6 +610,16 @@ public final class CompanionPerceptionSystem {
         }
         this.lastVisibleEntities.clear();
         this.lastVisibleEntities.addAll(currentVisible);
+
+        // Evict oldest entries if map exceeds size bound
+        if (this.lastDetectTickByEntity.size() > MAX_DETECT_TICK_ENTRIES) {
+            this.lastDetectTickByEntity.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue())
+                .limit(this.lastDetectTickByEntity.size() - MAX_DETECT_TICK_ENTRIES)
+                .map(Map.Entry::getKey)
+                .toList()
+                .forEach(this.lastDetectTickByEntity::remove);
+        }
     }
 
     private void onEntityDetected(Entity entity) {

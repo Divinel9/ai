@@ -9,13 +9,13 @@ import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Registers a keybind (default: K) to open the companion config screen.
+ * Registers a keybind (default: J) to open the companion config screen.
  */
 public final class ConfigScreenKeybinds {
     private static final KeyBinding OPEN_CONFIG = KeyBindingHelper.registerKeyBinding(new KeyBinding(
         "key.ai-companion.config",
         InputUtil.Type.KEYSYM,
-        GLFW.GLFW_KEY_K,
+        GLFW.GLFW_KEY_J,
         "category.ai-companion"
     ));
 

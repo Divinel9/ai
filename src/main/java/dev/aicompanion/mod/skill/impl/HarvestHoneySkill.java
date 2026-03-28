@@ -30,8 +30,10 @@ public final class HarvestHoneySkill implements Skill {
     private static final int SCAN_RADIUS = 8;
     private static final int FULL_HONEY_LEVEL = 5;
 
+    private static final int SEARCH_TIMEOUT_TICKS = 40;
     private BlockPos hiveTarget;
     private boolean harvested;
+    private int searchTicks;
 
     @Override
     public String name() { return "harvest_honey"; }
@@ -54,7 +56,7 @@ public final class HarvestHoneySkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         if (this.harvested) {
@@ -64,8 +66,13 @@ public final class HarvestHoneySkill implements Skill {
         if (this.hiveTarget == null) {
             this.hiveTarget = findReadyBeehive(companion, serverWorld);
             if (this.hiveTarget == null) {
-                return SkillResult.failed("no_ready_beehive");
+                this.searchTicks++;
+                if (this.searchTicks >= SEARCH_TIMEOUT_TICKS) {
+                    return SkillResult.failed(FailureCode.TARGET_GONE, "no_ready_beehive", true);
+                }
+                return SkillResult.running("searching for ready beehive", (float) this.searchTicks / SEARCH_TIMEOUT_TICKS * 0.3f);
             }
+            this.searchTicks = 0;
         }
 
         double distSq = companion.squaredDistanceTo(
@@ -73,13 +80,13 @@ public final class HarvestHoneySkill implements Skill {
         if (distSq > REACH_SQ) {
             companion.getNavigation().startMovingTo(
                 hiveTarget.getX() + 0.5, hiveTarget.getY(), hiveTarget.getZ() + 0.5, 1.0);
-            return SkillResult.running("approaching beehive");
+            return SkillResult.running("approaching beehive", 0.3f);
         }
 
         BlockState state = serverWorld.getBlockState(this.hiveTarget);
         if (!isReadyHive(state)) {
             this.hiveTarget = null;
-            return SkillResult.running("hive not ready, searching again");
+            return SkillResult.running("hive not ready, searching again", 0.1f);
         }
 
         // Check campfire below for safety
@@ -87,7 +94,7 @@ public final class HarvestHoneySkill implements Skill {
 
         var inv = companion.getInventoryController();
         if (inv == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
         }
 
         // Try glass bottle first (honey bottle), then shears (honeycomb)
@@ -102,7 +109,7 @@ public final class HarvestHoneySkill implements Skill {
             inv.add(new ItemStack(Items.HONEYCOMB, 3));
             product = "honeycomb x3";
         } else {
-            return SkillResult.failed("no_bottle_or_shears");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_bottle_or_shears", true);
         }
 
         // Reset honey level

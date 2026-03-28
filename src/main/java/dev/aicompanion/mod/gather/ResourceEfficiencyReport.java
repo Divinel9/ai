@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class ResourceEfficiencyReport {
     static final int MIN_SAMPLES = 3;
@@ -27,6 +28,7 @@ public final class ResourceEfficiencyReport {
                 history.remove(0);
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[ResourceEfficiencyReport] Swallowed exception", ignored);
         }
     }
 

@@ -287,6 +287,7 @@ public final class AnimalTaskController {
             try {
                 this.animalSubIntegrator.tick(companion, currentTick);
             } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[AnimalTaskController] Swallowed exception", e);
             }
             if (this.animalFailureCount >= MAX_CONTROLLER_ERRORS) {
                 return;
@@ -728,7 +729,7 @@ public final class AnimalTaskController {
     private void tickBreedAnimals(CompanionEntity companion) {
         this.animalActionState = AnimalActionState.SCANNING;
         List<AnimalEntity> animals = findNearbyAnimals(companion, companion.getBehaviorSettings().getRequestedAnimalTarget());
-        if (animals.size() < 2) {
+        if (animals == null || animals.size() < 2) {
             fail(companion, "animal:breed:not_enough_pairs");
             clear(companion);
             return;

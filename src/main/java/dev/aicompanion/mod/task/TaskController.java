@@ -9,6 +9,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Locale;
 import java.util.Optional;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class TaskController {
     private static final int MAX_RECENT_COMMANDS = 6;
@@ -124,6 +125,7 @@ public final class TaskController {
         try {
             this.taskSubIntegrator.tick(companion, currentTick);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[TaskController] Swallowed exception", ignored);
         }
         if (this.activeCommand == null) {
             return;

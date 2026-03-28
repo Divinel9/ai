@@ -57,7 +57,7 @@ public final class AttackSkill implements Skill {
 
     // ── distance thresholds ──
     private static final double MELEE_REACH_SQ = 9.0D;          // 3 blocks
-    private static final double SCAN_RANGE = 16.0D;
+    private static final double SCAN_RANGE = 32.0D;
     private static final double CREEPER_SAFE_DISTANCE = 5.0D;
     private static final double CREEPER_FLEE_DISTANCE = 3.0D;
     private static final double SKELETON_ZIGZAG_ANGLE_DEG = 30.0D;
@@ -96,6 +96,8 @@ public final class AttackSkill implements Skill {
     // ── visibility scoring ──
     private static final double VISIBLE_TARGET_BONUS = 50.0D;
 
+    private static final int SEARCH_TIMEOUT_TICKS = 100; // 5 seconds to find target
+
     private String targetType;
     private LivingEntity currentTarget;
     private int cooldownTicks;
@@ -103,6 +105,7 @@ public final class AttackSkill implements Skill {
     private boolean isChargingRanged;
     private int zigzagSign = 1;
     private int jumpCritCooldown;
+    private int searchTicks;
 
     public AttackSkill(String targetType) {
         if (targetType == null || targetType.isBlank()) {
@@ -143,13 +146,13 @@ public final class AttackSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // ── tick cooldowns ──
         if (this.cooldownTicks > 0) {
             this.cooldownTicks--;
-            return SkillResult.running("cooldown");
+            return SkillResult.running("cooldown", computeProgress());
         }
         if (this.jumpCritCooldown > 0) this.jumpCritCooldown--;
 
@@ -162,12 +165,20 @@ public final class AttackSkill implements Skill {
             return SkillResult.success("killed " + killedName);
         }
 
-        // ── acquire target ──
+        // ── acquire target (with search window) ──
         if (this.currentTarget == null) {
             this.currentTarget = findBestTarget(companion, serverWorld);
             if (this.currentTarget == null) {
-                return SkillResult.failed("target_not_found: " + this.targetType);
+                this.searchTicks++;
+                if (this.searchTicks >= SEARCH_TIMEOUT_TICKS) {
+                    return SkillResult.failed(FailureCode.TARGET_GONE, "target_not_found: " + this.targetType, true);
+                }
+                // Keep searching — look around while waiting
+                float yaw = companion.getYaw() + 15.0f;
+                companion.setYaw(yaw);
+                return SkillResult.running("searching for " + this.targetType, 0.1f + 0.005f * this.searchTicks);
             }
+            this.searchTicks = 0;
         }
 
         // ── group awareness report ──
@@ -340,7 +351,7 @@ public final class AttackSkill implements Skill {
                 this.jumpCritCooldown = JUMP_CRIT_COOLDOWN;
             }
             companion.getNavigation().startMovingTo(this.currentTarget, 1.2);
-            return SkillResult.running("approaching " + this.targetType + groupInfo);
+            return SkillResult.running("approaching " + this.targetType + groupInfo, computeProgress());
         }
 
         companion.getLookControl().lookAt(this.currentTarget, 30.0F, 30.0F);
@@ -368,7 +379,7 @@ public final class AttackSkill implements Skill {
 
         this.cooldownTicks = ATTACK_COOLDOWN_TICKS;
         String critMsg = isCritical ? " (critical)" : "";
-        return SkillResult.running("attacking " + this.targetType + critMsg + groupInfo);
+        return SkillResult.running("attacking " + this.targetType + critMsg + groupInfo, computeProgress());
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -394,7 +405,7 @@ public final class AttackSkill implements Skill {
             Vec3d strafe = new Vec3d(-normalizedAway.z, 0.0D, normalizedAway.x);
             Vec3d dodgePos = companion.getPos().add(normalizedAway.multiply(4.0D)).add(strafe.multiply(3.0D));
             companion.getNavigation().startMovingTo(dodgePos.x, dodgePos.y, dodgePos.z, 1.4);
-            return SkillResult.running("warden_sonic_dodge" + groupInfo);
+            return SkillResult.running("warden_sonic_dodge" + groupInfo, computeProgress());
         }
 
         // If too close or high anger, retreat to safe distance
@@ -403,13 +414,13 @@ public final class AttackSkill implements Skill {
             if (away.lengthSquared() < 0.0001D) away = new Vec3d(1.0D, 0.0D, 0.0D);
             Vec3d retreatPos = warden.getPos().add(away.normalize().multiply(WARDEN_SONIC_DODGE_DISTANCE));
             companion.getNavigation().startMovingTo(retreatPos.x, retreatPos.y, retreatPos.z, 1.2);
-            return SkillResult.running("warden_kite" + groupInfo);
+            return SkillResult.running("warden_kite" + groupInfo, computeProgress());
         }
 
         // Use milk bucket if carrying and affected by darkness
         if (hasDarkness && companion.getHealth() / companion.getMaxHealth() <= 0.65F) {
             if (tryUseMilkBucket(companion)) {
-                return SkillResult.running("warden_cleanse_darkness" + groupInfo);
+                return SkillResult.running("warden_cleanse_darkness" + groupInfo, computeProgress());
             }
         }
 
@@ -425,7 +436,7 @@ public final class AttackSkill implements Skill {
 
         // Approach cautiously
         companion.getNavigation().startMovingTo(warden, 0.8);
-        return SkillResult.running("warden_cautious_approach" + groupInfo);
+        return SkillResult.running("warden_cautious_approach" + groupInfo, computeProgress());
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -442,17 +453,17 @@ public final class AttackSkill implements Skill {
                 companion.swingHand(Hand.MAIN_HAND);
                 companion.tryAttack(world, crystal);
                 this.cooldownTicks = ATTACK_COOLDOWN_TICKS;
-                return SkillResult.running("dragon_crystal_break" + groupInfo);
+                return SkillResult.running("dragon_crystal_break" + groupInfo, computeProgress());
             }
             // Use ranged on crystal if available
             if (hasRangedWeapon(companion) && companion.canSee(crystal) && crystalDist <= RANGED_MAX_DISTANCE) {
                 companion.getLookControl().lookAt(crystal, 30.0F, 30.0F);
                 // Redirect ranged at crystal (treat as mob for targeting)
                 companion.getNavigation().startMovingTo(crystal, 1.1);
-                return SkillResult.running("dragon_crystal_ranged_approach" + groupInfo);
+                return SkillResult.running("dragon_crystal_ranged_approach" + groupInfo, computeProgress());
             }
             companion.getNavigation().startMovingTo(crystal, 1.2);
-            return SkillResult.running("dragon_crystal_approach" + groupInfo);
+            return SkillResult.running("dragon_crystal_approach" + groupInfo, computeProgress());
         }
 
         // Check if dragon is in landing/sitting phase
@@ -465,13 +476,13 @@ public final class AttackSkill implements Skill {
             companion.swingHand(Hand.MAIN_HAND);
             companion.tryAttack(world, dragon);
             this.cooldownTicks = ATTACK_COOLDOWN_TICKS;
-            return SkillResult.running("dragon_landing_attack" + groupInfo);
+            return SkillResult.running("dragon_landing_attack" + groupInfo, computeProgress());
         }
 
         if (sittingOrHovering) {
             // Rush to melee during landing window
             companion.getNavigation().startMovingTo(dragon, 1.3);
-            return SkillResult.running("dragon_rush_landing" + groupInfo);
+            return SkillResult.running("dragon_rush_landing" + groupInfo, computeProgress());
         }
 
         // Dragon flying — use ranged if available
@@ -481,7 +492,7 @@ public final class AttackSkill implements Skill {
 
         // Wait near center for next landing
         companion.getNavigation().startMovingTo(dragon, 0.8);
-        return SkillResult.running("dragon_waiting" + groupInfo);
+        return SkillResult.running("dragon_waiting" + groupInfo, computeProgress());
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -493,7 +504,7 @@ public final class AttackSkill implements Skill {
         boolean phase2 = witherHealthRatio <= 0.5F; // Wither gets armor at 50% health
 
         // Raise shield against skulls
-        boolean hasShield = companion.getOffHandStack().isOf(Items.SHIELD);
+        boolean hasShield = companion.getOffHandStack() != null && companion.getOffHandStack().isOf(Items.SHIELD);
         if (hasShield && dist <= WITHER_SHIELD_RANGE) {
             companion.setCurrentHand(Hand.OFF_HAND);
         }
@@ -504,7 +515,7 @@ public final class AttackSkill implements Skill {
                 return handleMelee(companion, world, dist, " (wither_p2)" + groupInfo);
             }
             companion.getNavigation().startMovingTo(wither, phase2 ? 1.3 : 1.1);
-            return SkillResult.running("wither_phase2_rush" + groupInfo);
+            return SkillResult.running("wither_phase2_rush" + groupInfo, computeProgress());
         }
 
         // Phase 1: prefer ranged to stay safe from skulls
@@ -518,7 +529,7 @@ public final class AttackSkill implements Skill {
         }
 
         companion.getNavigation().startMovingTo(wither, 1.1);
-        return SkillResult.running("wither_approach" + groupInfo);
+        return SkillResult.running("wither_approach" + groupInfo, computeProgress());
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -529,7 +540,7 @@ public final class AttackSkill implements Skill {
         // Cleanse mining fatigue with milk bucket
         if (companion.hasStatusEffect(StatusEffects.MINING_FATIGUE)) {
             if (tryUseMilkBucket(companion)) {
-                return SkillResult.running("elder_guardian_cleanse_fatigue" + groupInfo);
+                return SkillResult.running("elder_guardian_cleanse_fatigue" + groupInfo, computeProgress());
             }
         }
 
@@ -538,7 +549,7 @@ public final class AttackSkill implements Skill {
             && companion.getAir() <= Math.round(companion.getMaxAir() * 0.3)) {
             Vec3d surface = companion.getPos().add(0.0D, 3.0D, 0.0D);
             companion.getNavigation().startMovingTo(surface.x, surface.y, surface.z, 1.3);
-            return SkillResult.running("elder_guardian_surface_air" + groupInfo);
+            return SkillResult.running("elder_guardian_surface_air" + groupInfo, computeProgress());
         }
 
         // Prefer ranged to avoid laser
@@ -552,7 +563,7 @@ public final class AttackSkill implements Skill {
         }
 
         companion.getNavigation().startMovingTo(guardian, 1.1);
-        return SkillResult.running("elder_guardian_approach" + groupInfo);
+        return SkillResult.running("elder_guardian_approach" + groupInfo, computeProgress());
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -567,7 +578,7 @@ public final class AttackSkill implements Skill {
             away = away.normalize();
             Vec3d retreatPos = companion.getPos().add(away.multiply(CREEPER_SAFE_DISTANCE));
             companion.getNavigation().startMovingTo(retreatPos.x, retreatPos.y, retreatPos.z, 1.3);
-            return SkillResult.running("creeper_retreat" + groupInfo);
+            return SkillResult.running("creeper_retreat" + groupInfo, computeProgress());
         }
 
         // If within safe melee window (3-5 blocks), sprint in, hit, then retreat
@@ -576,7 +587,7 @@ public final class AttackSkill implements Skill {
             if (away.lengthSquared() < 0.001D) away = new Vec3d(1.0D, 0.0D, 0.0D);
             Vec3d retreatPos = creeper.getPos().add(away.normalize().multiply(CREEPER_SAFE_DISTANCE));
             companion.getNavigation().startMovingTo(retreatPos.x, retreatPos.y, retreatPos.z, 1.2);
-            return SkillResult.running("creeper_reposition" + groupInfo);
+            return SkillResult.running("creeper_reposition" + groupInfo, computeProgress());
         }
 
         // If have ranged weapon, use it
@@ -588,7 +599,7 @@ public final class AttackSkill implements Skill {
         if (dist * dist > MELEE_REACH_SQ) {
             companion.getNavigation().startMovingTo(creeper, 1.15);
             companion.getLookControl().lookAt(creeper, 30.0F, 30.0F);
-            return SkillResult.running("creeper_approach" + groupInfo);
+            return SkillResult.running("creeper_approach" + groupInfo, computeProgress());
         }
 
         // Quick hit then retreat
@@ -603,7 +614,7 @@ public final class AttackSkill implements Skill {
         Vec3d retreatPos = companion.getPos().add(away.normalize().multiply(CREEPER_SAFE_DISTANCE));
         companion.getNavigation().startMovingTo(retreatPos.x, retreatPos.y, retreatPos.z, 1.3);
 
-        return SkillResult.running("creeper_hit_retreat" + groupInfo);
+        return SkillResult.running("creeper_hit_retreat" + groupInfo, computeProgress());
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -617,7 +628,7 @@ public final class AttackSkill implements Skill {
         }
 
         // Shield block while approaching
-        boolean hasShield = companion.getOffHandStack().isOf(Items.SHIELD);
+        boolean hasShield = companion.getOffHandStack() != null && companion.getOffHandStack().isOf(Items.SHIELD);
         if (hasShield) {
             companion.setCurrentHand(Hand.OFF_HAND);
         }
@@ -652,7 +663,7 @@ public final class AttackSkill implements Skill {
         ));
 
         String shieldInfo = hasShield ? " (shield)" : "";
-        return SkillResult.running("skeleton_zigzag" + shieldInfo + groupInfo);
+        return SkillResult.running("skeleton_zigzag" + shieldInfo + groupInfo, computeProgress());
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -668,12 +679,12 @@ public final class AttackSkill implements Skill {
             companion.getNavigation().startMovingTo(target, 1.2);
             this.isChargingRanged = false;
             this.rangedChargeTicks = 0;
-            return SkillResult.running("approaching (no los)" + groupInfo);
+            return SkillResult.running("approaching (no los)" + groupInfo, computeProgress());
         }
 
         if (dist > RANGED_MAX_DISTANCE) {
             companion.getNavigation().startMovingTo(target, 1.1);
-            return SkillResult.running("closing_range" + groupInfo);
+            return SkillResult.running("closing_range" + groupInfo, computeProgress());
         }
 
         // Check arrow supply
@@ -690,7 +701,7 @@ public final class AttackSkill implements Skill {
             companion.setCurrentHand(Hand.MAIN_HAND);
             this.isChargingRanged = true;
             this.rangedChargeTicks = 0;
-            return SkillResult.running("ranged_charge" + groupInfo);
+            return SkillResult.running("ranged_charge" + groupInfo, computeProgress());
         }
 
         this.rangedChargeTicks++;
@@ -700,7 +711,7 @@ public final class AttackSkill implements Skill {
             : RANGED_CHARGE_TICKS_BOW;
 
         if (this.rangedChargeTicks < requiredCharge) {
-            return SkillResult.running("ranged_charging" + groupInfo);
+            return SkillResult.running("ranged_charging" + groupInfo, computeProgress());
         }
 
         // Fire projectile
@@ -712,10 +723,10 @@ public final class AttackSkill implements Skill {
         if (fired) {
             companion.swingHand(Hand.MAIN_HAND);
             companion.clearActiveItem();
-            return SkillResult.running("ranged_fired" + groupInfo);
+            return SkillResult.running("ranged_fired" + groupInfo, computeProgress());
         }
 
-        return SkillResult.running("ranged_miss" + groupInfo);
+        return SkillResult.running("ranged_miss" + groupInfo, computeProgress());
     }
 
     private boolean fireArrowProjectile(ServerWorld world, CompanionEntity companion, MobEntity target) {
@@ -795,6 +806,7 @@ public final class AttackSkill implements Skill {
 
     private boolean hasRangedWeapon(CompanionEntity companion) {
         ItemStack mainHand = companion.getMainHandStack();
+        if (mainHand == null || mainHand.isEmpty()) return false;
         return mainHand.getItem() instanceof BowItem
             || mainHand.getItem() instanceof CrossbowItem;
     }
@@ -804,7 +816,18 @@ public final class AttackSkill implements Skill {
         if ("hostile".equals(this.targetType)) {
             return entity instanceof HostileEntity;
         }
-        return entityId.contains(this.targetType) || this.targetType.contains(entityId);
+        // 정확 매칭 우선, 없으면 prefix 매칭 (pig≠zombie_piglin, zombie=zombie_villager)
+        if (entityId.equals(this.targetType)) return true;
+        if (entityId.startsWith(this.targetType + "_")) return true;
+        if (this.targetType.startsWith(entityId + "_")) return true;
+        return false;
+    }
+
+    /** HP-based progress: high when target HP is depleted, clamped [0.01, 0.99]. */
+    private float computeProgress() {
+        if (this.currentTarget == null || this.currentTarget.getMaxHealth() <= 0) return 0.5f;
+        float ratio = 1.0f - this.currentTarget.getHealth() / this.currentTarget.getMaxHealth();
+        return Math.max(0.01f, Math.min(0.99f, ratio));
     }
 
     @Override

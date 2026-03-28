@@ -13,6 +13,7 @@ public final class InventoryRecipeChecker {
     public record CraftableItem(String name, int maxCraftable, int priority, String statusCode) {}
     public record MissingReport(String recipe, Map<String, Integer> missing, String statusCode) {}
 
+    // TODO: Replace hardcoded KNOWN_RECIPES with RecipeManager-based lookup (third copy of same recipe data).
     private static final List<SimpleRecipe> KNOWN_RECIPES = List.of(
         new SimpleRecipe("crafting_table", Map.of(Items.OAK_PLANKS, 4), 90),
         new SimpleRecipe("stick", Map.of(Items.OAK_PLANKS, 2), 85),

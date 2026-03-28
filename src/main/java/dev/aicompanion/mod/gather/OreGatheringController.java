@@ -10,6 +10,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class OreGatheringController {
     static final int VEIN_SCAN_RADIUS = 4;
@@ -45,7 +46,9 @@ public final class OreGatheringController {
             int optimalY = OPTIMAL_Y_LEVELS.getOrDefault(lower, 0);
             boolean fortune = shouldUseFortune(lower);
             boolean silkTouch = shouldUseSilkTouch(lower);
-            ServerWorld world = (ServerWorld) companion.getWorld();
+            if (!(companion.getWorld() instanceof ServerWorld world)) {
+                return new OrePlan(List.of(), 0, false, false, "ore:error:not_server");
+            }
             List<OreVein> veins = scanForOre(world, companion.getBlockPos(), lower);
             veins.sort(Comparator.comparingInt(OreVein::estimatedBlocks).reversed());
             return new OrePlan(veins, optimalY, fortune, silkTouch, "ore:ok:veins=" + veins.size() + ":y=" + optimalY);
@@ -112,6 +115,7 @@ public final class OreGatheringController {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[OreGatheringController] Swallowed exception", ignored);
         }
         return veins;
     }

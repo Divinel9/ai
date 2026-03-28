@@ -18,9 +18,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Centralized manipulation engine for tool selection, block placement,
@@ -38,7 +38,7 @@ public final class ManipulationEngine {
     private static final int TOOL_MIN_DURABILITY_RESERVE = 10;
 
     // ── Reservation tracking (in-memory) ────────────────────────────────────
-    private final Map<String, Integer> reservations = new HashMap<>();
+    private final Map<String, Integer> reservations = new ConcurrentHashMap<>();
 
     // ═════════════════════════════════════════════════════════════════════════
     // Tool Selection

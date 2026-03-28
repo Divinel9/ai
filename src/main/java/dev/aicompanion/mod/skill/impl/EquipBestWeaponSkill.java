@@ -19,6 +19,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.MiningToolItem;
 import net.minecraft.item.SwordItem;
 import net.minecraft.item.TridentItem;
+import net.minecraft.registry.Registries;
 import net.minecraft.util.Hand;
 
 import java.util.ArrayList;
@@ -84,7 +85,7 @@ public final class EquipBestWeaponSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (companion.getInventoryController() == null) {
-            return SkillResult.failed("no_inventory");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
         }
 
         // Check current weapon durability first
@@ -114,9 +115,14 @@ public final class EquipBestWeaponSkill implements Skill {
     // ═══════════════════════════════════════════════════════════
 
     private SkillResult equipBestWeapon(CompanionEntity companion, ItemStack currentMainHand) {
+        // Receipt: 장착 전 메인핸드 기록
+        String beforeItem = currentMainHand.isEmpty()
+            ? "empty"
+            : Registries.ITEM.getId(currentMainHand.getItem()).getPath();
+
         // Already holding a good weapon with durability? Done.
         if (!currentMainHand.isEmpty() && isWeapon(currentMainHand) && !isLowDurability(currentMainHand)) {
-            return SkillResult.success("already equipped: " + currentMainHand.getItem().toString());
+            return SkillResult.success("already equipped: " + beforeItem);
         }
 
         // Scan inventory for weapons and score them
@@ -124,6 +130,9 @@ public final class EquipBestWeaponSkill implements Skill {
         String enemyHint = this.context != null ? this.context : "combat";
 
         var inventory = companion.getCompanionInventory();
+        if (inventory == null) {
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+        }
         for (int slot = 0; slot < inventory.size(); slot++) {
             ItemStack stack = inventory.getStack(slot);
             if (stack.isEmpty() || !isWeapon(stack)) continue;
@@ -134,7 +143,7 @@ public final class EquipBestWeaponSkill implements Skill {
         }
 
         if (candidates.isEmpty()) {
-            return SkillResult.failed("no_weapon_available");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_weapon_available", true);
         }
 
         // Pick highest-scoring weapon
@@ -151,11 +160,13 @@ public final class EquipBestWeaponSkill implements Skill {
             best.stack.getItem().toString(), 1);
 
         if (extracted.isEmpty()) {
-            return SkillResult.failed("extract_failed");
+            return SkillResult.failed(FailureCode.EXCEPTION, "extract_failed", false);
         }
 
         companion.equipStack(EquipmentSlot.MAINHAND, extracted.getFirst().copy());
-        return SkillResult.success("equipped: " + extracted.getFirst().getItem().toString());
+        String afterItem = Registries.ITEM.getId(extracted.getFirst().getItem()).getPath();
+        return SkillResult.success("equipped: " + afterItem
+            + " (이전: " + beforeItem + " -> 이후: " + afterItem + ")");
     }
 
     /**
@@ -213,6 +224,7 @@ public final class EquipBestWeaponSkill implements Skill {
 
     private SkillResult equipBestArmor(CompanionEntity companion) {
         boolean equipped = false;
+        StringBuilder receipt = new StringBuilder();
 
         for (EquipmentSlot armorSlot : new EquipmentSlot[]{
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
@@ -227,6 +239,9 @@ public final class EquipBestWeaponSkill implements Skill {
             double bestScore = scoreArmor(best);
 
             if (bestScore > currentScore) {
+                String beforeArmor = current.isEmpty()
+                    ? "empty"
+                    : Registries.ITEM.getId(current.getItem()).getPath();
                 // Stash current piece
                 if (!current.isEmpty()) {
                     companion.getInventoryController().returnStack(current.copy());
@@ -236,13 +251,17 @@ public final class EquipBestWeaponSkill implements Skill {
                     best.getItem().toString(), 1);
                 if (!extracted.isEmpty()) {
                     companion.equipStack(armorSlot, extracted.getFirst().copy());
+                    String afterArmor = Registries.ITEM.getId(extracted.getFirst().getItem()).getPath();
                     equipped = true;
+                    if (!receipt.isEmpty()) receipt.append(", ");
+                    receipt.append(armorSlot.getName()).append(": ")
+                        .append(beforeArmor).append("->").append(afterArmor);
                 }
             }
         }
 
         return equipped
-            ? SkillResult.success("armor_upgraded")
+            ? SkillResult.success("armor_upgraded (" + receipt + ")")
             : SkillResult.success("armor_optimal");
     }
 
@@ -251,6 +270,7 @@ public final class EquipBestWeaponSkill implements Skill {
         double bestScore = 0.0D;
 
         var inventory = companion.getCompanionInventory();
+        if (inventory == null) return ItemStack.EMPTY;
         for (int slot = 0; slot < inventory.size(); slot++) {
             ItemStack stack = inventory.getStack(slot);
             if (stack.isEmpty()) continue;
@@ -307,15 +327,22 @@ public final class EquipBestWeaponSkill implements Skill {
 
     private SkillResult equipBestTool(CompanionEntity companion) {
         ItemStack currentMainHand = companion.getStackInHand(Hand.MAIN_HAND);
+        String beforeTool = currentMainHand.isEmpty()
+            ? "empty"
+            : Registries.ITEM.getId(currentMainHand.getItem()).getPath();
+
         if (!currentMainHand.isEmpty() && currentMainHand.getItem() instanceof MiningToolItem
             && !isLowDurability(currentMainHand)) {
-            return SkillResult.success("tool_already_equipped: " + currentMainHand.getItem().toString());
+            return SkillResult.success("tool_already_equipped: " + beforeTool);
         }
 
         ItemStack bestTool = ItemStack.EMPTY;
         int bestScore = 0;
 
         var inventory = companion.getCompanionInventory();
+        if (inventory == null) {
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+        }
         for (int slot = 0; slot < inventory.size(); slot++) {
             ItemStack stack = inventory.getStack(slot);
             if (stack.isEmpty()) continue;
@@ -330,7 +357,7 @@ public final class EquipBestWeaponSkill implements Skill {
         }
 
         if (bestTool.isEmpty()) {
-            return SkillResult.failed("no_tool_available");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_tool_available", true);
         }
 
         if (!currentMainHand.isEmpty()) {
@@ -340,11 +367,13 @@ public final class EquipBestWeaponSkill implements Skill {
         List<ItemStack> extracted = companion.getInventoryController().extractMatchingStacks(
             bestTool.getItem().toString(), 1);
         if (extracted.isEmpty()) {
-            return SkillResult.failed("extract_failed");
+            return SkillResult.failed(FailureCode.EXCEPTION, "extract_failed", false);
         }
 
         companion.equipStack(EquipmentSlot.MAINHAND, extracted.getFirst().copy());
-        return SkillResult.success("tool_equipped: " + extracted.getFirst().getItem().toString());
+        String afterTool = Registries.ITEM.getId(extracted.getFirst().getItem()).getPath();
+        return SkillResult.success("tool_equipped: " + afterTool
+            + " (이전: " + beforeTool + " -> 이후: " + afterTool + ")");
     }
 
     // ═══════════════════════════════════════════════════════════

@@ -8,6 +8,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * React to taking damage.
@@ -47,7 +48,7 @@ public final class CompanionDamageReaction {
                         companion.getZ(), 3, 0.2, 0.3, 0.2, 0.1);
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionDamageReaction] Swallowed exception", ignored); // safety
         }
     }
 
@@ -83,7 +84,7 @@ public final class CompanionDamageReaction {
                 default -> { /* NONE */ }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionDamageReaction] Swallowed exception", ignored); // safety
         }
     }
 

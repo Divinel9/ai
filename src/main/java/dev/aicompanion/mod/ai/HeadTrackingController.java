@@ -27,8 +27,11 @@ public final class HeadTrackingController {
             this.retargetCooldown = RETARGET_INTERVAL;
         }
 
-        if (this.trackTarget != null && this.trackTarget.isAlive()) {
+        if (this.trackTarget != null && !this.trackTarget.isRemoved() && this.trackTarget.isAlive()) {
             smoothLookAt(companion, this.trackTarget);
+        } else if (this.trackTarget != null && (this.trackTarget.isRemoved() || !this.trackTarget.isAlive())) {
+            // Target invalidated before retarget interval — clear immediately
+            this.trackTarget = null;
         }
     }
 

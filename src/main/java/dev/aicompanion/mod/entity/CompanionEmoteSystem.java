@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.entity;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Emote expressions triggered by dialogue or events.
@@ -38,7 +39,7 @@ public final class CompanionEmoteSystem {
             this.active = emote;
             this.remainingTicks = emote.durationTicks();
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionEmoteSystem] Swallowed exception", ignored); // safety
         }
     }
 
@@ -51,7 +52,7 @@ public final class CompanionEmoteSystem {
                 }
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionEmoteSystem] Swallowed exception", ignored); // safety
         }
     }
 

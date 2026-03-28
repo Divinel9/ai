@@ -63,7 +63,7 @@ public final class ItemAffordanceIndex {
      * Build the index by scanning the entire item registry.
      * Call once at startup after registries are frozen.
      */
-    public static ItemAffordanceIndex build() {
+    public static synchronized ItemAffordanceIndex build() {
         ItemAffordanceIndex index = new ItemAffordanceIndex();
         int count = 0;
 
@@ -78,7 +78,7 @@ public final class ItemAffordanceIndex {
                     count++;
                 }
             } catch (Exception e) {
-                // Skip items that throw during classification
+                AiCompanionMod.LOGGER.debug("[ItemAffordance] Failed to classify item: {}", e.getMessage());
             }
         }
 

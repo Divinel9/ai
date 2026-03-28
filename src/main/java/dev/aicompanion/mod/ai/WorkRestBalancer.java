@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.nbt.NbtCompound;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Balance work and rest. Track fatigue. Force rest when exhausted.
@@ -62,7 +63,7 @@ public final class WorkRestBalancer {
                 }
             }
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[WorkRestBalancer] Swallowed exception", e); // silently handle
         }
     }
 

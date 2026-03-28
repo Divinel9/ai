@@ -3,6 +3,7 @@ package dev.aicompanion.mod.skill;
 import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.ai.RuntimeBlackboard;
 import dev.aicompanion.mod.diagnostic.RuntimeStats;
+import dev.aicompanion.mod.diagnostic.SessionRecorder;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
 
@@ -38,6 +39,7 @@ public final class SkillExecutorV2 {
         long elapsedTicks,
         float lastProgress,
         int stalledTicks,
+        String lastSummary,
         SkillResult result
     ) {
         public OptionalLong originPlanId() {
@@ -106,7 +108,12 @@ public final class SkillExecutorV2 {
     private ReplanCallback replanCallback;
     private dev.aicompanion.mod.dialogue.DialogueGeneratorV2 dialogueGenerator;
     private RuntimeStats runtimeStats;
+    private dev.aicompanion.mod.diagnostic.LatencyTracer latencyTracer;
     private dev.aicompanion.mod.ai.SafetyPostCheck safetyPostCheck;
+    private final FailureRecoveryPolicy failureRecoveryPolicy = new FailureRecoveryPolicy();
+    private final List<ExecutionReceipt> recentReceipts = new ArrayList<>();
+    private static final int MAX_RECENT_RECEIPTS = 50;
+    private SessionRecorder sessionRecorder;
 
     public SkillExecutorV2(
             ControlArbiter arbiter,
@@ -135,6 +142,13 @@ public final class SkillExecutorV2 {
     }
 
     /**
+     * Sets the LatencyTracer for planner-path firstAction recording.
+     */
+    public void setLatencyTracer(dev.aicompanion.mod.diagnostic.LatencyTracer tracer) {
+        this.latencyTracer = tracer;
+    }
+
+    /**
      * Sets the SafetyPostCheck for post-tick safety validation.
      * Must be called from CompanionBrainV2 during init.
      */
@@ -143,10 +157,32 @@ public final class SkillExecutorV2 {
     }
 
     /**
+     * Sets the SessionRecorder so finalizeExecution can update finalStatus from "DISPATCHED"
+     * to the actual outcome status.
+     */
+    public void setSessionRecorder(SessionRecorder sessionRecorder) {
+        this.sessionRecorder = sessionRecorder;
+    }
+
+    /**
      * Sets the callback invoked when a completed/failed skill triggers a replan.
      */
     public void setReplanCallback(ReplanCallback callback) {
         this.replanCallback = callback;
+    }
+
+    /**
+     * Returns recent execution receipts (up to 50, newest last).
+     */
+    public List<ExecutionReceipt> recentReceipts() {
+        return List.copyOf(recentReceipts);
+    }
+
+    private void storeReceipt(ExecutionReceipt receipt) {
+        recentReceipts.add(receipt);
+        while (recentReceipts.size() > MAX_RECENT_RECEIPTS) {
+            recentReceipts.remove(0);
+        }
     }
 
     // ── enqueueOrStart ──────────────────────────────────────────────────────
@@ -187,7 +223,7 @@ public final class SkillExecutorV2 {
 
         SkillExecution execution = new SkillExecution(
             executionId, currentTick, skill, ctx, priority,
-            0L, 0f, 0, null
+            0L, 0f, 0, null, null
         );
         active.put(executionId, execution);
         runtimeBlackboard.setCurrentSkillName(skill.name());
@@ -257,8 +293,13 @@ public final class SkillExecutorV2 {
             }
 
             // Record first action for latency tracking
-            if (current.elapsedTicks() == 0 && runtimeStats != null) {
-                runtimeStats.recordFirstAction(worldTick);
+            if (current.elapsedTicks() == 0) {
+                if (runtimeStats != null) {
+                    runtimeStats.recordFirstAction(worldTick);
+                }
+                if (latencyTracer != null) {
+                    latencyTracer.recordFirstActionStart();
+                }
             }
 
             // Tick the skill
@@ -286,7 +327,7 @@ public final class SkillExecutorV2 {
             if (updated.elapsedTicks() > 0 && updated.elapsedTicks() % 40 == 0) {
                 AiCompanionMod.LOGGER.info("[TRACE] tick skill={} progress={} elapsed={}",
                     current.skill().name(),
-                    String.format("%.2f", updated.lastProgress()),
+                    String.format(java.util.Locale.ROOT, "%.2f", updated.lastProgress()),
                     updated.elapsedTicks());
             }
 
@@ -295,6 +336,17 @@ public final class SkillExecutorV2 {
                 if (updated.stalledTicks() >= STALL_THRESHOLD_TICKS) {
                     AiCompanionMod.LOGGER.warn("[EXEC-V2] Stalled: {} for {} ticks",
                         current.skill().name(), updated.stalledTicks());
+
+                    // Notify AutonomyLoop of stuck detection (for Critic evaluation)
+                    try {
+                        var brain = companion.getBrainV2();
+                        if (brain != null && brain.autonomyLoop() != null) {
+                            brain.autonomyLoop().onStuckDetected(
+                                current.skill().name(), updated.stalledTicks(),
+                                companion.getWorld().getTime());
+                        }
+                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+
                     SkillResult stalledResult = SkillResult.failed(FailureCode.STUCK,
                         "stalled for " + updated.stalledTicks() + " ticks", true);
                     SkillExecution stalledExec = withResult(updated, elapsed, stalledResult);
@@ -359,7 +411,18 @@ public final class SkillExecutorV2 {
 
         SkillResult result = execution.result();
         if (result != null) {
-            runtimeBlackboard.recordFailure(result.failureCode(), result.summary());
+            // Update SessionRecorder entry with actual outcome (replaces "DISPATCHED" placeholder)
+            if (sessionRecorder != null) {
+                try {
+                    sessionRecorder.updateLastEntryStatus(result.status().name());
+                } catch (Exception e) {
+                    AiCompanionMod.LOGGER.debug("[SkillExecutorV2] SessionRecorder update failed: {}", e.getMessage());
+                }
+            }
+
+            if (result.status() != SkillResult.Status.SUCCESS) {
+                runtimeBlackboard.recordFailure(result.failureCode(), result.summary());
+            }
             runtimeBlackboard.recordCompletion(execution.skill().name(), result.summary());
             recordOutcomeMemory(companion, execution, result);
 
@@ -375,7 +438,7 @@ public final class SkillExecutorV2 {
                             companion.getBlockPos(), companion.getWorld().getTime());
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
 
             if (result.status() == SkillResult.Status.SUCCESS) {
                 runtimeBlackboard.recordSkillSuccess(companion.getWorld().getTime());
@@ -386,33 +449,78 @@ public final class SkillExecutorV2 {
                 AiCompanionMod.LOGGER.info("[TRACE] final skill={} status=SUCCESS category=EXECUTION",
                     execution.skill().name());
 
+                // Generate ExecutionReceipt for success path
+                try {
+                    Map<String, String> meta = execution.context() != null ? execution.context().metadata() : Map.of();
+                    String intentId = meta != null ? meta.get("intentId") : null;
+                    String intentType = meta != null ? meta.get("intentType") : null;
+                    ExecutionReceipt receipt = ExecutionReceipt.from(
+                        execution.executionId(), execution.skill().name(),
+                        execution.context().source() != null ? execution.context().source() : SkillSource.PLAYER_PLAN,
+                        result, execution.startedAtTick(), companion.getWorld().getTime(),
+                        companion.getBlockPos(), companion.getBlockPos(),
+                        intentId, intentType, null);
+                    AiCompanionMod.LOGGER.info(receipt.toLogLine());
+                    storeReceipt(receipt);
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+
+                // Clear failure recovery counters on success
+                failureRecoveryPolicy.clearRetries(execution.skill().name());
+
+                // Mark unfinished task as complete
+                try {
+                    var brain = companion.getBrainV2();
+                    if (brain != null && brain.memoryFacade() != null) {
+                        brain.memoryFacade().completeUnfinishedTask(execution.skill().name());
+                    }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+
+                // Invalidate capability cache on inventory-changing skills
+                try {
+                    String skillName = execution.skill().name();
+                    if (isInventoryChangingSkill(skillName)) {
+                        var brain = companion.getBrainV2();
+                        if (brain != null) {
+                            brain.capabilityCompiler().invalidateCache();
+                        }
+                    }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+
+                // Notify AutonomyLoop of skill completion
+                try {
+                    var brain = companion.getBrainV2();
+                    if (brain != null && brain.autonomyLoop() != null) {
+                        brain.autonomyLoop().onSkillCompleted(execution.skill().name(), companion.getWorld().getTime());
+                    }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+
                 // Wire inactive systems: update confidence, relationship, preferences on success
                 try {
                     var confidence = companion.getConfidenceTracker();
                     if (confidence != null) confidence.recordSuccess();
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 try {
                     var rel = companion.getRelationshipState();
                     if (rel != null) rel.addCooperationFromTask(execution.skill().name(), true);
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 try {
                     var prefs = companion.getPlayerPreferenceModel();
                     if (prefs != null) prefs.recordSkillOutcome(execution.skill().name(), true);
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 // Notify LongTermGoalManager of skill completion for goal progress tracking
                 try {
                     var goalManager = companion.getLongTermGoalManager();
                     if (goalManager != null) {
                         goalManager.tick(companion);
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 // Notify LearningEngine of successful skill execution
                 try {
                     var learning = companion.getLearningSystemManager();
                     if (learning != null) {
                         learning.engine().recordTaskResult(execution.skill().name(), true);
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 // Learning layer: record player approval if player-initiated
                 if (execution.context().planId() >= 0) {
                     try {
@@ -421,7 +529,7 @@ public final class SkillExecutorV2 {
                             brain.memoryFacade().recordPlayerApproval(
                                 execution.skill().name(), result.summary());
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 }
             } else {
                 if (runtimeStats != null) {
@@ -436,26 +544,90 @@ public final class SkillExecutorV2 {
                 AiCompanionMod.LOGGER.info("[TRACE] final skill={} status={} code={} category={}",
                     execution.skill().name(), result.status(), result.failureCode(), category);
 
+                // Determine recovery action
+                FailureRecoveryPolicy.RecoveryAction recoveryAction =
+                        failureRecoveryPolicy.decide(execution.skill().name(), result.failureCode());
+                AiCompanionMod.LOGGER.info("[EXEC-V2] Recovery action for {} ({}): {}",
+                        execution.skill().name(), result.failureCode(), recoveryAction);
+
+                switch (recoveryAction) {
+                    case RETRY -> {
+                        // Re-enqueue the same skill for retry
+                        try {
+                            Skill retrySkill = skillRegistry.create(
+                                execution.skill().name(),
+                                execution.context().args());
+                            if (retrySkill != null) {
+                                enqueueOrStart(companion, retrySkill, execution.context(), execution.priority());
+                                AiCompanionMod.LOGGER.info("[EXEC-V2] Retrying skill: {}", execution.skill().name());
+                            }
+                        } catch (Exception e) {
+                            AiCompanionMod.LOGGER.debug("[EXEC-V2] Retry failed for {}", execution.skill().name(), e);
+                        }
+                    }
+                    case ABORT -> {
+                        // Clear any remaining plan steps
+                        AiCompanionMod.LOGGER.info("[EXEC-V2] Aborting plan after {} failure", execution.skill().name());
+                        activePlan = null;
+                    }
+                    default -> {} // SKIP, REPLAN handled by replanPolicy below
+                }
+
+                // Generate ExecutionReceipt for failure path
+                try {
+                    Map<String, String> meta = execution.context() != null ? execution.context().metadata() : Map.of();
+                    String intentId = meta != null ? meta.get("intentId") : null;
+                    String intentType = meta != null ? meta.get("intentType") : null;
+                    ExecutionReceipt receipt = ExecutionReceipt.from(
+                        execution.executionId(), execution.skill().name(),
+                        execution.context().source() != null ? execution.context().source() : SkillSource.PLAYER_PLAN,
+                        result, execution.startedAtTick(), companion.getWorld().getTime(),
+                        companion.getBlockPos(), companion.getBlockPos(),
+                        intentId, intentType, recoveryAction);
+                    AiCompanionMod.LOGGER.info(receipt.toLogLine());
+                    storeReceipt(receipt);
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+
+                // Record failure confidence in MemoryFacade
+                try {
+                    var brain = companion.getBrainV2();
+                    if (brain != null && brain.memoryFacade() != null) {
+                        brain.memoryFacade().recordFailureConfidence(
+                                execution.skill().name(),
+                                companion.getBlockPos(),
+                                companion.getWorld().getTime());
+                    }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+
+                // Notify AutonomyLoop of skill failure
+                try {
+                    var brain = companion.getBrainV2();
+                    if (brain != null && brain.autonomyLoop() != null) {
+                        brain.autonomyLoop().onSkillFailed(
+                            execution.skill().name(), result.failureCode(), companion.getWorld().getTime());
+                    }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+
                 // Wire inactive systems: update confidence, relationship, preferences on failure
                 try {
                     var confidence = companion.getConfidenceTracker();
                     if (confidence != null) confidence.recordFailure();
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 try {
                     var rel = companion.getRelationshipState();
                     if (rel != null) rel.addCooperationFromTask(execution.skill().name(), false);
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 try {
                     var prefs = companion.getPlayerPreferenceModel();
                     if (prefs != null) prefs.recordSkillOutcome(execution.skill().name(), false);
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
                 // Notify LearningEngine of failed skill execution
                 try {
                     var learning = companion.getLearningSystemManager();
                     if (learning != null) {
                         learning.engine().recordTaskResult(execution.skill().name(), false);
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
 
                 // Deliver failure speech to the player for player-initiated skills
                 // Skip CANCELLED (intentional interruption) and idle/reactive behaviors
@@ -485,6 +657,11 @@ public final class SkillExecutorV2 {
                         execution.skill().name(), reason);
                     if (replanCallback != null) {
                         replanCallback.onReplanNeeded(companion, execution, reason);
+                    }
+                } else {
+                    // Replan suppressed (rate-limit / repeat-suppression) — counts as unnecessary churn
+                    if (runtimeStats != null) {
+                        runtimeStats.recordUnnecessaryReplan();
                     }
                 }
             }
@@ -532,6 +709,7 @@ public final class SkillExecutorV2 {
             execution.elapsedTicks(),
             execution.lastProgress(),
             execution.stalledTicks(),
+            execution.lastSummary(),
             interrupted
         );
         // Remove from active before finalizeExecution (which also removes)
@@ -558,7 +736,7 @@ public final class SkillExecutorV2 {
                     brain.memoryFacade().recordPlayerCorrection(
                         execution.skill().name(), "preempted by new command");
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
         }
 
         // Update blackboard
@@ -604,6 +782,24 @@ public final class SkillExecutorV2 {
             SkillExecution execution = active.get(executionId);
             if (execution != null) {
                 execution.skill().cancel(companion, execution.context(), reason);
+                // Record as unfinished task if it had meaningful progress
+                if (execution.lastProgress() > 0.05f && reason != FailureCode.EXCEPTION) {
+                    try {
+                        var brain = companion.getBrainV2();
+                        if (brain != null) {
+                            var mem = brain.memoryFacade();
+                            if (mem != null) {
+                                mem.recordUnfinishedTask(
+                                        execution.skill().name(),
+                                        execution.skill().name() + " (cancelled: " + reason + ")",
+                                        execution.context().args() != null ? execution.context().args().toString() : null,
+                                        execution.startedAtTick(),
+                                        companion.getWorld().getTime(),
+                                        execution.lastProgress());
+                            }
+                        }
+                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                }
             }
         }
         active.clear();
@@ -697,7 +893,7 @@ public final class SkillExecutorV2 {
                             }
                             SkillExecution execution = new SkillExecution(
                                 executionId, currentTick, queued.skill(), queued.context(), queued.priority(),
-                                0L, 0f, 0, null
+                                0L, 0f, 0, null, null
                             );
                             active.put(executionId, execution);
                             runtimeBlackboard.setCurrentSkillName(queued.skill().name());
@@ -744,7 +940,7 @@ public final class SkillExecutorV2 {
 
             SkillExecution execution = new SkillExecution(
                 executionId, currentTick, queued.skill(), queued.context(), queued.priority(),
-                0L, 0f, 0, null
+                0L, 0f, 0, null, null
             );
             active.put(executionId, execution);
             runtimeBlackboard.setCurrentSkillName(queued.skill().name());
@@ -772,6 +968,7 @@ public final class SkillExecutorV2 {
     private SkillExecution updateProgressAndStall(CompanionEntity companion, SkillExecution current, SkillResult result, long worldTick) {
         long elapsed = worldTick - current.startedAtTick();
         float newProgress = result.progress();
+        String newCurrentSummary = current.lastSummary();
 
         int newStalledTicks;
         if (newProgress < 0f) {
@@ -788,13 +985,24 @@ public final class SkillExecutorV2 {
                     }
                     newProgress = probed;
                 } else {
-                    // Probe also unknown — DON'T increment stall
-                    newStalledTicks = current.stalledTicks(); // hold, don't increment
+                    // Probe also unknown — use summary string comparison for stall detection
+                    String currentSummary = result.summary();
+                    newCurrentSummary = currentSummary;
+                    if (currentSummary != null && currentSummary.equals(current.lastSummary())) {
+                        newStalledTicks = current.stalledTicks() + 1;
+                    } else {
+                        newStalledTicks = 0;
+                    }
                 }
             } else {
-                // No probe, unknown progress — DON'T auto-stall legacy skills
-                // Only stall if elapsed > timeout (handled separately)
-                newStalledTicks = current.stalledTicks(); // hold, don't increment
+                // No probe — use summary string comparison for stall detection
+                String currentSummary = result.summary();
+                newCurrentSummary = currentSummary;
+                if (currentSummary != null && currentSummary.equals(current.lastSummary())) {
+                    newStalledTicks = current.stalledTicks() + 1;
+                } else {
+                    newStalledTicks = 0;
+                }
             }
         } else if (Math.abs(newProgress - current.lastProgress()) < 0.001f) {
             // Progress hasn't changed
@@ -813,6 +1021,7 @@ public final class SkillExecutorV2 {
             elapsed,
             newProgress >= 0f ? newProgress : current.lastProgress(),
             newStalledTicks,
+            newCurrentSummary,
             current.result()
         );
     }
@@ -827,6 +1036,7 @@ public final class SkillExecutorV2 {
             elapsed,
             current.lastProgress(),
             current.stalledTicks(),
+            current.lastSummary(),
             result
         );
     }
@@ -910,6 +1120,80 @@ public final class SkillExecutorV2 {
         return FailureCode.VERIFICATION_FAILED;
     }
 
+    // ── Inventory-changing skill detection (for capability cache invalidation) ──
+
+    private static final java.util.Set<String> INVENTORY_CHANGING_SKILLS = java.util.Set.of(
+            "craft", "smelt", "cook", "brew", "enchant", "repair",
+            "store", "take", "give_item", "return_item", "drop_item", "accept_item",
+            "pickup_items", "mine_block", "harvest_crops", "fish",
+            "collect_eggs", "harvest_honey", "shear", "milk",
+            "sort_inventory", "eat"
+    );
+
+    private static boolean isInventoryChangingSkill(String skillName) {
+        return skillName != null && INVENTORY_CHANGING_SKILLS.contains(skillName);
+    }
+
+    // ── 스킬 이름 한국어 변환 (실패 speech용) ────────────────────────────
+    private static String skillNameToKorean(String name) {
+        if (name == null) return "작업";
+        return switch (name) {
+            case "mine_block" -> "채굴";
+            case "place_block" -> "설치";
+            case "build_structure" -> "건축";
+            case "craft" -> "제작";
+            case "smelt" -> "제련";
+            case "cook" -> "요리";
+            case "eat" -> "먹기";
+            case "attack" -> "공격";
+            case "defend" -> "방어";
+            case "flee" -> "도주";
+            case "follow" -> "따라가기";
+            case "goto" -> "이동";
+            case "stay" -> "대기";
+            case "explore" -> "탐색";
+            case "store" -> "보관";
+            case "take" -> "꺼내기";
+            case "give_item" -> "전달";
+            case "scan_area" -> "스캔";
+            case "harvest_crops" -> "수확";
+            case "dig_area" -> "채굴 영역";
+            case "repair" -> "수리";
+            case "sleep" -> "수면";
+            case "breed" -> "번식";
+            case "brew" -> "양조";
+            case "build_bridge" -> "다리 건설";
+            case "collect_eggs" -> "달걀 수집";
+            case "drop_item" -> "아이템 버리기";
+            case "emote" -> "표현";
+            case "enchant" -> "인챈트";
+            case "equip_best_weapon" -> "무장";
+            case "equip_item" -> "장착";
+            case "feed" -> "먹이주기";
+            case "find_villager" -> "주민 찾기";
+            case "fish" -> "낚시";
+            case "guard_area" -> "경비";
+            case "harvest_honey" -> "꿀 수확";
+            case "light_area" -> "조명 설치";
+            case "milk" -> "우유 짜기";
+            case "patrol" -> "순찰";
+            case "pickup_items" -> "아이템 줍기";
+            case "plant_seed" -> "씨앗 심기";
+            case "retreat" -> "후퇴";
+            case "return_item" -> "아이템 반환";
+            case "ride" -> "탑승";
+            case "shear" -> "양털 깎기";
+            case "sort_inventory" -> "인벤토리 정리";
+            case "tame" -> "길들이기";
+            case "till_soil" -> "밭 갈기";
+            case "trade" -> "거래";
+            case "use_item" -> "아이템 사용";
+            case "use_portal" -> "포탈 사용";
+            case "accept_item" -> "아이템 수령";
+            default -> name;
+        };
+    }
+
     // ── Failure category classification for trace logging ─────────────────
 
     private static String classifyFailureCategory(FailureCode code) {
@@ -989,7 +1273,8 @@ public final class SkillExecutorV2 {
     private String safeJsonString(com.google.gson.JsonObject args, String key) {
         try {
             return args.get(key).getAsString();
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage());
             return "";
         }
     }
@@ -1018,7 +1303,7 @@ public final class SkillExecutorV2 {
      */
     private String buildFailureSpeech(String skillName, FailureCode code, String summary) {
         // Compose from actual failure data: what skill + why it failed + details
-        String skillLabel = (skillName != null && !skillName.isBlank()) ? skillName : "작업";
+        String skillLabel = (skillName != null && !skillName.isBlank()) ? skillNameToKorean(skillName) : "작업";
         String reason = "";
         if (code != null) {
             reason = switch (code) {
@@ -1040,8 +1325,143 @@ public final class SkillExecutorV2 {
                 default -> code.name();
             };
         }
-        // Include the actual summary from the skill result if available
-        String detail = (summary != null && !summary.isBlank()) ? summary : "";
+        // summary에서 영문 내부 코드를 한국어로 변환
+        String detail = "";
+        if (summary != null && !summary.isBlank()) {
+            detail = summary
+                    // ── 인벤토리/아이템 관련 ──
+                    .replace("no_matching_items_in_inventory", "인벤토리에 해당 아이템 없음")
+                    .replace("no_block_in_inventory", "인벤토리에 블록이 없어요")
+                    .replace("no_seeds_in_inventory", "인벤토리에 씨앗이 없어요")
+                    .replace("no torches in inventory", "횃불이 없어요")
+                    .replace("no_smeltable_item_in_inventory", "제련할 아이템이 없어요")
+                    .replace("inventory_full", "인벤토리 가득 참")
+                    .replace("no_inventory", "인벤토리 없음")
+                    .replace("empty_inventory", "인벤토리가 비어있어요")
+                    .replace("item_not_found_in_chest", "상자에서 아이템 못 찾음")
+                    .replace("Item not found", "아이템 못 찾음")
+                    .replace("No inventory", "인벤토리 없음")
+                    .replace("unknown_item", "알 수 없는 아이템")
+                    // ── 상자/보관 관련 ──
+                    .replace("no_chest_nearby", "근처에 상자가 없어요")
+                    .replace("cannot_open_chest", "상자를 열 수 없어요")
+                    .replace("chest_full", "상자 가득 참")
+                    .replace("nothing_to_store", "보관할 것이 없어요")
+                    .replace("store_verification_failed", "저장 확인 실패")
+                    .replace("take_verification_failed", "꺼내기 확인 실패")
+                    // ── 블록/설치 관련 ──
+                    .replace("block_not_found", "블록 못 찾음")
+                    .replace("unknown_block", "알 수 없는 블록")
+                    .replace("pos_occupied", "위치가 이미 점유됨")
+                    .replace("placed but verification failed", "설치했지만 확인 실패")
+                    .replace("block still present after break at", "캐기 후에도 블록이 남아있음:")
+                    .replace("no_blocks_to_mine", "캘 블록이 없어요")
+                    .replace("no_tillable_soil", "경작할 땅이 없어요")
+                    .replace("no_farmland_available", "농지가 없어요")
+                    // ── 대상/탐색 관련 ──
+                    .replace("target_not_found", "대상 못 찾음")
+                    .replace("no_target_nearby", "근처에 대상이 없어요")
+                    .replace("goto_missing_target", "이동 대상 없음")
+                    .replace("no_feedable_animal", "먹이를 줄 동물이 없어요")
+                    .replace("no_tameable_animal", "길들일 동물이 없어요")
+                    .replace("need_2_animals", "동물 2마리가 필요해요")
+                    .replace("no_cow_found", "소를 찾을 수 없어요")
+                    .replace("no rideable mount nearby", "근처에 탈 것이 없어요")
+                    .replace("no_merchant_found", "상인을 찾을 수 없어요")
+                    .replace("merchant_gone", "상인이 사라졌어요")
+                    .replace("search_timeout", "탐색 시간 초과")
+                    .replace("no_ready_beehive", "꿀이 찬 벌통이 없어요")
+                    // ── 도구/장비 관련 ──
+                    .replace("no_suitable_tool", "적합한 도구가 없어요")
+                    .replace("no suitable tool for", "적합한 도구가 없어요:")
+                    .replace("tool_low_durability", "도구 내구도 부족")
+                    .replace("no_weapon_available", "무기가 없어요")
+                    .replace("no_tool_available", "도구가 없어요")
+                    .replace("extract_failed", "장착 실패")
+                    .replace("no_item_equipped", "장착된 아이템이 없어요")
+                    .replace("item_not_damageable_or_undamaged", "수리 불가능하거나 손상되지 않은 아이템")
+                    .replace("no_bottle_or_shears", "병이나 가위가 없어요")
+                    .replace("no_bucket", "양동이가 없어요")
+                    // ── 음식/사료 관련 ──
+                    .replace("no_food", "먹을 것이 없어요")
+                    .replace("no_cookable_food", "요리할 음식이 없어요")
+                    .replace("not_enough_food", "사료가 부족해요")
+                    // ── 작물/농사 관련 ──
+                    .replace("no_mature_crops", "다 자란 작물이 없어요")
+                    .replace("unsupported_seed_type", "지원하지 않는 씨앗 종류")
+                    // ── 이동/경로 관련 ──
+                    .replace("no_path", "길을 찾을 수 없어요")
+                    .replace("stuck_no_walkable_path", "걸을 수 있는 길 없음")
+                    .replace("stuck after retries", "재시도 후에도 막힘")
+                    .replace("timeout reaching target", "대상까지 이동 시간 초과")
+                    .replace("timeout after", "시간 초과:")
+                    .replace("stalled for", "정지됨:")
+                    // ── 제작/레시피 관련 ──
+                    .replace("crafting_table_required", "작업대 필요")
+                    .replace("no_recipe_found", "레시피를 찾을 수 없음")
+                    .replace("material_resolve_failed", "재료 확인 실패")
+                    .replace("fallback_recipe_parse_failed", "대체 레시피 분석 실패")
+                    // ── 제련/양조/인챈트 관련 ──
+                    .replace("no_furnace_nearby", "근처에 화로가 없어요")
+                    .replace("furnace_not_accessible", "화로에 접근 불가")
+                    .replace("no_brewing_stand_found", "양조기를 찾을 수 없어요")
+                    .replace("brewing_stand_not_accessible", "양조기에 접근 불가")
+                    .replace("brewing_stand_disappeared", "양조기가 사라졌어요")
+                    .replace("no_ingredient", "재료 없음")
+                    .replace("no_bottles", "병이 없어요")
+                    .replace("no_enchanting_table_found", "인챈트 테이블을 찾을 수 없어요")
+                    .replace("no_lapis_lazuli", "청금석이 없어요")
+                    .replace("enchant_timeout", "인챈트 시간 초과")
+                    .replace("no_anvil_found", "모루를 찾을 수 없어요")
+                    .replace("repair_timeout", "수리 시간 초과")
+                    .replace("insufficient_xp", "경험치 부족")
+                    // ── 잠자기 관련 ──
+                    .replace("no_bed_found", "침대를 찾을 수 없어요")
+                    .replace("bed_destroyed", "침대가 파괴됐어요")
+                    .replace("bed_occupied", "침대가 사용 중이에요")
+                    .replace("not_nighttime", "밤이 아니에요")
+                    .replace("hostiles_nearby", "근처에 적이 있어요")
+                    .replace("sleep_timeout", "잠자기 시간 초과")
+                    // ── 거래 관련 ──
+                    .replace("trade_timeout", "거래 시간 초과")
+                    .replace("no_trade_offers", "거래 목록이 없어요")
+                    .replace("no_matching_offer_or_insufficient_currency", "맞는 거래가 없거나 화폐 부족")
+                    .replace("trade_offer_disabled", "거래가 비활성화됨")
+                    .replace("cannot_afford_first_buy", "구매 비용 부족")
+                    .replace("cannot_afford_second_buy", "두 번째 구매 비용 부족")
+                    // ── 탑승/요리/건설 관련 ──
+                    .replace("ride timeout", "탑승 시간 초과")
+                    .replace("no saddle for horse", "말 안장이 없어요")
+                    .replace("no saddle for pig", "돼지 안장이 없어요")
+                    .replace("mount failed", "탑승 실패")
+                    .replace("cook_timeout", "요리 시간 초과")
+                    .replace("no_campfire_found", "캠프파이어를 찾을 수 없어요")
+                    .replace("campfire_destroyed", "캠프파이어가 파괴됐어요")
+                    .replace("campfire_not_lit", "캠프파이어가 꺼져있어요")
+                    .replace("consume_failed", "소비 실패")
+                    .replace("no_bridge_material", "다리 재료가 없어요")
+                    .replace("invalid_material", "유효하지 않은 재료")
+                    .replace("area_already_lit", "이미 충분히 밝아요")
+                    .replace("no_materials", "재료 부족")
+                    // ── 기타 ──
+                    .replace("no_owner", "주인을 찾을 수 없어요")
+                    .replace("no_bone", "뼈가 없어요")
+                    .replace("no_fish", "물고기가 없어요")
+                    .replace("no_seeds", "씨앗이 없어요")
+                    .replace("horse_tame_failed", "말 길들이기 실패")
+                    .replace("tame_failed", "길들이기 실패")
+                    .replace("drop_failed", "버리기 실패")
+                    .replace("Owner not found", "주인을 찾을 수 없어요")
+                    .replace("exploration timeout", "탐험 시간 초과")
+                    .replace("no reachable frontier left", "도달 가능한 지역 없음")
+                    .replace("unreachable targets", "도달 불가 지점")
+                    .replace("need", "필요:")
+                    .replace("lapis but have", "청금석 보유:")
+                    .replace("level", "레벨")
+                    .replace("but have", "보유:")
+                    .replace("ticks", "틱")
+                    .replace("not_server_world", "서버 월드 아님");
+        }
         StringBuilder sb = new StringBuilder();
         sb.append(skillLabel).append(" 실패");
         if (!reason.isEmpty()) {

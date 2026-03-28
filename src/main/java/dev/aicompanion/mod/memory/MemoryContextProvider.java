@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Extracts useful memory context for LLM decision-making prompts.
@@ -115,7 +116,7 @@ public final class MemoryContextProvider {
                     "Player prefs: ", effectiveLimit);
             }
         } catch (Exception ignored) {
-            // graceful degradation
+            AiCompanionMod.LOGGER.debug("[MemoryContextProvider] Swallowed exception", ignored); // graceful degradation
         }
 
         return hints;
@@ -136,7 +137,7 @@ public final class MemoryContextProvider {
                 json.addProperty("strategies_avoid", negative);
             }
         } catch (Exception ignored) {
-            // graceful degradation
+            AiCompanionMod.LOGGER.debug("[MemoryContextProvider] Swallowed exception", ignored); // graceful degradation
         }
     }
 
@@ -153,7 +154,7 @@ public final class MemoryContextProvider {
             addPropertyIfNotBlank(json, "strategy_value_trend",
                 mem.summarizeStrategyValueTrend(3));
         } catch (Exception ignored) {
-            // graceful degradation
+            AiCompanionMod.LOGGER.debug("[MemoryContextProvider] Swallowed exception", ignored); // graceful degradation
         }
     }
 
@@ -171,7 +172,7 @@ public final class MemoryContextProvider {
                 }
             }
         } catch (Exception ignored) {
-            // graceful degradation
+            AiCompanionMod.LOGGER.debug("[MemoryContextProvider] Swallowed exception", ignored); // graceful degradation
         }
     }
 
@@ -185,7 +186,7 @@ public final class MemoryContextProvider {
             addPropertyIfNotBlank(json, "player_feedback_trend",
                 companion.getMemorySystem().summarizePlayerFeedbackTrend(3));
         } catch (Exception ignored) {
-            // graceful degradation
+            AiCompanionMod.LOGGER.debug("[MemoryContextProvider] Swallowed exception", ignored); // graceful degradation
         }
     }
 
@@ -203,7 +204,7 @@ public final class MemoryContextProvider {
                 }
             }
         } catch (Exception ignored) {
-            // graceful degradation
+            AiCompanionMod.LOGGER.debug("[MemoryContextProvider] Swallowed exception", ignored); // graceful degradation
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.skill;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.ai.CompanionBrainV2;
 import dev.aicompanion.mod.ai.CompanionPerceptionSnapshot;
 import dev.aicompanion.mod.ai.RuntimeBlackboard;
@@ -54,7 +55,14 @@ public record SharedTruth(
     String nearbyPoiSummary,
 
     // ── NEW: Reserved items ─────────────────────────────────────────────────
-    String reservedItems
+    String reservedItems,
+
+    // ── NEW: Autonomy awareness (V37-V39 통합) ────────────────────────────
+    String autonomyGoal,
+    String autonomyGoalReason,
+    String autonomyIntentSource,
+    int autonomyActiveIntentCount,
+    String autonomyCriticStatus
 ) {
     /**
      * Captures a SharedTruth snapshot from the companion's BrainV2 runtime state.
@@ -146,9 +154,9 @@ public record SharedTruth(
                             }
                         }
                     }
-                } catch (Exception ignored) { /* safety */ }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage()); }
             }
-        } catch (Exception ignored) { /* safety */ }
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage()); }
 
         // ── Inventory ───────────────────────────────────────────────────────
         try {
@@ -169,7 +177,7 @@ public record SharedTruth(
                     inventory = sb.toString();
                 }
             }
-        } catch (Exception ignored) { /* safety */ }
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage()); }
 
         // ── Perception ──────────────────────────────────────────────────────
         try {
@@ -188,7 +196,7 @@ public record SharedTruth(
                     }
                 }
             }
-        } catch (Exception ignored) { /* safety */ }
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage()); }
 
         // ── POI awareness ───────────────────────────────────────────────────
         try {
@@ -197,7 +205,7 @@ public record SharedTruth(
                 BlockPos companionPos = companion.getBlockPos();
                 nearbyPoiSummary = buildNearbyPoiSummary(mem, companionPos);
             }
-        } catch (Exception ignored) { /* safety */ }
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage()); }
 
         // ── Active promises (from pending speech queue as proxy) ─────────────
         // Real promise tracking would come from a PromiseLedger; for now
@@ -213,13 +221,40 @@ public record SharedTruth(
                 }
                 activePromises = Collections.unmodifiableList(promises);
             }
-        } catch (Exception ignored) { /* safety */ }
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage()); }
+
+        // Autonomy awareness
+        String autonomyGoal = "";
+        String autonomyGoalReason = "";
+        String autonomyIntentSource = "";
+        int autonomyActiveIntentCount = 0;
+        String autonomyCriticStatus = "";
+        try {
+            var brain2 = companion.getBrainV2();
+            if (brain2 != null && brain2.autonomyLoop() != null) {
+                var loop = brain2.autonomyLoop();
+                var deliberator = loop.deliberator();
+                if (deliberator.currentGoal() != null) {
+                    var goal = deliberator.currentGoal();
+                    autonomyGoal = goal.description();
+                    autonomyIntentSource = goal.type().name();
+                }
+                var decisions = deliberator.recentDecisions();
+                if (!decisions.isEmpty()) {
+                    autonomyGoalReason = decisions.getLast().reason();
+                }
+                autonomyActiveIntentCount = loop.arena().activeCount();
+                autonomyCriticStatus = loop.critic().statusSummary();
+            }
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage()); }
 
         return new SharedTruth(
             skill, planId, failure, promiseCount, inventory, dest, threatCount, threat,
             lastPlayerMessage, lastSpeechText, lastCompletedSkill, lastCompletedSummary,
             currentGoal, currentStep, currentTargetEntity, currentTargetPos,
-            activePromises, recentEvidence, confidenceHint, nearbyPoiSummary, reservedItems
+            activePromises, recentEvidence, confidenceHint, nearbyPoiSummary, reservedItems,
+            autonomyGoal, autonomyGoalReason, autonomyIntentSource,
+            autonomyActiveIntentCount, autonomyCriticStatus
         );
     }
 
@@ -246,7 +281,7 @@ public record SharedTruth(
             if (!"NONE".equals(safetyRejection)) {
                 evidence.add("safety:" + safetyRejection);
             }
-        } catch (Exception ignored) { /* safety */ }
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage()); }
         return Collections.unmodifiableList(evidence);
     }
 
@@ -261,7 +296,8 @@ public record SharedTruth(
             if (!"NONE".equals(failCode)) return "medium";
             if (bb.lastSkillSuccessTick() > 0) return "high";
             return "medium";
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[SharedTruth] capture error: {}", e.getMessage());
             return "unknown";
         }
     }

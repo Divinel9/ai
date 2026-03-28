@@ -6,6 +6,7 @@ import net.minecraft.nbt.NbtCompound;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Optional;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Manage context switches between tasks.
@@ -27,7 +28,7 @@ public final class ContextSwitchManager {
                 this.switchCooldown--;
             }
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[ContextSwitchManager] Swallowed exception", e); // silently handle
         }
     }
 

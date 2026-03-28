@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Surprise the player with gifts: collected rare items, crafted items,
@@ -57,6 +58,7 @@ public final class SurpriseGiftController {
         try {
             if (cooldown > 0) cooldown--;
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SurpriseGiftController] Swallowed exception", ignored);
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.runtime;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.build.MaterialPalette;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -85,7 +86,8 @@ public final class ReflectiveSubsystemSupport {
         for (SubsystemEntry entry : buckets.get(bucketIndex)) {
             try {
                 invoke(entry, currentTick, contexts);
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                AiCompanionMod.LOGGER.debug("tickBucket failed for {}: {}", entry.className(), ex.getMessage(), ex);
             }
         }
     }
@@ -109,7 +111,8 @@ public final class ReflectiveSubsystemSupport {
                 return;
             }
             method.invoke(receiver, args);
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            AiCompanionMod.LOGGER.debug("Reflective invoke failed for {}.{}: {}", entry.className(), method.getName(), ex.getMessage(), ex);
         }
     }
 
@@ -119,10 +122,12 @@ public final class ReflectiveSubsystemSupport {
             Object instance = null;
             try {
                 instance = type.getDeclaredConstructor().newInstance();
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                AiCompanionMod.LOGGER.debug("Failed to instantiate {}: {}", className, ex.getMessage());
             }
             return new SubsystemEntry(className, type, instance);
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            AiCompanionMod.LOGGER.debug("Failed to resolve class {}: {}", className, ex.getMessage());
             return new SubsystemEntry(className, null, null);
         }
     }

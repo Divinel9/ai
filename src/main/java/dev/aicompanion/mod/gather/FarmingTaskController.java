@@ -230,6 +230,8 @@ public final class FarmingTaskController {
     }
 
     public void tick(CompanionEntity companion) {
+        // V2 guard: gather controllers must not run independent behavior when SkillExecutorV2 is active
+        if (companion != null && companion.getBrainV2() != null) return;
         long startedAt = System.nanoTime();
         try {
             if (companion == null || companion.getWorld() == null || companion.getBehaviorSettings() == null) {
@@ -239,6 +241,7 @@ public final class FarmingTaskController {
             try {
                 this.farmingSubIntegrator.tick(companion, currentTick);
             } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[FarmingTaskController] Swallowed exception", e);
             }
             if (this.farmingFailureCount >= MAX_CONTROLLER_ERRORS && Math.floorMod(currentTick, RECOVERY_INTERVAL) != 0L) {
                 return;

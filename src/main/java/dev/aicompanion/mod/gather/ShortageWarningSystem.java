@@ -47,7 +47,11 @@ final class ShortageWarningSystem {
         if (shortages == null || shortages.isEmpty()) {
             return "";
         }
-        String top = prioritizeShortages(List.copyOf(shortages.keySet())).getFirst();
+        List<String> prioritized = prioritizeShortages(List.copyOf(shortages.keySet()));
+        if (prioritized.isEmpty()) {
+            return "";
+        }
+        String top = prioritized.getFirst();
         return SHORTAGE_CODE + ":item=" + top + ":missing=" + shortages.getOrDefault(top, 0);
     }
 

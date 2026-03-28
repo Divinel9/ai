@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class ResourceDepletionTracker {
     static final int MAX_TRACKED_ZONES = 64;
@@ -27,6 +28,7 @@ public final class ResourceDepletionTracker {
             zones.put(key, new DepletionZone(center, ZONE_RADIUS, resourceType, ratio, gameTick));
             pruneOldZones(gameTick);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[ResourceDepletionTracker] Swallowed exception", ignored);
         }
     }
 

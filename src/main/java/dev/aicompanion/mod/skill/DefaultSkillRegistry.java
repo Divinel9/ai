@@ -283,6 +283,22 @@ public final class DefaultSkillRegistry implements SkillRegistry {
             args -> new EquipBestWeaponSkill()
         );
 
+        register(
+            new SkillDescriptor("equip_item", true, true, false,
+                List.of("equip", "wear", "hold"),
+                List.of("{\"item\":\"diamond_sword\"}", "{\"item\":\"iron_helmet\"}")),
+            args -> new EquipItemSkill(getStr(args, "item", ""))
+        );
+        registerRoute("equip_item", List.of("equip", "wear", "hold"), true);
+
+        register(
+            new SkillDescriptor("use_item", true, true, false,
+                List.of("use", "drink", "throw"),
+                List.of("{\"item\":\"healing_potion\"}", "{\"item\":\"ender_pearl\"}")),
+            args -> new UseItemSkill(getStr(args, "item", ""))
+        );
+        registerRoute("use_item", List.of("use", "drink", "throw"), true);
+
         // -- Farming & Gathering --
 
         register(

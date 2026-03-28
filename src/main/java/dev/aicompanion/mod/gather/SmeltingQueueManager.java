@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class SmeltingQueueManager {
     static final int SMELT_TICKS_PER_ITEM = 200;
@@ -49,7 +50,7 @@ public final class SmeltingQueueManager {
                     new FurnaceInfo(pos.toImmutable(), active, Math.max(0, itemsRemaining),
                             "smelt:furnace:pos=" + pos.toShortString().replace(", ", ",")));
         } catch (Exception e) {
-            // silently ignore
+            AiCompanionMod.LOGGER.debug("[SmeltingQueueManager] Swallowed exception", e); // silently ignore
         }
     }
 
@@ -105,7 +106,7 @@ public final class SmeltingQueueManager {
             if (queue.isEmpty()) {
                 return "smelt:complete:empty";
             }
-            SmeltEntry top = queue.get(0);
+            SmeltEntry top = queue.getFirst();
             int remaining = top.count() - Math.max(0, count);
             if (remaining <= 0) {
                 queue.remove(0);

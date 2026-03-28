@@ -127,6 +127,9 @@ public final class AutonomousBehaviorController {
     }
 
     private AutonomousTrigger evaluateTriggers(CompanionEntity companion, CompanionPerceptionSnapshot snapshot, long worldTick) {
+        if (snapshot == null) {
+            return null;
+        }
         // 1. DANGER: hostile within 8 blocks → 즉시
         if (snapshot.nearbyHostileCount() > 0) {
             return AutonomousTrigger.DANGER;
@@ -180,6 +183,9 @@ public final class AutonomousBehaviorController {
     }
 
     private String buildSituationJson(CompanionEntity companion, CompanionPerceptionSnapshot snapshot, AutonomousTrigger trigger) {
+        if (snapshot == null || trigger == null) {
+            return "{}";
+        }
         JsonObject state = new JsonObject();
         state.addProperty("trigger", trigger.name().toLowerCase());
 
@@ -232,7 +238,9 @@ public final class AutonomousBehaviorController {
                 }
                 state.addProperty("food_count", foodCount);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[AutonomousBehaviorController] Swallowed exception", ignored);
+        }
 
         return GSON.toJson(state);
     }

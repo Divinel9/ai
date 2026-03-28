@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
 import net.minecraft.world.World;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Dimension-specific behavior: Nether (ghasts, lava), End (void, endermen),
@@ -39,7 +40,7 @@ public final class DimensionAwareness {
                 default -> { /* overworld: normal behavior */ }
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[DimensionAwareness] Swallowed exception", e); // Silently recover
         }
     }
 

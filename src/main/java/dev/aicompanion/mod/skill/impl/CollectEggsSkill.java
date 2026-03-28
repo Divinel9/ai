@@ -25,8 +25,10 @@ public final class CollectEggsSkill implements Skill {
     private static final double SCAN_RADIUS = 16.0D;
     private static final double PICKUP_DIST_SQ = 4.0D;
 
+    private static final int SEARCH_TIMEOUT_TICKS = 40;
     private int collected;
     private ItemEntity currentTarget;
+    private int searchTicks;
 
     @Override
     public String name() { return "collect_eggs"; }
@@ -49,23 +51,29 @@ public final class CollectEggsSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         if (this.currentTarget == null || !this.currentTarget.isAlive()) {
             this.currentTarget = findEggEntity(companion);
             if (this.currentTarget == null) {
-                return this.collected > 0
-                    ? SkillResult.success("collected " + this.collected + " eggs")
-                    : SkillResult.failed("no_eggs_found");
+                if (this.collected > 0) {
+                    return SkillResult.success("collected " + this.collected + " eggs");
+                }
+                this.searchTicks++;
+                if (this.searchTicks >= SEARCH_TIMEOUT_TICKS) {
+                    return SkillResult.failed(FailureCode.TARGET_GONE, "no_eggs_found", true);
+                }
+                return SkillResult.running("searching for eggs", (float) this.searchTicks / SEARCH_TIMEOUT_TICKS * 0.3f);
             }
+            this.searchTicks = 0;
         }
 
         double distSq = companion.squaredDistanceTo(this.currentTarget);
         if (distSq > PICKUP_DIST_SQ) {
             companion.getNavigation().startMovingTo(
                 this.currentTarget.getX(), this.currentTarget.getY(), this.currentTarget.getZ(), 1.0);
-            return SkillResult.running("moving to egg");
+            return SkillResult.running("moving to egg", Math.max(0.01f, Math.min(0.99f, (float) this.collected * 0.1f + 0.3f - (float) distSq / 200.0f)));
         }
 
         // Pick up
@@ -79,7 +87,7 @@ public final class CollectEggsSkill implements Skill {
         this.collected += count;
         this.currentTarget = null;
 
-        return SkillResult.running("collected egg (total: " + this.collected + ")");
+        return SkillResult.running("collected egg (total: " + this.collected + ")", 0.6f);
     }
 
     private ItemEntity findEggEntity(CompanionEntity companion) {

@@ -10,6 +10,9 @@ import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.DoorBlock;
+import net.minecraft.block.FenceGateBlock;
+import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.entity.vehicle.BoatEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -20,6 +23,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.Comparator;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Follow the owner with formation positioning, teleport-when-far,
@@ -78,17 +82,17 @@ public final class FollowSkill implements Skill {
     public SkillResult tick(CompanionEntity companion) {
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner == null) {
-            return SkillResult.failed("no_owner");
+            return SkillResult.failed(FailureCode.TARGET_GONE, "no_owner", true);
         }
 
         // --- boat auto-boarding ---
         if (tickBoatLogic(companion, owner)) {
-            return SkillResult.running("riding boat with owner");
+            return SkillResult.running("riding boat with owner", 0.80f);
         }
 
         // --- minecart auto-boarding ---
         if (tickMinecartLogic(companion, owner)) {
-            return SkillResult.running("riding minecart with owner");
+            return SkillResult.running("riding minecart with owner", 0.80f);
         }
 
         // --- detect player movement speed ---
@@ -119,14 +123,14 @@ public final class FollowSkill implements Skill {
         // --- teleport when too far ---
         if (distSq > TELEPORT_DISTANCE_SQ) {
             teleportNearOwner(companion, owner);
-            return SkillResult.running("teleported to owner");
+            return SkillResult.running("teleported to owner", 0.90f);
         }
 
         // --- close enough: idle but stay in follow ---
         if (distSq <= closeDistSq) {
             companion.getNavigation().stop();
             resetStuck(companion);
-            return SkillResult.running("near owner");
+            return SkillResult.running("near owner", computeProgress(distSq));
         }
 
         // --- stuck detection ---
@@ -141,22 +145,22 @@ public final class FollowSkill implements Skill {
         Vec3d moveTarget = computeFormationTarget(owner);
         if (this.stationaryTicks == STUCK_REROUTE_TICKS) {
             companion.getNavigation().startMovingTo(moveTarget.x, moveTarget.y, moveTarget.z, 1.08);
-            return SkillResult.running("stuck recovery: reroute");
+            return SkillResult.running("stuck recovery: reroute", computeProgress(distSq));
         } else if (this.stationaryTicks == STUCK_JUMP_TICKS) {
             companion.jump();
             companion.getNavigation().startMovingTo(moveTarget.x, moveTarget.y, moveTarget.z, 1.12);
-            return SkillResult.running("stuck recovery: jump");
+            return SkillResult.running("stuck recovery: jump", computeProgress(distSq));
         } else if (this.stationaryTicks == STUCK_BREAK_TICKS) {
             tryBreakObstacleToward(companion, owner.getBlockPos());
             companion.getNavigation().startMovingTo(moveTarget.x, moveTarget.y, moveTarget.z, 1.16);
-            return SkillResult.running("stuck recovery: break obstacle");
+            return SkillResult.running("stuck recovery: break obstacle", computeProgress(distSq));
         } else if (this.stationaryTicks >= STUCK_SWEEP_TICKS) {
             // sweep for walkable or just teleport
             if (!sweepToWalkable(companion)) {
                 teleportNearOwner(companion, owner);
             }
             resetStuck(companion);
-            return SkillResult.running("stuck recovery: sweep/teleport");
+            return SkillResult.running("stuck recovery: sweep/teleport", computeProgress(distSq));
         }
 
         // --- formation following ---
@@ -189,7 +193,7 @@ public final class FollowSkill implements Skill {
             companion.getNavigation().startMovingTo(owner, speed);
         }
 
-        return SkillResult.running("following dist=" + Math.round(Math.sqrt(distSq)));
+        return SkillResult.running("following dist=" + Math.round(Math.sqrt(distSq)), computeProgress(distSq));
     }
 
     // ──────────────── formation ────────────────
@@ -333,6 +337,36 @@ public final class FollowSkill implements Skill {
                 || state.isOf(Blocks.BEDROCK)) {
             return false;
         }
+        // If it's a door or fence gate, open it instead of breaking it
+        if (state.getBlock() instanceof DoorBlock door) {
+            if (!state.getBlock().getTranslationKey().contains("iron")) {
+                try {
+                    if (!state.get(DoorBlock.OPEN)) {
+                        world.setBlockState(pos, state.with(DoorBlock.OPEN, true));
+                        BlockPos other = state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down();
+                        BlockState otherState = world.getBlockState(other);
+                        if (otherState.getBlock() instanceof DoorBlock) {
+                            world.setBlockState(other, otherState.with(DoorBlock.OPEN, true));
+                        }
+                        return true;
+                    }
+                } catch (Exception ignored) {
+                    AiCompanionMod.LOGGER.debug("[FollowSkill] Swallowed exception", ignored);
+                }
+            }
+            return false;
+        }
+        if (state.getBlock() instanceof FenceGateBlock) {
+            try {
+                if (!state.get(FenceGateBlock.OPEN)) {
+                    world.setBlockState(pos, state.with(FenceGateBlock.OPEN, true));
+                    return true;
+                }
+            } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[FollowSkill] Swallowed exception", ignored);
+            }
+            return false;
+        }
         companion.swingHand(Hand.MAIN_HAND);
         return world.breakBlock(pos, false, companion);
     }
@@ -353,6 +387,13 @@ public final class FollowSkill implements Skill {
             }
         }
         return false;
+    }
+
+    /** Distance-based progress: close to owner => high progress, far => low. Clamped [0.01, 0.99]. */
+    private static float computeProgress(double distSq) {
+        // Map distance: 0 => 0.99, TELEPORT_DISTANCE_SQ => 0.01
+        float raw = 1.0f - (float)(distSq / TELEPORT_DISTANCE_SQ);
+        return Math.max(0.01f, Math.min(0.99f, raw));
     }
 
     private void resetStuck(CompanionEntity companion) {

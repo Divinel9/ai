@@ -64,6 +64,7 @@ public final class CompanionConfigExporter {
                 AiCompanionMod.LOGGER.warn("Failed to parse config from {}", inputPath);
                 return null;
             }
+            CompanionConfig.sanitize(imported);
             CompanionConfig.apply(imported);
             AiCompanionMod.LOGGER.info("Config imported from {}", inputPath);
             return imported;
@@ -98,6 +99,7 @@ public final class CompanionConfigExporter {
 
             CompanionConfig merged = GSON.fromJson(currentObj, CompanionConfig.class);
             if (merged != null) {
+                CompanionConfig.sanitize(merged);
                 CompanionConfig.apply(merged);
                 AiCompanionMod.LOGGER.info("Config merged from {}", inputPath);
             }

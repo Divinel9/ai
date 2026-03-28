@@ -6,6 +6,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.ButtonBlock;
 import net.minecraft.block.LeverBlock;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Interact with world blocks: open/close chests, press buttons, pull levers,
@@ -62,7 +63,7 @@ public final class BlockInteractionController {
                 }
             }
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[BlockInteractionController] Swallowed exception", e); // Silently recover
         }
     }
 

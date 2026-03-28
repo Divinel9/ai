@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.ai;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
@@ -50,7 +51,8 @@ public final class CelebrationController {
             if (celebrationTicks <= 0) {
                 currentCelebration = "";
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[CelebrationController] {}", e.getMessage());
         }
     }
 
@@ -70,7 +72,8 @@ public final class CelebrationController {
             double z = companion.getZ();
             serverWorld.spawnParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 8, 0.5, 0.5, 0.5, 0.1);
             serverWorld.spawnParticles(ParticleTypes.FIREWORK, x, y, z, 5, 0.4, 0.4, 0.4, 0.05);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[CelebrationController] {}", e.getMessage());
         }
     }
 }

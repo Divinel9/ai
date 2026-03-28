@@ -9,6 +9,7 @@ import dev.aicompanion.mod.entity.CompanionEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class NluPipeline {
     static final long MAX_PARSE_TIME_MS = 100L;
@@ -54,7 +55,7 @@ public final class NluPipeline {
                 normalizedInput = this.profanityFilter.sanitize(normalizedInput);
             }
         } catch (Exception e) {
-            // profanity filter failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // profanity filter failure is non-fatal
         }
 
         String expandedMessage = this.abbreviationExpander.expand(normalizedInput);
@@ -71,28 +72,28 @@ public final class NluPipeline {
         try {
             isQuestion = QuestionDetector.isQuestion(normalizedMessage);
         } catch (Exception e) {
-            // question detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // question detection failure is non-fatal
         }
 
         String negationCode = "";
         try {
             negationCode = NegationDetector.detectNegation(normalizedMessage);
         } catch (Exception e) {
-            // negation detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // negation detection failure is non-fatal
         }
 
         UrgencyLevel urgencyLevel = UrgencyLevel.NORMAL;
         try {
             urgencyLevel = UrgencyLevelDetector.detect(normalizedMessage);
         } catch (Exception e) {
-            // urgency detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // urgency detection failure is non-fatal
         }
 
         SentenceType sentenceType = SentenceType.DECLARATIVE;
         try {
             sentenceType = SentenceTypeDetector.detect(normalizedMessage);
         } catch (Exception e) {
-            // sentence type detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // sentence type detection failure is non-fatal
         }
 
         // --- Praise / Criticism detection ---
@@ -101,12 +102,12 @@ public final class NluPipeline {
         try {
             praiseCode = PraiseDetector.classifyPraise(normalizedMessage);
         } catch (Exception e) {
-            // praise detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // praise detection failure is non-fatal
         }
         try {
             criticismCode = CriticismDetector.classifyCriticism(normalizedMessage);
         } catch (Exception e) {
-            // criticism detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // criticism detection failure is non-fatal
         }
 
         // --- Repeat command tracking ---
@@ -115,7 +116,7 @@ public final class NluPipeline {
             this.repeatCommandDetector.record(normalizedMessage);
             isRepeat = this.repeatCommandDetector.isRepeated();
         } catch (Exception e) {
-            // repeat detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // repeat detection failure is non-fatal
         }
 
         // --- Topic tracking ---
@@ -124,7 +125,7 @@ public final class NluPipeline {
             this.topicTracker.updateTopic(normalizedMessage);
             currentTopic = this.topicTracker.getCurrentTopic();
         } catch (Exception e) {
-            // topic tracking failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // topic tracking failure is non-fatal
         }
 
         // --- Event logging ---
@@ -134,7 +135,7 @@ public final class NluPipeline {
                 : DialogueEventLogger.LOG_EVENT_CHAT;
             this.eventLogger.logEvent(eventType, normalizedMessage, this.contextTickCounter);
         } catch (Exception e) {
-            // event logging failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // event logging failure is non-fatal
         }
 
         // --- Conversation history ---
@@ -144,7 +145,7 @@ public final class NluPipeline {
                 : new UUID(0L, 0L);
             this.conversationHistory.recordExchange(playerUuid, playerMessage, "", this.contextTickCounter);
         } catch (Exception e) {
-            // conversation history failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // conversation history failure is non-fatal
         }
 
         // --- Additional parsers: emotion, negation, quantity, time ---
@@ -152,25 +153,25 @@ public final class NluPipeline {
         try {
             playerEmotion = EmotionKeywordDetector.detect(normalizedMessage);
         } catch (Exception e) {
-            // emotion keyword detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // emotion keyword detection failure is non-fatal
         }
         boolean fullStop = false;
         try {
             fullStop = this.negationParser.parseFullStop(normalizedMessage);
         } catch (Exception e) {
-            // full stop detection failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // full stop detection failure is non-fatal
         }
         int parsedQuantity = 1;
         try {
             parsedQuantity = this.quantityParser.parseQuantity(normalizedMessage);
         } catch (Exception e) {
-            // quantity parsing failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // quantity parsing failure is non-fatal
         }
         java.util.OptionalLong durationTicks = java.util.OptionalLong.empty();
         try {
             durationTicks = TimeExpressionParser.parseDurationTicks(normalizedMessage);
         } catch (Exception e) {
-            // time expression parsing failure is non-fatal
+            AiCompanionMod.LOGGER.debug("[NluPipeline] Swallowed exception", e); // time expression parsing failure is non-fatal
         }
 
         List<String> splitCommands = new ArrayList<>(CompoundCommandSplitter.splitCommands(normalizedMessage));

@@ -4,6 +4,7 @@ import dev.aicompanion.mod.entity.CompanionEntity;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Announces achievements: companion's own achievements (100 kills, etc.),
@@ -64,6 +65,7 @@ public final class AchievementAnnouncer {
         try {
             if (cooldown > 0) cooldown--;
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[AchievementAnnouncer] Swallowed exception", ignored);
         }
     }
 

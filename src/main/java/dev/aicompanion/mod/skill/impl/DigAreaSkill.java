@@ -73,7 +73,7 @@ public final class DigAreaSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         ensureDigPlan(companion, ctx);
@@ -84,7 +84,7 @@ public final class DigAreaSkill implements Skill {
             if (this.currentMiningPos == null) {
                 return this.minedCount > 0
                     ? SkillResult.success("mined " + this.minedCount + " blocks")
-                    : SkillResult.failed("no_blocks_to_mine");
+                    : SkillResult.failed(FailureCode.TARGET_GONE, "no_blocks_to_mine", true);
             }
             this.miningProgress = 0.0D;
         }
@@ -92,17 +92,17 @@ public final class DigAreaSkill implements Skill {
         BlockState state = serverWorld.getBlockState(this.currentMiningPos);
         if (state.isAir()) {
             this.currentMiningPos = null;
-            return SkillResult.running("block gone, finding next");
+            return SkillResult.running("block gone, finding next", 0.4f);
         }
 
         if (hasAdjacentLava(serverWorld, this.currentMiningPos)) {
             this.currentMiningPos = null;
-            return SkillResult.running("lava nearby, skipping");
+            return SkillResult.running("lava nearby, skipping", 0.4f);
         }
 
         if (hasFallDanger(serverWorld, this.currentMiningPos)) {
             this.currentMiningPos = null;
-            return SkillResult.running("fall danger, skipping");
+            return SkillResult.running("fall danger, skipping", 0.4f);
         }
 
         if (inv != null && inv.estimatedFreeCapacity() <= 0) {
@@ -120,7 +120,7 @@ public final class DigAreaSkill implements Skill {
                 // Can't reach this block — skip it
                 this.navStuckTicks = 0;
                 this.currentMiningPos = null;
-                return SkillResult.running("block unreachable, skipping");
+                return SkillResult.running("block unreachable, skipping", 0.4f);
             }
             companion.getNavigation().startMovingTo(
                 this.currentMiningPos.getX() + 0.5,
@@ -128,7 +128,7 @@ public final class DigAreaSkill implements Skill {
                 this.currentMiningPos.getZ() + 0.5,
                 1.0
             );
-            return SkillResult.running("approaching block");
+            return SkillResult.running("approaching block", 0.3f);
         }
         this.navStuckTicks = 0;
 
@@ -143,7 +143,7 @@ public final class DigAreaSkill implements Skill {
         double delta = calcMiningDelta(companion, state, serverWorld);
         if (delta <= 0.0D) {
             this.currentMiningPos = null;
-            return SkillResult.running("unbreakable block, skipping");
+            return SkillResult.running("unbreakable block, skipping", 0.4f);
         }
 
         this.miningProgress += delta;
@@ -183,10 +183,10 @@ public final class DigAreaSkill implements Skill {
             this.minedCount++;
             this.currentMiningPos = null;
             this.miningProgress = 0.0D;
-            return SkillResult.running("mined block (total: " + this.minedCount + ")");
+            return SkillResult.running("mined block (total: " + this.minedCount + ")", 0.7f);
         }
 
-        return SkillResult.running("mining " + crackStage + "/" + (BREAK_STAGES - 1));
+        return SkillResult.running("mining " + crackStage + "/" + (BREAK_STAGES - 1), (float) this.miningProgress);
     }
 
     @Override
@@ -196,6 +196,7 @@ public final class DigAreaSkill implements Skill {
         this.plannedTargets.clear();
         this.planInitialized = false;
         this.navStuckTicks = 0;
+        this.minedCount = 0;
     }
 
     /** Returns the ManipulationEngine from the companion's brain, or null if unavailable. */

@@ -6,6 +6,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Where the companion looks.
@@ -32,7 +33,7 @@ public final class CompanionGazeController {
             this.lookPos = entity.getEyePos();
             this.holdTicks = GAZE_HOLD_TICKS;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionGazeController] Swallowed exception", ignored); // safety
         }
     }
 
@@ -43,7 +44,7 @@ public final class CompanionGazeController {
             this.lookPos = pos;
             this.holdTicks = GAZE_HOLD_TICKS;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionGazeController] Swallowed exception", ignored); // safety
         }
     }
 
@@ -70,7 +71,7 @@ public final class CompanionGazeController {
                 this.lookPos = null;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionGazeController] Swallowed exception", ignored); // safety
         }
     }
 

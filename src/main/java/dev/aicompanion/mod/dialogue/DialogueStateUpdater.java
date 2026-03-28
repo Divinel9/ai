@@ -20,36 +20,46 @@ public final class DialogueStateUpdater {
     private final CompanionMemoryStore memoryStore = new CompanionMemoryStore();
     private final java.util.ArrayDeque<String> emotionShiftHistory = new java.util.ArrayDeque<>();
 
+    /** AutonomyLoop가 활성이면 dialogue 계층에서 행동 상태를 직접 변경하면 안 된다. */
+    private boolean isAutonomyActive(CompanionEntity companion) {
+        var brain = companion.getBrainV2();
+        return brain != null && brain.autonomyLoop() != null && brain.autonomyLoop().isEnabled();
+    }
+
     public boolean apply(CompanionEntity companion, DialogueIntent intent) {
         CompanionBehaviorSettings settings = companion.getBehaviorSettings();
         boolean changed = false;
 
         if (intent.directive().isPresent() && intent.plan().isEmpty() && intent.canonicalActions().isEmpty()) {
-            this.actionRegistry.prepareForPlayerCommandOverride(companion, companion.getWorld().getTime(), "player-command-directive", true);
-            settings.setCurrentDirective(intent.directive().get());
-            settings.setStandbyMode(false);
-            settings.setPreferredIdleDirective(intent.directive().get());
-            settings.markRecentPlayerCommand(companion.getWorld().getTime(), PLAYER_COMMAND_HOLD_TICKS);
-            if (intent.directive().get() == CompanionDirective.WAIT) {
-                companion.getNavigation().stop();
-                companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+            if (isAutonomyActive(companion)) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: skipping setCurrentDirective — AutonomyLoop is active");
+            } else {
+                this.actionRegistry.prepareForPlayerCommandOverride(companion, companion.getWorld().getTime(), "player-command-directive", true);
+                settings.setCurrentDirective(intent.directive().get());
+                settings.setStandbyMode(false);
+                settings.setPreferredIdleDirective(intent.directive().get());
+                settings.markRecentPlayerCommand(companion.getWorld().getTime(), PLAYER_COMMAND_HOLD_TICKS);
+                if (intent.directive().get() == CompanionDirective.WAIT) {
+                    companion.getNavigation().stop();
+                    companion.setVelocity(0.0D, companion.getVelocity().y, 0.0D);
+                }
+                // FIX: Ensure required parameters are set for action controllers when directive is set bare
+                if (intent.directive().get() == CompanionDirective.COMBAT_SUPPORT
+                        && settings.getRequestedCombatTarget().isBlank()) {
+                    settings.setRequestedCombatTarget("hostile");
+                    dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: COMBAT_SUPPORT directive set without combat target, defaulting to 'hostile'");
+                }
+                if (intent.directive().get() == CompanionDirective.BUILD_STRUCTURE
+                        && settings.getRequestedBuild().isBlank() && intent.buildTarget().isEmpty()) {
+                    settings.setRequestedBuild("small_house");
+                    dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: BUILD_STRUCTURE directive set without build target, defaulting to 'small_house'");
+                }
+                if (intent.directive().get() == CompanionDirective.GATHER_RESOURCE
+                        && settings.getRequestedResource().isBlank() && intent.gatherTarget().isEmpty()) {
+                    dev.aicompanion.mod.AiCompanionMod.LOGGER.warn("DialogueStateUpdater: GATHER_RESOURCE directive set without resource target! Gather will be idle.");
+                }
+                changed = true;
             }
-            // FIX: Ensure required parameters are set for action controllers when directive is set bare
-            if (intent.directive().get() == CompanionDirective.COMBAT_SUPPORT
-                    && settings.getRequestedCombatTarget().isBlank()) {
-                settings.setRequestedCombatTarget("hostile");
-                dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: COMBAT_SUPPORT directive set without combat target, defaulting to 'hostile'");
-            }
-            if (intent.directive().get() == CompanionDirective.BUILD_STRUCTURE
-                    && settings.getRequestedBuild().isBlank() && intent.buildTarget().isEmpty()) {
-                settings.setRequestedBuild("small_house");
-                dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: BUILD_STRUCTURE directive set without build target, defaulting to 'small_house'");
-            }
-            if (intent.directive().get() == CompanionDirective.GATHER_RESOURCE
-                    && settings.getRequestedResource().isBlank() && intent.gatherTarget().isEmpty()) {
-                dev.aicompanion.mod.AiCompanionMod.LOGGER.warn("DialogueStateUpdater: GATHER_RESOURCE directive set without resource target! Gather will be idle.");
-            }
-            changed = true;
         }
         if (intent.talkativeness().isPresent()) {
             settings.setTalkativeness(intent.talkativeness().get());
@@ -111,7 +121,14 @@ public final class DialogueStateUpdater {
             changed = true;
         }
 
-        boolean queued = !voicePolicyHandled && !immediateHandled && this.actionRegistry.replaceQueueFromIntent(companion, intent, "dialogue-llm");
+        boolean queued = false;
+        if (!voicePolicyHandled && !immediateHandled) {
+            if (isAutonomyActive(companion)) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: skipping replaceQueueFromIntent — AutonomyLoop is active");
+            } else {
+                queued = this.actionRegistry.replaceQueueFromIntent(companion, intent, "dialogue-llm");
+            }
+        }
         if (queued) {
             settings.setStandbyMode(false);
             settings.markRecentPlayerCommand(companion.getWorld().getTime(), PLAYER_COMMAND_HOLD_TICKS);
@@ -155,6 +172,10 @@ public final class DialogueStateUpdater {
         return switch (task.get().kind()) {
             case REPORT_TASK_QUEUE, REPORT_DIAGNOSTICS -> true;
             case CANCEL_TASK -> {
+                if (isAutonomyActive(companion)) {
+                    dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: skipping CANCEL_TASK behavior changes — AutonomyLoop is active");
+                    yield false;
+                }
                 currentTask.ifPresent(active -> {
                     this.memoryStore.recordPlayerFeedback(companion, active, PlayerFeedbackSignal.CANCELLED, gameTime, companion.getBlockPos());
                     companion.getPlayerPreferenceModel().recordTaskOutcome(active, false);
@@ -199,6 +220,10 @@ public final class DialogueStateUpdater {
                 yield true;
             }
             case ENTER_STANDBY_MODE -> {
+                if (isAutonomyActive(companion)) {
+                    dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: skipping ENTER_STANDBY_MODE — AutonomyLoop is active");
+                    yield false;
+                }
                 companion.getBehaviorSettings().setStandbyMode(true);
                 companion.getBehaviorSettings().setCurrentDirective(CompanionDirective.WAIT);
                 companion.getTaskQueue().setPaused(true);
@@ -211,6 +236,10 @@ public final class DialogueStateUpdater {
     }
 
     private boolean applyCanonicalMovementOrReportingTask(CompanionEntity companion, DialogueIntent intent) {
+        if (isAutonomyActive(companion)) {
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.info("DialogueStateUpdater: skipping applyCanonicalMovementOrReportingTask — AutonomyLoop is active");
+            return false;
+        }
         return this.canonicalTaskCompiler.compile(intent)
             .flatMap(task -> task.directive().map(directive -> {
                 this.actionRegistry.prepareForPlayerCommandOverride(companion, companion.getWorld().getTime(), "player-command-movement", true);

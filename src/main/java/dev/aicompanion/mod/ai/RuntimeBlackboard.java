@@ -2,6 +2,7 @@ package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.skill.FailureCode;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -240,6 +241,14 @@ public final class RuntimeBlackboard {
         this.lastCompletedSummary = summary != null ? summary : "";
     }
 
+    // ── Give item result tracking ────────────────────────────────────────────
+    private String lastGiveResult = "";
+
+    public String lastGiveResult() { return lastGiveResult; }
+    public void recordLastGiveResult(String result) {
+        this.lastGiveResult = result != null ? result : "";
+    }
+
     // ── Day behavior mode ────────────────────────────────────────────────────
 
     /**
@@ -258,6 +267,48 @@ public final class RuntimeBlackboard {
             case "sunset", "night" -> "cautious";
             default -> "normal";
         };
+    }
+
+    // ── Stale entry cleanup ────────────────────────────────────────────────
+
+    private static final int MAX_RESERVATIONS = 50;
+    private static final int MAX_OBSERVATIONS = 100;
+    private static final long RESERVATION_STALE_TICKS = 1200L; // 60 seconds
+    private static final long OBSERVATION_STALE_TICKS = 6000L; // 5 minutes
+
+    /**
+     * Removes expired cooldowns, stale reservations, and old observations.
+     * Should be called periodically (e.g., every 200 ticks) from the brain tick loop.
+     */
+    public void cleanStaleEntries(long currentTick) {
+        // Remove expired cooldowns
+        cooldownUntilTick.entrySet().removeIf(e -> currentTick >= e.getValue());
+
+        // Remove reservations older than threshold
+        reservations.entrySet().removeIf(e ->
+            currentTick - e.getValue().reservedAtTick() > RESERVATION_STALE_TICKS);
+
+        // Remove stale observations and enforce size bound
+        observations.entrySet().removeIf(e ->
+            currentTick - e.getValue().capturedAtTick() > OBSERVATION_STALE_TICKS);
+
+        // Hard size cap: if still over limit, remove oldest entries
+        if (reservations.size() > MAX_RESERVATIONS) {
+            reservations.entrySet().stream()
+                .sorted(Comparator.comparingLong(e -> e.getValue().reservedAtTick()))
+                .limit(reservations.size() - MAX_RESERVATIONS)
+                .map(Map.Entry::getKey)
+                .toList()
+                .forEach(reservations::remove);
+        }
+        if (observations.size() > MAX_OBSERVATIONS) {
+            observations.entrySet().stream()
+                .sorted(Comparator.comparingLong(e -> e.getValue().capturedAtTick()))
+                .limit(observations.size() - MAX_OBSERVATIONS)
+                .map(Map.Entry::getKey)
+                .toList()
+                .forEach(observations::remove);
+        }
     }
 
     // ── Lifecycle reset ─────────────────────────────────────────────────────

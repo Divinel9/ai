@@ -68,22 +68,22 @@ public final class EnchantSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         this.ticksElapsed++;
         if (this.ticksElapsed > SESSION_TIMEOUT) {
-            return SkillResult.failed("enchant_timeout");
+            return SkillResult.failed(FailureCode.TIMEOUT, "enchant_timeout", true);
         }
 
         return switch (this.state) {
             case FIND_TABLE -> {
                 this.tablePos = findEnchantingTable(companion, serverWorld);
                 if (this.tablePos == null) {
-                    yield SkillResult.failed("no_enchanting_table_found");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_enchanting_table_found", true);
                 }
                 this.state = State.APPROACH;
-                yield SkillResult.running("found enchanting table");
+                yield SkillResult.running("found enchanting table", 0.2f);
             }
             case APPROACH -> {
                 double distSq = companion.squaredDistanceTo(
@@ -91,22 +91,25 @@ public final class EnchantSkill implements Skill {
                 if (distSq > REACH_SQ) {
                     companion.getNavigation().startMovingTo(
                         tablePos.getX() + 0.5, tablePos.getY(), tablePos.getZ() + 0.5, 1.0);
-                    yield SkillResult.running("moving to enchanting table");
+                    yield SkillResult.running("moving to enchanting table", 0.4f);
                 }
                 companion.getNavigation().stop();
                 this.state = State.ENCHANT;
-                yield SkillResult.running("at enchanting table");
+                yield SkillResult.running("at enchanting table", 0.6f);
             }
             case ENCHANT -> {
                 ItemStack mainhand = companion.getEquippedStack(EquipmentSlot.MAINHAND);
                 if (mainhand.isEmpty()) {
-                    yield SkillResult.failed("no_item_equipped");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_item_equipped", true);
                 }
 
                 InventoryController inv = companion.getInventoryController();
+                if (inv == null) {
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+                }
                 int lapisCount = inv.countMatchingTarget("lapis_lazuli");
                 if (lapisCount < 1) {
-                    yield SkillResult.failed("no_lapis_lazuli");
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "no_lapis_lazuli", true);
                 }
 
                 int bookshelves = countBookshelves(serverWorld, tablePos);
@@ -118,7 +121,7 @@ public final class EnchantSkill implements Skill {
                 // Required lapis = slot + 1
                 int lapisRequired = enchantSlot + 1;
                 if (lapisCount < lapisRequired) {
-                    yield SkillResult.failed("need " + lapisRequired + " lapis but have " + lapisCount);
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "need " + lapisRequired + " lapis but have " + lapisCount, true);
                 }
 
                 // Required levels
@@ -128,7 +131,7 @@ public final class EnchantSkill implements Skill {
                     default -> 30;
                 };
                 if (xpLevel < levelRequired) {
-                    yield SkillResult.failed("need level " + levelRequired + " but have " + xpLevel);
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "need level " + levelRequired + " but have " + xpLevel, false);
                 }
 
                 inv.consume(Items.LAPIS_LAZULI, lapisRequired);

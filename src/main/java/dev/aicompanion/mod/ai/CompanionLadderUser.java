@@ -5,6 +5,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.LadderBlock;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Use ladders properly.
@@ -42,7 +43,7 @@ public final class CompanionLadderUser {
                 this.climbingUp = false;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionLadderUser] Swallowed exception", ignored); // safety
         }
     }
 

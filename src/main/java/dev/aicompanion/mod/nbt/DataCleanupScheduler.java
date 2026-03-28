@@ -85,7 +85,7 @@ public final class DataCleanupScheduler {
                         }
                     }
                 } catch (Exception e) {
-                    // skip malformed timestamp
+                    AiCompanionMod.LOGGER.debug("[DataCleanupScheduler] Swallowed exception", e); // skip malformed timestamp
                 }
             }
         }
@@ -109,7 +109,7 @@ public final class DataCleanupScheduler {
                     }
                 }
             } catch (Exception e) {
-                // skip
+                AiCompanionMod.LOGGER.debug("[DataCleanupScheduler] Swallowed exception", e); // skip
             }
         }
         for (String key : emptyKeys) {

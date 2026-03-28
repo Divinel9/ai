@@ -41,6 +41,19 @@ public final class CapabilityCompiler {
         ItemAffordanceIndex itemIndex = ItemAffordanceIndex.getInstance();
         EntityInteractionIndex entityIndex = EntityInteractionIndex.getInstance();
 
+        if (recipes == null) {
+            AiCompanionMod.LOGGER.warn("[CapabilityCompiler] RecipeGraphBuilder not yet built, skipping compile");
+            return lastGraph;
+        }
+        if (itemIndex == null) {
+            AiCompanionMod.LOGGER.warn("[CapabilityCompiler] ItemAffordanceIndex not yet built, skipping compile");
+            return lastGraph;
+        }
+        if (entityIndex == null) {
+            AiCompanionMod.LOGGER.warn("[CapabilityCompiler] EntityInteractionIndex not yet built, skipping compile");
+            return lastGraph;
+        }
+
         // Gather current inventory items
         Set<String> inventoryItemIds = gatherInventoryItems(companion);
 
@@ -76,8 +89,9 @@ public final class CapabilityCompiler {
 
     /**
      * Refresh capability surface. Returns cached graph if nothing changed.
+     * Synchronized to prevent read-modify-write race on lastGraph / lastRefreshTick.
      */
-    public CapabilityGraph refresh(CompanionEntity companion, long worldTick) {
+    public synchronized CapabilityGraph refresh(CompanionEntity companion, long worldTick) {
         if (lastGraph != null && worldTick - lastRefreshTick < 200) {
             return lastGraph;
         }
@@ -90,6 +104,25 @@ public final class CapabilityCompiler {
      */
     public CapabilityGraph lastGraph() {
         return lastGraph;
+    }
+
+    /**
+     * Invalidate the cached graph, forcing recompile on next refresh().
+     * Call when inventory, equipment, or world state changes significantly.
+     * Event-driven invalidation (V37-V39 통합: request-time full recompute 금지).
+     */
+    public void invalidateCache() {
+        lastRefreshTick = -1;
+        AiCompanionMod.LOGGER.debug("[CapabilityCompiler] Cache invalidated (event-driven)");
+    }
+
+    /**
+     * Returns a compact capability view for hot path use.
+     * Returns the cached graph without recomputing.
+     * If no graph is cached, returns null.
+     */
+    public CapabilityGraph compactView() {
+        return lastGraph; // hot path에서는 캐시된 결과만
     }
 
     // ── Inventory gathering ─────────────────────────────────────────────────
@@ -280,6 +313,7 @@ public final class CapabilityCompiler {
         return false;
     }
 
+    // TODO: Replace string-matching isFoodItem with Item.getFoodComponent() != null check via registry lookup.
     private static boolean isFoodItem(String itemId) {
         // Common food items in Minecraft — detected by naming patterns
         return itemId.contains("cooked_") || itemId.contains("bread") || itemId.contains("apple")

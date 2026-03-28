@@ -59,10 +59,13 @@ public final class DecisionTreeEvaluator {
             return Optional.of(node.getAction());
         }
 
-        for (DecisionNode child : node.getChildren()) {
-            Optional<String> result = evaluateNode(child, snapshot, depth + 1);
-            if (result.isPresent()) {
-                return result;
+        List<DecisionNode> children = node.getChildren();
+        if (children != null) {
+            for (DecisionNode child : children) {
+                Optional<String> result = evaluateNode(child, snapshot, depth + 1);
+                if (result.isPresent()) {
+                    return result;
+                }
             }
         }
 

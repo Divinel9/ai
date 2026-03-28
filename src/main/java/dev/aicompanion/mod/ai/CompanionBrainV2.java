@@ -4,14 +4,17 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.diagnostic.FeelScoreCalculator;
+import dev.aicompanion.mod.diagnostic.QuickGate;
 import dev.aicompanion.mod.diagnostic.RuntimeStats;
 import dev.aicompanion.mod.diagnostic.SessionRecorder;
+import dev.aicompanion.mod.diagnostic.SmokeGate;
 import dev.aicompanion.mod.diagnostic.StartupSelfCheck;
 import dev.aicompanion.mod.diagnostic.TruthChecker;
 import dev.aicompanion.mod.dialogue.DialogueGeneratorV2;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.memory.MemoryEventType;
 import dev.aicompanion.mod.memory.runtime.MemoryFacade;
+import net.minecraft.nbt.NbtCompound;
 import dev.aicompanion.mod.entity.CompanionLifecycleManager;
 import dev.aicompanion.mod.worldmodel.ManipulationEngine;
 import dev.aicompanion.mod.network.CompanionHudPayload;
@@ -19,6 +22,14 @@ import dev.aicompanion.mod.observation.ObserverHub;
 import dev.aicompanion.mod.skill.CommandIntentRouter;
 import dev.aicompanion.mod.skill.ControlArbiter;
 import dev.aicompanion.mod.skill.DefaultSkillRegistry;
+import dev.aicompanion.mod.skill.intent.AutonomyLoop;
+import dev.aicompanion.mod.skill.intent.Intent;
+import dev.aicompanion.mod.skill.intent.IntentType;
+import dev.aicompanion.mod.skill.intent.source.AutonomousIntentSource;
+import dev.aicompanion.mod.skill.intent.source.CommitmentIntentSource;
+import dev.aicompanion.mod.skill.intent.source.IntentSourceContext;
+import dev.aicompanion.mod.skill.intent.source.PlayerIntentSource;
+import dev.aicompanion.mod.skill.intent.source.ReactiveIntentSource;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.HotState;
 import dev.aicompanion.mod.skill.HudData;
@@ -82,6 +93,9 @@ public final class CompanionBrainV2 {
     private final dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler;
     private final ManipulationEngine manipulationEngine;
     private volatile MemoryFacade memoryFacade; // lazy-init: needs companion's MemorySystem
+    private volatile NbtCompound pendingFacadeNbt; // deferred NBT to apply when facade is first created
+    private final AutonomyLoop autonomyLoop;
+    private final dev.aicompanion.mod.diagnostic.LatencyTracer latencyTracer;
 
     // ── Diagnostic systems ──────────────────────────────────────────────────
 
@@ -100,42 +114,57 @@ public final class CompanionBrainV2 {
     // ── HUD cadence ─────────────────────────────────────────────────────────
 
     private static final int HUD_SEND_INTERVAL = 5;
-    private long nextHudSendTick = 0L;
+    private long nextHudSendTick = 20L; // stagger: delay first HUD send by 1 second
 
     // ── FeelScore periodic logging (every 6000 ticks = ~5 minutes) ─────────
 
     private static final int FEEL_SCORE_INTERVAL = 6000;
-    private long nextFeelScoreTick = FEEL_SCORE_INTERVAL;
+    private long nextFeelScoreTick = FEEL_SCORE_INTERVAL + 40;
 
     // ── SessionRecorder flush (every 12000 ticks = ~10 minutes) ─────────
 
     private static final int RECORDER_FLUSH_INTERVAL = 12000;
-    private long nextRecorderFlushTick = RECORDER_FLUSH_INTERVAL;
+    private long nextRecorderFlushTick = RECORDER_FLUSH_INTERVAL + 60;
 
     // ── LongTermGoalManager tick (every 2400 ticks = ~2 minutes) ─────────
 
     private static final int GOAL_MANAGER_INTERVAL = 2400;
-    private long nextGoalManagerTick = GOAL_MANAGER_INTERVAL;
+    private long nextGoalManagerTick = GOAL_MANAGER_INTERVAL + 80;
 
     // ── LearningSystemManager tick (every 600 ticks = ~30 seconds) ───────
 
     private static final int LEARNING_SYSTEM_INTERVAL = 600;
-    private long nextLearningSystemTick = LEARNING_SYSTEM_INTERVAL;
+    private long nextLearningSystemTick = LEARNING_SYSTEM_INTERVAL + 100;
 
     // ── PlayerHabitAnalyzer tick (every 2400 ticks = ~2 minutes) ─────────
 
     private static final int HABIT_ANALYZER_INTERVAL = 2400;
-    private long nextHabitAnalyzerTick = HABIT_ANALYZER_INTERVAL;
+    private long nextHabitAnalyzerTick = HABIT_ANALYZER_INTERVAL + 120;
 
     // ── Reflection summarizer (every 6000 ticks = ~5 minutes) ─────────────
 
     private static final int REFLECTION_INTERVAL = 6000;
-    private long nextReflectionTick = REFLECTION_INTERVAL;
+    private long nextReflectionTick = REFLECTION_INTERVAL + 140;
 
     // ── Capability refresh (every 200 ticks = ~10 seconds) ─────────────────
 
     private static final int CAPABILITY_REFRESH_INTERVAL = 200;
-    private long nextCapabilityRefreshTick = CAPABILITY_REFRESH_INTERVAL;
+    private long nextCapabilityRefreshTick = CAPABILITY_REFRESH_INTERVAL + 160;
+
+    // ── Smoke Gate (every 6000 ticks = ~5 minutes) ─────────────────────────
+
+    private static final int SMOKE_GATE_INTERVAL = 6000;
+    private long nextSmokeGateTick = SMOKE_GATE_INTERVAL + 180;
+
+    // ── Autonomy Gate (every 2400 ticks = ~2 minutes) ────────────────────
+
+    private static final int AUTONOMY_GATE_INTERVAL = 2400;
+    private long nextAutonomyGateTick = AUTONOMY_GATE_INTERVAL + 200;
+
+    // ── Autonomy speech dedup (같은 key 반복 방지, 600틱=30초 cooldown) ────
+    private static final int AUTONOMY_SPEECH_COOLDOWN_TICKS = 600;
+    private String lastAutonomySpeechKey = "";
+    private long lastAutonomySpeechTick = -999_999;
 
     // ── Performance tracking ────────────────────────────────────────────────
 
@@ -170,18 +199,30 @@ public final class CompanionBrainV2 {
         );
         this.skillExecutor.setRuntimeStats(this.runtimeStats);
         this.skillExecutor.setSafetyPostCheck(this.safetyPostCheck);
+        this.skillExecutor.setSessionRecorder(this.sessionRecorder);
         this.commandRouter = new CommandIntentRouter(skillRegistry);
         this.dialogueGenerator = new DialogueGeneratorV2();
         this.dialogueGenerator.setDiagnostics(this.truthChecker, this.runtimeStats);
+        this.latencyTracer = new dev.aicompanion.mod.diagnostic.LatencyTracer();
+        this.truthChecker.setLatencyTracer(this.latencyTracer);
+        this.skillExecutor.setLatencyTracer(this.latencyTracer);
         this.taskPlanner = new TaskPlanner(skillRegistry, runtimeBlackboard, new ReplanPolicy());
         this.taskPlanner.setDialogueGenerator(this.dialogueGenerator);
         this.taskPlanner.setCapabilityCompiler(this.capabilityCompiler);
+        this.taskPlanner.setLatencyTracer(this.latencyTracer);
         this.skillExecutor.setDialogueGenerator(this.dialogueGenerator);
         this.skillExecutor.setReplanCallback(
             (companion, execution, reason) -> taskPlanner.submitReplan(companion, execution, reason)
         );
         this.localBehaviorTree = new LocalBehaviorTree();
         this.manipulationEngine = new ManipulationEngine();
+
+        // AutonomyLoop: 자율판단 루프 초기화 + 4개 IntentSource 등록
+        this.autonomyLoop = new AutonomyLoop();
+        this.autonomyLoop.registerSource(new PlayerIntentSource());
+        this.autonomyLoop.registerSource(new ReactiveIntentSource());
+        this.autonomyLoop.registerSource(new CommitmentIntentSource());
+        this.autonomyLoop.registerSource(new AutonomousIntentSource());
 
         this.observerHub.registerDefaults();
 
@@ -229,15 +270,24 @@ public final class CompanionBrainV2 {
             }
         }
 
-        // Lazy-init MemoryFacade once MemorySystem is available
+        // Lazy-init MemoryFacade once MemorySystem is available (double-checked locking)
         if (this.memoryFacade == null) {
-            try {
-                var mem = companion.getMemorySystem();
-                if (mem != null) {
-                    this.memoryFacade = new MemoryFacade(mem);
+            synchronized (this) {
+                if (this.memoryFacade == null) {
+                    try {
+                        var mem = companion.getMemorySystem();
+                        if (mem != null) {
+                            this.memoryFacade = new MemoryFacade(mem);
+                            // Apply deferred NBT if it was loaded before facade init
+                            if (this.pendingFacadeNbt != null) {
+                                this.memoryFacade.readNbt(this.pendingFacadeNbt);
+                                this.pendingFacadeNbt = null;
+                            }
+                        }
+                    } catch (Exception e) {
+                        AiCompanionMod.LOGGER.debug("CompanionBrainV2: MemoryFacade init deferred", e);
+                    }
                 }
-            } catch (Exception e) {
-                AiCompanionMod.LOGGER.debug("CompanionBrainV2: MemoryFacade init deferred", e);
             }
         }
 
@@ -275,13 +325,119 @@ public final class CompanionBrainV2 {
         taskPlanner.pollCompleted(companion, skillExecutor);
 
         // Phase 5b: Day/night and hunger reaction controllers
-        // These set work cycle summaries (time:dusk, time:dawn, status:companion_hungry)
-        // which the ProactiveSpeech/IdleBanter nodes pick up for contextual commentary
-        dayNightController.tick(companion);
-        hungerController.tick(companion);
+        // AutonomyLoop 활성 시 건너뜀 — ReactiveIntentSource가 이 역할을 대체
+        if (!autonomyLoop.isEnabled()) {
+            dayNightController.tick(companion);
+            hungerController.tick(companion);
+        }
+
+        // Phase 5c: AutonomyLoop — 자율판단 루프 (cadence 기반, non-blocking)
+        try {
+            var owner = companion.getOwnerPlayer();
+            boolean playerNearby = owner != null && companion.squaredDistanceTo(owner) < 2500; // 50 blocks
+            double playerDist = owner != null ? companion.distanceTo(owner) : 999;
+            boolean isDaytime = companion.getWorld().isDay();
+            boolean hasHostiles = hot.nearbyHostileCount() > 0;
+            int hostileCount = hot.nearbyHostileCount();
+
+            IntentSourceContext autonomyContext = new IntentSourceContext(
+                    hot,
+                    SharedTruth.capture(companion),
+                    autonomyLoop.arena().activeIntents(),
+                    worldTick,
+                    playerNearby, playerDist, isDaytime,
+                    companion.getHealth(), companion.getMaxHealth(),
+                    hot.hunger(),
+                    hot.freeSlots(),
+                    hasHostiles, hostileCount,
+                    hot.biome(), hot.dimension(),
+                    memoryFacade
+            );
+            Intent selectedIntent = autonomyLoop.tickIfDue(autonomyContext, SharedTruth.capture(companion), worldTick);
+
+            // Wire selected intent to SkillExecutorV2 — skip PLAYER_COMMAND (handled in handlePlayerInput)
+            // Also skip if any autonomy skill is already running (prevents dispatch spam)
+            boolean hasActiveAutonomySkill = skillExecutor.activeExecutions().values().stream()
+                    .anyMatch(exec -> exec.context() != null
+                            && exec.context().metadata() != null
+                            && exec.context().metadata().containsKey("intentType"));
+            if (selectedIntent != null
+                    && selectedIntent.skillName() != null
+                    && selectedIntent.type() != IntentType.PLAYER_COMMAND
+                    && !skillExecutor.hasPlayerOwnedTask()
+                    && !hasActiveAutonomySkill) {
+
+                // Intent.args()를 JsonObject로 변환 (예: "x=123,y=64,z=-200" → {"x":123,"y":64,"z":-200})
+                com.google.gson.JsonObject skillArgs = new com.google.gson.JsonObject();
+                if (selectedIntent.args() != null && !selectedIntent.args().isBlank()) {
+                    try {
+                        // "key=value,key=value" 형식 파싱
+                        for (String pair : selectedIntent.args().split(",")) {
+                            String[] kv = pair.trim().split("=", 2);
+                            if (kv.length == 2) {
+                                try {
+                                    skillArgs.addProperty(kv[0].trim(), Integer.parseInt(kv[1].trim()));
+                                } catch (NumberFormatException e) {
+                                    skillArgs.addProperty(kv[0].trim(), kv[1].trim());
+                                }
+                            }
+                        }
+                    } catch (Exception e) {
+                        AiCompanionMod.LOGGER.debug("Intent args parse failed: {}", selectedIntent.args());
+                    }
+                }
+                Skill autonomySkill = skillRegistry.create(selectedIntent.skillName(), skillArgs);
+                if (autonomySkill != null) {
+                    SkillContext autonomyCtx = new SkillContext(
+                            -1L, 0L, SkillSource.AUTONOMY, selectedIntent.priority().ordinal(),
+                            skillArgs,
+                            null, null, null, null,
+                            null, 0,
+                            null, Map.of("intentId", selectedIntent.id().toString(),
+                                         "intentType", selectedIntent.type().name())
+                    );
+                    SkillExecutorV2.StartDecision decision = skillExecutor.enqueueOrStart(
+                            companion, autonomySkill, autonomyCtx, selectedIntent.priority());
+
+                    AiCompanionMod.LOGGER.info("[TRACE] autonomy_dispatch intent={} skill={} priority={} started={}",
+                            selectedIntent.description(), selectedIntent.skillName(),
+                            selectedIntent.priority(), decision.started());
+
+                    // Feed intent info to LatencyTracer
+                    latencyTracer.beginTrace("autonomy:" + selectedIntent.skillName(), worldTick);
+                    latencyTracer.recordIntentInfo(
+                            selectedIntent.type().name(),
+                            autonomyLoop.arena().activeIntents().size(),
+                            selectedIntent.skillName(),
+                            selectedIntent.generationReason() != null ? selectedIntent.generationReason() : "autonomy"
+                    );
+                    if (decision.started()) {
+                        latencyTracer.recordExecuteSubmit();
+                        latencyTracer.recordFirstActionStart();
+                        // Enqueue autonomy speech (한국어 자연 설명) — 같은 key 반복 방지
+                        String speechKey = "autonomy." + selectedIntent.skillName();
+                        boolean speechOnCooldown = speechKey.equals(lastAutonomySpeechKey)
+                                && (worldTick - lastAutonomySpeechTick) < AUTONOMY_SPEECH_COOLDOWN_TICKS;
+                        if (!speechOnCooldown) {
+                            dialogueGenerator.enqueueAck(speechKey, companion);
+                            lastAutonomySpeechKey = speechKey;
+                            lastAutonomySpeechTick = worldTick;
+                        }
+                    }
+                    latencyTracer.endTrace();
+                } else {
+                    AiCompanionMod.LOGGER.debug("[TRACE] autonomy_dispatch_skip: unknown skill={}", selectedIntent.skillName());
+                }
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CompanionBrainV2: AutonomyLoop tick failed", e);
+        }
 
         // Phase 6: Local behavior tree (idle/reactive)
-        localBehaviorTree.tickIfDue(companion, hot, runtimeBlackboard, observerHub, skillExecutor);
+        // AutonomyLoop 활성 시 건너뜀 — AutonomousIntentSource가 유휴 행동을 대체
+        if (!autonomyLoop.isEnabled()) {
+            localBehaviorTree.tickIfDue(companion, hot, runtimeBlackboard, observerHub, skillExecutor);
+        }
 
         // Phase 7: Dialogue / voice delivery
         dialogueGenerator.refreshTruth(companion);
@@ -325,18 +481,40 @@ public final class CompanionBrainV2 {
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.debug("CompanionBrainV2: MemorySystem maintenance failed", e);
             }
+            // Periodic capability refresh (ensures cache stays fresh even without events)
+            try {
+                capabilityCompiler.refresh(companion, worldTick);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: CapabilityCompiler periodic refresh failed", e);
+            }
+            // MemoryFacade confidence decay (POI/failure confidence 시간 경과 감소)
+            try {
+                if (memoryFacade != null) {
+                    memoryFacade.decayAllConfidence(worldTick);
+                }
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: MemoryFacade confidence decay failed", e);
+            }
         }
 
         // Phase 10c: LongTermGoalManager tick (every 2400 ticks = ~2 minutes)
+        // GUARD: AutonomyLoop의 GoalDeliberator가 활성이면 이중 판단 방지를 위해 건너뜀
         if (worldTick >= nextGoalManagerTick) {
             nextGoalManagerTick = worldTick + GOAL_MANAGER_INTERVAL;
-            try {
-                var goalManager = companion.getLongTermGoalManager();
-                if (goalManager != null) {
-                    goalManager.tick(companion);
+            boolean autonomyGoalActive = autonomyLoop.isEnabled()
+                    && autonomyLoop.deliberator().isEnabled();
+            if (autonomyGoalActive) {
+                AiCompanionMod.LOGGER.debug(
+                        "CompanionBrainV2: LongTermGoalManager tick skipped — GoalDeliberator active (이중 판단 방지)");
+            } else {
+                try {
+                    var goalManager = companion.getLongTermGoalManager();
+                    if (goalManager != null) {
+                        goalManager.tick(companion);
+                    }
+                } catch (Exception e) {
+                    AiCompanionMod.LOGGER.debug("CompanionBrainV2: LongTermGoalManager tick failed", e);
                 }
-            } catch (Exception e) {
-                AiCompanionMod.LOGGER.debug("CompanionBrainV2: LongTermGoalManager tick failed", e);
             }
         }
 
@@ -385,13 +563,19 @@ public final class CompanionBrainV2 {
             }
         }
 
-        // Phase 10g: Capability graph refresh (every 200 ticks)
+        // Phase 10g: Capability graph refresh + blackboard cleanup (every 200 ticks)
         if (worldTick >= nextCapabilityRefreshTick) {
             nextCapabilityRefreshTick = worldTick + CAPABILITY_REFRESH_INTERVAL;
             try {
                 capabilityCompiler.refresh(companion, worldTick);
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.debug("CompanionBrainV2: CapabilityCompiler refresh failed", e);
+            }
+            // Clean stale blackboard entries to prevent unbounded growth
+            try {
+                runtimeBlackboard.cleanStaleEntries(worldTick);
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("CompanionBrainV2: RuntimeBlackboard cleanup failed", e);
             }
         }
 
@@ -402,7 +586,36 @@ public final class CompanionBrainV2 {
                 FeelScoreCalculator.FeelScore score = feelScoreCalculator.calculate(runtimeStats);
                 feelScoreCalculator.logScore(score);
             } catch (Exception e) {
-                AiCompanionMod.LOGGER.debug("[FEEL-SCORE] Calculation failed: {}", e.getMessage());
+                AiCompanionMod.LOGGER.debug("[FEEL-SCORE] Calculation failed", e);
+            }
+        }
+
+        // Phase 10h: Smoke Gate periodic check (every 6000 ticks = ~5 minutes)
+        if (worldTick >= nextSmokeGateTick) {
+            nextSmokeGateTick = worldTick + SMOKE_GATE_INTERVAL;
+            try {
+                SmokeGate.SmokeResult smokeResult = SmokeGate.evaluate(latencyTracer.recentTraces());
+                AiCompanionMod.LOGGER.info("[GATE] {}", smokeResult.summary());
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[GATE] SmokeGate evaluation failed", e);
+            }
+        }
+
+        // Phase 10i: Autonomy Gate periodic check (every 2400 ticks = ~2 minutes)
+        if (worldTick >= nextAutonomyGateTick) {
+            nextAutonomyGateTick = worldTick + AUTONOMY_GATE_INTERVAL;
+            try {
+                boolean arenaEnabled = autonomyLoop.arena().isEnabled();
+                int activeIntentCount = autonomyLoop.arena().activeCount();
+                int sourceCount = autonomyLoop.arena().sourceCount();
+                boolean criticEnabled = autonomyLoop.critic().isEnabled();
+                boolean deliberatorEnabled = autonomyLoop.deliberator().isEnabled();
+                QuickGate.GateResult autonomyResult = QuickGate.evaluateAutonomy(
+                        arenaEnabled, activeIntentCount, sourceCount,
+                        criticEnabled, deliberatorEnabled);
+                AiCompanionMod.LOGGER.info("[GATE] AUTONOMY: {}", autonomyResult.summary());
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[GATE] AutonomyGate evaluation failed", e);
             }
         }
 
@@ -455,16 +668,41 @@ public final class CompanionBrainV2 {
         skillExecutor.interruptPlayerSkills(companion);
         taskPlanner.cancelPending();
 
+        // LatencyTracer: trace 시작
+        latencyTracer.beginTrace(message, companion.getWorld().getTime());
+
         CommandIntentRouter.RouteDecision route = commandRouter.tryRoute(message, companion);
 
-        // [TRACE] Route result logging
+        // [TRACE] Route result logging + LatencyTracer 기록
         switch (route) {
-            case CommandIntentRouter.ImmediateRoute fast2 ->
+            case CommandIntentRouter.ImmediateRoute fast2 -> {
+                latencyTracer.recordRouteResult("fast", System.nanoTime());
                 AiCompanionMod.LOGGER.info("[TRACE] input=\"{}\" route=FAST_PATH skill={}", message, fast2.skillName());
-            case CommandIntentRouter.RejectRoute reject2 ->
+            }
+            case CommandIntentRouter.RejectRoute reject2 -> {
+                latencyTracer.recordRouteResult("reject", System.nanoTime());
                 AiCompanionMod.LOGGER.info("[TRACE] input=\"{}\" route=REJECT reason={}", message, reject2.reasonKey());
-            case CommandIntentRouter.FallbackRoute ignored2 ->
+            }
+            case CommandIntentRouter.FallbackRoute ignored2 -> {
+                latencyTracer.recordRouteResult("normal", System.nanoTime());
                 AiCompanionMod.LOGGER.info("[TRACE] input=\"{}\" route=PLANNER", message);
+            }
+        }
+
+        // Notify AutonomyLoop: player command arrived → suspend autonomous intents
+        try {
+            long worldTime = companion.getWorld().getTime();
+            Intent playerIntent = switch (route) {
+                case CommandIntentRouter.ImmediateRoute fast2 ->
+                    PlayerIntentSource.fromImmediateRoute(fast2.skillName(), fast2.args() != null ? fast2.args().toString() : null, message, worldTime);
+                case CommandIntentRouter.FallbackRoute ignored ->
+                    PlayerIntentSource.fromFallbackRoute(message, worldTime);
+                case CommandIntentRouter.RejectRoute ignored ->
+                    PlayerIntentSource.speechOnly(message, worldTime);
+            };
+            autonomyLoop.onPlayerCommand(playerIntent);
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CompanionBrainV2: AutonomyLoop player notify failed", e);
         }
 
         switch (route) {
@@ -483,9 +721,18 @@ public final class CompanionBrainV2 {
                     companion, skill, ctx, fast.priority());
 
                 if (decision.started()) {
+                    latencyTracer.recordExecuteSubmit();
+                    latencyTracer.recordFirstActionStart();
+                    latencyTracer.recordFirstSpeechVisible("template");
+                    latencyTracer.recordCompletion(true, null);
+                    latencyTracer.endTrace();
                     dialogueGenerator.enqueueAck(fast.speechKey(), companion);
                     recordReplayEntry(companion, message, "FAST_PATH", fast.skillName(),
                         null, List.of(fast.skillName()), fast.speechKey(), "TEMPLATE", "DISPATCHED", "");
+                    // Invalidate capability cache for equipment-changing skills
+                    if (isEquipmentChangingSkill(fast.skillName())) {
+                        capabilityCompiler.invalidateCache();
+                    }
                 } else {
                     runtimeBlackboard.recordFailure(
                         FailureCode.BUSY, "fast_path_blocked:" + fast.skillName());
@@ -516,6 +763,14 @@ public final class CompanionBrainV2 {
                     null, List.of(), "", "LLM_PLAN", "DISPATCHED", "");
             }
         }
+
+        // Quick Gate: evaluate after every handlePlayerInput completion
+        try {
+            QuickGate.GateResult quickResult = QuickGate.evaluate(latencyTracer);
+            AiCompanionMod.LOGGER.info("[GATE] POST_INPUT: {}", quickResult.summary());
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[GATE] QuickGate post-input evaluation failed", e);
+        }
     }
 
     // ── HUD sending ─────────────────────────────────────────────────────────
@@ -533,7 +788,8 @@ public final class CompanionBrainV2 {
                 if (activeOwner != null && companion.getServer() != null) {
                     owner = companion.getServer().getPlayerManager().getPlayer(activeOwner);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                AiCompanionMod.LOGGER.debug("[BrainV2] HUD owner lookup failed", e);
             }
         }
         if (owner == null) {
@@ -593,12 +849,28 @@ public final class CompanionBrainV2 {
         try {
             var inv = companion.getInventoryController();
             if (inv != null) freeSlots = inv.estimatedFreeCapacity();
-        } catch (Exception ignored) {}
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[BrainV2] HUD inventory check failed", e); }
         int reservedSlots = runtimeBlackboard.reservedSlots();
 
         // Performance
         float tickMs = lastTickDurationNanos / 1_000_000f;
         float avgMs = tickDurationCount > 0 ? (tickDurationSum / (float) tickDurationCount) / 1_000_000f : 0f;
+
+        // Autonomy HUD data
+        String aGoal = "";
+        String aSource = "";
+        int aActiveIntents = 0;
+        String aCriticStatus = "";
+        float aLoopDurationMs = 0f;
+        try {
+            var dGoal = autonomyLoop.deliberator().currentGoal();
+            if (dGoal != null) {
+                aGoal = dGoal.description();
+                aSource = dGoal.type().name();
+            }
+            aActiveIntents = autonomyLoop.arena().activeCount();
+            aCriticStatus = autonomyLoop.critic().statusSummary();
+        } catch (Exception e) { AiCompanionMod.LOGGER.debug("[BrainV2] HUD autonomy data failed", e); }
 
         return new HudData(
             currentSkill, skillSubstate, skillProgress, skillElapsedTicks, skillTimeoutTicks,
@@ -607,7 +879,8 @@ public final class CompanionBrainV2 {
             plannerLatencyMs, plannerInFlight, lastFailureCode, lastReplanReason,
             lastSafetyRejection, throttled,
             freeSlots, reservedSlots,
-            tickMs, avgMs
+            tickMs, avgMs,
+            aGoal, aSource, aActiveIntents, aCriticStatus, aLoopDurationMs
         );
     }
 
@@ -666,13 +939,13 @@ public final class CompanionBrainV2 {
             try {
                 HotState hot = HotState.capture(companion, runtimeBlackboard);
                 hotJson = RECORDER_GSON.toJson(hot);
-            } catch (Exception ignored) {}
+            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[BrainV2] replay HotState capture failed", e); }
 
             String truthJson = "";
             try {
                 SharedTruth truth = SharedTruth.capture(companion);
                 truthJson = RECORDER_GSON.toJson(truth);
-            } catch (Exception ignored) {}
+            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[BrainV2] replay SharedTruth capture failed", e); }
 
             String failureCategory = categorizeFailure(routeResult, failureCode);
 
@@ -693,7 +966,7 @@ public final class CompanionBrainV2 {
             );
             sessionRecorder.record(entry);
         } catch (Exception e) {
-            AiCompanionMod.LOGGER.debug("[SESSION-RECORDER] Failed to record entry: {}", e.getMessage());
+            AiCompanionMod.LOGGER.debug("[SESSION-RECORDER] Failed to record entry", e);
         }
     }
 
@@ -727,6 +1000,23 @@ public final class CompanionBrainV2 {
     public TruthChecker truthChecker() { return truthChecker; }
     public SessionRecorder sessionRecorder() { return sessionRecorder; }
     public dev.aicompanion.mod.capability.CapabilityCompiler capabilityCompiler() { return capabilityCompiler; }
+
+    private static boolean isEquipmentChangingSkill(String skillName) {
+        return "equip_best_weapon".equals(skillName) || "repair".equals(skillName) || "enchant".equals(skillName);
+    }
+
     public ManipulationEngine manipulationEngine() { return manipulationEngine; }
     public MemoryFacade memoryFacade() { return memoryFacade; }
+    /**
+     * Store NBT to apply when the MemoryFacade is first initialized (deferred load).
+     * If the facade already exists, apply immediately.
+     */
+    public void loadFacadeNbt(NbtCompound nbt) {
+        if (this.memoryFacade != null) {
+            this.memoryFacade.readNbt(nbt);
+        } else {
+            this.pendingFacadeNbt = nbt;
+        }
+    }
+    public AutonomyLoop autonomyLoop() { return autonomyLoop; }
 }

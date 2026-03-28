@@ -4,6 +4,7 @@ import dev.aicompanion.mod.entity.CompanionEntity;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.StairsBlock;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Smooth stair climbing.
@@ -40,7 +41,7 @@ public final class CompanionStairClimber {
                 this.consecutiveStairs = 0;
             }
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionStairClimber] Swallowed exception", ignored); // safety
         }
     }
 

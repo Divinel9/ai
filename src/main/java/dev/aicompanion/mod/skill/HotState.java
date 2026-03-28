@@ -288,6 +288,7 @@ public record HotState(
         }
     }
 
+    // TODO: Replace string-matching isFoodItem with Item.getFoodComponent() check via registry lookup.
     private static boolean isFoodItem(String itemId) {
         return itemId.contains("apple") || itemId.contains("bread") || itemId.contains("steak")
             || itemId.contains("porkchop") || itemId.contains("chicken") || itemId.contains("mutton")

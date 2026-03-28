@@ -5,6 +5,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 
 import java.util.Locale;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Manage companion sounds.
@@ -66,7 +67,7 @@ public final class CompanionSoundManager {
             this.lastPlayed = type;
             this.cooldown = type.cooldownTicks();
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionSoundManager] Swallowed exception", ignored); // safety
         }
     }
 
@@ -74,7 +75,7 @@ public final class CompanionSoundManager {
         try {
             if (this.cooldown > 0) this.cooldown--;
         } catch (Exception ignored) {
-            // safety
+            AiCompanionMod.LOGGER.debug("[CompanionSoundManager] Swallowed exception", ignored); // safety
         }
     }
 

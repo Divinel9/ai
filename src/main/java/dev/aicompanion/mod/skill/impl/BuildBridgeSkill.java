@@ -61,7 +61,7 @@ public final class BuildBridgeSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // Resolve max length from ctx.args if present
@@ -97,7 +97,7 @@ public final class BuildBridgeSkill implements Skill {
         // Cooldown between placements
         if (this.ticksSincePlace > 0) {
             this.ticksSincePlace--;
-            return SkillResult.running("bridge: placed " + this.blocksPlaced + "/" + resolvedMaxLength + " (cooldown)");
+            return SkillResult.running("bridge: placed " + this.blocksPlaced + "/" + resolvedMaxLength + " (cooldown)", (float) this.blocksPlaced / this.maxLength);
         }
 
         // Determine next position to bridge
@@ -113,7 +113,7 @@ public final class BuildBridgeSkill implements Skill {
             }
             // Move forward, block already below
             this.blocksPlaced++;
-            return SkillResult.running("bridge: skipped solid block " + this.blocksPlaced + "/" + resolvedMaxLength);
+            return SkillResult.running("bridge: skipped solid block " + this.blocksPlaced + "/" + resolvedMaxLength, (float) this.blocksPlaced / this.maxLength);
         }
 
         // Find bridge material
@@ -122,12 +122,12 @@ public final class BuildBridgeSkill implements Skill {
             if (this.blocksPlaced > 0) {
                 return SkillResult.success("bridge partial: " + this.blocksPlaced + " blocks (out of materials)");
             }
-            return SkillResult.failed("no_bridge_material (need cobblestone, dirt, etc.)");
+            return SkillResult.failed(FailureCode.NO_ITEM, "no_bridge_material (need cobblestone, dirt, etc.)", true);
         }
 
         BlockState placeState = materialToBlockState(material);
         if (placeState == null) {
-            return SkillResult.failed("invalid_material");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "invalid_material", false);
         }
 
         // Look at placement position
@@ -142,7 +142,7 @@ public final class BuildBridgeSkill implements Skill {
         if (this.blocksPlaced >= resolvedMaxLength) {
             return SkillResult.success("bridge complete: placed " + this.blocksPlaced + " blocks");
         }
-        return SkillResult.running("bridge: placed " + this.blocksPlaced + "/" + resolvedMaxLength);
+        return SkillResult.running("bridge: placed " + this.blocksPlaced + "/" + resolvedMaxLength, (float) this.blocksPlaced / this.maxLength);
     }
 
     @Override

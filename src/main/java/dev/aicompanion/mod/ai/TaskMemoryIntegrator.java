@@ -10,6 +10,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Integrate task results into memory.
@@ -39,7 +40,7 @@ public final class TaskMemoryIntegrator {
             companion.getBehaviorSettings().setLastWorkCycleSummary(
                 "task_memory:success:" + taskType);
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[TaskMemoryIntegrator] Swallowed exception", e); // silently handle
         }
     }
 
@@ -59,7 +60,7 @@ public final class TaskMemoryIntegrator {
             companion.getBehaviorSettings().setLastWorkCycleSummary(
                 "task_memory:failure:" + taskType);
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[TaskMemoryIntegrator] Swallowed exception", e); // silently handle
         }
     }
 

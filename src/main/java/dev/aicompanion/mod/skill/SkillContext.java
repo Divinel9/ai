@@ -28,6 +28,11 @@ public record SkillContext(
     String structureId,
     Map<String, String> metadata
 ) {
+    /** Compact constructor: normalises null metadata to an empty map to prevent NPE. */
+    public SkillContext {
+        metadata = metadata != null ? metadata : Map.of();
+    }
+
     public boolean hasTargetPos() { return targetPos != null; }
     public boolean hasInitiator() { return initiatorPlayerId != null; }
     public boolean hasTargetEntity() { return targetEntityId != null; }

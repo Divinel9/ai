@@ -1273,10 +1273,13 @@ public final class ObservationReportHandler {
     }
 
     public Optional<String> detectPlayerBehavior(CompanionEntity companion) {
-        if (companion == null || companion.getOwnerPlayer() == null) {
+        if (companion == null) {
             return Optional.empty();
         }
         var owner = companion.getOwnerPlayer();
+        if (owner == null) {
+            return Optional.empty();
+        }
         String heldItem = owner.getMainHandStack().isEmpty()
             ? ""
             : Registries.ITEM.getId(owner.getMainHandStack().getItem()).getPath();
@@ -1536,14 +1539,18 @@ public final class ObservationReportHandler {
     }
 
     public Optional<String> detectPlayerHunger(CompanionEntity companion) {
-        if (companion == null || companion.getOwnerPlayer() == null) {
+        if (companion == null) {
+            return Optional.empty();
+        }
+        ServerPlayerEntity hungerOwner = companion.getOwnerPlayer();
+        if (hungerOwner == null) {
             return Optional.empty();
         }
         if (this.hungerCooldown > 0) {
             this.hungerCooldown--;
             return Optional.empty();
         }
-        Optional<String> signal = this.playerHungerDetector.detect(companion.getOwnerPlayer());
+        Optional<String> signal = this.playerHungerDetector.detect(hungerOwner);
         if (signal.isEmpty()) {
             return Optional.empty();
         }
@@ -1852,9 +1859,10 @@ public final class ObservationReportHandler {
             .orElse(0);
         int forecastRadius = Math.max(8, currentForecastBlockRadius(observationSituation(companion)));
         SpawnerTracker.NearbySpawnerThreat spawnerThreat = analyzeSpawnerThreat(serverWorld, center, forecastRadius / 2, hasTorch(companion));
-        int phantomRisk = companion.getOwnerPlayer() == null
+        ServerPlayerEntity phantomOwner = companion.getOwnerPlayer();
+        int phantomRisk = phantomOwner == null
             ? 0
-            : this.phantomSpawnRiskCalculator.assessThreat(companion.getOwnerPlayer(), serverWorld).severity();
+            : this.phantomSpawnRiskCalculator.assessThreat(phantomOwner, serverWorld).severity();
         EnvironmentRiskMap.RiskSummary riskSummary = this.environmentRiskMap.summarizeAround(center, forecastRadius);
         int terrainRisk = Math.max(
             riskSummary.highestRisk(),
@@ -1950,9 +1958,10 @@ public final class ObservationReportHandler {
             ));
         }
         if (forecastContext.phantomRisk() >= 50) {
-            PhantomSpawnRiskCalculator.PhantomRiskAssessment assessment = companion.getOwnerPlayer() == null
+            ServerPlayerEntity phantomOwner2 = companion.getOwnerPlayer();
+            PhantomSpawnRiskCalculator.PhantomRiskAssessment assessment = phantomOwner2 == null
                 ? this.phantomSpawnRiskCalculator.assessThreat(0L, false, 0, false)
-                : this.phantomSpawnRiskCalculator.assessThreat(companion.getOwnerPlayer(), serverWorld);
+                : this.phantomSpawnRiskCalculator.assessThreat(phantomOwner2, serverWorld);
             return Optional.of(appendMitigationContext(
                 this.phantomSpawnRiskCalculator.emitRiskCode(
                     assessment,
@@ -2647,13 +2656,14 @@ public final class ObservationReportHandler {
     }
 
     private Optional<ItemEntity> findNearbyOwnerItem(CompanionEntity companion) {
-        if (companion.getOwnerPlayer() == null) {
+        ServerPlayerEntity ownerItem = companion.getOwnerPlayer();
+        if (ownerItem == null) {
             return Optional.empty();
         }
         return companion.getWorld()
             .getEntitiesByClass(
                 ItemEntity.class,
-                companion.getOwnerPlayer().getBoundingBox().expand(8.0D),
+                ownerItem.getBoundingBox().expand(8.0D),
                 item -> item.isAlive() && !item.getStack().isEmpty()
             )
             .stream()
@@ -2661,10 +2671,11 @@ public final class ObservationReportHandler {
     }
 
     private Optional<BlockPos> findNearbyOwnerCrop(CompanionEntity companion) {
-        if (companion.getOwnerPlayer() == null) {
+        ServerPlayerEntity ownerCrop = companion.getOwnerPlayer();
+        if (ownerCrop == null) {
             return Optional.empty();
         }
-        BlockPos center = companion.getOwnerPlayer().getBlockPos();
+        BlockPos center = ownerCrop.getBlockPos();
         for (BlockPos pos : BlockPos.iterate(center.add(-8, -2, -8), center.add(8, 2, 8))) {
             BlockState state = companion.getWorld().getBlockState(pos);
             if (state.getBlock() instanceof CropBlock crop && crop.isMature(state)) {

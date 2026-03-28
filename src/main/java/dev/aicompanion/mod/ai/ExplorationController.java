@@ -790,7 +790,7 @@ public final class ExplorationController {
             String altitudeStatus = AltitudeBehaviorPolicy.classify(y);
             companion.getBehaviorSettings().setLastWorkCycleSummary(altitudeStatus);
         } catch (Exception ignored) {
-            // altitude check is non-critical
+            AiCompanionMod.LOGGER.debug("[ExplorationController] Swallowed exception", ignored); // altitude check is non-critical
         }
         return speed;
     }

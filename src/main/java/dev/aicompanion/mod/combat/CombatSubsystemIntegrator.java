@@ -3,6 +3,7 @@ package dev.aicompanion.mod.combat;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.util.SubsystemInvocationSupport;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class CombatSubsystemIntegrator {
     private final CombatAggroManager combatAggroManager = new CombatAggroManager();
@@ -96,6 +97,7 @@ public final class CombatSubsystemIntegrator {
             try {
                 SubsystemInvocationSupport.invokeTick(this.subsystems.get(index), companion, gameTick);
             } catch (Exception ignored) {
+                AiCompanionMod.LOGGER.debug("[CombatSubsystemIntegrator] Swallowed exception", ignored);
             }
         }
     }

@@ -5,6 +5,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Use compass: point toward spawn/lodestone, report direction to important locations,
@@ -36,7 +37,7 @@ public final class CompassController {
             companion.getBehaviorSettings().setLastWorkCycleSummary(
                 "compass:spawn_direction:" + direction + ":distance=" + (int) distance);
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[CompassController] Swallowed exception", e); // Silently recover
         }
     }
 

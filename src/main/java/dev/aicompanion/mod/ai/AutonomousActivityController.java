@@ -112,6 +112,9 @@ public final class AutonomousActivityController {
     }
 
     public void tick(CompanionEntity companion) {
+        if (companion.getMemorySystem() == null) {
+            return;
+        }
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         AutonomyLevel autonomy = companion.getBehaviorSettings().getAutonomy();
         long gameTime = companion.getWorld().getTime();
@@ -181,7 +184,10 @@ public final class AutonomousActivityController {
         candidates.add(scored(scoreInventoryOrganization(snapshot, companion), inventoryDecision(snapshot, companion)));
         candidates.add(scored(scorePatrol(snapshot, companion, autonomy, dangerScore), decision("patrol-base", CompanionDirective.PATROL_AREA, "PATROL_AREA", "follow_positioning")));
         candidates.add(scored(scoreCooking(snapshot, companion), decision("cook-food", CompanionDirective.CRAFTING_ASSIST, "SMELT_ITEMS", "crafting_preparation").withTarget("food").withMode("smelt_or_cook")));
-        candidates.add(scored(scoreFollowUpReservation(companion), reservedActions.peekFirst()));
+        AutonomousDecision reserved = reservedActions.peekFirst();
+        if (reserved != null) {
+            candidates.add(scored(scoreFollowUpReservation(companion), reserved));
+        }
         List<ScoredDecision> adjusted = adjustCandidateScores(companion, candidates, dangerScore, false);
         Optional<ScoredDecision> selected = selectDecision(companion, autonomy, snapshot, adjusted);
         Optional<ScoredDecision> stabilized = applyDirectiveHysteresis(companion, selected, adjusted, autonomy);

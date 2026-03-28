@@ -10,6 +10,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class BulkResourceCollector {
     static final int SCAN_RADIUS = 24;
@@ -36,7 +37,9 @@ public final class BulkResourceCollector {
             if (companion == null || resource == null || needed <= 0) {
                 return new BulkPlan(List.of(), 0, "bulk:error:input");
             }
-            ServerWorld world = (ServerWorld) companion.getWorld();
+            if (!(companion.getWorld() instanceof ServerWorld world)) {
+                return new BulkPlan(List.of(), 0, "bulk:error:not_server");
+            }
             BlockPos center = companion.getBlockPos();
             List<BulkTarget> targets = scanBulk(world, center, resource.toLowerCase(Locale.ROOT));
             int total = 0;
@@ -93,6 +96,7 @@ public final class BulkResourceCollector {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[BulkResourceCollector] Swallowed exception", ignored);
         }
         return targets;
     }

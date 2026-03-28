@@ -17,6 +17,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class SubsystemInvocationSupport {
     private static final Set<String> TICK_PRIORITY = Set.of(
@@ -55,6 +56,7 @@ public final class SubsystemInvocationSupport {
         try {
             method.invoke(target, args);
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[SubsystemInvocationSupport] Swallowed exception", ignored);
         }
     }
 

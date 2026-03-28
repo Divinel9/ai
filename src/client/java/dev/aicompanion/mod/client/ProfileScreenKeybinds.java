@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.client;
 
+import dev.aicompanion.mod.client.screen.CompanionConfigScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
@@ -21,7 +22,9 @@ public final class ProfileScreenKeybinds {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (OPEN_PROFILE.wasPressed()) {
-                MinecraftClient.getInstance().setScreen(new CompanionProfileScreen());
+                CompanionConfigScreen screen = new CompanionConfigScreen(null);
+                screen.setActiveTab("profile");
+                MinecraftClient.getInstance().setScreen(screen);
             }
         });
     }

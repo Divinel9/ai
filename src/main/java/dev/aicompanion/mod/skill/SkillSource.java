@@ -7,5 +7,6 @@ public enum SkillSource {
     REACTIVE,
     IDLE,
     SAFETY,
-    LIFECYCLE
+    LIFECYCLE,
+    AUTONOMY
 }

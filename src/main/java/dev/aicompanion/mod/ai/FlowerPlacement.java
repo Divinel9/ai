@@ -3,6 +3,7 @@ package dev.aicompanion.mod.ai;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Places flowers at significant locations: death sites, base entrance,
@@ -53,6 +54,7 @@ public final class FlowerPlacement {
         try {
             if (cooldown > 0) cooldown--;
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[FlowerPlacement] Swallowed exception", ignored);
         }
     }
 

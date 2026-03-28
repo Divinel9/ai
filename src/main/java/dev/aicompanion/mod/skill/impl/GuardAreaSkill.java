@@ -44,6 +44,7 @@ public final class GuardAreaSkill implements Skill {
     private int securityScanCooldown;
     private int lastDarkSpots;
     private int lastSpawnableSpots;
+    private int tickCount;
 
     public GuardAreaSkill(BlockPos anchor, double radius) {
         this.anchor = anchor != null ? anchor : BlockPos.ORIGIN;
@@ -88,9 +89,10 @@ public final class GuardAreaSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed("not_server_world");
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
+        this.tickCount++;
         if (this.attackCooldown > 0) this.attackCooldown--;
 
         // If currently engaging a target
@@ -101,7 +103,7 @@ public final class GuardAreaSkill implements Skill {
                 // Return to post
                 companion.getNavigation().startMovingTo(
                     anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5, 1.0);
-                return SkillResult.running("guard:killed " + killed + ", returning to post");
+                return SkillResult.running("guard:killed " + killed + ", returning to post", 0.45f + 0.05f * (this.tickCount % 10));
             }
 
             double distToTarget = companion.squaredDistanceTo(this.engageTarget);
@@ -110,19 +112,19 @@ public final class GuardAreaSkill implements Skill {
                 this.engageTarget = null;
                 companion.getNavigation().startMovingTo(
                     anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5, 1.0);
-                return SkillResult.running("guard:target left zone, returning");
+                return SkillResult.running("guard:target left zone, returning", 0.45f + 0.05f * (this.tickCount % 10));
             }
 
             if (distToTarget <= ATTACK_REACH_SQ && this.attackCooldown <= 0) {
                 companion.swingHand(Hand.MAIN_HAND);
                 companion.tryAttack(serverWorld, this.engageTarget);
                 this.attackCooldown = ATTACK_COOLDOWN_TICKS;
-                return SkillResult.running("guard:attacking " + this.engageTarget.getType().getName().getString());
+                return SkillResult.running("guard:attacking " + this.engageTarget.getType().getName().getString(), 0.45f + 0.05f * (this.tickCount % 10));
             }
 
             companion.getNavigation().startMovingTo(
                 this.engageTarget.getX(), this.engageTarget.getY(), this.engageTarget.getZ(), 1.2);
-            return SkillResult.running("guard:chasing " + this.engageTarget.getType().getName().getString());
+            return SkillResult.running("guard:chasing " + this.engageTarget.getType().getName().getString(), 0.45f + 0.05f * (this.tickCount % 10));
         }
 
         // Not engaging: scan for threats
@@ -136,7 +138,7 @@ public final class GuardAreaSkill implements Skill {
                 .min(Comparator.comparingDouble(companion::squaredDistanceTo))
                 .orElse(null);
             if (this.engageTarget != null) {
-                return SkillResult.running("guard:engaging " + this.engageTarget.getType().getName().getString());
+                return SkillResult.running("guard:engaging " + this.engageTarget.getType().getName().getString(), 0.45f + 0.05f * (this.tickCount % 10));
             }
         }
 
@@ -144,7 +146,7 @@ public final class GuardAreaSkill implements Skill {
         if (!companion.getBlockPos().isWithinDistance(this.anchor, 2.0)) {
             companion.getNavigation().startMovingTo(
                 anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5, 1.0);
-            return SkillResult.running("guard:returning to post");
+            return SkillResult.running("guard:returning to post", 0.45f + 0.05f * (this.tickCount % 10));
         }
 
         companion.getNavigation().stop();
@@ -166,12 +168,17 @@ public final class GuardAreaSkill implements Skill {
         if (this.lastDarkSpots > 0 || this.lastSpawnableSpots > 0) {
             status += " [security:dark=" + this.lastDarkSpots + ",spawnable=" + this.lastSpawnableSpots + "]";
         }
-        return SkillResult.running(status);
+        return SkillResult.running(status, 0.45f + 0.05f * (this.tickCount % 10));
     }
 
     @Override
     public void cancel() {
         this.engageTarget = null;
+        this.attackCooldown = 0;
+        this.securityScanCooldown = 0;
+        this.lastDarkSpots = 0;
+        this.lastSpawnableSpots = 0;
+        this.tickCount = 0;
     }
 
     /**

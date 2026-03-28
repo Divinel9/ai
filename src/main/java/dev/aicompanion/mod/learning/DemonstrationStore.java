@@ -73,7 +73,10 @@ public final class DemonstrationStore {
         this.samples.clear();
         NbtList list = nbt.getList(SAMPLES_KEY, NbtElement.COMPOUND_TYPE);
         for (NbtElement element : list) {
-            this.samples.add(DemonstrationSample.fromNbt((NbtCompound) element));
+            if (!(element instanceof NbtCompound compound)) {
+                continue;
+            }
+            this.samples.add(DemonstrationSample.fromNbt(compound));
         }
         prune();
     }

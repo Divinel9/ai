@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.dialogue;
 
+import dev.aicompanion.mod.AiCompanionMod;
 import dev.aicompanion.mod.ai.emotion.EmotionState;
 import dev.aicompanion.mod.ai.personality.SocialStyle;
 import dev.aicompanion.mod.entity.CompanionEntity;
@@ -146,25 +147,25 @@ public final class DialogueSystemIntegrator {
             return rawInput == null ? "" : rawInput;
         }
         String result = rawInput;
-        try { result = this.slangNormalizer.normalize(result).text(); } catch (Exception ignored) {}
-        try { result = this.typoCorrector.correct(result).corrected(); } catch (Exception ignored) {}
-        try { this.sarcasmDetector.detect(result); } catch (Exception ignored) {}
+        try { result = this.slangNormalizer.normalize(result).text(); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { result = this.typoCorrector.correct(result).corrected(); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { this.sarcasmDetector.detect(result); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
         return result;
     }
 
     /** Returns all registered intent patterns for pattern matching. */
     public java.util.List<IntentPatternEntry> allIntentPatterns() {
         java.util.List<IntentPatternEntry> all = new java.util.ArrayList<>();
-        try { all.addAll(this.intentPatternBuilding.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternCombat.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternEmergency.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternFarming.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternInventory.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternMining.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternNavigation.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternSocial.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternStatus.patterns()); } catch (Exception ignored) {}
-        try { all.addAll(this.intentPatternUtility.patterns()); } catch (Exception ignored) {}
+        try { all.addAll(this.intentPatternBuilding.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternCombat.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternEmergency.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternFarming.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternInventory.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternMining.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternNavigation.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternSocial.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternStatus.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
+        try { all.addAll(this.intentPatternUtility.patterns()); } catch (Exception e) { AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage()); }
         return all;
     }
 
@@ -221,6 +222,7 @@ public final class DialogueSystemIntegrator {
         try {
             this.dialogueSubIntegrator.tick(companion, gameTick);
         } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
         DialogueContext context = buildDialogueContext(
             companion,
@@ -404,7 +406,7 @@ public final class DialogueSystemIntegrator {
         try {
             this.topicTracker.updateTopic(playerMessage);
         } catch (Exception e) {
-            // non-fatal
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
 
         // --- Conversation history ---
@@ -412,14 +414,14 @@ public final class DialogueSystemIntegrator {
             UUID ownerUuid = companion.getOwnerUuid() != null ? companion.getOwnerUuid() : new UUID(0L, 0L);
             this.conversationHistory.recordExchange(ownerUuid, playerMessage, "", currentTick);
         } catch (Exception e) {
-            // non-fatal
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
 
         // --- Event logging ---
         try {
             this.dialogueEventLogger.logEvent(DialogueEventLogger.LOG_EVENT_CHAT, playerMessage, currentTick);
         } catch (Exception e) {
-            // non-fatal
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
 
         // --- Praise detection ---
@@ -433,7 +435,7 @@ public final class DialogueSystemIntegrator {
                 }
             }
         } catch (Exception e) {
-            // non-fatal
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
 
         // --- Criticism detection ---
@@ -447,7 +449,7 @@ public final class DialogueSystemIntegrator {
                 }
             }
         } catch (Exception e) {
-            // non-fatal
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
 
         return "";
@@ -752,7 +754,7 @@ public final class DialogueSystemIntegrator {
                 return "";
             }
         } catch (Exception e) {
-            // throttle failure is non-fatal, allow speech
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
 
         EmotionState emotion = companion.getEmotionController().getCurrent();
@@ -775,18 +777,18 @@ public final class DialogueSystemIntegrator {
         try {
             this.dialogueThrottle.recordSpeak(currentTick);
         } catch (Exception e) {
-            // non-fatal
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
         try {
             this.dialogueEventLogger.logEvent(responseType, finalResponse, currentTick);
         } catch (Exception e) {
-            // non-fatal
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
         try {
             UUID ownerUuid = companion.getOwnerUuid() != null ? companion.getOwnerUuid() : new UUID(0L, 0L);
             this.conversationHistory.recordExchange(ownerUuid, "", finalResponse, currentTick);
         } catch (Exception e) {
-            // non-fatal
+            AiCompanionMod.LOGGER.debug("[DialogueIntegrator] {}", e.getMessage());
         }
 
         companion.getBehaviorSettings().setLastDialogueReply(finalResponse);

@@ -1,6 +1,7 @@
 package dev.aicompanion.mod.ai;
 
 import dev.aicompanion.mod.entity.CompanionEntity;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Simulate seasons based on game time.
@@ -38,7 +39,7 @@ public final class SeasonSimulator {
 
             this.lastSeason = season;
         } catch (Exception e) {
-            // Silently recover
+            AiCompanionMod.LOGGER.debug("[SeasonSimulator] Swallowed exception", e); // Silently recover
         }
     }
 

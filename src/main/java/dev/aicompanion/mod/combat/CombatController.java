@@ -506,6 +506,7 @@ public final class CombatController {
         try {
             this.combatSubsystemIntegrator.tick(companion);
         } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[CombatController] Swallowed exception", e);
         }
 
         // Tick shield cooldown (axe disable)
@@ -931,6 +932,16 @@ public final class CombatController {
     private boolean executeCombatSkill(CompanionEntity companion, ServerPlayerEntity owner, MobEntity target) {
         if (companion == null || owner == null || target == null || companion.getCompanionBrain() == null) {
             return false;
+        }
+        // Guard: V2 AutonomyLoop 활성 시 V1 SkillLibrary 직접 실행 차단
+        try {
+            var brainV2 = companion.getBrainV2();
+            if (brainV2 != null && brainV2.autonomyLoop() != null && brainV2.autonomyLoop().isEnabled()) {
+                AiCompanionMod.LOGGER.debug("[COMBAT] Skipping V1 executeCombatSkill — AutonomyLoop is active");
+                return false;
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[CombatController] Swallowed exception", e); // V2 unavailable — allow legacy path
         }
         SkillLibrary library = companion.getCompanionBrain().getDialogueSkillLibrary();
         SkillContext context = new SkillContext(
@@ -2531,6 +2542,7 @@ public final class CombatController {
         if (companion == null || target == null) {
             return false;
         }
+        var trapInv = companion.getInventoryController();
         CombatTrapController.TrapPlan plan = this.combatTrapController.plan(
             companion.getTarget() != null,
             nearbyHostiles,
@@ -2539,8 +2551,8 @@ public final class CombatController {
             false,
             false,
             true,
-            companion.getInventoryController().countMatchingTarget("tnt"),
-            companion.getInventoryController().countMatchingTarget("cobweb")
+            trapInv != null ? trapInv.countMatchingTarget("tnt") : 0,
+            trapInv != null ? trapInv.countMatchingTarget("cobweb") : 0
         );
         if (!plan.shouldAvoid() && !plan.shouldDeploy()) {
             return false;
@@ -2677,6 +2689,7 @@ public final class CombatController {
         if (companion == null || target == null || companion.getWorld() == null) {
             return;
         }
+        var swapInv = companion.getInventoryController();
         CombatWeaponSwapController.WeaponSwapPlan plan = this.combatWeaponSwapController.plan(
             selectWeaponType(companion, target),
             classifyWeaponType(companion.getMainHandStack()),
@@ -2688,7 +2701,7 @@ public final class CombatController {
             hasStoredWeapon(companion, "sword") || matchesWeaponType(companion.getMainHandStack(), "sword"),
             hasStoredWeapon(companion, "axe"),
             hasStoredWeapon(companion, "trident"),
-            companion.getInventoryController().countMatchingTarget("arrow") > 0,
+            swapInv != null && swapInv.countMatchingTarget("arrow") > 0,
             this.lastWeaponSwapTick,
             companion.getWorld().getTime()
         );
@@ -4325,7 +4338,8 @@ public final class CombatController {
             resetRangedCharge(companion);
             return false;
         }
-        if (("bow".equals(weaponType) || "crossbow".equals(weaponType)) && companion.getInventoryController().countMatchingTarget("arrow") <= 0) {
+        var rangedInv = companion.getInventoryController();
+        if (("bow".equals(weaponType) || "crossbow".equals(weaponType)) && (rangedInv == null || rangedInv.countMatchingTarget("arrow") <= 0)) {
             companion.getBehaviorSettings().setLastWorkCycleSummary(SUMMARY_NO_ARROWS);
             companion.clearActiveItem();
             resetRangedCharge(companion);
@@ -4376,7 +4390,12 @@ public final class CombatController {
         String weaponType,
         double speed
     ) {
-        List<ItemStack> arrows = companion.getInventoryController().extractMatchingStacks("arrow", 1);
+        var arrowInv = companion.getInventoryController();
+        if (arrowInv == null) {
+            companion.getBehaviorSettings().setLastWorkCycleSummary(SUMMARY_NO_ARROWS);
+            return false;
+        }
+        List<ItemStack> arrows = arrowInv.extractMatchingStacks("arrow", 1);
         if (arrows.isEmpty() || !(Items.ARROW instanceof ArrowItem arrowItem)) {
             companion.getBehaviorSettings().setLastWorkCycleSummary(SUMMARY_NO_ARROWS);
             return false;
@@ -4421,7 +4440,8 @@ public final class CombatController {
     }
 
     private boolean recoverNearbyTrident(CompanionEntity companion, ServerWorld serverWorld) {
-        if (companion.getMainHandStack().getItem() instanceof TridentItem || companion.getInventoryController().countMatchingTarget("trident") > 0) {
+        var tridentInv = companion.getInventoryController();
+        if (companion.getMainHandStack().getItem() instanceof TridentItem || (tridentInv != null && tridentInv.countMatchingTarget("trident") > 0)) {
             return false;
         }
         List<TridentEntity> tridents = serverWorld.getEntitiesByClass(
@@ -4442,7 +4462,9 @@ public final class CombatController {
             return true;
         }
         nearest.discard();
-        companion.getInventoryController().returnStack(new ItemStack(Items.TRIDENT));
+        if (tridentInv != null) {
+            tridentInv.returnStack(new ItemStack(Items.TRIDENT));
+        }
         equipCombatWeapon(companion, "trident");
         companion.getBehaviorSettings().setLastWorkCycleSummary(SUMMARY_TRIDENT_RECOVERY);
         return true;
@@ -4495,7 +4517,9 @@ public final class CombatController {
     }
 
     private boolean hasStoredWeapon(CompanionEntity companion, String target) {
-        return companion != null && companion.getInventoryController().countMatchingTarget(target) > 0;
+        if (companion == null) return false;
+        var inv = companion.getInventoryController();
+        return inv != null && inv.countMatchingTarget(target) > 0;
     }
 
     private boolean equipCombatWeapon(CompanionEntity companion, String weaponType) {
@@ -4513,12 +4537,16 @@ public final class CombatController {
             case "axe" -> "axe";
             default -> "sword";
         };
-        List<ItemStack> extracted = companion.getInventoryController().extractMatchingStacks(inventoryTarget, 1);
+        var equipInv = companion.getInventoryController();
+        if (equipInv == null) {
+            return false;
+        }
+        List<ItemStack> extracted = equipInv.extractMatchingStacks(inventoryTarget, 1);
         if (extracted.isEmpty()) {
             return false;
         }
         if (!current.isEmpty()) {
-            companion.getInventoryController().returnStack(current.copy());
+            equipInv.returnStack(current.copy());
         }
         companion.equipStack(EquipmentSlot.MAINHAND, extracted.getFirst().copy());
         return true;
@@ -5328,13 +5356,14 @@ public final class CombatController {
         boolean submerged = companion.isSubmergedInWater();
         boolean lowAir = companion.getMaxAir() > 0
             && companion.getAir() <= Math.round(companion.getMaxAir() * ElderGuardianStrategy.LOW_AIR_RATIO);
+        var elderInv = companion.getInventoryController();
         return this.elderGuardianStrategy.analyze(
             companion.hasStatusEffect(StatusEffects.MINING_FATIGUE),
             submerged,
             lowAir,
             companion.getMainHandStack().isOf(Items.MILK_BUCKET)
                 || companion.getOffHandStack().isOf(Items.MILK_BUCKET)
-                || companion.getInventoryController().countMatchingTarget("milk_bucket") > 0,
+                || (elderInv != null && elderInv.countMatchingTarget("milk_bucket") > 0),
             companion.hasStatusEffect(StatusEffects.WATER_BREATHING),
             hasAvailableWeaponType(companion, "bow") || hasAvailableWeaponType(companion, "crossbow"),
             companion.getHealth() / Math.max(1.0F, companion.getMaxHealth())
@@ -5342,6 +5371,7 @@ public final class CombatController {
     }
 
     private WardenStrategy.WardenTacticalPlan analyzeWardenPlan(CompanionEntity companion, WardenEntity warden) {
+        var wardenInv = companion.getInventoryController();
         return this.wardenStrategy.analyze(
             companion.distanceTo(warden),
             warden.getAnger(),
@@ -5350,7 +5380,7 @@ public final class CombatController {
             hasAvailableWeaponType(companion, "bow") || hasAvailableWeaponType(companion, "crossbow"),
             companion.getMainHandStack().isOf(Items.MILK_BUCKET)
                 || companion.getOffHandStack().isOf(Items.MILK_BUCKET)
-                || companion.getInventoryController().countMatchingTarget("milk_bucket") > 0,
+                || (wardenInv != null && wardenInv.countMatchingTarget("milk_bucket") > 0),
             companion.getHealth() / Math.max(1.0F, companion.getMaxHealth())
         );
     }
@@ -5413,17 +5443,21 @@ public final class CombatController {
     }
 
     private boolean useMilkBucketForStatusRelief(CompanionEntity companion) {
-        List<ItemStack> milkBuckets = companion.getInventoryController().extractMatchingStacks("milk_bucket", 1);
+        var milkInv = companion.getInventoryController();
+        if (milkInv == null) {
+            return false;
+        }
+        List<ItemStack> milkBuckets = milkInv.extractMatchingStacks("milk_bucket", 1);
         if (milkBuckets.isEmpty()) {
             return false;
         }
         ItemStack current = companion.getMainHandStack();
         if (!current.isEmpty()) {
-            companion.getInventoryController().returnStack(current.copy());
+            milkInv.returnStack(current.copy());
         }
         companion.equipStack(EquipmentSlot.MAINHAND, milkBuckets.getFirst().copy());
         companion.clearStatusEffects();
-        companion.getInventoryController().returnStack(new ItemStack(Items.BUCKET));
+        milkInv.returnStack(new ItemStack(Items.BUCKET));
         return true;
     }
 

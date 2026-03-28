@@ -10,6 +10,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class OceanResourceCollector {
     static final int SCAN_RADIUS = 16;
@@ -36,7 +37,9 @@ public final class OceanResourceCollector {
             if (companion == null) {
                 return new OceanPlan(List.of(), false, "ocean:error:null");
             }
-            ServerWorld world = (ServerWorld) companion.getWorld();
+            if (!(companion.getWorld() instanceof ServerWorld world)) {
+                return new OceanPlan(List.of(), false, "ocean:error:not_server");
+            }
             BlockPos center = companion.getBlockPos();
             String target = targetResource != null ? targetResource.toLowerCase(Locale.ROOT) : "kelp";
             List<OceanTarget> targets = scanOcean(world, center, target);
@@ -96,6 +99,7 @@ public final class OceanResourceCollector {
                 }
             }
         } catch (Exception ignored) {
+            AiCompanionMod.LOGGER.debug("[OceanResourceCollector] Swallowed exception", ignored);
         }
         return targets;
     }

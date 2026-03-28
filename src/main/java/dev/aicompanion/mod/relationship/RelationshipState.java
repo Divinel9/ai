@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.nbt.NbtCompound;
+import dev.aicompanion.mod.AiCompanionMod;
 
 public final class RelationshipState {
     private static final String TRUST_KEY = "Trust";
@@ -603,7 +604,7 @@ public final class RelationshipState {
 
     /** Processes shared combat events for relationship bonding. */
     public void onSharedCombat(int enemyCount, double combinedDamageDealt) {
-        try { this.sharedDangerBonder.onSharedCombat(this, enemyCount, combinedDamageDealt); } catch (Exception ignored) {}
+        try { this.sharedDangerBonder.onSharedCombat(this, enemyCount, combinedDamageDealt); } catch (Exception ignored) { AiCompanionMod.LOGGER.debug("[RelationshipState] Swallowed exception", ignored); }
     }
 
     /** Returns combat protection priority based on relationship. */

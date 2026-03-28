@@ -9,6 +9,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.util.math.BlockPos;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Waypoint-based navigation system.
@@ -141,7 +142,7 @@ public final class PathfindingWaypointSystem {
             }
             root.put(NBT_KEY_WAYPOINTS, list);
         } catch (Exception ignored) {
-            // NBT write is non-critical
+            AiCompanionMod.LOGGER.debug("[PathfindingWaypointSystem] Swallowed exception", ignored); // NBT write is non-critical
         }
     }
 
@@ -158,7 +159,7 @@ public final class PathfindingWaypointSystem {
                 waypoints.put(name, new Waypoint(name, pos, category));
             }
         } catch (Exception ignored) {
-            // NBT read is non-critical
+            AiCompanionMod.LOGGER.debug("[PathfindingWaypointSystem] Swallowed exception", ignored); // NBT read is non-critical
         }
     }
 

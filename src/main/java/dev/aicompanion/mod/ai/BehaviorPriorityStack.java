@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.Optional;
+import dev.aicompanion.mod.AiCompanionMod;
 
 /**
  * Priority stack for behaviors. Push/pop with priority override and timeout expiry.
@@ -27,7 +28,7 @@ public final class BehaviorPriorityStack {
                     "behavior_stack:active=" + top.get().name());
             }
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[BehaviorPriorityStack] Swallowed exception", e); // silently handle
         }
     }
 
@@ -47,7 +48,7 @@ public final class BehaviorPriorityStack {
                 this.stack.push(new BehaviorEntry(name, priority, timeoutTick));
             }
         } catch (Exception e) {
-            // silently handle
+            AiCompanionMod.LOGGER.debug("[BehaviorPriorityStack] Swallowed exception", e); // silently handle
         }
     }
 

@@ -56,6 +56,17 @@ public final class MemoryFacade {
     private final List<ReflectionEntry> reflections = new ArrayList<>();
     private static final int MAX_REFLECTIONS = 20;
 
+    // === POI Confidence (in-memory, persisted via NBT) ===
+    private final Map<String, MemoryConfidence> poiConfidence = new HashMap<>();
+    private static final long POI_DECAY_INTERVAL_TICKS = 6000L;
+
+    // === Failure Confidence (in-memory, persisted via NBT) ===
+    private final Map<String, FailureConfidence> failureConfidenceMap = new HashMap<>();
+
+    // === Unfinished Tasks (in-memory, persisted via NBT) ===
+    private final List<UnfinishedTask> unfinishedTasks = new ArrayList<>();
+    private static final int MAX_UNFINISHED_TASKS = 10;
+
     // ── Records ─────────────────────────────────────────────────────────────
 
     public record PromiseEntry(String text, long recordedTick, long fulfilledTick, boolean fulfilled) {
@@ -108,6 +119,35 @@ public final class MemoryFacade {
     }
 
     public record ReflectionEntry(String summary, long tick) {}
+
+    public record MemoryConfidence(float confidence, long lastVerifiedTick, int verificationCount) {
+        public MemoryConfidence withVerification(long tick) {
+            float newConf = Math.min(1.0f, confidence + 0.15f);
+            return new MemoryConfidence(newConf, tick, verificationCount + 1);
+        }
+        public MemoryConfidence withDecay(long currentTick, long decayIntervalTicks) {
+            if (lastVerifiedTick < 0 || currentTick <= lastVerifiedTick) return this;
+            long elapsed = currentTick - lastVerifiedTick;
+            long periods = elapsed / decayIntervalTicks;
+            if (periods <= 0) return this;
+            // Linear decay: lose 0.05 per period (6000 ticks)
+            float decayed = Math.max(0f, confidence - periods * 0.05f);
+            return new MemoryConfidence(decayed, lastVerifiedTick, verificationCount);
+        }
+        public MemoryConfidence invalidated(long tick) {
+            return new MemoryConfidence(0f, tick, verificationCount);
+        }
+    }
+
+    public record FailureConfidence(int occurrences, long lastOccurrenceTick) {
+        public FailureConfidence withOccurrence(long tick) {
+            return new FailureConfidence(occurrences + 1, tick);
+        }
+        public boolean isReliable(long currentTick) {
+            // Reliable if 2+ occurrences within last 24000 ticks (20 minutes)
+            return occurrences >= 2 && (currentTick - lastOccurrenceTick) < 24000;
+        }
+    }
 
     // ── Constructor ─────────────────────────────────────────────────────────
 
@@ -587,6 +627,104 @@ public final class MemoryFacade {
     }
 
     // ═════════════════════════════════════════════════════════════════════════
+    // POI Confidence & Decay
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Bumps POI confidence on visit/verification.
+     * Creates a new confidence entry if none exists.
+     */
+    public void updatePoiConfidence(String label, long tick) {
+        if (label == null || label.isBlank()) return;
+        poiConfidence.merge(label,
+            new MemoryConfidence(0.7f, tick, 1),
+            (old, inc) -> old.withVerification(tick));
+    }
+
+    /**
+     * Drops POI confidence to 0 (e.g., POI destroyed or contradicted).
+     */
+    public void invalidatePoi(String label, long tick) {
+        if (label == null || label.isBlank()) return;
+        MemoryConfidence existing = poiConfidence.get(label);
+        if (existing != null) {
+            poiConfidence.put(label, existing.invalidated(tick));
+        } else {
+            poiConfidence.put(label, new MemoryConfidence(0f, tick, 0));
+        }
+    }
+
+    /**
+     * Applies time-based decay to all POI confidence values.
+     * Should be called periodically (every 1200 ticks from CompanionBrainV2).
+     */
+    public void decayAllConfidence(long tick) {
+        poiConfidence.replaceAll((label, conf) ->
+            conf.withDecay(tick, POI_DECAY_INTERVAL_TICKS));
+    }
+
+    /**
+     * Returns only POIs whose confidence is at or above the given threshold.
+     */
+    public List<PoiEntry> getReliablePois(float minConfidence) {
+        return backend.snapshotPointsOfInterest().stream()
+            .filter(poi -> {
+                MemoryConfidence mc = poiConfidence.get(poi.label());
+                // POIs without explicit confidence tracking default to 0.5
+                float conf = mc != null ? mc.confidence() : 0.5f;
+                return conf >= minConfidence;
+            })
+            .map(poi -> new PoiEntry(poi.kind(), poi.label(), poi.position(),
+                poi.lastSeenGameTime(), poi.sightings()))
+            .toList();
+    }
+
+    /**
+     * Returns the current confidence for a specific POI label, or 0.5 if untracked.
+     */
+    public float poiConfidence(String label) {
+        if (label == null) return 0.5f;
+        MemoryConfidence mc = poiConfidence.get(label);
+        return mc != null ? mc.confidence() : 0.5f;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Failure Confidence
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Records a failure occurrence for confidence tracking.
+     * Called alongside recordFailure to build up failure confidence.
+     */
+    public void recordFailureConfidence(String skill, BlockPos location, long tick) {
+        if (skill == null) return;
+        String key = failureConfidenceKey(skill, location);
+        failureConfidenceMap.merge(key,
+            new FailureConfidence(1, tick),
+            (old, inc) -> old.withOccurrence(tick));
+    }
+
+    /**
+     * Returns true if the failure at this skill+location is reliably confirmed
+     * (multiple occurrences within a recent window).
+     */
+    public boolean isReliableFailure(String skill, BlockPos location, long currentTick) {
+        if (skill == null) return false;
+        String key = failureConfidenceKey(skill, location);
+        FailureConfidence fc = failureConfidenceMap.get(key);
+        return fc != null && fc.isReliable(currentTick);
+    }
+
+    private static String failureConfidenceKey(String skill, BlockPos location) {
+        if (location == null) return skill;
+        // Quantize to 8-block grid to cluster nearby failures
+        int qx = (location.getX() >> 3) << 3;
+        int qy = (location.getY() >> 3) << 3;
+        int qz = (location.getZ() >> 3) << 3;
+        return skill + "@" + qx + "," + qy + "," + qz;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
     // Event Log (delegate to MemorySystem)
     // ═════════════════════════════════════════════════════════════════════════
 
@@ -622,6 +760,9 @@ public final class MemoryFacade {
     private static final String ROUTES_KEY = "Routes";
     private static final String PREF_CONFIDENCE_KEY = "PrefConfidence";
     private static final String REFLECTIONS_KEY = "Reflections";
+    private static final String POI_CONFIDENCE_KEY = "PoiConfidence";
+    private static final String FAILURE_CONFIDENCE_KEY = "FailureConfidence";
+    private static final String STORED_ITEMS_KEY = "StoredItems";
 
     public void writeNbt(NbtCompound parent) {
         NbtCompound nbt = new NbtCompound();
@@ -647,6 +788,20 @@ public final class MemoryFacade {
         NbtCompound delivered = new NbtCompound();
         deliveredItems.forEach(delivered::putInt);
         nbt.put(DELIVERED_KEY, delivered);
+
+        // Stored items (recent subset)
+        NbtList storedList = new NbtList();
+        int storedStart = Math.max(0, storedItems.size() - 200);
+        for (int i = storedStart; i < storedItems.size(); i++) {
+            StoredItemEntry s = storedItems.get(i);
+            NbtCompound entry = new NbtCompound();
+            entry.putString("Item", s.item());
+            entry.putInt("Count", s.count());
+            entry.putString("ChestPos", s.chestPos() != null ? s.chestPos() : "");
+            entry.putLong("Tick", s.tick());
+            storedList.add(entry);
+        }
+        nbt.put(STORED_ITEMS_KEY, storedList);
 
         // Skill stats
         NbtList statsList = new NbtList();
@@ -719,6 +874,43 @@ public final class MemoryFacade {
         }
         nbt.put(REFLECTIONS_KEY, refList);
 
+        // POI confidence
+        NbtList poiConfList = new NbtList();
+        poiConfidence.forEach((label, mc) -> {
+            NbtCompound entry = new NbtCompound();
+            entry.putString("Label", label);
+            entry.putFloat("Confidence", mc.confidence());
+            entry.putLong("LastVerified", mc.lastVerifiedTick());
+            entry.putInt("VerifyCount", mc.verificationCount());
+            poiConfList.add(entry);
+        });
+        nbt.put(POI_CONFIDENCE_KEY, poiConfList);
+
+        // Failure confidence
+        NbtList failConfList = new NbtList();
+        failureConfidenceMap.forEach((key, fc) -> {
+            NbtCompound entry = new NbtCompound();
+            entry.putString("Key", key);
+            entry.putInt("Occurrences", fc.occurrences());
+            entry.putLong("LastOccurrence", fc.lastOccurrenceTick());
+            failConfList.add(entry);
+        });
+        nbt.put(FAILURE_CONFIDENCE_KEY, failConfList);
+
+        // === Unfinished Tasks ===
+        NbtList unfinishedList = new NbtList();
+        for (UnfinishedTask task : unfinishedTasks) {
+            NbtCompound taskTag = new NbtCompound();
+            taskTag.putString("skill", task.skillName());
+            taskTag.putString("desc", task.description() != null ? task.description() : "");
+            taskTag.putString("args", task.args() != null ? task.args() : "");
+            taskTag.putLong("started", task.startedTick());
+            taskTag.putLong("suspended", task.suspendedTick());
+            taskTag.putFloat("progress", task.progress());
+            unfinishedList.add(taskTag);
+        }
+        nbt.put("UnfinishedTasks", unfinishedList);
+
         parent.put(FACADE_KEY, nbt);
     }
 
@@ -756,6 +948,21 @@ public final class MemoryFacade {
             NbtCompound delivered = nbt.getCompound(DELIVERED_KEY);
             for (String key : delivered.getKeys()) {
                 deliveredItems.put(key, delivered.getInt(key));
+            }
+        }
+
+        // Stored items
+        storedItems.clear();
+        if (nbt.contains(STORED_ITEMS_KEY, NbtElement.LIST_TYPE)) {
+            NbtList list = nbt.getList(STORED_ITEMS_KEY, NbtElement.COMPOUND_TYPE);
+            for (int i = 0; i < list.size(); i++) {
+                NbtCompound entry = list.getCompound(i);
+                storedItems.add(new StoredItemEntry(
+                    entry.getString("Item"),
+                    entry.getInt("Count"),
+                    entry.getString("ChestPos"),
+                    entry.getLong("Tick")
+                ));
             }
         }
 
@@ -834,9 +1041,225 @@ public final class MemoryFacade {
                 reflections.add(new ReflectionEntry(entry.getString("Summary"), entry.getLong("Tick")));
             }
         }
+
+        // POI confidence
+        poiConfidence.clear();
+        if (nbt.contains(POI_CONFIDENCE_KEY, NbtElement.LIST_TYPE)) {
+            NbtList list = nbt.getList(POI_CONFIDENCE_KEY, NbtElement.COMPOUND_TYPE);
+            for (int i = 0; i < list.size(); i++) {
+                NbtCompound entry = list.getCompound(i);
+                poiConfidence.put(entry.getString("Label"),
+                    new MemoryConfidence(
+                        entry.getFloat("Confidence"),
+                        entry.getLong("LastVerified"),
+                        entry.getInt("VerifyCount")
+                    ));
+            }
+        }
+
+        // Failure confidence
+        failureConfidenceMap.clear();
+        if (nbt.contains(FAILURE_CONFIDENCE_KEY, NbtElement.LIST_TYPE)) {
+            NbtList list = nbt.getList(FAILURE_CONFIDENCE_KEY, NbtElement.COMPOUND_TYPE);
+            for (int i = 0; i < list.size(); i++) {
+                NbtCompound entry = list.getCompound(i);
+                failureConfidenceMap.put(entry.getString("Key"),
+                    new FailureConfidence(
+                        entry.getInt("Occurrences"),
+                        entry.getLong("LastOccurrence")
+                    ));
+            }
+        }
+
+        // === Unfinished Tasks ===
+        if (nbt.contains("UnfinishedTasks", NbtElement.LIST_TYPE)) {
+            NbtList unfinishedList = nbt.getList("UnfinishedTasks", NbtElement.COMPOUND_TYPE);
+            unfinishedTasks.clear();
+            for (int i = 0; i < unfinishedList.size(); i++) {
+                NbtCompound taskTag = unfinishedList.getCompound(i);
+                if (!taskTag.contains("skill") || !taskTag.contains("started")) continue;
+                unfinishedTasks.add(new UnfinishedTask(
+                    taskTag.getString("skill"),
+                    taskTag.getString("desc"),
+                    taskTag.getString("args"),
+                    taskTag.getLong("started"),
+                    taskTag.getLong("suspended"),
+                    taskTag.getFloat("progress")
+                ));
+            }
+        }
     }
 
     // ── Internal helpers ────────────────────────────────────────────────────
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Unfinished Tasks (영역 B: 세션 지속성)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    public record UnfinishedTask(String skillName, String description, String args,
+                                  long startedTick, long suspendedTick, float progress) {}
+
+    /** 미완료 작업을 등록한다. 스킬이 중단(suspend/cancel)될 때 호출. */
+    public void recordUnfinishedTask(String skillName, String description, String args,
+                                      long startedTick, long suspendedTick, float progress) {
+        // 같은 스킬의 기존 미완료 작업 제거 (최신만 유지)
+        unfinishedTasks.removeIf(t -> t.skillName().equals(skillName));
+        unfinishedTasks.add(new UnfinishedTask(skillName, description, args,
+                startedTick, suspendedTick, progress));
+        while (unfinishedTasks.size() > MAX_UNFINISHED_TASKS) {
+            unfinishedTasks.removeFirst();
+        }
+    }
+
+    /** 미완료 작업 목록 (CommitmentIntentSource 연동용). */
+    public List<UnfinishedTask> unfinishedTasks() {
+        return List.copyOf(unfinishedTasks);
+    }
+
+    /** 미완료 작업 완료 처리. 해당 스킬이 성공적으로 끝났을 때 호출. */
+    public void completeUnfinishedTask(String skillName) {
+        unfinishedTasks.removeIf(t -> t.skillName().equals(skillName));
+    }
+
+    /**
+     * 세션 요약을 생성한다. 약속, 미완료 작업, 최근 실패, 주요 스킬 통계를 포함.
+     */
+    public String generateSessionRecap(long currentTick) {
+        StringBuilder recap = new StringBuilder();
+        // Active promises
+        List<String> promises = activePromises();
+        if (!promises.isEmpty()) {
+            recap.append("미이행 약속: ").append(String.join(", ", promises)).append(". ");
+        }
+        // Unfinished tasks
+        if (!unfinishedTasks.isEmpty()) {
+            recap.append("미완료 작업: ");
+            for (UnfinishedTask t : unfinishedTasks) {
+                recap.append(t.skillName()).append("(").append(String.format("%.0f%%", t.progress() * 100)).append(") ");
+            }
+            recap.append(". ");
+        }
+        // Recent failures
+        long recentThreshold = currentTick - 6000;
+        long recentFailures = failureAtlas.stream().filter(f -> f.tick() > recentThreshold).count();
+        if (recentFailures > 0) {
+            recap.append("최근 실패: ").append(recentFailures).append("건. ");
+        }
+        // Skill stats summary
+        var topSkills = skillStats.entrySet().stream()
+            .sorted((a, b) -> Integer.compare(b.getValue().successCount() + b.getValue().failureCount(), a.getValue().successCount() + a.getValue().failureCount()))
+            .limit(3).toList();
+        if (!topSkills.isEmpty()) {
+            recap.append("주요 스킬: ");
+            for (var e : topSkills) {
+                recap.append(e.getKey()).append("(성공률 ").append(String.format("%.0f%%", e.getValue().successRate() * 100)).append(") ");
+            }
+        }
+        return recap.toString().trim();
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Retrieval Layers (영역 B: 계층 분리)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Hot path용 최소 retrieval.
+     * bounded summary, exact lookup만. 5ms 이내 보장.
+     */
+    public HotPathMemory getForHotPath() {
+        return new HotPathMemory(
+            activePromises(),
+            failureAtlas.size(),
+            preferences.getOrDefault("report_style", "normal"),
+            borrowedItems.isEmpty() ? null : borrowedItems.keySet().iterator().next()
+        );
+    }
+
+    /**
+     * Autonomy loop용 풍부한 retrieval.
+     * compact summary + relevant details. 50ms 이내 권장.
+     */
+    public AutonomyMemory getForAutonomy() {
+        List<PromiseEntry> unfulfilled = promises.stream()
+            .filter(p -> !p.fulfilled()).toList();
+        List<FailureEntry> recentFailures = failureAtlas.stream()
+            .sorted(Comparator.comparingLong(FailureEntry::tick).reversed())
+            .limit(10).toList();
+        Map<String, SkillStatsEntry> topSkills = new HashMap<>();
+        skillStats.entrySet().stream()
+            .sorted(Comparator.comparingInt(e -> -(e.getValue().successCount() + e.getValue().failureCount())))
+            .limit(10)
+            .forEach(e -> topSkills.put(e.getKey(), e.getValue()));
+
+        return new AutonomyMemory(unfulfilled, recentFailures, topSkills,
+            new HashMap<>(borrowedItems), new HashMap<>(preferences));
+    }
+
+    /**
+     * Dialogue용 사회적 기억 retrieval.
+     * SharedTruth + social memory만.
+     */
+    public DialogueMemory getForDialogue() {
+        return new DialogueMemory(
+            activePromises(),
+            preferences.getOrDefault("tone", "friendly"),
+            preferences.getOrDefault("verbosity", "normal"),
+            reflections.isEmpty() ? "" : reflections.get(reflections.size() - 1).summary()
+        );
+    }
+
+    // ── Retrieval Layer Records ──
+
+    public record HotPathMemory(List<String> activePromises, int failureCount,
+                                 String reportStyle, String pendingItemReturn) {}
+
+    public record AutonomyMemory(List<PromiseEntry> unfulfilledPromises,
+                                  List<FailureEntry> recentFailures,
+                                  Map<String, SkillStatsEntry> topSkillStats,
+                                  Map<String, Integer> borrowedItems,
+                                  Map<String, String> preferences) {}
+
+    public record DialogueMemory(List<String> activePromises, String tone,
+                                  String verbosity, String lastReflection) {}
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Autonomy Integration (영역 A+B 연동)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * 미이행 약속 목록 (CommitmentIntentSource 연동용).
+     */
+    public List<PromiseEntry> unfulfilledPromises() {
+        return promises.stream().filter(p -> !p.fulfilled()).toList();
+    }
+
+    /**
+     * 특정 위치 근처의 실패 횟수 (ReactiveIntentSource / AutonomousIntentSource 연동용).
+     * 기존 failureCountNear()의 래핑.
+     */
+    public boolean isHighFailureArea(String skill, BlockPos location, long currentTick) {
+        return failureCountNear(skill, location, 10.0, currentTick - 12000) >= 3;
+    }
+
+    /**
+     * 스킬 성공률 (IntentScore feasibility 보정용).
+     */
+    public float skillSuccessRate(String skill) {
+        SkillStatsEntry stats = skillStats.get(skill);
+        return stats != null ? stats.successRate() : 0.5f; // 기본 50%
+    }
+
+    /**
+     * 스킬 평균 소요시간 (PlanCompiler timeout 보정용).
+     */
+    public int skillAvgDuration(String skill) {
+        SkillStatsEntry stats = skillStats.get(skill);
+        return stats != null ? stats.avgDuration() : 200; // 기본 10초
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Internal helpers
+    // ═════════════════════════════════════════════════════════════════════════
 
     private static MemoryEventType resolveEventType(String type) {
         if (type == null) return MemoryEventType.OBSERVATION;

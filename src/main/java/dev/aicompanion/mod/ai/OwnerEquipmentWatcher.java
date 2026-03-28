@@ -11,7 +11,9 @@ public final class OwnerEquipmentWatcher {
         this.cooldown = CHECK_INTERVAL;
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner == null) return;
-        String current = net.minecraft.registry.Registries.ITEM.getId(owner.getEquippedStack(EquipmentSlot.MAINHAND).getItem()).getPath();
+        net.minecraft.item.ItemStack equipped = owner.getEquippedStack(EquipmentSlot.MAINHAND);
+        if (equipped == null || equipped.isEmpty()) return;
+        String current = net.minecraft.registry.Registries.ITEM.getId(equipped.getItem()).getPath();
         if (!current.equals(this.lastMainhand) && !current.equals("air")) {
             companion.getBehaviorSettings().setLastWorkCycleSummary("observation:player_equipped:" + current);
             this.lastMainhand = current;

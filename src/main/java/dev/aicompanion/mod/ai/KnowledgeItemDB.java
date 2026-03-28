@@ -8,6 +8,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+// TODO: Replace hardcoded ITEMS map with registry-based lookup using Registries.ITEM iteration.
+// Food values can be obtained from Item.getFoodComponent(), durability from Item.getMaxDamage(),
+// attack damage from item attributes. Rarity/category can use item tags (e.g., #minecraft:tools, #minecraft:food).
 public final class KnowledgeItemDB {
     private static final Map<String, ItemInfo> ITEMS = new HashMap<>();
 
