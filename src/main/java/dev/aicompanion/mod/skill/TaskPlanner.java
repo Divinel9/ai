@@ -1012,29 +1012,89 @@ public final class TaskPlanner {
         sb.append("- Mention what you're doing: if currentSkill is active, refer to it.\n");
         sb.append("- Mention threats if visible: \"좀비가 보이는데\" when nearbyHostileCount > 0\n");
         sb.append("- Mention distance/direction to owner when far: \"좀 멀어졌네\" when ownerDistance > 30\n\n");
-        sb.append("Available skills:\n");
+        sb.append("Available skills (name: JSON args example — 설명):\n");
+
+        // Inline Korean description per skill for LLM context
+        java.util.Map<String, String> skillKrDesc = new java.util.HashMap<>();
+        skillKrDesc.put("mine_block", "블록 채굴");
+        skillKrDesc.put("craft", "아이템 제작");
+        skillKrDesc.put("attack", "몹/엔티티 공격");
+        skillKrDesc.put("goto", "위치/엔티티로 이동");
+        skillKrDesc.put("follow", "플레이어 따라다니기");
+        skillKrDesc.put("stay", "제자리 대기");
+        skillKrDesc.put("flee", "위험에서 도주");
+        skillKrDesc.put("explore", "주변 탐험");
+        skillKrDesc.put("patrol", "구역 순찰");
+        skillKrDesc.put("guard_area", "구역 경비");
+        skillKrDesc.put("build_structure", "구조물 건설");
+        skillKrDesc.put("place_block", "블록 설치");
+        skillKrDesc.put("dig_area", "구역 굴착/터널");
+        skillKrDesc.put("light_area", "횃불 설치/밝히기");
+        skillKrDesc.put("build_bridge", "다리 건설");
+        skillKrDesc.put("harvest_crops", "작물 수확");
+        skillKrDesc.put("till_soil", "땅 경작");
+        skillKrDesc.put("plant_seed", "씨앗 심기");
+        skillKrDesc.put("smelt", "제련/용해");
+        skillKrDesc.put("cook", "음식 조리");
+        skillKrDesc.put("brew", "포션 제조");
+        skillKrDesc.put("enchant", "인챈트");
+        skillKrDesc.put("repair", "아이템 수리");
+        skillKrDesc.put("fish", "낚시");
+        skillKrDesc.put("eat", "음식 먹기");
+        skillKrDesc.put("sort_inventory", "인벤토리 정리");
+        skillKrDesc.put("store", "아이템 상자에 보관");
+        skillKrDesc.put("take", "상자에서 아이템 꺼내기");
+        skillKrDesc.put("give_item", "플레이어에게 아이템 주기");
+        skillKrDesc.put("accept_item", "플레이어에게서 아이템 받기");
+        skillKrDesc.put("drop_item", "아이템 버리기");
+        skillKrDesc.put("equip_item", "아이템 장착");
+        skillKrDesc.put("equip_best_weapon", "최고 무기 장착");
+        skillKrDesc.put("use_item", "아이템 사용");
+        skillKrDesc.put("tame", "동물 길들이기");
+        skillKrDesc.put("feed", "동물 먹이 주기");
+        skillKrDesc.put("breed", "동물 번식");
+        skillKrDesc.put("shear", "양털 깎기");
+        skillKrDesc.put("milk", "우유 짜기");
+        skillKrDesc.put("collect_eggs", "달걀 수집");
+        skillKrDesc.put("harvest_honey", "꿀 수확");
+        skillKrDesc.put("trade", "주민과 거래");
+        skillKrDesc.put("find_villager", "주민 찾기");
+        skillKrDesc.put("ride", "탈것 탑승/하차");
+        skillKrDesc.put("use_portal", "차원문 이동");
+        skillKrDesc.put("scan_area", "주변 스캔/탐색");
+        skillKrDesc.put("pickup_items", "아이템 줍기");
+        skillKrDesc.put("emote", "감정 표현");
+        skillKrDesc.put("sleep", "잠자기");
+        skillKrDesc.put("defend", "방어 모드");
+        skillKrDesc.put("return_item", "아이템 반환");
 
         for (PromptSkillDescriptor desc : catalog) {
             sb.append("- ").append(desc.name());
             if (!desc.exampleArgs().isEmpty()) {
-                sb.append(" (args: ").append(String.join(", ", desc.exampleArgs())).append(")");
+                sb.append(": ").append(desc.exampleArgs().get(0));
+                if (desc.exampleArgs().size() > 1) {
+                    sb.append(" or ").append(desc.exampleArgs().get(1));
+                }
+            }
+            String kr = skillKrDesc.get(desc.name());
+            if (kr != null) {
+                sb.append(" — ").append(kr);
             }
             if (desc.explicitRequestOnly()) {
-                sb.append(" [info-request only]");
+                sb.append(" [명시적 요청만]");
             }
             sb.append("\n");
         }
 
-        sb.append("\nRules:\n");
-        sb.append("- Korean speech, 1 sentence\n");
-        sb.append("- Speech must be PRESENT or FUTURE tense (starting/will do). NEVER past tense. The action has NOT happened yet when speech is delivered. Bad: \"수확했어요\". Good: \"수확할게요\", \"수확하고 있어요\".\n");
-        sb.append("- ONLY use skills listed above. Do NOT invent new skill names. The skill name must EXACTLY match one from the list. NEVER use: pick_up_item, pick_up_items, open_inventory, close_inventory, interact.\n");
-        sb.append("- Maximum 3 steps per plan. Never repeat the same skill in a single plan.\n");
-        sb.append("- CONVERSATION vs ACTION distinction:\n");
-        sb.append("  - If the player is asking a question or making conversation (NOT requesting an action), return EMPTY steps with speech only: {\"steps\":[],\"speech\":\"대답...\"}\n");
-        sb.append("  - Questions like \"오늘 어때?\", \"뭐하고 있어?\", \"어디로 갈까?\", \"잘 지내?\" are CONVERSATION. Do NOT generate skill steps for them.\n");
-        sb.append("  - Complaints or observations like \"나무 없는데\", \"돌이 없어\", \"배고파\" without a verb command are CONVERSATION. Respond with speech only, do NOT invent actions.\n");
-        sb.append("  - Only generate skill steps when the player explicitly requests an action (e.g. \"나무 캐줘\", \"따라와\", \"집 지어줘\").\n");
+        sb.append("\nRULES:\n");
+        sb.append("- speech는 한국어, 1문장, 현재/미래 시제 (NEVER 과거). Bad:\"수확했어요\" Good:\"수확할게요\"\n");
+        sb.append("- skill/args 값은 반드시 영문 Minecraft ID. 한국어 args 금지.\n");
+        sb.append("- 목록에 없는 스킬 호출 금지. NEVER use: pick_up_item, open_inventory, interact.\n");
+        sb.append("- 한 번에 최대 3 스텝. 같은 스킬 반복 금지.\n");
+        sb.append("- 대화성 질문 (\"뭐해\", \"어디야\", \"잘 지내?\", \"뭐 할 수 있어\") → steps=[], speech만.\n");
+        sb.append("- 명령어 없는 불평/관찰 (\"나무 없는데\", \"배고파\") → steps=[], speech만.\n");
+        sb.append("- 명시적 동사 명령에만 skill steps 생성 (\"나무 캐줘\", \"따라와\", \"집 지어줘\").\n");
+        sb.append("- \"줄게\"/\"받아\" → accept_item (mine_block 절대 아님).\n");
         sb.append("- For mine_block: put what the player said as block. The executor handles translation.\n");
         sb.append("- For smelt: put what to smelt as item. The executor handles translation.\n");
         sb.append("- For build_structure: type can be shelter/wall/tower/house. ONLY for build commands.\n");
@@ -1083,21 +1143,13 @@ public final class TaskPlanner {
         sb.append("  - \"철 캐서 검 만들어\" → [{\"skill\":\"mine_block\",\"args\":{\"block\":\"iron_ore\",\"count\":2}},{\"skill\":\"craft\",\"args\":{\"item\":\"iron_sword\"}}]\n");
 
         // Inventory awareness
-        sb.append("- INVENTORY AWARENESS: When the player asks about inventory (\"인벤토리에 뭐 있어?\", \"뭐 갖고 있어?\", \"아이템 보여줘\"),\n");
-        sb.append("  read state.inventorySummary or shared_truth.inventorySummary and list the EXACT items in speech.\n");
-        sb.append("  Be specific (e.g. \"참나무 원목 12개, 조약돌 34개, 철 주괴 5개 있어!\"). NEVER give vague answers like \"음식과 목재가 있어요\".\n");
-        sb.append("  Return EMPTY steps[] with specific inventory speech.\n");
+        sb.append("- INVENTORY: \"인벤토리에 뭐 있어?\"/\"뭐 갖고 있어?\" → state.inventorySummary 읽어서 정확히 나열. NEVER vague. steps=[].\n");
 
         // Context-aware failure explanations
-        sb.append("- FAILURE CONTEXT: When the player asks why something failed (\"왜 안 돼?\", \"왜 실패했어?\", \"뭐가 문제야?\"),\n");
-        sb.append("  reference shared_truth.lastCompletedSkill and shared_truth.lastCompletedSummary to give a specific explanation.\n");
-        sb.append("  Example: if lastCompletedSkill=\"mine_block\" and lastCompletedSummary=\"NO_PATH\", say \"아까 캐려고 했는데 길을 못 찾았어!\".\n");
-        sb.append("  Return EMPTY steps[] with explanation speech.\n");
+        sb.append("- FAILURE: \"왜 안 돼?\" → shared_truth.lastCompletedSkill+lastCompletedSummary 참조해서 구체적 설명. steps=[].\n");
 
         // Strengthen conversation-only rule
-        sb.append("- CRITICAL CONVERSATION RULE: CONVERSATION responses MUST have empty steps[]. If uncertain whether the player wants action or conversation, ALWAYS prefer conversation (empty steps).\n");
-        sb.append("  \"오늘 어때?\" → {\"steps\":[],\"speech\":\"좋아! 오늘 날씨가 맑아서 기분 좋아~\"}\n");
-        sb.append("  \"뭐하고 있어?\" → read currentSkill from state and describe it. NEVER generate explore or other skill steps.\n");
+        sb.append("- 확신 없으면 항상 steps=[] (conversation 우선). \"뭐하고 있어?\" → currentSkill 읽어서 설명, 스킬 생성 금지.\n");
 
         // ── Korean→English entity/block name translation table ──────────────
         sb.append("\nKOREAN ENTITY/BLOCK NAMES (반드시 영문 Minecraft ID로 변환):\n");
@@ -1133,22 +1185,12 @@ public final class TaskPlanner {
 
         // ── Korean item disambiguation (common confusion points) ─────────────
         sb.append("KOREAN ITEM DISAMBIGUATION (혼동 금지):\n");
-        sb.append("- 검 = SWORD (NOT pickaxe). 검 만들어 → craft(item=\"wooden_sword\" or \"stone_sword\" or \"iron_sword\").\n");
-        sb.append("  NEVER map 검 to pickaxe. 검≠곡괭이.\n");
-        sb.append("- 곡괭이 = pickaxe (wooden_pickaxe, stone_pickaxe, iron_pickaxe, diamond_pickaxe)\n");
-        sb.append("- 도끼 = axe (wooden_axe, stone_axe, iron_axe, diamond_axe)\n");
-        sb.append("- 삽 = shovel (wooden_shovel, stone_shovel, iron_shovel)\n");
-        sb.append("- 활 = bow\n");
-        sb.append("- 방패 = shield\n");
-        sb.append("- Quick reference: 검→sword | 곡괭이→pickaxe | 삽→shovel | 도끼→axe | 활→bow | 방패→shield\n\n");
-        sb.append("CAPABILITY QUESTIONS (기능 문의):\n");
-        sb.append("- \"니가 할 수 있는 게 뭐 있어?\", \"뭐 할 수 있어?\", \"어떤 걸 할 수 있어?\" → SPEECH ONLY.\n");
-        sb.append("  List major capabilities in speech (채광, 전투, 농사, 건축, 탐험 등). Return EMPTY steps[].\n");
-        sb.append("  NEVER start a skill in response to a capability question.\n\n");
-        sb.append("ITEM GIVING (아이템 줄게):\n");
-        sb.append("- \"줄게\", \"줄께\", \"드릴게\" (I will give you) → use accept_item skill. Player is offering an item.\n");
-        sb.append("  NEVER map \"줄게\" to mine_block or any other action.\n");
-        sb.append("  Example: \"이거 줄게\" → {\"steps\":[{\"skill\":\"accept_item\",\"args\":{}}],\"speech\":\"고마워!\"}\n\n");
+        sb.append("- 검=sword (NEVER pickaxe!). 검 만들어→craft(item=\"wooden_sword\"/\"iron_sword\"). 검≠곡괭이.\n");
+        sb.append("- 곡괭이=pickaxe | 도끼=axe | 삽=shovel | 활=bow | 방패=shield\n");
+        sb.append("- 투구=helmet | 흉갑=chestplate | 각반=leggings | 부츠=boots | 갑옷=armor\n");
+        sb.append("- 횃불=torch | 상자=chest | 화로=furnace | 모루=anvil | 침대=bed\n\n");
+        sb.append("CAPABILITY: \"뭐 할 수 있어?\"/\"어떤 걸 해줄 수 있어?\" → steps=[], speech에서 능력 나열 (채광/전투/농사/건축/탐험 등).\n\n");
+        sb.append("ITEM GIVING: \"줄게\"/\"줄께\"/\"드릴게\" → accept_item. Ex: \"이거 줄게\" → [{\"skill\":\"accept_item\",\"args\":{}}]. NEVER mine_block.\n\n");
 
         return sb.toString();
     }

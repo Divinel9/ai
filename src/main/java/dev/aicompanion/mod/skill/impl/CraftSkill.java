@@ -299,6 +299,32 @@ public final class CraftSkill implements Skill {
         r.put("tnt", List.of("gunpowder x5", "sand x4"));
         r.put("minecart", List.of("iron_ingot x5"));
 
+        // === Leather armor ===
+        r.put("leather_helmet", List.of("leather x5"));
+        r.put("leather_chestplate", List.of("leather x8"));
+        r.put("leather_leggings", List.of("leather x7"));
+        r.put("leather_boots", List.of("leather x4"));
+
+        // === Food ===
+        r.put("golden_apple", List.of("gold_ingot x8", "apple x1"));
+        r.put("golden_carrot", List.of("gold_nugget x8", "carrot x1"));
+        r.put("cookie", List.of("wheat x2", "cocoa_beans x1")); // yields 8
+        r.put("pumpkin_pie", List.of("pumpkin x1", "sugar x1", "egg x1"));
+        r.put("mushroom_stew", List.of("red_mushroom x1", "brown_mushroom x1", "bowl x1"));
+        r.put("bowl", List.of("oak_planks x3")); // yields 4
+
+        // === Utility ===
+        r.put("flint_and_steel", List.of("iron_ingot x1", "flint x1"));
+        r.put("cauldron", List.of("iron_ingot x7"));
+        r.put("netherite_ingot", List.of("netherite_scrap x4", "gold_ingot x4"));
+        r.put("redstone_lamp", List.of("redstone x4", "glowstone x1"));
+        r.put("ender_chest", List.of("obsidian x8", "ender_eye x1"));
+        r.put("bricks", List.of("brick x4"));
+
+        // === Nether wood planks ===
+        r.put("crimson_planks", List.of("crimson_stem x1")); // yields 4
+        r.put("warped_planks", List.of("warped_stem x1")); // yields 4
+
         // === Misc ===
         r.put("painting", List.of("stick x8", "white_wool x1"));
         r.put("item_frame", List.of("stick x8", "leather x1"));

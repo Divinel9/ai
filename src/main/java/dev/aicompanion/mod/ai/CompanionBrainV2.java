@@ -122,7 +122,7 @@ public final class CompanionBrainV2 {
 
     // ── HUD cadence ─────────────────────────────────────────────────────────
 
-    private static final int HUD_SEND_INTERVAL = 5;
+    private static final int HUD_SEND_INTERVAL = 10;
     private long nextHudSendTick = 20L; // stagger: delay first HUD send by 1 second
 
     // ── FeelScore periodic logging (every 6000 ticks = ~5 minutes) ─────────
