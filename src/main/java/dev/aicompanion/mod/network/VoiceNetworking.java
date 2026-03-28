@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 
@@ -51,6 +52,13 @@ public final class VoiceNetworking {
         ServerPlayNetworking.registerGlobalReceiver(VoiceAudioC2SPayload.ID, (payload, context) ->
             handleAudio(context.player(), payload)
         );
+
+        // Clean up per-player state when a player disconnects
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            java.util.UUID uuid = handler.player.getUuid();
+            MICROPHONE_GATES.remove(uuid);
+            STT_FAILURE_HANDLERS.remove(uuid);
+        });
     }
 
     private static void handleTranscript(ServerPlayerEntity player, VoiceTranscriptC2SPayload payload) {

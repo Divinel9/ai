@@ -431,10 +431,7 @@ public class CompanionEntity extends PathAwareEntity {
         // V2 brain — canonical runtime (sole authority)
         if (this.brainV2 != null) { this.brainV2.tickServer(this); }
         // V1 brain disabled — V2 is sole runtime authority
-        if (this.sitController.isSitting()) {
-            this.getNavigation().stop();
-            this.setVelocity(0.0D, this.getVelocity().y, 0.0D);
-        }
+        // (sitController nav.stop is already handled above before brainV2.tickServer)
         long entityTickTime = this.getWorld().getTime();
 
         // Legacy non-critical subsystems: disabled in V2 canonical mode.
@@ -1257,6 +1254,8 @@ public class CompanionEntity extends PathAwareEntity {
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
+        // Migrate NBT schema FIRST, before any data is read
+        try { this.nbtMigrationManager.migrate(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("NbtMigrationManager migrate (pre-read) failed", e); }
         super.readCustomDataFromNbt(nbt);
         if (nbt.containsUuid(OWNER_UUID_KEY)) {
             this.ownerUuid = nbt.getUuid(OWNER_UUID_KEY);
@@ -1633,7 +1632,7 @@ public class CompanionEntity extends PathAwareEntity {
         try { this.dataVersionMigrator.migrate(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("DataVersionMigrator load failed", e); }
         try { dev.aicompanion.mod.nbt.DataIntegrityChecker.check(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("DataIntegrityChecker load failed", e); }
         try { this.nbtSchemaValidator.validate(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("NbtSchemaValidator load failed", e); }
-        try { this.nbtMigrationManager.migrate(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("NbtMigrationManager load failed", e); }
+        // nbtMigrationManager.migrate() is called at the TOP of this method (before data read) — not duplicated here
         try { this.dataStatisticsCollector.measureSections(nbt); } catch (Exception e) { dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("DataStatisticsCollector load failed", e); }
     }
 

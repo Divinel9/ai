@@ -12,15 +12,22 @@ import dev.aicompanion.mod.skill.Precondition;
 import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.component.type.ItemEnchantmentsComponent;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Finds an enchanting table, counts nearby bookshelves, checks lapis supply,
@@ -116,7 +123,7 @@ public final class EnchantSkill implements Skill {
                 int xpLevel = companion.getExperienceSystem().getLevel();
                 int enchantSlot = selectSlot(xpLevel, bookshelves);
                 String itemId = Registries.ITEM.getId(mainhand.getItem()).getPath();
-                String suggestion = suggestEnchantment(itemId, xpLevel);
+                String enchantId = suggestEnchantment(itemId, xpLevel);
 
                 // Required lapis = slot + 1
                 int lapisRequired = enchantSlot + 1;
@@ -134,14 +141,35 @@ public final class EnchantSkill implements Skill {
                     yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "need level " + levelRequired + " but have " + xpLevel, false);
                 }
 
+                // Consume resources
                 inv.consume(Items.LAPIS_LAZULI, lapisRequired);
                 companion.getExperienceSystem().spendLevels(levelRequired);
                 companion.getLookControl().lookAt(
                     tablePos.getX() + 0.5, tablePos.getY() + 1.0, tablePos.getZ() + 0.5);
                 companion.swingHand(Hand.MAIN_HAND);
 
-                yield SkillResult.success("enchanted " + itemId + " (slot=" + enchantSlot
-                    + ", bookshelves=" + bookshelves + ", suggested=" + suggestion + ")");
+                // Apply actual enchantment to the item
+                RegistryKey<Enchantment> enchKey = selectEnchantmentKey(itemId, xpLevel);
+                boolean enchantApplied = false;
+                if (enchKey != null) {
+                    Optional<RegistryEntry.Reference<Enchantment>> entryOpt =
+                        serverWorld.getRegistryManager()
+                            .getOrThrow(net.minecraft.registry.RegistryKeys.ENCHANTMENT)
+                            .getOptional(enchKey);
+                    if (entryOpt.isPresent()) {
+                        RegistryEntry<Enchantment> enchEntry = entryOpt.get();
+                        int existingLevel = EnchantmentHelper.getLevel(enchEntry, mainhand);
+                        int newLevel = Math.min(existingLevel + 1, enchEntry.value().getMaxLevel());
+                        final int applyLevel = newLevel;
+                        EnchantmentHelper.apply(mainhand, builder -> builder.set(enchEntry, applyLevel));
+                        enchantApplied = true;
+                        enchantId = enchKey.getValue().getPath() + "_" + applyLevel;
+                    }
+                }
+
+                yield SkillResult.success("enchanted " + itemId + " with " + enchantId
+                    + " (slot=" + enchantSlot + ", bookshelves=" + bookshelves
+                    + ", applied=" + enchantApplied + ")");
             }
         };
     }
@@ -199,5 +227,30 @@ public final class EnchantSkill implements Skill {
         if (n.contains("fishing_rod")) return "luck_of_the_sea";
         if (n.contains("trident")) return "loyalty";
         return "unbreaking";
+    }
+
+    /** Returns the RegistryKey of the enchantment to apply based on item type and XP level. */
+    private RegistryKey<Enchantment> selectEnchantmentKey(String itemType, int level) {
+        String n = itemType.toLowerCase(Locale.ROOT);
+        if (n.contains("pickaxe") || n.contains("axe") || n.contains("shovel") || n.contains("hoe")) {
+            return level >= 20 ? Enchantments.EFFICIENCY : Enchantments.UNBREAKING;
+        }
+        if (n.contains("sword")) {
+            return level >= 20 ? Enchantments.SHARPNESS : Enchantments.UNBREAKING;
+        }
+        if (n.contains("bow")) {
+            return level >= 20 ? Enchantments.POWER : Enchantments.UNBREAKING;
+        }
+        if (n.contains("helmet") || n.contains("chestplate") || n.contains("leggings") || n.contains("boots")) {
+            return Enchantments.PROTECTION;
+        }
+        if (n.contains("fishing_rod")) {
+            return Enchantments.LUCK_OF_THE_SEA;
+        }
+        if (n.contains("trident")) {
+            return Enchantments.LOYALTY;
+        }
+        // Default: unbreaking works on most tools/weapons/armor
+        return Enchantments.UNBREAKING;
     }
 }

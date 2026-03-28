@@ -575,7 +575,7 @@ public final class MemorySystem {
         this.recordsSinceLastPrune++;
         if (this.recordsSinceLastPrune >= PRUNE_RECORD_INTERVAL) {
             this.recordsSinceLastPrune = 0;
-            decayImportance(gameTime);
+            if (gameTime > 0) decayImportance(gameTime);
             pruneObservationEvents();
             pruneActionOutcomeEvents();
             this.prune();

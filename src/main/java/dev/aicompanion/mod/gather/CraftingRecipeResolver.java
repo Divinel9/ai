@@ -1,5 +1,6 @@
 package dev.aicompanion.mod.gather;
 
+import dev.aicompanion.mod.data.RecipeGraphBuilder;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,6 +65,33 @@ public final class CraftingRecipeResolver {
         }
         try {
             String normalized = itemName.trim().toLowerCase(Locale.ROOT);
+
+            // First: try the live RecipeGraphBuilder (built from server RecipeManager)
+            RecipeGraphBuilder graphBuilder = RecipeGraphBuilder.getInstance();
+            if (graphBuilder != null && graphBuilder.isReady()) {
+                var graphResult = graphBuilder.findRecipe(normalized);
+                if (graphResult.isPresent()) {
+                    RecipeGraphBuilder.RecipeNode node = graphResult.get();
+                    // Convert RecipeNode to Recipe (Map<Item, Integer>)
+                    Map<Item, Integer> ingredients = new LinkedHashMap<>();
+                    for (RecipeGraphBuilder.RecipeIngredient ing : node.ingredients()) {
+                        try {
+                            net.minecraft.util.Identifier id = net.minecraft.util.Identifier.of("minecraft", ing.itemId());
+                            Item item = net.minecraft.registry.Registries.ITEM.get(id);
+                            if (item != null && item != Items.AIR) {
+                                ingredients.put(item, ing.count());
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                    if (!ingredients.isEmpty()) {
+                        Recipe recipe = new Recipe(normalized, ingredients);
+                        return new ResolveResult(normalized, true, recipe,
+                                "recipe:resolve:found_graph=" + normalized);
+                    }
+                }
+            }
+
+            // Fallback: hardcoded RECIPES map
             Recipe recipe = RECIPES.get(normalized);
             if (recipe != null) {
                 return new ResolveResult(normalized, true, recipe,

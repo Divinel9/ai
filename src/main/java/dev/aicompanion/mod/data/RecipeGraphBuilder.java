@@ -134,6 +134,29 @@ public final class RecipeGraphBuilder {
     }
 
     /**
+     * Find all items that can be crafted with the given item counts (checks both presence AND quantity).
+     * Use this when you need accurate craftability (e.g., before committing to a craft action).
+     */
+    public List<RecipeNode> craftableWithCounts(Map<String, Integer> availableCounts) {
+        if (availableCounts == null || availableCounts.isEmpty()) return List.of();
+        List<RecipeNode> result = new ArrayList<>();
+        for (RecipeNode node : graph.values()) {
+            boolean canCraft = true;
+            for (RecipeIngredient ing : node.ingredients()) {
+                int have = availableCounts.getOrDefault(ing.itemId(), 0);
+                if (have < ing.count()) {
+                    canCraft = false;
+                    break;
+                }
+            }
+            if (canCraft) {
+                result.add(node);
+            }
+        }
+        return result;
+    }
+
+    /**
      * Build a full dependency chain for crafting a target item.
      * E.g. wooden_pickaxe -> [oak_planks (from oak_log), stick (from oak_planks), wooden_pickaxe]
      * Returns recipes in bottom-up order (raw materials first).
@@ -283,7 +306,21 @@ public final class RecipeGraphBuilder {
         resolveReflection();
         if (shapelessIngredientsField != null) {
             try {
-                return (List<Ingredient>) shapelessIngredientsField.get(shapeless);
+                Object raw = shapelessIngredientsField.get(shapeless);
+                if (raw instanceof List<?> rawList) {
+                    List<Ingredient> result = new ArrayList<>();
+                    for (Object element : rawList) {
+                        if (element instanceof Ingredient ing) {
+                            result.add(ing);
+                        } else if (element instanceof Optional<?> opt) {
+                            // Handle List<Optional<Ingredient>> — unwrap non-empty optionals
+                            if (opt.isPresent() && opt.get() instanceof Ingredient ing) {
+                                result.add(ing);
+                            }
+                        }
+                    }
+                    return result;
+                }
             } catch (Exception e) { /* fall through */ }
         }
         // Fallback: use getIngredientPlacement

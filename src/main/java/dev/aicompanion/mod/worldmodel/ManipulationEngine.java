@@ -212,8 +212,7 @@ public final class ManipulationEngine {
     public boolean placeBlock(CompanionEntity companion, ServerWorld world, BlockPos pos, Block block) {
         if (world == null || pos == null || block == null) return false;
 
-        BlockState current = world.getBlockState(pos);
-        if (!current.isAir() && !current.isLiquid() && !current.isReplaceable()) return false;
+        if (!canPlaceAt(world, pos, block.getDefaultState())) return false;
 
         // Consume from inventory
         var inv = companion.getInventoryController();

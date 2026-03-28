@@ -347,9 +347,9 @@ public final class CraftSkill implements Skill {
         "iron_block", "gold_block", "diamond_block", "redstone_torch"
     );
 
-    private final String itemId;
-    private final String resolvedId;
-    private final int count;
+    private String itemId;
+    private String resolvedId;
+    private int count;
     private int craftedCount;
     private boolean attempted;
 
@@ -374,14 +374,16 @@ public final class CraftSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
-        // V2 path: if constructor had no item, try reading from ctx
+        // V2 path: if constructor had no item, try reading from ctx — update instance fields, no new instance
         if ((this.resolvedId == null || this.resolvedId.isBlank()) && ctx != null) {
             String ctxItem = ctx.itemId();
             if (ctxItem == null || ctxItem.isBlank()) {
                 ctxItem = ctx.args().has("item") ? ctx.args().get("item").getAsString() : null;
             }
             if (ctxItem != null && !ctxItem.isBlank()) {
-                return new CraftSkill(ctxItem, ctx.itemCount() > 0 ? ctx.itemCount() : this.count).tick(companion);
+                this.itemId = ctxItem;
+                this.resolvedId = resolveItemId(ctxItem);
+                if (ctx.itemCount() > 0) this.count = ctx.itemCount();
             }
         }
         return tick(companion);

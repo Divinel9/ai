@@ -55,6 +55,9 @@ public final class FollowSkill implements Skill {
     private static final int BOAT_CHECK_INTERVAL = 10;
     private static final int MINECART_CHECK_INTERVAL = 15;
 
+    // --- path recalculation throttle ---
+    private static final double PATH_RETARGET_THRESHOLD_SQ = 4.0D; // 2 blocks^2
+
     private Vec3d lastPos = Vec3d.ZERO;
     private int stationaryTicks;
     private int formationCooldown;
@@ -62,6 +65,9 @@ public final class FollowSkill implements Skill {
     private int minecartCheckCooldown;
     private Vec3d lastOwnerPos = Vec3d.ZERO;
     private double ownerSpeedSq;
+    private double lastPathTargetX;
+    private double lastPathTargetY;
+    private double lastPathTargetZ;
 
     @Override
     public String name() {
@@ -170,15 +176,25 @@ public final class FollowSkill implements Skill {
             Vec3d formPos = computeFormationTarget(owner);
             double formDistSq = companion.getPos().squaredDistanceTo(formPos);
             if (formDistSq > 2.25) { // 1.5^2
-                double speed;
-                if (ownerSprinting) {
-                    speed = 1.4; // sprint to keep up
-                } else if (ownerSneaking) {
-                    speed = 0.5; // slow sneak
-                } else {
-                    speed = distSq > FAR_DISTANCE_SQ ? 1.3 : (formDistSq > 36.0 ? 1.0 : 0.7);
+                // Only recalculate path if the target has moved more than 2 blocks
+                double dxPath = formPos.x - this.lastPathTargetX;
+                double dyPath = formPos.y - this.lastPathTargetY;
+                double dzPath = formPos.z - this.lastPathTargetZ;
+                boolean targetMoved = (dxPath * dxPath + dyPath * dyPath + dzPath * dzPath) > PATH_RETARGET_THRESHOLD_SQ;
+                if (targetMoved) {
+                    double speed;
+                    if (ownerSprinting) {
+                        speed = 1.4; // sprint to keep up
+                    } else if (ownerSneaking) {
+                        speed = 0.5; // slow sneak
+                    } else {
+                        speed = distSq > FAR_DISTANCE_SQ ? 1.3 : (formDistSq > 36.0 ? 1.0 : 0.7);
+                    }
+                    companion.getNavigation().startMovingTo(formPos.x, formPos.y, formPos.z, speed);
+                    this.lastPathTargetX = formPos.x;
+                    this.lastPathTargetY = formPos.y;
+                    this.lastPathTargetZ = formPos.z;
                 }
-                companion.getNavigation().startMovingTo(formPos.x, formPos.y, formPos.z, speed);
             }
         } else {
             // fallback: just move toward owner

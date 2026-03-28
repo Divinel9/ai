@@ -55,9 +55,8 @@ public final class CompanionConfig {
     /** Returns the singleton instance, loading from disk on first access. */
     public static synchronized CompanionConfig get() {
         if (instance == null) {
-            instance = load();
+            instance = load(); // load() already calls applyRuntimeOverrides
         }
-        applyRuntimeOverrides(instance);
         return instance;
     }
 
@@ -344,6 +343,8 @@ public final class CompanionConfig {
         c.setAutonomyLevel(c.autonomyLevel);
         c.setTalkativeness(c.talkativeness);
         c.setFollowDistance(c.followDistance);
+        c.setSelfVerificationEnabled(c.selfVerificationEnabled);
+        c.setDynamicCodeGenerationEnabled(c.dynamicCodeGenerationEnabled);
     }
 
     /** Persists the config to disk. */
