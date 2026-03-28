@@ -12,6 +12,7 @@ import dev.aicompanion.mod.skill.SkillManifest;
 import dev.aicompanion.mod.memory.MemorySystem;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.BlockState;
+import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
@@ -120,12 +121,21 @@ public final class SleepSkill implements Skill {
                     yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "hostiles_nearby (" + hostiles + ")", true);
                 }
 
-                // Sleep animation
+                // Sleep animation: lie down (SLEEPING pose), face bed, stop moving
                 this.sleepTicks++;
-                companion.swingHand(Hand.MAIN_HAND);
+                companion.getNavigation().stop();
+                companion.setVelocity(0, companion.getVelocity().y, 0);
+
+                if (this.sleepTicks == 1) {
+                    // Face the bed and lie down
+                    companion.getLookControl().lookAt(
+                        bedPos.getX() + 0.5, bedPos.getY() + 0.5, bedPos.getZ() + 0.5);
+                    companion.setPose(EntityPose.SLEEPING);
+                }
 
                 if (this.sleepTicks >= SLEEP_DURATION_TICKS) {
-                    // Heal a bit from resting
+                    // Wake up: restore standing pose and heal
+                    companion.setPose(EntityPose.STANDING);
                     companion.heal(2.0F);
                     yield SkillResult.success("slept in bed, rested");
                 }

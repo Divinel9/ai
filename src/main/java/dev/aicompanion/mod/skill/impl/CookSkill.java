@@ -13,6 +13,7 @@ import dev.aicompanion.mod.skill.SkillManifest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.CampfireBlock;
+import net.minecraft.block.entity.CampfireBlockEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -129,10 +130,16 @@ public final class CookSkill implements Skill {
                 if (!inv.consume(this.cookingItem, 1)) {
                     yield SkillResult.failed(FailureCode.NO_ITEM, "consume_failed", false);
                 }
+                // Register food visually on the campfire block entity
+                if (serverWorld.getBlockEntity(campfirePos) instanceof CampfireBlockEntity campfireBE) {
+                    campfireBE.addItem(serverWorld, companion, new ItemStack(this.cookingItem, 1));
+                }
                 companion.swingHand(Hand.MAIN_HAND);
                 this.cookStartTick = serverWorld.getTime();
                 this.state = State.WAIT;
                 String itemId = Registries.ITEM.getId(this.cookingItem).getPath();
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.info(
+                    "[COOK] Food placed on campfire at {}", campfirePos.toShortString());
                 yield SkillResult.running("placed " + itemId + " on campfire", 0.4f);
             }
             case WAIT -> {

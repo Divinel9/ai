@@ -76,6 +76,11 @@ public final class PlaceBlockSkill implements Skill {
             return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
+        // Resolve default/null targetPos → 2 blocks in front of companion
+        if (this.targetPos == null || this.targetPos.equals(BlockPos.ORIGIN)) {
+            this.targetPos = companion.getBlockPos().offset(companion.getHorizontalFacing(), 2);
+        }
+
         // 1. 목표 위치 ADJACENT로 이동 (블록 위에 서지 않도록)
         ManipulationEngine engine = getManipulationEngine(companion);
         BlockPos navTarget = engine != null
