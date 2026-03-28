@@ -88,6 +88,11 @@ public final class PatrolSkill implements Skill {
             return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
+        // If anchor is still ORIGIN (no-ctx path), use companion's current position
+        if (this.anchor.equals(BlockPos.ORIGIN)) {
+            this.anchor = companion.getBlockPos().toImmutable();
+        }
+
         // Check if too far from patrol area — return to anchor
         if (!companion.getBlockPos().isWithinDistance(this.anchor, this.radius * RETURN_THRESHOLD)) {
             companion.getNavigation().startMovingTo(

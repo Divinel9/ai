@@ -9,6 +9,10 @@ import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillContext;
 import dev.aicompanion.mod.skill.SkillManifest;
 import dev.aicompanion.mod.skill.SkillResult;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.FoodComponent;
+import net.minecraft.component.type.PotionContentsComponent;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Hand;
@@ -84,8 +88,10 @@ public final class UseItemSkill implements Skill {
                 ItemStack stack = companion.getStackInHand(this.usingHand);
                 if (stack == null) stack = ItemStack.EMPTY;
                 int countAfter = stack.isEmpty() ? 0 : stack.getCount();
-                // 소모 처리: 스택 1개 감소
+
+                // Apply vanilla item effects BEFORE consuming
                 if (!stack.isEmpty()) {
+                    applyItemEffects(companion, stack);
                     stack.decrement(1);
                 }
                 this.usingHand = null;
@@ -139,6 +145,34 @@ public final class UseItemSkill implements Skill {
         this.useTicks = 0;
         companion.setCurrentHand(hand);
         return SkillResult.running("using " + this.itemName + " 0/" + USE_DURATION_TICKS, 0.0f);
+    }
+
+    /**
+     * Apply vanilla item effects: potion status effects, food healing/hunger.
+     */
+    private void applyItemEffects(CompanionEntity companion, ItemStack stack) {
+        // Potion effects via PotionContentsComponent (MC 1.21.4)
+        try {
+            PotionContentsComponent potionContents = stack.get(DataComponentTypes.POTION_CONTENTS);
+            if (potionContents != null) {
+                potionContents.forEachEffect(effect -> {
+                    companion.addStatusEffect(new StatusEffectInstance(effect));
+                });
+                return; // Potion handled — skip food logic
+            }
+        } catch (Exception e) {
+            // PotionContentsComponent API may differ; log and continue
+            dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[UseItemSkill] Potion effect application failed: {}", e.getMessage());
+        }
+
+        // Food effects: restore hunger and heal
+        if (stack.contains(DataComponentTypes.FOOD)) {
+            String itemId = Registries.ITEM.getId(stack.getItem()).getPath();
+            int nutrition = CompanionEntity.getFoodNutrition(itemId);
+            double saturation = CompanionEntity.getFoodSaturation(itemId);
+            companion.addFood(nutrition, saturation);
+            companion.heal(nutrition); // food also heals
+        }
     }
 
     @Override

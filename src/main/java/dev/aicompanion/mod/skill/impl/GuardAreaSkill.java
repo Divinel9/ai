@@ -92,6 +92,11 @@ public final class GuardAreaSkill implements Skill {
             return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
+        // If anchor is still ORIGIN (no-ctx path), use companion's current position
+        if (this.anchor.equals(BlockPos.ORIGIN)) {
+            this.anchor = companion.getBlockPos().toImmutable();
+        }
+
         this.tickCount++;
         if (this.attackCooldown > 0) this.attackCooldown--;
 

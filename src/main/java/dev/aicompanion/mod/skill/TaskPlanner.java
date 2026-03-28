@@ -246,8 +246,11 @@ public final class TaskPlanner {
             }
 
             if (apiKey == null || apiKey.isBlank()) {
-                AiCompanionMod.LOGGER.warn("[PLANNER-V2] {} not set",
-                    providerConfig.isClaude() ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY");
+                String keyName = providerConfig.isClaude() ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY";
+                AiCompanionMod.LOGGER.warn("[PLANNER-V2] {} not set", keyName);
+                // Deliver a clear user-facing message via the companion
+                deliverSpeechToPlayer(companion, playerId,
+                    "API 키가 설정되지 않았어. config/ai-companion.json에서 설정해줘!");
                 pendingPlan = CompletableFuture.completedFuture(null);
                 runtimeBlackboard.onPlannerFinish(companion.getWorld().getTime(), 0);
                 return;
