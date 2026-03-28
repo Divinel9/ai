@@ -112,8 +112,8 @@ public final class CompanionConfigScreen extends Screen {
     }
 
     private void refreshApiKeyStatus() {
-        String openaiEnv = System.getenv("OPENAI_API_KEY");
-        if (openaiEnv != null && !openaiEnv.isBlank()) {
+        String openaiKey = dev.aicompanion.mod.config.CompanionConfig.resolveOpenAiApiKey();
+        if (openaiKey != null && !openaiKey.isBlank()) {
             openaiKeyStatus = "OpenAI \ud0a4: \u2713 \ub4f1\ub85d\ub428";
             openaiKeyStatusColor = STATUS_OK_COLOR;
         } else {
@@ -121,8 +121,8 @@ public final class CompanionConfigScreen extends Screen {
             openaiKeyStatusColor = STATUS_MISSING_COLOR;
         }
 
-        String claudeEnv = System.getenv("ANTHROPIC_API_KEY");
-        if (claudeEnv != null && !claudeEnv.isBlank()) {
+        String claudeKey = dev.aicompanion.mod.config.CompanionConfig.resolveClaudeApiKey();
+        if (claudeKey != null && !claudeKey.isBlank()) {
             claudeKeyStatus = "Claude \ud0a4: \u2713 \ub4f1\ub85d\ub428";
             claudeKeyStatusColor = STATUS_OK_COLOR;
         } else {

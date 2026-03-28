@@ -4,6 +4,7 @@ import dev.aicompanion.mod.client.CompanionStatusHudRenderer;
 import dev.aicompanion.mod.client.ConfigScreenKeybinds;
 import dev.aicompanion.mod.client.ProfileScreenKeybinds;
 import dev.aicompanion.mod.client.VoiceInputKeybinds;
+import dev.aicompanion.mod.client.VoiceTranscriptKeybinds;
 import dev.aicompanion.mod.client.VoiceClientNetworking;
 import dev.aicompanion.mod.config.CompanionConfig;
 import dev.aicompanion.mod.entity.ModEntities;
@@ -21,6 +22,7 @@ public final class AiCompanionModClient implements ClientModInitializer {
         ConfigScreenKeybinds.register();
         VoiceClientNetworking.register();
         VoiceInputKeybinds.register();
+        VoiceTranscriptKeybinds.register();
         CompanionStatusHudRenderer.register();
         dev.aicompanion.mod.client.CompanionDevHud.register();
     }

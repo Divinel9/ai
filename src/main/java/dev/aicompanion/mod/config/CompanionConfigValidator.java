@@ -134,18 +134,18 @@ public final class CompanionConfigValidator {
     private static void validateApiKeyAvailability(CompanionConfig config, List<String> warnings) {
         String provider = config.getLlmProvider();
         if ("OPENAI".equals(provider)) {
-            String key = System.getenv("OPENAI_API_KEY");
+            String key = CompanionConfig.resolveOpenAiApiKey();
             if (key == null || key.isBlank()) {
-                warnings.add("LLM provider is OPENAI but OPENAI_API_KEY environment variable is not set");
+                warnings.add("LLM provider is OPENAI but no OpenAI API key found (env, system property, or config)");
             } else if (!isValidApiKeyFormat(key, "OPENAI")) {
-                warnings.add("OPENAI_API_KEY does not look like a valid OpenAI key (expected 'sk-' prefix)");
+                warnings.add("OpenAI API key does not look valid (expected 'sk-' prefix)");
             }
         } else if ("CLAUDE".equals(provider)) {
-            String key = System.getenv("ANTHROPIC_API_KEY");
+            String key = CompanionConfig.resolveClaudeApiKey();
             if (key == null || key.isBlank()) {
-                warnings.add("LLM provider is CLAUDE but ANTHROPIC_API_KEY environment variable is not set");
+                warnings.add("LLM provider is CLAUDE but no Claude API key found (env, system property, or config)");
             } else if (!isValidApiKeyFormat(key, "CLAUDE")) {
-                warnings.add("ANTHROPIC_API_KEY does not look like a valid Anthropic key (expected 'sk-ant-' prefix)");
+                warnings.add("Claude API key does not look valid (expected 'sk-ant-' prefix)");
             }
         }
     }

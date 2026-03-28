@@ -12,7 +12,7 @@ import java.nio.file.Path;
 /**
  * Centralized configuration for the AI Companion mod.
  * Saves/loads from {@code config/ai-companion.json} under the game directory.
- * API keys are never stored here; they must come from environment variables or .env files.
+ * API keys can be set here as a fallback; environment variables and system properties take priority.
  */
 public final class CompanionConfig {
 
@@ -21,11 +21,13 @@ public final class CompanionConfig {
 
     private static CompanionConfig instance;
 
-    // --- API settings (keys come from env vars only) ---
+    // --- API settings ---
     private String llmProvider = "OPENAI"; // OPENAI, CLAUDE, OLLAMA, NONE
     private String openaiModel = "gpt-4.1-mini";
     private String claudeModel = "claude-sonnet-4-6";
     private String openaiBaseUrl = "";
+    private String openaiApiKey = "";
+    private String claudeApiKey = "";
 
     // --- Ollama settings ---
     private String ollamaHost = "localhost";
@@ -101,6 +103,60 @@ public final class CompanionConfig {
 
     public void setOpenaiBaseUrl(String openaiBaseUrl) {
         this.openaiBaseUrl = openaiBaseUrl == null ? "" : openaiBaseUrl;
+    }
+
+    public String getOpenaiApiKey() {
+        return openaiApiKey;
+    }
+
+    public void setOpenaiApiKey(String openaiApiKey) {
+        this.openaiApiKey = openaiApiKey == null ? "" : openaiApiKey;
+    }
+
+    public String getClaudeApiKey() {
+        return claudeApiKey;
+    }
+
+    public void setClaudeApiKey(String claudeApiKey) {
+        this.claudeApiKey = claudeApiKey == null ? "" : claudeApiKey;
+    }
+
+    /**
+     * Resolves the OpenAI API key with priority: env var > system property > config JSON.
+     * Returns empty string if none found.
+     */
+    public static String resolveOpenAiApiKey() {
+        String env = System.getenv("OPENAI_API_KEY");
+        if (env != null && !env.isBlank()) return env.trim();
+        String prop = System.getProperty("openai.api.key");
+        if (prop != null && !prop.isBlank()) return prop.trim();
+        try {
+            String cfg = CompanionConfig.get().getOpenaiApiKey();
+            if (cfg != null && !cfg.isBlank()) {
+                AiCompanionMod.LOGGER.warn("OpenAI API key loaded from config file. Consider using OPENAI_API_KEY environment variable instead for security.");
+                return cfg.trim();
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    /**
+     * Resolves the Claude/Anthropic API key with priority: env var > system property > config JSON.
+     * Returns empty string if none found.
+     */
+    public static String resolveClaudeApiKey() {
+        String env = System.getenv("ANTHROPIC_API_KEY");
+        if (env != null && !env.isBlank()) return env.trim();
+        String prop = System.getProperty("anthropic.api.key");
+        if (prop != null && !prop.isBlank()) return prop.trim();
+        try {
+            String cfg = CompanionConfig.get().getClaudeApiKey();
+            if (cfg != null && !cfg.isBlank()) {
+                AiCompanionMod.LOGGER.warn("Claude API key loaded from config file. Consider using ANTHROPIC_API_KEY environment variable instead for security.");
+                return cfg.trim();
+            }
+        } catch (Exception ignored) {}
+        return "";
     }
 
     public String getClaudeModel() {
@@ -274,6 +330,8 @@ public final class CompanionConfig {
         c.setLlmProvider(c.llmProvider);
         c.setOpenaiModel(c.openaiModel);
         c.setOpenaiBaseUrl(c.openaiBaseUrl);
+        c.setOpenaiApiKey(c.openaiApiKey);
+        c.setClaudeApiKey(c.claudeApiKey);
         c.setClaudeModel(c.claudeModel);
         c.setOllamaHost(c.ollamaHost);
         c.setOllamaPort(c.ollamaPort);

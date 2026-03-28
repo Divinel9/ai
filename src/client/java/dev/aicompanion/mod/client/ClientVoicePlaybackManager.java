@@ -12,6 +12,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
 
 public final class ClientVoicePlaybackManager {
+    // OpenAI TTS "pcm" format: 24 kHz, 16-bit, mono, signed, little-endian
     private static final AudioFormat PCM_24K_MONO = new AudioFormat(24_000, 16, 1, true, false);
 
     private ClientVoicePlaybackManager() {
@@ -24,10 +25,24 @@ public final class ClientVoicePlaybackManager {
 
         Thread playbackThread = new Thread(() -> {
             try {
-                if (looksLikeWav(payload.audioBytes())) {
-                    playWav(payload.audioBytes());
+                byte[] audio = payload.audioBytes();
+                if (looksLikeWav(audio)) {
+                    playWav(audio);
+                } else if (looksLikeMp3(audio)) {
+                    // MP3 is not natively supported by Java AudioSystem.
+                    // This means the TTS response_format is not set to "pcm".
+                    // Log a clear error so the user knows to fix the config.
+                    AiCompanionMod.LOGGER.error(
+                        "[TTS] Received MP3 audio data ({} bytes) which Java cannot decode natively. "
+                        + "Set OPENAI_TTS_RESPONSE_FORMAT=pcm or ensure config default is 'pcm'.",
+                        audio.length);
+                    MinecraftClient client = MinecraftClient.getInstance();
+                    if (client.player != null) {
+                        client.execute(() -> client.player.sendMessage(
+                            Text.literal("[AI Companion] TTS 오디오 형식 오류: MP3는 재생 불가. PCM 형식으로 변경 필요."), false));
+                    }
                 } else {
-                    playPcm(payload.audioBytes());
+                    playPcm(audio);
                 }
             } catch (Exception exception) {
                 AiCompanionMod.LOGGER.warn("Voice playback failed on the client.", exception);
@@ -51,6 +66,18 @@ public final class ClientVoicePlaybackManager {
             && bytes[9] == 'A'
             && bytes[10] == 'V'
             && bytes[11] == 'E';
+    }
+
+    /**
+     * MP3 frames start with sync word 0xFFE0+ (11 bits set).
+     * ID3 tags start with "ID3".
+     */
+    private static boolean looksLikeMp3(byte[] bytes) {
+        if (bytes.length < 3) return false;
+        // ID3 tag header
+        if (bytes[0] == 'I' && bytes[1] == 'D' && bytes[2] == '3') return true;
+        // MP3 frame sync: first 11 bits are 1 → first byte 0xFF, second byte 0xE0+
+        return (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xE0) == 0xE0;
     }
 
     private static void playWav(byte[] bytes) throws Exception {

@@ -3,6 +3,8 @@
   "openaiModel": "gpt-4.1-mini",
   "claudeModel": "claude-sonnet-4-6",
   "openaiBaseUrl": "",
+  "openaiApiKey": "",
+  "claudeApiKey": "",
   "ollamaHost": "172.28.32.1",
   "ollamaPort": 11434,
   "ollamaModel": "qwen3.5:9b",

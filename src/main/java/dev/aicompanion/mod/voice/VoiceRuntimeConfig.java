@@ -69,6 +69,13 @@ public record VoiceRuntimeConfig(
     public static VoiceRuntimeConfig load() {
         CompanionConfig config = CompanionConfig.get();
         Value apiKey = resolve(List.of("OPENAI_API_KEY"), List.of("openai.api.key"))
+            .or(() -> {
+                String cfgKey = config.getOpenaiApiKey();
+                if (cfgKey != null && !cfgKey.isBlank()) {
+                    return Optional.of(new Value(cfgKey.trim(), "config:ai-companion.json"));
+                }
+                return Optional.empty();
+            })
             .orElse(new Value("", "none"));
         Value baseUrl = resolve(List.of("OPENAI_BASE_URL"), List.of("openai.base_url"))
             .orElse(new Value(blankToDefault(config.getOpenaiBaseUrl(), DEFAULT_BASE_URL), "config:ai-companion.json"));

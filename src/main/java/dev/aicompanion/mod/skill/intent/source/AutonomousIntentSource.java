@@ -26,6 +26,9 @@ public final class AutonomousIntentSource implements IntentSource {
     private long lastOrganizeIntentTick = -2400;
     private long lastSupplyIntentTick = -2400;
 
+    // Idle tracking: how many consecutive ticks this source generated zero candidates
+    private long idleSinceTick = -1;
+
     @Override
     public IntentType type() { return IntentType.AUTONOMOUS; }
 
@@ -193,6 +196,33 @@ public final class AutonomousIntentSource implements IntentSource {
                             new ArrayList<>(c.evidence()) {{ add("skillSuccessRate=" + String.format("%.2f", successRate)); }}));
                 }
             }
+        }
+
+        // ── 11. Idle baseline: 아무 후보도 없으면 follow/explore 최저 우선순위로 생성 ──
+        if (candidates.isEmpty()) {
+            if (idleSinceTick < 0) {
+                idleSinceTick = tick;
+            }
+            long idleDuration = tick - idleSinceTick;
+
+            if (context.playerNearby() && context.playerDistance() > 8) {
+                // Owner가 8블록 밖 → follow (즉시)
+                candidates.add(buildCandidate(
+                        "follow", GoalCategory.ASSIST_PLAYER,
+                        "idle 상태, 오너에게 이동",
+                        0.1f, 0.2f, 1.0f, ControlArbiter.Priority.IDLE,
+                        tick, List.of("idle_follow", "playerDist=" + String.format("%.1f", context.playerDistance()))));
+            } else if (idleDuration > 200 && !context.hasHostilesNearby()) {
+                // Owner 가까이 있고 200틱(10초) 이상 idle → 근처 탐색
+                candidates.add(buildCandidate(
+                        "explore", GoalCategory.EXPLORE,
+                        "idle 상태 " + idleDuration + "틱, 주변 탐색",
+                        0.05f, 0.15f, 0.9f, ControlArbiter.Priority.IDLE,
+                        tick, List.of("idle_explore", "idleTicks=" + idleDuration)));
+            }
+        } else {
+            // 후보가 생기면 idle 타이머 리셋
+            idleSinceTick = -1;
         }
 
         // 최대 후보 수 제한

@@ -23,7 +23,15 @@ public record OpenAiRuntimeConfig(
 
     public static OpenAiRuntimeConfig load() {
         CompanionConfig config = CompanionConfig.get();
-        Value apiKey = resolve("OPENAI_API_KEY", "openai.api.key").orElse(new Value("", "none"));
+        Value apiKey = resolve("OPENAI_API_KEY", "openai.api.key")
+            .or(() -> {
+                String cfgKey = config.getOpenaiApiKey();
+                if (cfgKey != null && !cfgKey.isBlank()) {
+                    return Optional.of(new Value(cfgKey.trim(), "config:ai-companion.json"));
+                }
+                return Optional.empty();
+            })
+            .orElse(new Value("", "none"));
         Value model = resolve("OPENAI_MODEL", "openai.model")
             .orElse(new Value(config.getOpenaiModel(), "config:ai-companion.json"));
         // Base URL resolution priority: OPENAI_BASE_URL > LLM_BASE_URL > config

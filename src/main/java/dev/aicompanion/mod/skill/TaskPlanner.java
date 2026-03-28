@@ -1642,6 +1642,14 @@ public final class TaskPlanner {
         String propKey = envKey.toLowerCase(java.util.Locale.ROOT).replace('_', '.');
         String sysProp = System.getProperty(propKey);
         if (sysProp != null && !sysProp.isBlank()) return sysProp.trim();
+        // Fallback to config JSON
+        try {
+            if ("OPENAI_API_KEY".equals(envKey)) {
+                return dev.aicompanion.mod.config.CompanionConfig.resolveOpenAiApiKey();
+            } else if ("ANTHROPIC_API_KEY".equals(envKey)) {
+                return dev.aicompanion.mod.config.CompanionConfig.resolveClaudeApiKey();
+            }
+        } catch (Exception ignored) {}
         return null;
     }
 

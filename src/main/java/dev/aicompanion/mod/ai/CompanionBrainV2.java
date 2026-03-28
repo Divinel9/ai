@@ -175,6 +175,9 @@ public final class CompanionBrainV2 {
     private String lastAutonomySpeechKey = "";
     private long lastAutonomySpeechTick = -999_999;
 
+    // ── Player death detection ─────────────────────────────────────────────
+    private boolean ownerWasAlive = true;
+
     // ── Performance tracking ────────────────────────────────────────────────
 
     private long lastTickDurationNanos;
@@ -322,6 +325,35 @@ public final class CompanionBrainV2 {
 
         // Phase 2b: Update day behavior mode from world time
         runtimeBlackboard.updateDayBehaviorMode(hot.dayPhase());
+
+        // Phase 2c: Player death detection
+        // If owner was alive last tick but is now dead or gone, react
+        try {
+            ServerPlayerEntity owner = companion.getOwnerPlayer();
+            boolean ownerAliveNow = owner != null && owner.isAlive();
+            if (ownerWasAlive && !ownerAliveNow && owner != null) {
+                // Owner just died — cancel all skills, stop, mourn
+                AiCompanionMod.LOGGER.info("[BrainV2] Owner death detected — cancelling skills, mourning");
+                skillExecutor.cancelAll(companion, FailureCode.CANCELLED, "owner_death");
+                taskPlanner.cancelPending();
+                companion.getNavigation().stop();
+                runtimeBlackboard.suppressBehaviorTree(worldTick + 200); // suppress idle for 10 seconds
+                dialogueGenerator.enqueueAck("owner.death", companion);
+                // Record memory
+                try {
+                    companion.getMemorySystem().record(
+                        MemoryEventType.OBSERVATION,
+                        "owner_died",
+                        3,
+                        worldTick,
+                        owner.getBlockPos()
+                    );
+                } catch (Exception ignored) {}
+            }
+            ownerWasAlive = ownerAliveNow;
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("CompanionBrainV2: Player death check failed", e);
+        }
 
         // Phase 3: Observers (budgeted, ~1.2ms soft budget)
         observerHub.tickBudgeted(companion, worldTick, 1200);
@@ -754,6 +786,18 @@ public final class CompanionBrainV2 {
                     // Suppress idle behaviors for 5 seconds (100 ticks) after stop
                     runtimeBlackboard.suppressBehaviorTree(companion.getWorld().getTime() + 100);
                 }
+                // Handle dismiss: cancel everything and schedule removal
+                if ("dismiss.companion".equals(reject.reasonKey())) {
+                    skillExecutor.cancelAll(companion, FailureCode.CANCELLED, "player_dismiss");
+                    taskPlanner.cancelPending();
+                    runtimeBlackboard.suppressBehaviorTree(companion.getWorld().getTime() + 200);
+                    // Drop all inventory items at companion's feet
+                    dropAllCompanionItems(companion);
+                    // Schedule entity removal after 40 ticks (2 seconds) to allow speech/animation
+                    companion.scheduleDismiss(40);
+                    AiCompanionMod.LOGGER.info("[CompanionBrainV2] Companion {} dismissed by player",
+                        companion.getDisplayName().getString());
+                }
                 dialogueGenerator.enqueueAck(reject.reasonKey(), companion);
                 recordReplayEntry(companion, message, "REJECT", "",
                     null, List.of(), reject.reasonKey(), "TEMPLATE", "DISPATCHED", "");
@@ -1007,6 +1051,24 @@ public final class CompanionBrainV2 {
 
     private static boolean isEquipmentChangingSkill(String skillName) {
         return "equip_best_weapon".equals(skillName) || "repair".equals(skillName) || "enchant".equals(skillName);
+    }
+
+    /** Drops all items from the companion's inventory at its feet. */
+    private void dropAllCompanionItems(CompanionEntity companion) {
+        try {
+            var inv = companion.getCompanionInventory();
+            if (inv == null) return;
+            if (!(companion.getWorld() instanceof net.minecraft.server.world.ServerWorld serverWorld)) return;
+            for (int i = 0; i < inv.size(); i++) {
+                net.minecraft.item.ItemStack stack = inv.getStack(i);
+                if (stack != null && !stack.isEmpty()) {
+                    companion.dropStack(serverWorld, stack.copy());
+                    inv.setStack(i, net.minecraft.item.ItemStack.EMPTY);
+                }
+            }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.warn("[CompanionBrainV2] Failed to drop companion items on dismiss", e);
+        }
     }
 
     public ManipulationEngine manipulationEngine() { return manipulationEngine; }

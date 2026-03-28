@@ -161,6 +161,42 @@ public final class AutonomyLoop {
         arena.insertImmediate(safetyIntent);
     }
 
+    /**
+     * 피격 즉시 반응: cadence를 기다리지 않고 flee/defend intent를 즉시 삽입.
+     * CompanionEntity.damage()에서 호출된다.
+     */
+    public void onDamageTaken(net.minecraft.entity.damage.DamageSource source, float amount) {
+        if (!enabled) return;
+        try {
+            String attackerName = source.getAttacker() != null
+                    ? source.getAttacker().getType().getName().getString()
+                    : (source.getType() != null ? source.getType().msgId() : "unknown");
+
+            // 피해량이 큰 경우 flee, 작은 경우 defend
+            boolean shouldFlee = amount >= 6.0f; // 3 hearts 이상
+            String skillName = shouldFlee ? "flee" : "defend";
+            float urgency = Math.min(1.0f, amount / 20.0f + 0.3f);
+
+            Intent damageIntent = Intent.builder(IntentType.SURVIVAL_REFLEX)
+                    .skillName(skillName)
+                    .description("피격 즉시 반응: " + attackerName + " (" + String.format("%.1f", amount) + " damage)")
+                    .goalCategory(GoalCategory.SURVIVAL)
+                    .priority(dev.aicompanion.mod.skill.ControlArbiter.Priority.SAFETY)
+                    .score(IntentScore.safetyReflex(urgency, amount >= 6.0f ? 0.8f : 0.4f))
+                    .threatType("damage_taken")
+                    .threatLevel(urgency)
+                    .createdTick(lastTickTime)
+                    .expirationTick(lastTickTime + 100) // 5초
+                    .build();
+
+            arena.insertImmediate(damageIntent);
+            AiCompanionMod.LOGGER.debug("[AutonomyLoop] Damage reflex pushed: {} from {} ({}dmg)",
+                    skillName, attackerName, String.format("%.1f", amount));
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[AutonomyLoop] onDamageTaken failed", e);
+        }
+    }
+
     /** 스킬 완료 */
     public void onSkillCompleted(String skillName, long tick) {
         Intent current = deliberator.currentGoal();

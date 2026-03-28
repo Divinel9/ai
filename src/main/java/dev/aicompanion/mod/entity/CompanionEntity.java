@@ -259,6 +259,7 @@ public class CompanionEntity extends PathAwareEntity {
     private final CompanionMapCreator companionMapCreator = new CompanionMapCreator();
     private final SoloMissionController soloMissionController = new SoloMissionController();
     private final PlayerProhibitionRegistry prohibitionRegistry = new PlayerProhibitionRegistry();
+    private int dismissCountdown = -1; // -1 = not dismissing; >0 = ticks until removal
     private final CompanionSitController sitController = new CompanionSitController();
     private final CompanionDamageTracker damageTracker = new CompanionDamageTracker();
     private final CompanionKillTracker killTracker = new CompanionKillTracker();
@@ -408,6 +409,15 @@ public class CompanionEntity extends PathAwareEntity {
             return;
         }
 
+        // Dismiss countdown: remove the entity after the delay
+        if (this.dismissCountdown > 0) {
+            this.dismissCountdown--;
+            if (this.dismissCountdown == 0) {
+                this.discard();
+                return;
+            }
+        }
+
         // Cross-dimension portal following
         this.tickPortalFollowing();
 
@@ -510,6 +520,26 @@ public class CompanionEntity extends PathAwareEntity {
             default -> { }
         }
         } // end legacySubsystemsEnabled guard for orphan subsystems
+
+        // Visual subsystems — always active (no behavior decisions)
+        if (entityTickTime % 2 == 0) { // visual updates at 10 TPS
+            try { this.companionAnimationController.tick(); } catch (Exception ignored) {}
+            try { this.companionGazeController.tick(this); } catch (Exception ignored) {}
+            try { this.companionHandItemDisplay.update(this.getMainHandStack(), this.getOffHandStack()); } catch (Exception ignored) {}
+            try { this.companionPostureController.tick(); } catch (Exception ignored) {}
+        }
+        if (entityTickTime % 20 == 0) { // less frequent visual/audio updates
+            try { this.companionEmoteSystem.tick(); } catch (Exception ignored) {}
+            try { this.companionSoundManager.tick(); } catch (Exception ignored) {}
+        }
+        // Status HUD update (every 10 ticks)
+        if (entityTickTime % 10 == 5) { // offset by 5 to not collide with speed modifier
+            try {
+                this.statusData.tick(this);
+            } catch (Exception e) {
+                dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("statusData.tick failed", e);
+            }
+        }
 
         // Adjust movement speed based on emotion, personality, and fatigue (every 10 ticks)
         if (entityTickTime % 10 == 0) {
@@ -829,7 +859,17 @@ public class CompanionEntity extends PathAwareEntity {
             if (source.getAttacker() != null) {
                 this.memorySystem.recordCombatStat(source.getAttacker().getType(), false, amount);
             }
-            // V1 brain.getCombatController().onDamageTaken removed — V2 handles damage via reactive intent
+            // V2: Push safety reflex immediately on damage (don't wait for 20-tick poll)
+            if (this.brainV2 != null) {
+                try {
+                    var autonomyLoop = this.brainV2.autonomyLoop();
+                    if (autonomyLoop != null) {
+                        autonomyLoop.onDamageTaken(source, amount);
+                    }
+                } catch (Exception e) {
+                    dev.aicompanion.mod.AiCompanionMod.LOGGER.debug("[CompanionEntity] damage reflex push failed", e);
+                }
+            }
             // R-H1: Armor durability loss on hit (player-equivalent)
             int slotIndex = 0;
             for (ItemStack armorPiece : getArmorItems()) {
@@ -2015,6 +2055,14 @@ public class CompanionEntity extends PathAwareEntity {
     public CompanionInventoryHolder.DefaultCompanionInventory getCompanionInventory() {
         syncCompanionInventoryFromController();
         return this.companionInventory;
+    }
+
+    /**
+     * Schedules the companion for dismissal after the given number of ticks.
+     * During the countdown, the tick method will decrement and remove the entity.
+     */
+    public void scheduleDismiss(int ticks) {
+        this.dismissCountdown = Math.max(1, ticks);
     }
 
     public BuildObservationLearner getBuildObservationLearner() {

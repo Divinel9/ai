@@ -75,6 +75,11 @@ public final class CommandIntentRouter {
             return new RejectRoute("stop.requires_cancel");
         }
 
+        // ── Dismiss companion (English) ─────────────────────────────────
+        if (isDismiss(normalized)) {
+            return new RejectRoute("dismiss.companion");
+        }
+
         // ── Korean exact matches ────────────────────────────────────────
         RouteDecision koreanResult = tryKoreanExact(normalized);
         if (koreanResult != null) return koreanResult;
@@ -166,6 +171,13 @@ public final class CommandIntentRouter {
 
         // "뭐해", "상태" etc. are conversational — fall through to LLM which handles them correctly
 
+        // Dismiss companion
+        if (normalized.equals("가") || normalized.equals("가줘") || normalized.equals("저리가")
+                || normalized.equals("사라져") || normalized.equals("해산")
+                || normalized.equals("꺼져") || normalized.equals("가버려")) {
+            return new RejectRoute("dismiss.companion");
+        }
+
         // Repair
         if (normalized.equals("수리해") || normalized.equals("수리해줘") || normalized.equals("고쳐")
                 || normalized.equals("고쳐줘")) {
@@ -186,6 +198,97 @@ public final class CommandIntentRouter {
                 args.addProperty("count", 8);
                 return immediate("mine_block", args, "mine.ack");
             }
+        }
+
+        // ── Korean verb-final patterns: "X 캐줘", "X 만들어줘", etc. ────────
+        // These are the most natural Korean command forms (noun + space + verb).
+        // Only match when there is a clear "noun space verb" structure.
+        RouteDecision verbFinal = tryKoreanVerbFinal(normalized);
+        if (verbFinal != null) return verbFinal;
+
+        return null;
+    }
+
+    // ── Korean verb-final patterns ────────────────────────────────────────────
+
+    /**
+     * Matches Korean "noun + verb" patterns like "나무 캐줘", "돌곡괭이 만들어줘".
+     * Only matches when there is an unambiguous verb suffix AND a resolvable noun.
+     * If the noun doesn't resolve via RegistryLexicon, falls through to LLM.
+     */
+    private RouteDecision tryKoreanVerbFinal(String normalized) {
+        // Must contain a space to have noun + verb structure
+        int lastSpace = normalized.lastIndexOf(' ');
+        if (lastSpace <= 0) return null;
+
+        String noun = normalized.substring(0, lastSpace).trim();
+        String verb = normalized.substring(lastSpace + 1).trim();
+
+        // Noun must be non-empty and at least 1 character
+        if (noun.isEmpty()) return null;
+
+        // ── Mine: "X 캐줘" / "X 캐" / "X 채굴해" / "X 채굴해줘" ────────
+        if (verb.equals("캐줘") || verb.equals("캐") || verb.equals("채굴해") || verb.equals("채굴해줘") || verb.equals("채굴")) {
+            String resolved = RegistryLexicon.resolveAny(noun);
+            if (!resolved.isEmpty()) {
+                JsonObject args = new JsonObject();
+                args.addProperty("block", resolved);
+                args.addProperty("count", 8);
+                return immediate("mine_block", args, "mine.ack");
+            }
+            // Unresolved noun — still try with raw noun (LLM fallback will handle truly unknown)
+            JsonObject args = new JsonObject();
+            args.addProperty("block", noun);
+            args.addProperty("count", 8);
+            return immediate("mine_block", args, "mine.ack");
+        }
+
+        // ── Craft: "X 만들어줘" / "X 만들어" / "X 크래프트" ─────────────
+        if (verb.equals("만들어줘") || verb.equals("만들어") || verb.equals("크래프트") || verb.equals("제작해") || verb.equals("제작해줘")) {
+            String resolved = RegistryLexicon.resolveAny(noun);
+            String item = resolved.isEmpty() ? noun : resolved;
+            JsonObject args = new JsonObject();
+            args.addProperty("item", item);
+            args.addProperty("count", 1);
+            return immediate("craft", args, "craft.ack");
+        }
+
+        // ── Give: "X 줘" / "X 가져와" ──────────────────────────────────
+        if (verb.equals("줘") || verb.equals("가져와") || verb.equals("가져와줘") || verb.equals("꺼내줘")) {
+            String resolved = RegistryLexicon.resolveAny(noun);
+            String item = resolved.isEmpty() ? noun : resolved;
+            JsonObject args = new JsonObject();
+            args.addProperty("item", item);
+            args.addProperty("count", 1);
+            return immediate("give_item", args, "give_item.ack");
+        }
+
+        // ── Goto: "X 가" / "X 가줘" / "X 가봐" ─────────────────────────
+        // Only match for place-like targets, not items.
+        if (verb.equals("가줘") || verb.equals("가봐") || verb.equals("가자")) {
+            // "가" alone is too ambiguous — skip it
+            JsonObject args = new JsonObject();
+            args.addProperty("target", noun);
+            return immediate("goto", args, "goto.ack");
+        }
+
+        // ── Eat: "X 먹어" / "X 먹어줘" ─────────────────────────────────
+        if (verb.equals("먹어") || verb.equals("먹어줘")) {
+            // "먹어" without a noun is caught by exact match above
+            String resolved = RegistryLexicon.resolveAny(noun);
+            String item = resolved.isEmpty() ? noun : resolved;
+            JsonObject args = new JsonObject();
+            args.addProperty("item", item);
+            return immediate("eat", args, "eat.ack");
+        }
+
+        // ── Attack: "X 공격해" / "X 때려" ───────────────────────────────
+        if (verb.equals("공격해") || verb.equals("공격해줘") || verb.equals("때려") || verb.equals("때려줘")) {
+            String resolved = RegistryLexicon.resolveAny(noun);
+            String target = resolved.isEmpty() ? noun : resolved;
+            JsonObject args = new JsonObject();
+            args.addProperty("target", target);
+            return immediate("attack", args, "attack.ack");
         }
 
         return null;
@@ -323,6 +426,14 @@ public final class CommandIntentRouter {
             || normalized.equals("stop it") || normalized.equals("cancel that")
             || normalized.equals("nevermind") || normalized.equals("never mind")
             || normalized.equals("abort");
+    }
+
+    // ── Dismiss detection ───────────────────────────────────────────────────
+
+    private boolean isDismiss(String normalized) {
+        return normalized.equals("go away") || normalized.equals("dismiss")
+            || normalized.equals("leave") || normalized.equals("leave me")
+            || normalized.equals("go home") || normalized.equals("dismissed");
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

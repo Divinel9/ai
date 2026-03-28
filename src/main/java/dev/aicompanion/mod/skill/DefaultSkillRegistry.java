@@ -160,11 +160,9 @@ public final class DefaultSkillRegistry implements SkillRegistry {
             new SkillDescriptor("retreat", true, true, false,
                 List.of("run away", "back off"),
                 List.of()),
-            args -> new GotoSkill(
-                getInt(args, "x", 0),
-                getInt(args, "y", 64),
-                getInt(args, "z", 0))
+            args -> new FleeSkill()
         );
+        registerRoute("retreat", List.of("retreat", "back off"), false);
 
         register(
             new SkillDescriptor("flee", true, true, false,
