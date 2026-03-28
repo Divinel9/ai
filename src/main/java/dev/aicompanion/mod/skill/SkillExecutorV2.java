@@ -307,7 +307,7 @@ public final class SkillExecutorV2 {
             try {
                 raw = current.skill().tick(companion, current.context());
             } catch (Throwable t) {
-                AiCompanionMod.LOGGER.warn("[EXEC-V2] Exception in {}: {}", current.skill().name(), t.getMessage());
+                AiCompanionMod.LOGGER.warn("[EXEC-V2] Exception in {}", current.skill().name(), t);
                 raw = SkillResult.failed(FailureCode.EXCEPTION, t.getClass().getSimpleName(), true);
             }
 
@@ -345,7 +345,7 @@ public final class SkillExecutorV2 {
                                 current.skill().name(), updated.stalledTicks(),
                                 companion.getWorld().getTime());
                         }
-                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                     SkillResult stalledResult = SkillResult.failed(FailureCode.STUCK,
                         "stalled for " + updated.stalledTicks() + " ticks", true);
@@ -405,7 +405,7 @@ public final class SkillExecutorV2 {
             try {
                 safetyPostCheck.finalizeResult(companion, execution.skill(), execution.context(), execution.result());
             } catch (Exception e) {
-                AiCompanionMod.LOGGER.debug("[EXEC-V2] SafetyPostCheck finalization error: {}", e.getMessage());
+                AiCompanionMod.LOGGER.debug("[EXEC-V2] SafetyPostCheck finalization error", e);
             }
         }
 
@@ -416,7 +416,7 @@ public final class SkillExecutorV2 {
                 try {
                     sessionRecorder.updateLastEntryStatus(result.status().name());
                 } catch (Exception e) {
-                    AiCompanionMod.LOGGER.debug("[SkillExecutorV2] SessionRecorder update failed: {}", e.getMessage());
+                    AiCompanionMod.LOGGER.debug("[SkillExecutorV2] SessionRecorder update failed", e);
                 }
             }
 
@@ -438,7 +438,7 @@ public final class SkillExecutorV2 {
                             companion.getBlockPos(), companion.getWorld().getTime());
                     }
                 }
-            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
             if (result.status() == SkillResult.Status.SUCCESS) {
                 runtimeBlackboard.recordSkillSuccess(companion.getWorld().getTime());
@@ -462,7 +462,7 @@ public final class SkillExecutorV2 {
                         intentId, intentType, null);
                     AiCompanionMod.LOGGER.info(receipt.toLogLine());
                     storeReceipt(receipt);
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                 // Clear failure recovery counters on success
                 failureRecoveryPolicy.clearRetries(execution.skill().name());
@@ -473,7 +473,7 @@ public final class SkillExecutorV2 {
                     if (brain != null && brain.memoryFacade() != null) {
                         brain.memoryFacade().completeUnfinishedTask(execution.skill().name());
                     }
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                 // Invalidate capability cache on inventory-changing skills
                 try {
@@ -484,7 +484,7 @@ public final class SkillExecutorV2 {
                             brain.capabilityCompiler().invalidateCache();
                         }
                     }
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                 // Notify AutonomyLoop of skill completion
                 try {
@@ -492,21 +492,21 @@ public final class SkillExecutorV2 {
                     if (brain != null && brain.autonomyLoop() != null) {
                         brain.autonomyLoop().onSkillCompleted(execution.skill().name(), companion.getWorld().getTime());
                     }
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                 // Wire inactive systems: update confidence, relationship, preferences on success
                 try {
                     var confidence = companion.getConfidenceTracker();
                     if (confidence != null) confidence.recordSuccess();
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 try {
                     var rel = companion.getRelationshipState();
                     if (rel != null) rel.addCooperationFromTask(execution.skill().name(), true);
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 try {
                     var prefs = companion.getPlayerPreferenceModel();
                     if (prefs != null) prefs.recordSkillOutcome(execution.skill().name(), true);
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 // NOTE: LongTermGoalManager.tick() intentionally NOT called here.
                 // It runs on its own cadence in BrainV2 to avoid double-ticking every SUCCESS.
                 // Notify LearningEngine of successful skill execution
@@ -515,7 +515,7 @@ public final class SkillExecutorV2 {
                     if (learning != null) {
                         learning.engine().recordTaskResult(execution.skill().name(), true);
                     }
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 // Learning layer: record player approval if player-initiated
                 if (execution.context().planId() >= 0) {
                     try {
@@ -524,7 +524,7 @@ public final class SkillExecutorV2 {
                             brain.memoryFacade().recordPlayerApproval(
                                 execution.skill().name(), result.summary());
                         }
-                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 }
             } else {
                 if (runtimeStats != null) {
@@ -581,7 +581,7 @@ public final class SkillExecutorV2 {
                         intentId, intentType, recoveryAction);
                     AiCompanionMod.LOGGER.info(receipt.toLogLine());
                     storeReceipt(receipt);
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                 // Record failure confidence in MemoryFacade
                 try {
@@ -592,7 +592,7 @@ public final class SkillExecutorV2 {
                                 companion.getBlockPos(),
                                 companion.getWorld().getTime());
                     }
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                 // Notify AutonomyLoop of skill failure
                 try {
@@ -601,28 +601,28 @@ public final class SkillExecutorV2 {
                         brain.autonomyLoop().onSkillFailed(
                             execution.skill().name(), result.failureCode(), companion.getWorld().getTime());
                     }
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                 // Wire inactive systems: update confidence, relationship, preferences on failure
                 try {
                     var confidence = companion.getConfidenceTracker();
                     if (confidence != null) confidence.recordFailure();
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 try {
                     var rel = companion.getRelationshipState();
                     if (rel != null) rel.addCooperationFromTask(execution.skill().name(), false);
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 try {
                     var prefs = companion.getPlayerPreferenceModel();
                     if (prefs != null) prefs.recordSkillOutcome(execution.skill().name(), false);
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 // Notify LearningEngine of failed skill execution
                 try {
                     var learning = companion.getLearningSystemManager();
                     if (learning != null) {
                         learning.engine().recordTaskResult(execution.skill().name(), false);
                     }
-                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
 
                 // Deliver failure speech to the player for player-initiated skills
                 // Skip CANCELLED (intentional interruption) and idle/reactive behaviors
@@ -731,7 +731,7 @@ public final class SkillExecutorV2 {
                     brain.memoryFacade().recordPlayerCorrection(
                         execution.skill().name(), "preempted by new command");
                 }
-            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
         }
 
         // Update blackboard
@@ -784,7 +784,7 @@ public final class SkillExecutorV2 {
                 }
                 if (sessionRecorder != null) {
                     try { sessionRecorder.updateLastEntryStatus("CANCELLED"); }
-                    catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] sessionRecorder: {}", e.getMessage()); }
+                    catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] sessionRecorder", e); }
                 }
                 arbiter.release(executionId);
                 // Record as unfinished task if it had meaningful progress
@@ -803,7 +803,7 @@ public final class SkillExecutorV2 {
                                         execution.lastProgress());
                             }
                         }
-                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage()); }
+                    } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2]", e); }
                 }
             }
         }
@@ -892,7 +892,7 @@ public final class SkillExecutorV2 {
                                 if (speech != null && !speech.isBlank()) {
                                     dialogueGenerator.enqueueSpeech(speech, companion);
                                 }
-                            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] precondition speech: {}", e.getMessage()); }
+                            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] precondition speech", e); }
                         }
                         activePlan = activePlan.advance();
                     } else {
@@ -1077,8 +1077,7 @@ public final class SkillExecutorV2 {
                 default -> null; // No specific verification for this skill
             };
         } catch (Exception e) {
-            AiCompanionMod.LOGGER.debug("[EXEC-V2] Verification exception for {}: {}",
-                skill.name(), e.getMessage());
+            AiCompanionMod.LOGGER.debug("[EXEC-V2] Verification exception for {}", skill.name(), e);
             return null; // Verification error should not block success
         }
     }
@@ -1287,7 +1286,7 @@ public final class SkillExecutorV2 {
         try {
             return args.get(key).getAsString();
         } catch (Exception e) {
-            AiCompanionMod.LOGGER.debug("[SkillExecutorV2] {}", e.getMessage());
+            AiCompanionMod.LOGGER.debug("[SkillExecutorV2] safeJsonString failed", e);
             return "";
         }
     }
@@ -1306,7 +1305,7 @@ public final class SkillExecutorV2 {
                 dialogueGenerator.enqueueSpeech(speech, companion);
             }
         } catch (Exception e) {
-            AiCompanionMod.LOGGER.debug("[EXEC-V2] Failed to enqueue failure speech: {}", e.getMessage());
+            AiCompanionMod.LOGGER.debug("[EXEC-V2] Failed to enqueue failure speech", e);
         }
     }
 

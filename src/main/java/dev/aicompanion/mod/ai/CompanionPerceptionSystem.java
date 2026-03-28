@@ -153,7 +153,7 @@ public final class CompanionPerceptionSystem {
             weatherCode(companion),
             companion.getWorld().isNight(),
             companion.getHealth(),
-            playerState.map(PlayerStateSnapshot::foodLevel).orElse(20),
+            companion.getFoodLevel(),
             owner == null ? 0.0D : companion.distanceTo(owner),
             ownerVisible,
             playerState,

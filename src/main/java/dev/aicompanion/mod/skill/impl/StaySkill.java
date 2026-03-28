@@ -1,7 +1,5 @@
 package dev.aicompanion.mod.skill.impl;
 
-import dev.aicompanion.mod.ai.CompanionBrainV2;
-import dev.aicompanion.mod.ai.RuntimeBlackboard;
 import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.skill.Skill;
 import dev.aicompanion.mod.skill.SkillResult;
@@ -104,20 +102,6 @@ public final class StaySkill implements Skill {
         this.seatTarget = null;
         this.seated = false;
         this.tickCount = 0;
-    }
-
-    /**
-     * Keep behavior tree suppressed for 5 seconds ahead while stay is active.
-     * This prevents autonomous idle behaviors from overriding the player's stay command.
-     */
-    private void suppressBehaviorTreeWhileActive(CompanionEntity companion) {
-        CompanionBrainV2 brain = companion.getBrainV2();
-        if (brain == null) return;
-        RuntimeBlackboard bb = brain.runtimeBlackboard();
-        if (bb == null) return;
-        long currentTick = companion.getWorld().getTime();
-        // Extend suppression 100 ticks (5 sec) into the future each tick
-        bb.suppressBehaviorTree(currentTick + 100);
     }
 
     /**

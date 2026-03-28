@@ -10,6 +10,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 import java.util.Map;
+import java.util.Set;
 
 public record HotState(
     int x, int y, int z,
@@ -20,7 +21,8 @@ public record HotState(
     int nearbyHostileCount, String nearestThreat,
     String inventorySummary, int freeSlots, int reservedSlots, int foodCount,
     String destination, String stuckPhase, int stuckTicks,
-    int ownerX, int ownerY, int ownerZ, String ownerFacing
+    int ownerX, int ownerY, int ownerZ, String ownerFacing,
+    int pendingSkillCount
 ) {
     /**
      * Captures the hot state from a companion entity and its runtime blackboard.
@@ -65,6 +67,15 @@ public record HotState(
         int ownerZ = owner != null ? owner.getBlockPos().getZ() : pos.getZ();
         String ownerFacing = owner != null ? owner.getHorizontalFacing().getName() : "north";
 
+        // Pending skill queue depth — how many skills are currently active/queued
+        int pendingSkillCount = 0;
+        try {
+            var brain = companion.getBrainV2();
+            if (brain != null && brain.skillExecutor() != null) {
+                pendingSkillCount = brain.skillExecutor().activeExecutions().size();
+            }
+        } catch (Exception ignored) {}
+
         return new HotState(
             pos.getX(), pos.getY(), pos.getZ(),
             dimension, dayPhase, weather, biome,
@@ -74,7 +85,8 @@ public record HotState(
             nearbyHostileCount, nearestThreat,
             inventorySummary, freeSlots, reservedSlots, foodCnt,
             destination, stuckPhase, stuckTicks,
-            ownerX, ownerY, ownerZ, ownerFacing
+            ownerX, ownerY, ownerZ, ownerFacing,
+            pendingSkillCount
         );
     }
 
@@ -107,6 +119,7 @@ public record HotState(
         json.addProperty("ownerY", ownerY);
         json.addProperty("ownerZ", ownerZ);
         json.addProperty("ownerFacing", ownerFacing);
+        json.addProperty("pendingSkillCount", pendingSkillCount);
         return json;
     }
 
@@ -137,6 +150,15 @@ public record HotState(
         }
     }
 
+    private static final Set<String> HOSTILE_KEYWORDS = Set.of(
+        "zombie", "skeleton", "creeper", "spider", "enderman", "witch",
+        "blaze", "warden", "pillager", "phantom", "drowned", "husk",
+        "stray", "vindicator", "evoker", "ravager", "vex", "hoglin",
+        "piglin_brute", "shulker", "guardian", "elder_guardian",
+        "ghast", "wither_skeleton", "magma_cube", "slime",
+        "hostile"
+    );
+
     private static String extractNearestThreat(CompanionPerceptionSnapshot perception) {
         if (perception == null || perception.nearbyHostileCount() == 0) {
             return "none";
@@ -144,11 +166,8 @@ public record HotState(
         if (perception.nearbyEntities() != null && !perception.nearbyEntities().isEmpty()) {
             for (String entity : perception.nearbyEntities()) {
                 String lower = entity.toLowerCase(java.util.Locale.ROOT);
-                if (lower.contains("zombie") || lower.contains("skeleton") || lower.contains("creeper")
-                    || lower.contains("spider") || lower.contains("enderman") || lower.contains("witch")
-                    || lower.contains("pillager") || lower.contains("vindicator") || lower.contains("phantom")
-                    || lower.contains("drowned") || lower.contains("blaze") || lower.contains("warden")
-                    || lower.contains("hostile")) {
+                boolean isHostile = HOSTILE_KEYWORDS.stream().anyMatch(lower::contains);
+                if (isHostile) {
                     return entity;
                 }
             }
@@ -288,23 +307,13 @@ public record HotState(
         }
     }
 
-    // TODO: Replace string-matching isFoodItem with Item.getFoodComponent() check via registry lookup.
     private static boolean isFoodItem(String itemId) {
-        return itemId.contains("apple") || itemId.contains("bread") || itemId.contains("steak")
-            || itemId.contains("porkchop") || itemId.contains("chicken") || itemId.contains("mutton")
-            || itemId.contains("salmon") || itemId.contains("cod") || itemId.contains("carrot")
-            || itemId.contains("potato") || itemId.contains("beetroot") || itemId.contains("melon")
-            || itemId.contains("cookie") || itemId.contains("pie") || itemId.contains("stew")
-            || itemId.contains("rabbit") || itemId.contains("berry") || itemId.contains("dried_kelp")
-            || itemId.contains("cooked_beef") || itemId.contains("golden_apple")
-            || itemId.contains("enchanted_golden_apple") || itemId.contains("mushroom_stew")
-            || itemId.contains("suspicious_stew") || itemId.contains("pumpkin_pie")
-            || itemId.contains("honey_bottle") || itemId.contains("sweet_berries")
-            || itemId.contains("glow_berries") || itemId.contains("baked_potato")
-            || itemId.contains("cooked_chicken") || itemId.contains("cooked_mutton")
-            || itemId.contains("cooked_rabbit") || itemId.contains("cooked_salmon")
-            || itemId.contains("cooked_cod") || itemId.contains("rabbit_stew")
-            || itemId.contains("beetroot_soup") || itemId.contains("melon_slice")
-            || itemId.equals("cake");
+        try {
+            var item = net.minecraft.registry.Registries.ITEM.get(
+                net.minecraft.util.Identifier.of("minecraft", itemId));
+            return item.getComponents().contains(net.minecraft.component.DataComponentTypes.FOOD);
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

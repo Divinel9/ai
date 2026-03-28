@@ -46,6 +46,10 @@ public final class CommandIntentRouter {
      */
     public record FallbackRoute() implements RouteDecision {}
 
+    // ── Logger ───────────────────────────────────────────────────────────────
+
+    private static final org.slf4j.Logger LOGGER = AiCompanionMod.LOGGER;
+
     // ── State ───────────────────────────────────────────────────────────────
 
     private final SkillRegistry skillRegistry;
@@ -72,27 +76,39 @@ public final class CommandIntentRouter {
 
         // ── Reject: stop / cancel ───────────────────────────────────────
         if (isStopOrCancel(normalized)) {
+            LOGGER.info("[ROUTER] REJECT: '{}' → {}", normalized, "stop.requires_cancel");
             return new RejectRoute("stop.requires_cancel");
         }
 
         // ── Dismiss companion (English) ─────────────────────────────────
         if (isDismiss(normalized)) {
+            LOGGER.info("[ROUTER] REJECT: '{}' → {}", normalized, "dismiss.companion");
             return new RejectRoute("dismiss.companion");
         }
 
         // ── Korean exact matches ────────────────────────────────────────
         RouteDecision koreanResult = tryKoreanExact(normalized);
-        if (koreanResult != null) return koreanResult;
+        if (koreanResult != null) {
+            logDecision(normalized, koreanResult);
+            return koreanResult;
+        }
 
         // ── English exact matches from registry routes ──────────────────
         RouteDecision registryResult = tryRegistryRoutes(normalized);
-        if (registryResult != null) return registryResult;
+        if (registryResult != null) {
+            logDecision(normalized, registryResult);
+            return registryResult;
+        }
 
         // ── Prefix routes: mine/craft/etc. with args ────────────────────
         RouteDecision prefixResult = tryPrefixRoutes(normalized);
-        if (prefixResult != null) return prefixResult;
+        if (prefixResult != null) {
+            logDecision(normalized, prefixResult);
+            return prefixResult;
+        }
 
         // ── Nothing matched ─────────────────────────────────────────────
+        LOGGER.info("[ROUTER] FALLBACK: '{}' → LLM", normalized);
         return new FallbackRoute();
     }
 
@@ -450,5 +466,16 @@ public final class CommandIntentRouter {
 
     private static ImmediateRoute immediate(String skillName, JsonObject args, String speechKey) {
         return new ImmediateRoute(skillName, args, speechKey, ControlArbiter.Priority.PLAYER_CMD);
+    }
+
+    private void logDecision(String normalized, RouteDecision decision) {
+        switch (decision) {
+            case ImmediateRoute ir ->
+                LOGGER.info("[ROUTER] FAST_PATH: '{}' → {} (speech={})", normalized, ir.skillName(), ir.speechKey());
+            case RejectRoute rr ->
+                LOGGER.info("[ROUTER] REJECT: '{}' → {}", normalized, rr.reasonKey());
+            case FallbackRoute ignored ->
+                LOGGER.info("[ROUTER] FALLBACK: '{}' → LLM", normalized);
+        }
     }
 }

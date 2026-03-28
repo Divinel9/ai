@@ -56,6 +56,8 @@ public final class DialogueGeneratorV2 {
         Map.entry("store.ack", List.of("넣어둘게!", "보관할게.", "정리 중~")),
         Map.entry("take.ack", List.of("가져올게!", "꺼내올게.", "잠깐만!")),
         Map.entry("give.ack", List.of("여기!", "줄게!", "받아!")),
+        Map.entry("give_item.ack", List.of("여기!", "이거 줄게!", "받아!")),
+        Map.entry("owner.death", List.of("주인님...!", "안돼...", "여기서 기다릴게...")),
         Map.entry("patrol.ack", List.of("순찰 시작!", "주변을 돌아볼게.", "알겠어!")),
         Map.entry("explore.ack", List.of("탐험 가자!", "신나겠다~", "가보자!")),
         Map.entry("scan.ack", List.of("주변을 살펴볼게.", "확인 중...", "두리번두리번")),

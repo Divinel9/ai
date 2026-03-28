@@ -600,7 +600,7 @@ class ReactiveIntentSourceTest {
                 hostileCount, "none",
                 inventorySummary, freeSlots, 0, 5,
                 null, null, 0,
-                x, y, z, "north");
+                x, y, z, "north", 0);
         return new IntentSourceContext(
                 hs, null, List.of(),
                 tick, true, 5.0, true,
@@ -627,7 +627,7 @@ class ReactiveIntentSourceTest {
                 hostileCount, "none",
                 inventorySummary, freeSlots, 0, 5,
                 null, null, 0,
-                x, y, z, "north");
+                x, y, z, "north", 0);
         return new IntentSourceContext(
                 hs, null, List.of(),
                 tick, true, 5.0, true,

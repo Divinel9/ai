@@ -103,6 +103,17 @@ public final class RegistryLexicon {
         entity("mule",             "노새", "mule");
         entity("horse",            "말", "horse");
 
+        // ── Special / boss mobs ───────────────────────────────────────────────
+        entity("wither",           "위더", "wither");
+        entity("ender_dragon",     "엔더 드래곤", "엔더드래곤", "ender dragon");
+        entity("panda",            "판다", "panda");
+        entity("polar_bear",       "북극곰", "polar bear");
+        entity("ocelot",           "오셀롯", "ocelot");
+        entity("tadpole",          "올챙이", "tadpole");
+        entity("allay",            "알레이", "allay");
+        entity("zombie_horse",     "좀비 말", "zombie horse");
+        entity("skeleton_horse",   "해골 말", "skeleton horse");
+
         // ── Constructed entities ──────────────────────────────────────────────
         entity("iron_golem",       "철 골렘", "아이언 골렘", "iron golem");
         entity("snow_golem",       "눈 골렘", "snow golem");
@@ -207,6 +218,8 @@ public final class RegistryLexicon {
         item("torch",            "횃불", "torch");
         item("arrow",            "화살", "arrow");
         item("gold_ingot",       "금 인곳", "금주괴", "gold ingot");
+        item("iron_ingot",       "철주괴", "철 주괴", "iron ingot");
+        item("copper_ingot",     "구리주괴", "구리 주괴", "copper ingot");
         item("glass_bottle",     "유리병", "glass bottle");
         item("honey_bottle",     "꿀병", "honey bottle");
         item("honeycomb",        "벌집 조각", "honeycomb");

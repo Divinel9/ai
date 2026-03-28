@@ -89,7 +89,10 @@ public final class SmeltSkill implements Skill {
         Map.entry(Items.REDSTONE_ORE, Items.REDSTONE),
         Map.entry(Items.DEEPSLATE_REDSTONE_ORE, Items.REDSTONE),
         Map.entry(Items.NETHER_GOLD_ORE, Items.GOLD_INGOT),
-        Map.entry(Items.NETHER_QUARTZ_ORE, Items.QUARTZ)
+        Map.entry(Items.NETHER_QUARTZ_ORE, Items.QUARTZ),
+        Map.entry(Items.STONE, Items.SMOOTH_STONE),
+        Map.entry(Items.SANDSTONE, Items.SMOOTH_SANDSTONE),
+        Map.entry(Items.RED_SANDSTONE, Items.SMOOTH_RED_SANDSTONE)
     );
 
     // Korean alias -> smeltable item IDs
@@ -112,7 +115,10 @@ public final class SmeltSkill implements Skill {
         Map.entry("raw_iron", List.of("raw_iron")),
         Map.entry("raw_gold", List.of("raw_gold")),
         Map.entry("raw_copper", List.of("raw_copper")),
-        Map.entry("sand", List.of("sand"))
+        Map.entry("sand", List.of("sand")),
+        Map.entry("iron", List.of("raw_iron")),
+        Map.entry("gold", List.of("raw_gold")),
+        Map.entry("copper", List.of("raw_copper"))
     );
 
     private final String itemId;
