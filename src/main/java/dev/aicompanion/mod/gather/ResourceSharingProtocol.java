@@ -1,5 +1,7 @@
 package dev.aicompanion.mod.gather;
 
+import dev.aicompanion.mod.util.ItemClassification;
+
 final class ResourceSharingProtocol {
     static final float SHARE_TRUST_THRESHOLD = 30.0F;
     static final boolean SHARE_FOOD_ALWAYS = true;
@@ -23,9 +25,8 @@ final class ResourceSharingProtocol {
         return Math.max(1, Math.round(companionCount * SHARE_RATIO));
     }
 
-    // TODO: Replace hardcoded food detection with Item.getFoodComponent() check via Registries.ITEM.get().
     private static boolean isFood(String itemType) {
-        return itemType.contains("bread") || itemType.contains("cooked_") || itemType.contains("apple") || itemType.contains("carrot") || itemType.contains("potato");
+        return ItemClassification.isFood(itemType);
     }
 
     private static String normalize(String value) {

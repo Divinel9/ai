@@ -22,18 +22,17 @@ final class SttRetryPolicyTest {
     }
 
     @Test
-    void retriesUntilSuccessWithinLimit() {
+    void passesThrough_noRetry() {
+        // After simplification, executeWithRetry is a pass-through (no retry logic)
         AtomicInteger attempts = new AtomicInteger();
 
         Optional<SpeechInput> result = SttRetryPolicy.executeWithRetry(() -> {
-            if (attempts.getAndIncrement() == 0) {
-                throw new IllegalStateException("retry");
-            }
+            attempts.incrementAndGet();
             return Optional.of(new SpeechInput("가자", "ko-KR", 0.9D));
         }, 2, 0L);
 
         assertTrue(result.isPresent());
-        assertEquals(2, attempts.get());
+        assertEquals(1, attempts.get());
     }
 
     @Test

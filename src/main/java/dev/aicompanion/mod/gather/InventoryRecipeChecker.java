@@ -13,7 +13,9 @@ public final class InventoryRecipeChecker {
     public record CraftableItem(String name, int maxCraftable, int priority, String statusCode) {}
     public record MissingReport(String recipe, Map<String, Integer> missing, String statusCode) {}
 
-    // TODO: Replace hardcoded KNOWN_RECIPES with RecipeManager-based lookup (third copy of same recipe data).
+    // KNOWN_RECIPES is kept as a local fallback for listCraftable() enumeration.
+    // checkMissing() delegates to CraftingRecipeResolver first (RecipeGraphBuilder → resolver fallback),
+    // then falls back to this list. maxCraftable() also tries CraftingRecipeResolver first.
     private static final List<SimpleRecipe> KNOWN_RECIPES = List.of(
         new SimpleRecipe("crafting_table", Map.of(Items.OAK_PLANKS, 4), 90),
         new SimpleRecipe("stick", Map.of(Items.OAK_PLANKS, 2), 85),
@@ -75,6 +77,27 @@ public final class InventoryRecipeChecker {
         }
         try {
             String normalized = recipeName.toLowerCase(Locale.ROOT);
+
+            // 1. Delegate to CraftingRecipeResolver (RecipeGraphBuilder → resolver fallback)
+            CraftingRecipeResolver resolver = new CraftingRecipeResolver();
+            CraftingRecipeResolver.ResolveResult result = resolver.findRecipe(normalized);
+            if (result.found() && result.recipe() != null) {
+                Map<String, Integer> missing = new LinkedHashMap<>();
+                for (Map.Entry<Item, Integer> ing : result.recipe().ingredients().entrySet()) {
+                    int have = inventory.getOrDefault(ing.getKey(), 0);
+                    int need = ing.getValue() - have;
+                    if (need > 0) {
+                        missing.put(itemName(ing.getKey()), need);
+                    }
+                }
+                if (missing.isEmpty()) {
+                    return new MissingReport(normalized, Map.of(), "recipe:missing:none");
+                }
+                return new MissingReport(normalized, Map.copyOf(missing),
+                    "recipe:missing:item=" + normalized + ":count=" + missing.size());
+            }
+
+            // 2. Fallback: local KNOWN_RECIPES list
             for (SimpleRecipe recipe : KNOWN_RECIPES) {
                 if (recipe.output().equals(normalized)) {
                     Map<String, Integer> missing = new LinkedHashMap<>();

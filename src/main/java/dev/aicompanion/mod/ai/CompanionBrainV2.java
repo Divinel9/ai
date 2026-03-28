@@ -235,6 +235,8 @@ public final class CompanionBrainV2 {
         this.autonomyLoop.registerSource(new ReactiveIntentSource());
         this.autonomyLoop.registerSource(new CommitmentIntentSource());
         this.autonomyLoop.registerSource(new AutonomousIntentSource());
+        // Wire Critic dependencies (MemoryFacade is lazy-init, wired later on first tick)
+        this.autonomyLoop.critic().setTruthChecker(this.truthChecker);
 
         this.observerHub.registerDefaults();
 
@@ -295,6 +297,8 @@ public final class CompanionBrainV2 {
                                 this.memoryFacade.readNbt(this.pendingFacadeNbt);
                                 this.pendingFacadeNbt = null;
                             }
+                            // Wire MemoryFacade into Critic now that it's available
+                            this.autonomyLoop.critic().setMemoryFacade(this.memoryFacade);
                         }
                     } catch (Exception e) {
                         AiCompanionMod.LOGGER.debug("CompanionBrainV2: MemoryFacade init deferred", e);

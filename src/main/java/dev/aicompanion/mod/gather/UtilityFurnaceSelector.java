@@ -1,20 +1,14 @@
 package dev.aicompanion.mod.gather;
 
+import dev.aicompanion.mod.util.ItemClassification;
 import java.util.Locale;
 
 final class UtilityFurnaceSelector {
     static final double BLAST_FURNACE_SPEED = 2.0D;
     static final double SMOKER_SPEED = 2.0D;
 
-    // TODO: Replace hardcoded food detection with Item.getFoodComponent() check.
     boolean isFoodItem(String itemType) {
-        String normalized = normalize(itemType);
-        return normalized.contains("beef")
-            || normalized.contains("chicken")
-            || normalized.contains("pork")
-            || normalized.contains("mutton")
-            || normalized.contains("fish")
-            || normalized.contains("potato");
+        return ItemClassification.isFood(normalize(itemType));
     }
 
     String selectFurnaceType(String itemType, int quantity) {

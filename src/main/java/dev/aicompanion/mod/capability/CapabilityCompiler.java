@@ -7,6 +7,7 @@ import dev.aicompanion.mod.entity.CompanionEntity;
 import dev.aicompanion.mod.gather.InventoryController;
 import dev.aicompanion.mod.skill.DefaultSkillRegistry;
 import dev.aicompanion.mod.skill.SkillDescriptor;
+import dev.aicompanion.mod.util.ItemClassification;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -313,17 +314,8 @@ public final class CapabilityCompiler {
         return false;
     }
 
-    // TODO: Replace string-matching isFoodItem with Item.getFoodComponent() != null check via registry lookup.
     private static boolean isFoodItem(String itemId) {
-        // Common food items in Minecraft — detected by naming patterns
-        return itemId.contains("cooked_") || itemId.contains("bread") || itemId.contains("apple")
-            || itemId.contains("carrot") || itemId.contains("potato") || itemId.contains("melon")
-            || itemId.contains("beef") || itemId.contains("porkchop") || itemId.contains("chicken")
-            || itemId.contains("mutton") || itemId.contains("rabbit") || itemId.contains("cod")
-            || itemId.contains("salmon") || itemId.contains("stew") || itemId.contains("cake")
-            || itemId.contains("cookie") || itemId.contains("pie") || itemId.contains("berry")
-            || itemId.contains("dried_kelp") || itemId.contains("mushroom_stew")
-            || itemId.equals("golden_carrot") || itemId.equals("golden_apple");
+        return ItemClassification.isFood(itemId);
     }
 
     // ── Skill domain classification ─────────────────────────────────────────

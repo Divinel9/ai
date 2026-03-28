@@ -2,7 +2,6 @@ package dev.aicompanion.mod.gather;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
@@ -28,21 +27,9 @@ public final class CraftingToolUpgrader {
             Items.DIAMOND_SHOVEL, Items.NETHERITE_SHOVEL
     };
 
-    // TODO: Replace hardcoded CRAFT_RECIPES with RecipeManager lookup (fifth copy of recipe data).
-    private static final Map<String, String> CRAFT_RECIPES = Map.ofEntries(
-            Map.entry("stone_pickaxe", "cobblestone*3+stick*2"),
-            Map.entry("iron_pickaxe", "iron_ingot*3+stick*2"),
-            Map.entry("diamond_pickaxe", "diamond*3+stick*2"),
-            Map.entry("stone_axe", "cobblestone*3+stick*2"),
-            Map.entry("iron_axe", "iron_ingot*3+stick*2"),
-            Map.entry("diamond_axe", "diamond*3+stick*2"),
-            Map.entry("stone_sword", "cobblestone*2+stick*1"),
-            Map.entry("iron_sword", "iron_ingot*2+stick*1"),
-            Map.entry("diamond_sword", "diamond*2+stick*1"),
-            Map.entry("stone_shovel", "cobblestone*1+stick*2"),
-            Map.entry("iron_shovel", "iron_ingot*1+stick*2"),
-            Map.entry("diamond_shovel", "diamond*1+stick*2")
-    );
+    // CRAFT_RECIPES removed: CraftingRecipeResolver already provides these via
+    // RecipeGraphBuilder → fallback map. canUpgrade() and checkTierUpgrade()
+    // delegate directly to CraftingRecipeResolver.hasIngredients().
 
     public List<UpgradeOption> detectUpgrades(Map<Item, Integer> inventory) {
         if (inventory == null || inventory.isEmpty()) {

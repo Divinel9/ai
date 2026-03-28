@@ -1,6 +1,8 @@
 package dev.aicompanion.mod.skill.intent;
 
 import dev.aicompanion.mod.AiCompanionMod;
+import dev.aicompanion.mod.diagnostic.TruthChecker;
+import dev.aicompanion.mod.memory.runtime.MemoryFacade;
 import dev.aicompanion.mod.skill.FailureCode;
 import dev.aicompanion.mod.skill.ReplanReason;
 import dev.aicompanion.mod.skill.SharedTruth;
@@ -31,6 +33,16 @@ public final class Critic {
     private final Deque<String> recentGoalNames = new ArrayDeque<>();
     private final Map<String, Integer> failureCounts = new HashMap<>();
     private boolean enabled = true;
+
+    // ── Optional wired dependencies ──────────────────────────────────────────
+    private MemoryFacade memoryFacade;
+    private TruthChecker truthChecker;
+
+    /** Wire MemoryFacade for promise violation detection. Call from CompanionBrainV2. */
+    public void setMemoryFacade(MemoryFacade facade) { this.memoryFacade = facade; }
+
+    /** Wire TruthChecker for truth mismatch detection. Call from CompanionBrainV2. */
+    public void setTruthChecker(TruthChecker checker) { this.truthChecker = checker; }
 
     // ── 이벤트 수신 메서드 (CompanionBrainV2 / SkillExecutorV2에서 호출) ──
 
@@ -127,9 +139,60 @@ public final class Critic {
             }
         }
 
-        // 3. Promise violation 조기 탐지 (TODO: MemoryFacade 연동 후 구현)
+        // 3. Promise violation detection via MemoryFacade
+        if (memoryFacade != null) {
+            List<String> activePromises = memoryFacade.activePromises();
+            if (!activePromises.isEmpty()) {
+                String currentSkillName = currentGoal.skillName();
+                // If the companion has active promises but the current skill doesn't match
+                // any promise keyword, flag it. We only flag if there's been enough time
+                // (goal has been running > 200 ticks) to avoid false positives at startup.
+                long goalAge = tick - currentGoal.createdTick();
+                if (goalAge > 200) {
+                    boolean anyMatch = false;
+                    for (String promise : activePromises) {
+                        String lower = promise.toLowerCase(java.util.Locale.ROOT);
+                        if (lower.contains(currentSkillName)
+                                || currentSkillName.contains("give") && lower.contains("줄")
+                                || currentSkillName.contains("goto") && (lower.contains("가") || lower.contains("이동"))
+                                || currentSkillName.contains("craft") && lower.contains("만들")) {
+                            anyMatch = true;
+                            break;
+                        }
+                    }
+                    if (!anyMatch && canReplan(tick)) {
+                        lastReplanTick = tick;
+                        AiCompanionMod.LOGGER.warn("[Critic] Promise violation: skill={} promises={}",
+                                currentSkillName, activePromises);
+                        return CriticVerdict.replan(
+                                "promise_violation: active promises don't match current skill " + currentSkillName,
+                                "promise_violation");
+                    }
+                }
+            }
+        }
 
-        // 4. Truth mismatch 감지 (TODO: TruthChecker 연동 후 구현)
+        // 4. Truth mismatch detection via TruthChecker
+        if (truthChecker != null && truth != null) {
+            String lastCompleted = truth.lastCompletedSkill();
+            // Check if the last speech claimed completion but last skill didn't complete
+            // We use a lightweight check: if recentEvidence contains a failure entry,
+            // and speech context implies done, record a warning.
+            List<String> evidence = truth.recentEvidence();
+            if (evidence != null) {
+                int recentFailures = 0;
+                for (String ev : evidence) {
+                    if (ev != null && ev.startsWith("failure:")) recentFailures++;
+                }
+                if (recentFailures >= 2) {
+                    AiCompanionMod.LOGGER.warn(
+                            "[Critic] Truth mismatch: {} recent failure evidence entries detected for goal={}",
+                            recentFailures, currentGoal.skillName());
+                    // Don't trigger a replan solely from truth mismatch — log only.
+                    // TruthChecker is diagnostic-only per its contract.
+                }
+            }
+        }
 
         recordGoalName(currentGoal);
         return CriticVerdict.continueAs("periodic check passed");

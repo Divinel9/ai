@@ -11,6 +11,7 @@ import dev.aicompanion.mod.skill.SkillRegistry;
 import dev.aicompanion.mod.skill.TaskPlanner;
 
 import dev.aicompanion.mod.memory.runtime.MemoryFacade;
+import dev.aicompanion.mod.util.ItemClassification;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -388,17 +389,9 @@ public final class AffordanceScorer {
         return false;
     }
 
-    // TODO: Replace hardcoded food name fragment matching with Item.getFoodComponent() != null check.
     private boolean hasAnyFood(Map<String, Integer> inventory) {
-        // Common food item name fragments
         for (String itemName : inventory.keySet()) {
-            String lower = itemName.toLowerCase(java.util.Locale.ROOT);
-            if (lower.contains("beef") || lower.contains("pork") || lower.contains("chicken")
-                || lower.contains("mutton") || lower.contains("rabbit") || lower.contains("cod")
-                || lower.contains("salmon") || lower.contains("bread") || lower.contains("apple")
-                || lower.contains("carrot") || lower.contains("potato") || lower.contains("stew")
-                || lower.contains("melon") || lower.contains("berry") || lower.contains("cookie")
-                || lower.contains("pie") || lower.contains("cake") || lower.contains("beetroot")) {
+            if (ItemClassification.isFood(itemName)) {
                 return true;
             }
         }
