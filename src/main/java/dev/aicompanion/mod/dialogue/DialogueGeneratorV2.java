@@ -194,6 +194,7 @@ public final class DialogueGeneratorV2 {
      * @param companion the companion speaking
      */
     public void enqueueAck(String speechKey, CompanionEntity companion) {
+        if (pending.size() >= 20) return;
         String text = chooseAckText(speechKey, companion);
         if (recentSpeechSet.contains(text)) {
             AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] Suppressed duplicate enqueueAck: {}", speechKey);
@@ -209,6 +210,7 @@ public final class DialogueGeneratorV2 {
      * @param companion the companion speaking
      */
     public void enqueueSpeech(String text, CompanionEntity companion) {
+        if (pending.size() >= 20) return;
         if (text == null || text.isBlank()) return;
         // 중복 억제: recentSpeechSet O(1) lookup
         if (recentSpeechSet.contains(text)) {

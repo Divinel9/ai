@@ -367,10 +367,10 @@ public final class CompanionBrainV2 {
 
             // Wire selected intent to SkillExecutorV2 — skip PLAYER_COMMAND (handled in handlePlayerInput)
             // Also skip if any autonomy skill is already running (prevents dispatch spam)
+            // Use SkillSource.AUTONOMY for reliable source check instead of fragile metadata key presence
             boolean hasActiveAutonomySkill = skillExecutor.activeExecutions().values().stream()
                     .anyMatch(exec -> exec.context() != null
-                            && exec.context().metadata() != null
-                            && exec.context().metadata().containsKey("intentType"));
+                            && exec.context().source() == SkillSource.AUTONOMY);
             if (selectedIntent != null
                     && selectedIntent.skillName() != null
                     && selectedIntent.type() != IntentType.PLAYER_COMMAND
@@ -490,12 +490,6 @@ public final class CompanionBrainV2 {
                 }
             } catch (Exception e) {
                 AiCompanionMod.LOGGER.debug("CompanionBrainV2: MemorySystem maintenance failed", e);
-            }
-            // Periodic capability refresh (ensures cache stays fresh even without events)
-            try {
-                capabilityCompiler.refresh(companion, worldTick);
-            } catch (Exception e) {
-                AiCompanionMod.LOGGER.debug("CompanionBrainV2: CapabilityCompiler periodic refresh failed", e);
             }
             // MemoryFacade confidence decay (POI/failure confidence 시간 경과 감소)
             try {

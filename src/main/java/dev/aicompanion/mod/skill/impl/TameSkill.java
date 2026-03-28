@@ -133,7 +133,7 @@ public final class TameSkill implements Skill {
                 this.tamed = true;
                 return SkillResult.success("tamed horse");
             }
-            return SkillResult.failed(FailureCode.EXCEPTION, "horse_tame_failed", true);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "horse_tame_failed", true);
         }
 
         // Attempt tame via setOwner reflection
@@ -143,7 +143,7 @@ public final class TameSkill implements Skill {
             return SkillResult.success("tamed " + type);
         }
 
-        return SkillResult.failed(FailureCode.EXCEPTION, "tame_failed: " + type, true);
+        return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "tame_failed: " + type, true);
     }
 
     @Override

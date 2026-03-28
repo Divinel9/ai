@@ -39,7 +39,7 @@ public record ColdContext(
         String topic = captureConversationTopic(companion);
         List<String> memories = captureRelevantMemories(companion);
         String preferences = capturePlayerPreferences(companion);
-        String planSummary = "";
+        String planSummary = captureLastPlanSummary(companion);
         String habits = captureHabitPatterns(companion);
         List<String> actionFailures = captureRecentActionFailures(companion);
         String plannerTrend = capturePlannerTrend(companion);
@@ -274,6 +274,21 @@ public record ColdContext(
             MemorySystem ms = companion.getMemorySystem();
             if (ms != null) {
                 return ms.summarizeGoalMemory(3);
+            }
+            return "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String captureLastPlanSummary(CompanionEntity companion) {
+        try {
+            var brain = companion.getBrainV2();
+            if (brain != null) {
+                String summary = brain.runtimeBlackboard().lastCompletedSummary();
+                if (summary != null && !summary.isBlank()) {
+                    return summary;
+                }
             }
             return "";
         } catch (Exception e) {

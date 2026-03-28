@@ -39,7 +39,7 @@ public record HotState(
         int maxHp = (int) companion.getMaxHealth();
 
         CompanionPerceptionSnapshot perception = companion.getPerceptionSnapshot();
-        int hunger = perception != null ? perception.companionFoodLevel() : 20;
+        int hunger = perception != null ? perception.companionFoodLevel() : -1; // -1 = unknown, not "full"
 
         String currentSkill = bb.currentSkillName();
         float skillProgress = bb.currentSkillProgress();
@@ -295,6 +295,16 @@ public record HotState(
             || itemId.contains("salmon") || itemId.contains("cod") || itemId.contains("carrot")
             || itemId.contains("potato") || itemId.contains("beetroot") || itemId.contains("melon")
             || itemId.contains("cookie") || itemId.contains("pie") || itemId.contains("stew")
-            || itemId.contains("rabbit") || itemId.contains("berry") || itemId.contains("dried_kelp");
+            || itemId.contains("rabbit") || itemId.contains("berry") || itemId.contains("dried_kelp")
+            || itemId.contains("cooked_beef") || itemId.contains("golden_apple")
+            || itemId.contains("enchanted_golden_apple") || itemId.contains("mushroom_stew")
+            || itemId.contains("suspicious_stew") || itemId.contains("pumpkin_pie")
+            || itemId.contains("honey_bottle") || itemId.contains("sweet_berries")
+            || itemId.contains("glow_berries") || itemId.contains("baked_potato")
+            || itemId.contains("cooked_chicken") || itemId.contains("cooked_mutton")
+            || itemId.contains("cooked_rabbit") || itemId.contains("cooked_salmon")
+            || itemId.contains("cooked_cod") || itemId.contains("rabbit_stew")
+            || itemId.contains("beetroot_soup") || itemId.contains("melon_slice")
+            || itemId.equals("cake");
     }
 }

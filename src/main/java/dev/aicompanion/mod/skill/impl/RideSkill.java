@@ -176,7 +176,7 @@ public final class RideSkill implements Skill {
         companion.swingHand(Hand.MAIN_HAND);
         companion.startRiding(this.targetMount);
         if (!companion.hasVehicle()) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "mount failed: " + describeVehicle(this.targetMount), true);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "mount failed: " + describeVehicle(this.targetMount), true);
         }
         this.state = State.RIDING;
         return SkillResult.running("mounted " + describeVehicle(this.targetMount), 0.45f + 0.05f * (this.ticksSinceStart % 10));

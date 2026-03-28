@@ -127,7 +127,7 @@ public final class CookSkill implements Skill {
                     yield SkillResult.failed(FailureCode.NO_ITEM, "no_cookable_food", true);
                 }
                 if (!inv.consume(this.cookingItem, 1)) {
-                    yield SkillResult.failed(FailureCode.EXCEPTION, "consume_failed", false);
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "consume_failed", false);
                 }
                 companion.swingHand(Hand.MAIN_HAND);
                 this.cookStartTick = serverWorld.getTime();

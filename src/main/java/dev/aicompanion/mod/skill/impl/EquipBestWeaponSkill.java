@@ -163,7 +163,7 @@ public final class EquipBestWeaponSkill implements Skill {
             best.stack.getItem().toString(), 1);
 
         if (extracted.isEmpty()) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "extract_failed", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "extract_failed", false);
         }
 
         companion.equipStack(EquipmentSlot.MAINHAND, extracted.getFirst().copy());
@@ -370,7 +370,7 @@ public final class EquipBestWeaponSkill implements Skill {
         List<ItemStack> extracted = companion.getInventoryController().extractMatchingStacks(
             bestTool.getItem().toString(), 1);
         if (extracted.isEmpty()) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "extract_failed", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "extract_failed", false);
         }
 
         companion.equipStack(EquipmentSlot.MAINHAND, extracted.getFirst().copy());

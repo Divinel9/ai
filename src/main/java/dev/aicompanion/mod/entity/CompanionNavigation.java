@@ -96,7 +96,7 @@ public final class CompanionNavigation extends MobNavigation {
     }
 
     private boolean isIronDoor(BlockState state) {
-        return state.getBlock().getTranslationKey().contains("iron");
+        return state.isOf(net.minecraft.block.Blocks.IRON_DOOR);
     }
 
     private boolean isDoorOpen(BlockState state) {

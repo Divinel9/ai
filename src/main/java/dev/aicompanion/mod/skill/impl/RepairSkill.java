@@ -101,7 +101,7 @@ public final class RepairSkill implements Skill {
                 int damage = mainhand.getDamage();
                 int maxDamage = mainhand.getMaxDamage();
                 if (maxDamage <= 0 || damage <= 0) {
-                    yield SkillResult.failed(FailureCode.EXCEPTION, "item_not_damageable_or_undamaged", false);
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "item_not_damageable_or_undamaged", false);
                 }
 
                 String itemId = Registries.ITEM.getId(mainhand.getItem()).getPath();

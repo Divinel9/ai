@@ -109,7 +109,7 @@ public final class ScanAreaSkill implements Skill {
         return ENTITY_NAMES.getOrDefault(entityId, entityId);
     }
 
-    private final int radius;
+    private int radius;
 
     public ScanAreaSkill(int radius) {
         this.radius = Math.min(32, Math.max(1, radius > 0 ? radius : 16));
@@ -130,11 +130,11 @@ public final class ScanAreaSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
-        // V2 path: read radius from ctx args if constructor used default
+        // V2 path: read radius from ctx args and update instance field (avoid anti-pattern of new ScanAreaSkill)
         if (ctx != null && ctx.args().has("radius")) {
             int ctxRadius = ctx.args().get("radius").getAsInt();
             if (ctxRadius > 0 && ctxRadius != this.radius) {
-                return new ScanAreaSkill(ctxRadius).tick(companion);
+                this.radius = Math.min(32, Math.max(1, ctxRadius));
             }
         }
         return tick(companion);

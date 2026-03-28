@@ -90,7 +90,7 @@ public final class DropItemSkill implements Skill {
             }
         }
         if (droppedCount <= 0) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "drop_failed", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "drop_failed", false);
         }
         return SkillResult.success("Dropped " + droppedCount + "x " + resolvedItem);
     }

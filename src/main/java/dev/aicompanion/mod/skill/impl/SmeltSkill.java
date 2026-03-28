@@ -248,14 +248,14 @@ public final class SmeltSkill implements Skill {
                     }
                     // Consume fuel from inventory and place in furnace
                     if (!inv.consume(fuelItem, 1)) {
-                        yield SkillResult.failed(FailureCode.EXCEPTION, "fuel_consume_failed", true);
+                        yield SkillResult.failed(FailureCode.NO_ITEM, "fuel_consume_failed", true);
                     }
                     furnace.setStack(1, new ItemStack(fuelItem, 1));
                 }
 
                 // Consume input from companion inventory
                 if (!inv.consume(inputItem, insertable)) {
-                    yield SkillResult.failed(FailureCode.EXCEPTION, "input_consume_failed", true);
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "input_consume_failed", true);
                 }
 
                 // Place input in furnace slot 0
