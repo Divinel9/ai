@@ -908,6 +908,11 @@ public final class TaskPlanner {
                 return null;
             }
 
+            // If steps exist but no speech, use default acknowledgement
+            if (!steps.isEmpty() && (speech == null || speech.isBlank())) {
+                speech = "알겠어!";
+            }
+
             long planId = runtimeBlackboard.activePlanId() + 1;
             runtimeBlackboard.setActivePlanId(planId);
 

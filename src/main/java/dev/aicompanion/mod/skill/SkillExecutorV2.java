@@ -1299,6 +1299,8 @@ public final class SkillExecutorV2 {
      */
     private void enqueueFailureSpeech(CompanionEntity companion, SkillExecution execution, SkillResult result) {
         if (dialogueGenerator == null) return;
+        // Suppress speech for internal guards that are not user-facing failures
+        if (result.summary() != null && result.summary().contains("not_server_world")) return;
         try {
             String speech = buildFailureSpeech(execution.skill().name(), result.failureCode(), result.summary());
             if (speech != null && !speech.isBlank()) {

@@ -165,6 +165,7 @@ public final class BreedSkill implements Skill {
 
         String foodItem = ANIMAL_FOOD.getOrDefault(this.animalType, "");
         var inv = companion.getInventoryController();
+        if (inv == null) return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "인벤토리 없음", false);
         if (inv.countMatchingTarget(foodItem) <= 0) {
             return this.bred > 0
                 ? SkillResult.success("bred " + this.bred + " pairs (out of food)")

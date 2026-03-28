@@ -122,7 +122,7 @@ public final class GiveItemSkill implements Skill {
             int playerHas = countPlayerItem(target, resolvedItem);
             if (playerHas <= 0) {
                 // Items disappeared but player doesn't have them (e.g., despawned, fell in lava)
-                String failMsg = "Items vanished but not in player inventory for " + resolvedItem;
+                String failMsg = "아이템이 사라졌는데 플레이어 인벤토리에 없어: " + resolvedItem;
                 recordGiveResult(companion, resolvedItem, resolvedCount, false, failMsg);
                 return SkillResult.failed(FailureCode.RECEIVER_NOT_CONFIRMED, failMsg, false);
             }
@@ -150,7 +150,7 @@ public final class GiveItemSkill implements Skill {
                 }
             }
             if (recovered > 0) {
-                String failMsg = "Player didn't pick up items. Recovered " + recovered + " item(s) back to inventory.";
+                String failMsg = "플레이어가 안 받았어. " + recovered + "개 회수함";
                 recordGiveResult(companion, resolvedItem, resolvedCount, false, failMsg);
                 return SkillResult.failed(FailureCode.RECEIVER_NOT_CONFIRMED, failMsg, true);
             }
@@ -164,14 +164,14 @@ public final class GiveItemSkill implements Skill {
                 .count();
             long pickedUp = droppedEntities.size() - lost;
             if (lost > 0) {
-                String failMsg = "Items not picked up after timeout. " + pickedUp + " picked up, " + lost + " lost.";
+                String failMsg = "시간 초과로 아이템 전달 실패. " + pickedUp + "개 전달됨, " + lost + "개 유실.";
                 recordGiveResult(companion, resolvedItem, resolvedCount, false, failMsg);
                 return SkillResult.failed(FailureCode.RECEIVER_NOT_CONFIRMED, failMsg, false);
             }
             // Delayed pickup - verify player actually has the item
             int playerHas = countPlayerItem(target, resolvedItem);
             if (playerHas <= 0) {
-                String failMsg = "Items disappeared but not confirmed in player inventory for " + resolvedItem;
+                String failMsg = "아이템 전달 확인 불가: " + resolvedItem;
                 recordGiveResult(companion, resolvedItem, resolvedCount, false, failMsg);
                 return SkillResult.failed(FailureCode.RECEIVER_NOT_CONFIRMED, failMsg, false);
             }

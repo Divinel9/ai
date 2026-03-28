@@ -107,7 +107,7 @@ public final class RepairSkill implements Skill {
                 String itemId = Registries.ITEM.getId(mainhand.getItem()).getPath();
                 int cost = Math.min(ANVIL_MAX_COST, Math.max(1, damage / 50 + 2));
                 if (companion.getExperienceSystem() == null) {
-                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_experience_system", false);
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "경험치 시스템 없음", false);
                 }
                 int xpLevel = companion.getExperienceSystem().getLevel();
 

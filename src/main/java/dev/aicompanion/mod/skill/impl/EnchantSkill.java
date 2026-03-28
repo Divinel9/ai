@@ -128,7 +128,7 @@ public final class EnchantSkill implements Skill {
                 // Required lapis = slot + 1
                 int lapisRequired = enchantSlot + 1;
                 if (lapisCount < lapisRequired) {
-                    yield SkillResult.failed(FailureCode.NO_ITEM, "need " + lapisRequired + " lapis but have " + lapisCount, true);
+                    yield SkillResult.failed(FailureCode.NO_ITEM, "청금석 필요: " + lapisRequired + "개, 보유: " + lapisCount + "개", true);
                 }
 
                 // Required levels
@@ -138,7 +138,7 @@ public final class EnchantSkill implements Skill {
                     default -> 30;
                 };
                 if (xpLevel < levelRequired) {
-                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "need level " + levelRequired + " but have " + xpLevel, false);
+                    yield SkillResult.failed(FailureCode.PRECONDITION_FAILED, "경험치 필요: " + levelRequired + "레벨, 보유: " + xpLevel + "레벨", false);
                 }
 
                 // Consume resources

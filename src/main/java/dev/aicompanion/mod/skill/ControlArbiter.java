@@ -60,8 +60,8 @@ public final class ControlArbiter {
 
     // ── Constants ────────────────────────────────────────────────────────────
 
-    /** Maximum ticks a NO_INTERRUPT claim may be held before it is force-released (6000 = 5 min). */
-    private static final long NO_INTERRUPT_STALE_TICKS = 6000L;
+    /** Maximum ticks a NO_INTERRUPT claim may be held before it is force-released (1200 = 1 min). */
+    private static final long NO_INTERRUPT_STALE_TICKS = 1200L;
 
     // ── State ───────────────────────────────────────────────────────────────
 
@@ -107,7 +107,11 @@ public final class ControlArbiter {
         return true;
     }
 
-    /** Overload without tick — conservatively blocks on any NO_INTERRUPT claim (legacy callers). */
+    /**
+     * Overload without tick — conservatively blocks on any NO_INTERRUPT claim (legacy callers).
+     * WARNING: This overload cannot detect stale claims. Prefer {@link #canAcquire(Skill, Priority, long)}
+     * with the current world tick whenever possible.
+     */
     public boolean canAcquire(Skill skill, Priority priority) {
         EnumSet<ControlLane> needed = skill.manifest().controls();
         for (ControlLane lane : needed) {

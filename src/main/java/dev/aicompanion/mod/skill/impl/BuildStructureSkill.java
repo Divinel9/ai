@@ -131,7 +131,7 @@ public final class BuildStructureSkill implements Skill {
             // Use build compiler's MaterialPlan if available
             if (this.materialPlan != null) {
                 if (!this.materialPlan.missing().isEmpty() && this.materialPlan.availability() < 0.2f) {
-                    StringBuilder sb = new StringBuilder("insufficient_materials: need ");
+                    StringBuilder sb = new StringBuilder("재료 부족: ");
                     int count = 0;
                     for (String m : this.materialPlan.missing()) {
                         if (count > 0) sb.append(", ");
@@ -149,7 +149,7 @@ public final class BuildStructureSkill implements Skill {
                     int totalRequired = required.values().stream().mapToInt(Integer::intValue).sum();
                     int totalMissing = missing.values().stream().mapToInt(Integer::intValue).sum();
                     if (totalMissing * 5 > totalRequired * 4) {
-                        StringBuilder sb = new StringBuilder("insufficient_materials: need ");
+                        StringBuilder sb = new StringBuilder("재료 부족: ");
                         int count = 0;
                         for (Map.Entry<String, Integer> entry : missing.entrySet()) {
                             if (count > 0) sb.append(", ");

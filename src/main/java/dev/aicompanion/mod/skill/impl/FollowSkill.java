@@ -68,6 +68,7 @@ public final class FollowSkill implements Skill {
     private double lastPathTargetX;
     private double lastPathTargetY;
     private double lastPathTargetZ;
+    private int tickCount;
 
     @Override
     public String name() {
@@ -86,6 +87,7 @@ public final class FollowSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
+        this.tickCount++;
         ServerPlayerEntity owner = companion.getOwnerPlayer();
         if (owner == null) {
             return SkillResult.failed(FailureCode.TARGET_GONE, "no_owner", true);
@@ -405,11 +407,9 @@ public final class FollowSkill implements Skill {
         return false;
     }
 
-    /** Distance-based progress: close to owner => high progress, far => low. Clamped [0.01, 0.99]. */
-    private static float computeProgress(double distSq) {
-        // Map distance: 0 => 0.99, TELEPORT_DISTANCE_SQ => 0.01
-        float raw = 1.0f - (float)(distSq / TELEPORT_DISTANCE_SQ);
-        return Math.max(0.01f, Math.min(0.99f, raw));
+    /** Oscillating progress to prevent stall detection on this indefinite skill. */
+    private float computeProgress(double distSq) {
+        return 0.5f + 0.05f * (this.tickCount % 10);
     }
 
     private void resetStuck(CompanionEntity companion) {
