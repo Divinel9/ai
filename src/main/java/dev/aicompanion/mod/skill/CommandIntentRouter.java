@@ -233,6 +233,12 @@ public final class CommandIntentRouter {
      * If the noun doesn't resolve via RegistryLexicon, falls through to LLM.
      */
     private RouteDecision tryKoreanVerbFinal(String normalized) {
+        // Reject compound sentences — "만들어서 줘", "캐서 만들어" etc.
+        // These need LLM multi-step planning, not fast-path.
+        if (normalized.contains("서 ") || normalized.contains("하고 ") || normalized.contains("한다음 ")) {
+            return null;
+        }
+
         // Must contain a space to have noun + verb structure
         int lastSpace = normalized.lastIndexOf(' ');
         if (lastSpace <= 0) return null;
@@ -243,18 +249,16 @@ public final class CommandIntentRouter {
         // Noun must be non-empty and at least 1 character
         if (noun.isEmpty()) return null;
 
+        // Strip Korean particles from noun: 를, 을, 이, 가, 의, 에, 도, 은, 는, 좀
+        noun = stripKoreanParticles(noun);
+        if (noun.isEmpty()) return null;
+
         // ── Mine: "X 캐줘" / "X 캐" / "X 채굴해" / "X 채굴해줘" ────────
         if (verb.equals("캐줘") || verb.equals("캐") || verb.equals("채굴해") || verb.equals("채굴해줘") || verb.equals("채굴")) {
             String resolved = RegistryLexicon.resolveAny(noun);
-            if (!resolved.isEmpty()) {
-                JsonObject args = new JsonObject();
-                args.addProperty("block", resolved);
-                args.addProperty("count", 8);
-                return immediate("mine_block", args, "mine.ack");
-            }
-            // Unresolved noun — still try with raw noun (LLM fallback will handle truly unknown)
+            if (resolved.isEmpty()) return null; // Can't resolve → LLM
             JsonObject args = new JsonObject();
-            args.addProperty("block", noun);
+            args.addProperty("block", resolved);
             args.addProperty("count", 8);
             return immediate("mine_block", args, "mine.ack");
         }
@@ -262,15 +266,17 @@ public final class CommandIntentRouter {
         // ── Craft: "X 만들어줘" / "X 만들어" / "X 크래프트" ─────────────
         if (verb.equals("만들어줘") || verb.equals("만들어") || verb.equals("크래프트") || verb.equals("제작해") || verb.equals("제작해줘")) {
             String resolved = RegistryLexicon.resolveAny(noun);
-            String item = resolved.isEmpty() ? noun : resolved;
+            if (resolved.isEmpty()) return null; // Can't resolve → LLM
             JsonObject args = new JsonObject();
-            args.addProperty("item", item);
+            args.addProperty("item", resolved);
             args.addProperty("count", 1);
             return immediate("craft", args, "craft.ack");
         }
 
-        // ── Give: "X 줘" / "X 가져와" ──────────────────────────────────
+        // ── Give: "X 줘" / "X 가져와" (only simple 2-word: "검 줘", "활 줘") ──
         if (verb.equals("줘") || verb.equals("가져와") || verb.equals("가져와줘") || verb.equals("꺼내줘")) {
+            // Only match if noun is a SINGLE word (no spaces) to avoid grabbing complex sentences
+            if (noun.contains(" ")) return null; // "나무 곡괭이 만들어서 나한테" → LLM
             String resolved = RegistryLexicon.resolveAny(noun);
             String item = resolved.isEmpty() ? noun : resolved;
             JsonObject args = new JsonObject();
@@ -308,6 +314,25 @@ public final class CommandIntentRouter {
         }
 
         return null;
+    }
+
+    /**
+     * Strip common Korean particles from the end of a noun.
+     * "작업대를" → "작업대", "나무가" → "나무", "돌을" → "돌"
+     */
+    private static String stripKoreanParticles(String noun) {
+        // Strip from the END of the last word
+        // Multi-word nouns: only strip from the last token
+        String[] tokens = noun.split(" ");
+        String last = tokens[tokens.length - 1];
+        for (String particle : new String[]{"를", "을", "이를", "에게", "한테", "에서", "이", "가", "의", "에", "도", "은", "는", "좀"}) {
+            if (last.endsWith(particle) && last.length() > particle.length()) {
+                last = last.substring(0, last.length() - particle.length());
+                break; // only strip one particle
+            }
+        }
+        tokens[tokens.length - 1] = last;
+        return String.join(" ", tokens).trim();
     }
 
     // ── Registry-based route matching ───────────────────────────────────────
