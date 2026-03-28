@@ -242,14 +242,7 @@ public final class EatSkill implements Skill {
         if (stack == null || stack.isEmpty()) return 1.0F;
         FoodComponent food = stack.get(DataComponentTypes.FOOD);
         if (food != null) {
-            // FoodComponent에서 nutrition 값 추출 시도
-            try {
-                java.lang.reflect.Method method = food.getClass().getMethod("nutrition");
-                Object result = method.invoke(food);
-                if (result instanceof Number n) {
-                    return Math.max(1.0F, n.floatValue() * 0.5F);
-                }
-            } catch (ReflectiveOperationException ignored) {}
+            return Math.max(1.0F, food.nutrition() * 0.5F);
         }
         return 2.0F;
     }

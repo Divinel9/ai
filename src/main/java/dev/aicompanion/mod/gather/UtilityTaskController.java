@@ -4743,39 +4743,13 @@ public final class UtilityTaskController {
     }
 
     private int foodNutrition(FoodComponent food) {
-        if (food == null) {
-            return 0;
-        }
-        for (String methodName : List.of("nutrition", "getNutrition", "hunger", "getHunger")) {
-            try {
-                java.lang.reflect.Method method = food.getClass().getMethod(methodName);
-                Object result = method.invoke(food);
-                if (result instanceof Number number) {
-                    return Math.max(0, number.intValue());
-                }
-            } catch (ReflectiveOperationException ignored) {
-                // Try the next compatible accessor.
-            }
-        }
-        return 0;
+        if (food == null) return 0;
+        return Math.max(0, food.nutrition());
     }
 
     private double foodSaturation(FoodComponent food) {
-        if (food == null) {
-            return 0.0D;
-        }
-        for (String methodName : List.of("saturation", "getSaturation", "saturationModifier", "getSaturationModifier")) {
-            try {
-                java.lang.reflect.Method method = food.getClass().getMethod(methodName);
-                Object result = method.invoke(food);
-                if (result instanceof Number number) {
-                    return Math.max(0.0D, number.doubleValue());
-                }
-            } catch (ReflectiveOperationException ignored) {
-                // Try the next compatible accessor.
-            }
-        }
-        return 0.0D;
+        if (food == null) return 0.0D;
+        return Math.max(0.0D, food.saturation());
     }
 
     private String monitorFoodStock(CompanionEntity companion, long currentTick) {
