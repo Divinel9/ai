@@ -85,7 +85,7 @@ public final class DefendSkill implements Skill {
     public SkillManifest manifest() {
         return SkillManifest.builder("defend")
             .controls(ControlLane.MOVE, ControlLane.LOOK, ControlLane.HAND)
-            .timeoutTicks(1200)
+            .timeoutTicks(Integer.MAX_VALUE)
             .preconditions(Precondition.lifecycleReady())
             .knownFailures(FailureCode.TARGET_GONE)
             .build();

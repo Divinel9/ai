@@ -41,6 +41,8 @@ public final class AutonomyLoop {
 
     // 이전 반환된 intent 추적 (같은 intent 반복 반환 방지)
     private String lastReturnedIntentId = null;
+    private long lastReturnedIntentTick = -1;
+    private static final long INTENT_STALL_TIMEOUT_TICKS = 200;
 
     // 성능 모니터링
     private long lastDurationNanos = 0;
@@ -120,12 +122,22 @@ public final class AutonomyLoop {
             }
 
             // 같은 intent가 이미 dispatch되었으면 null 반환 (caller가 중복 dispatch 하지 않도록)
+            // 단, 200틱 이상 완료/실패 콜백이 오지 않으면 stall로 간주하고 해제
+            if (lastReturnedIntentId != null
+                    && lastReturnedIntentTick >= 0
+                    && tick - lastReturnedIntentTick > INTENT_STALL_TIMEOUT_TICKS) {
+                AiCompanionMod.LOGGER.warn("[AutonomyLoop] Intent stall detected after {}t, clearing: {}",
+                        tick - lastReturnedIntentTick, lastReturnedIntentId);
+                lastReturnedIntentId = null;
+                lastReturnedIntentTick = -1;
+            }
             if (currentGoal != null) {
                 String goalId = currentGoal.id().toString();
                 if (goalId.equals(lastReturnedIntentId)) {
                     return null;
                 }
                 lastReturnedIntentId = goalId;
+                lastReturnedIntentTick = tick;
             }
 
             return currentGoal;
@@ -161,6 +173,7 @@ public final class AutonomyLoop {
         }
         // 완료된 intent 추적 해제 — 다음 intent가 같은 이름이어도 dispatch 가능
         lastReturnedIntentId = null;
+        lastReturnedIntentTick = -1;
     }
 
     /** 스킬 실패 */
@@ -175,6 +188,7 @@ public final class AutonomyLoop {
         }
         // 실패한 intent 추적 해제
         lastReturnedIntentId = null;
+        lastReturnedIntentTick = -1;
     }
 
     /** Stuck 감지 */

@@ -106,6 +106,7 @@ public final class FindVillagerSkill implements Skill {
     @Override
     public void cancel() {
         this.target = null;
+        this.ticksElapsed = 0;
     }
 
     private MerchantEntity findVillager(CompanionEntity companion, ServerWorld world, String prof) {

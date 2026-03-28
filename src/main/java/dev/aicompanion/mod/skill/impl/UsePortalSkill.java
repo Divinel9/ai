@@ -71,7 +71,7 @@ public final class UsePortalSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         String resolvedTarget = this.targetDimension.isEmpty()
@@ -181,5 +181,6 @@ public final class UsePortalSkill implements Skill {
     public void cancel() {
         this.targetPortalPos = null;
         this.ticksSinceNavStart = 0;
+        this.targetDimension = "";
     }
 }

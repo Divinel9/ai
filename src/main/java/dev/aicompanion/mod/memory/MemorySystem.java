@@ -189,8 +189,8 @@ public final class MemorySystem {
         Map.entry("demonstration", MemoryEventType.DEMONSTRATION)
     );
     private static final Map<String, CompanionSession> ACTIVE_SESSIONS = Collections.synchronizedMap(new LinkedHashMap<>());
-    private final List<MemoryEvent> events = new ArrayList<>();
-    private final List<PointOfInterestMemory> pointsOfInterest = new ArrayList<>();
+    private final List<MemoryEvent> events = Collections.synchronizedList(new ArrayList<>());
+    private final List<PointOfInterestMemory> pointsOfInterest = Collections.synchronizedList(new ArrayList<>());
     private final Map<MemoryEventType, List<MemoryEvent>> eventTypeIndex = new EnumMap<>(MemoryEventType.class);
     private final Map<String, ActionOutcomeStats> actionOutcomes = new HashMap<>();
     private final Map<String, Long> actionCooldowns = new HashMap<>();

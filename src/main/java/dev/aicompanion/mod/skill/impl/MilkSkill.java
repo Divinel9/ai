@@ -99,6 +99,13 @@ public final class MilkSkill implements Skill {
         return SkillResult.running("milked cow (total: " + this.milked + ")", Math.max(0.01f, Math.min(0.99f, (float) this.milked * 0.3f)));
     }
 
+    @Override
+    public void cancel() {
+        this.milked = 0;
+        this.currentTarget = null;
+        this.searchTicks = 0;
+    }
+
     private CowEntity findCow(CompanionEntity companion) {
         return companion.getWorld()
             .getEntitiesByClass(

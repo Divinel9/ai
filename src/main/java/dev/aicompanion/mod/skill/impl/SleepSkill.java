@@ -65,7 +65,7 @@ public final class SleepSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         this.ticksElapsed++;
@@ -137,7 +137,9 @@ public final class SleepSkill implements Skill {
     @Override
     public void cancel() {
         this.bedPos = null;
+        this.state = State.FIND_BED;
         this.sleepTicks = 0;
+        this.ticksElapsed = 0;
     }
 
     private BlockPos findBed(CompanionEntity companion, ServerWorld world) {

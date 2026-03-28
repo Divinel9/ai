@@ -53,7 +53,7 @@ public final class StoreSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // Resolve item filter and target pos from ctx
@@ -338,8 +338,8 @@ public final class StoreSkill implements Skill {
 
     private static final int MAX_STORED_LOCATIONS = 50;
 
-    /** Shared remembered chest locations. */
-    private static final Map<BlockPos, ChestMemoryEntry> rememberedChests = new LinkedHashMap<>();
+    /** Shared remembered chest locations (across all StoreSkill/TakeSkill instances, intentionally global). */
+    private static final Map<BlockPos, ChestMemoryEntry> CHEST_MEMORY = new LinkedHashMap<>();
 
     private record ChestMemoryEntry(BlockPos pos, String category, long lastAccessTick) {}
 
@@ -348,14 +348,14 @@ public final class StoreSkill implements Skill {
      */
     public static void rememberChest(BlockPos pos, String category, long currentTick) {
         if (pos == null || category == null || category.isBlank()) return;
-        rememberedChests.put(pos.toImmutable(), new ChestMemoryEntry(pos.toImmutable(), category, currentTick));
-        while (rememberedChests.size() > MAX_STORED_LOCATIONS) {
-            BlockPos oldest = rememberedChests.entrySet().stream()
+        CHEST_MEMORY.put(pos.toImmutable(), new ChestMemoryEntry(pos.toImmutable(), category, currentTick));
+        while (CHEST_MEMORY.size() > MAX_STORED_LOCATIONS) {
+            BlockPos oldest = CHEST_MEMORY.entrySet().stream()
                 .min(Comparator.comparingLong(entry -> entry.getValue().lastAccessTick()))
                 .map(Map.Entry::getKey)
                 .orElse(null);
             if (oldest == null) break;
-            rememberedChests.remove(oldest);
+            CHEST_MEMORY.remove(oldest);
         }
     }
 
@@ -364,7 +364,7 @@ public final class StoreSkill implements Skill {
      */
     public static Optional<BlockPos> findChestByCategory(String category, BlockPos nearPos) {
         if (category == null || category.isBlank()) return Optional.empty();
-        return rememberedChests.values().stream()
+        return CHEST_MEMORY.values().stream()
             .filter(entry -> entry.category().equals(category))
             .sorted(nearPos == null
                 ? Comparator.comparingLong(ChestMemoryEntry::lastAccessTick).reversed()
@@ -379,7 +379,7 @@ public final class StoreSkill implements Skill {
      * Get all remembered chest positions.
      */
     public static List<BlockPos> allKnownChests() {
-        return rememberedChests.values().stream()
+        return CHEST_MEMORY.values().stream()
             .sorted(Comparator.comparingLong(ChestMemoryEntry::lastAccessTick).reversed())
             .map(ChestMemoryEntry::pos)
             .distinct()
@@ -391,7 +391,12 @@ public final class StoreSkill implements Skill {
      */
     public static Map<String, Integer> chestCategoryCounts() {
         Map<String, Integer> counts = new LinkedHashMap<>();
-        rememberedChests.values().forEach(loc -> counts.merge(loc.category(), 1, Integer::sum));
+        CHEST_MEMORY.values().forEach(loc -> counts.merge(loc.category(), 1, Integer::sum));
         return Map.copyOf(counts);
+    }
+
+    @Override
+    public void cancel() {
+        this.chestPos = null;
     }
 }

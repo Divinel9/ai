@@ -51,7 +51,7 @@ public final class TakeSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // Resolve item from ctx.args if present
@@ -257,5 +257,10 @@ public final class TakeSkill implements Skill {
      */
     public static java.util.Optional<BlockPos> findChestByCategory(String category, BlockPos nearPos) {
         return StoreSkill.findChestByCategory(category, nearPos);
+    }
+
+    @Override
+    public void cancel() {
+        this.chestPos = null;
     }
 }

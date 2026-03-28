@@ -107,10 +107,10 @@ public final class CommandIntentRouter {
         // Stay
         if (normalized.equals("멈춰") || normalized.equals("멈춰줘") || normalized.equals("기다려")
                 || normalized.equals("기다려줘") || normalized.equals("서있어")
-                || normalized.equals("대기") || normalized.equals("잠깐")
-                || normalized.equals("비켜") || normalized.equals("비켜줘")) {
+                || normalized.equals("대기") || normalized.equals("잠깐")) {
             return immediate("stay", emptyArgs(), "stay.ack");
         }
+        // "비켜"/"비켜줘" are ambiguous (move aside vs. leave me alone) — fall through to LLM
 
         // Attack
         if (normalized.equals("싸워") || normalized.equals("공격해") || normalized.equals("공격해줘")
@@ -164,12 +164,7 @@ public final class CommandIntentRouter {
             return immediate("goto", args, "goto.ack");
         }
 
-        // Status / scan area
-        if (normalized.equals("뭐해") || normalized.equals("뭐해?") || normalized.equals("뭐하고있어")
-                || normalized.equals("뭐하고 있어") || normalized.equals("뭐하고있어?") || normalized.equals("뭐하고 있어?")
-                || normalized.equals("상태")) {
-            return immediate("scan_area", emptyArgs(), "scan_area.ack");
-        }
+        // "뭐해", "상태" etc. are conversational — fall through to LLM which handles them correctly
 
         // Repair
         if (normalized.equals("수리해") || normalized.equals("수리해줘") || normalized.equals("고쳐")

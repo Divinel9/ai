@@ -121,6 +121,13 @@ public final class HarvestHoneySkill implements Skill {
         return SkillResult.success("harvested " + product + (campfireBelow ? "" : " (warning: no campfire)"));
     }
 
+    @Override
+    public void cancel() {
+        this.hiveTarget = null;
+        this.harvested = false;
+        this.searchTicks = 0;
+    }
+
     private BlockPos findReadyBeehive(CompanionEntity companion, ServerWorld world) {
         BlockPos center = companion.getBlockPos();
         for (BlockPos pos : BlockPos.iterate(

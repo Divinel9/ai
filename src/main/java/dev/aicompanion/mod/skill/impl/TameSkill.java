@@ -66,7 +66,7 @@ public final class TameSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         if (this.tamed) {
@@ -144,6 +144,13 @@ public final class TameSkill implements Skill {
         }
 
         return SkillResult.failed(FailureCode.EXCEPTION, "tame_failed: " + type, true);
+    }
+
+    @Override
+    public void cancel() {
+        this.target = null;
+        this.tamed = false;
+        this.targetAnimalType = null;
     }
 
     private AnimalEntity findTameableAnimal(CompanionEntity companion) {

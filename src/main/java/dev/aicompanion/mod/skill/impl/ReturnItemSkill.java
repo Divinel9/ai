@@ -92,7 +92,7 @@ public final class ReturnItemSkill implements Skill {
             }
             Vec3d toward = target.getPos().subtract(companion.getPos()).normalize().multiply(0.3);
             if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-                return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+                return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
             }
             for (ItemStack stack : extracted) {
                 ItemEntity drop = companion.dropStack(serverWorld, stack);
@@ -123,7 +123,11 @@ public final class ReturnItemSkill implements Skill {
     }
 
     @Override
-    public void cancel() {}
+    public void cancel() {
+        this.ticksElapsed = 0;
+        this.itemDropped = false;
+        this.droppedEntities.clear();
+    }
 
     private ServerPlayerEntity resolveTargetPlayer(CompanionEntity companion, SkillContext ctx) {
         if (ctx.hasTargetEntity() && companion.getWorld() instanceof ServerWorld sw) {

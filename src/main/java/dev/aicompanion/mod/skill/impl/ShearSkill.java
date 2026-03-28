@@ -55,7 +55,7 @@ public final class ShearSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         var inv = companion.getInventoryController();
@@ -101,6 +101,13 @@ public final class ShearSkill implements Skill {
         this.sheared++;
         this.currentTarget = null;
         return SkillResult.running("sheared sheep (total: " + this.sheared + ")", Math.max(0.01f, Math.min(0.99f, (float) this.sheared * 0.2f)));
+    }
+
+    @Override
+    public void cancel() {
+        this.sheared = 0;
+        this.currentTarget = null;
+        this.searchTicks = 0;
     }
 
     private SheepEntity findShearableSheep(CompanionEntity companion) {

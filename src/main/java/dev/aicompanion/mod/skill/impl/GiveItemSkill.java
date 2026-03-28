@@ -184,7 +184,12 @@ public final class GiveItemSkill implements Skill {
     }
 
     @Override
-    public void cancel() {}
+    public void cancel() {
+        this.ticksElapsed = 0;
+        this.itemDropped = false;
+        this.recoveryAttempted = false;
+        this.droppedEntities.clear();
+    }
 
     /**
      * Count how many of the given item the player currently holds in their inventory.

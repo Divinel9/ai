@@ -104,7 +104,10 @@ public final class AcceptItemSkill implements Skill {
     }
 
     @Override
-    public void cancel() {}
+    public void cancel() {
+        this.ticksElapsed = 0;
+        this.pickedUpCount = 0;
+    }
 
     private ServerPlayerEntity resolveTargetPlayer(CompanionEntity companion, SkillContext ctx) {
         if (ctx.hasTargetEntity() && companion.getWorld() instanceof ServerWorld sw) {

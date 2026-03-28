@@ -778,10 +778,20 @@ public final class SkillExecutorV2 {
     public void cancelAll(CompanionEntity companion, FailureCode reason, String summary) {
         AiCompanionMod.LOGGER.info("[EXEC-V2] cancelAll: reason={} summary={}", reason, summary);
 
+        long worldTick = companion.getWorld().getTime();
         for (UUID executionId : List.copyOf(active.keySet())) {
             SkillExecution execution = active.get(executionId);
             if (execution != null) {
                 execution.skill().cancel(companion, execution.context(), reason);
+                // Record completion stats so RuntimeStats / SessionRecorder stay consistent
+                if (runtimeStats != null) {
+                    runtimeStats.recordCompletion(worldTick, false);
+                }
+                if (sessionRecorder != null) {
+                    try { sessionRecorder.updateLastEntryStatus("CANCELLED"); }
+                    catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] sessionRecorder: {}", e.getMessage()); }
+                }
+                arbiter.release(executionId);
                 // Record as unfinished task if it had meaningful progress
                 if (execution.lastProgress() > 0.05f && reason != FailureCode.EXCEPTION) {
                     try {
@@ -794,7 +804,7 @@ public final class SkillExecutorV2 {
                                         execution.skill().name() + " (cancelled: " + reason + ")",
                                         execution.context().args() != null ? execution.context().args().toString() : null,
                                         execution.startedAtTick(),
-                                        companion.getWorld().getTime(),
+                                        worldTick,
                                         execution.lastProgress());
                             }
                         }
@@ -879,8 +889,16 @@ public final class SkillExecutorV2 {
                 if (queued != null) {
                     FailureCode preconditionFailure = checkPreconditions(companion, queued.skill(), queued.context());
                     if (preconditionFailure != null) {
-                        AiCompanionMod.LOGGER.info("[EXEC-V2] Plan step precondition failed for {}: {}",
+                        AiCompanionMod.LOGGER.warn("[EXEC-V2] Plan step precondition failed for {}: {}",
                             queued.skill().name(), preconditionFailure);
+                        if (dialogueGenerator != null) {
+                            try {
+                                String speech = buildFailureSpeech(queued.skill().name(), preconditionFailure, "precondition_failed");
+                                if (speech != null && !speech.isBlank()) {
+                                    dialogueGenerator.enqueueSpeech(speech, companion);
+                                }
+                            } catch (Exception e) { AiCompanionMod.LOGGER.debug("[SkillExecutorV2] precondition speech: {}", e.getMessage()); }
+                        }
                         activePlan = activePlan.advance();
                     } else {
                         UUID executionId = UUID.randomUUID();

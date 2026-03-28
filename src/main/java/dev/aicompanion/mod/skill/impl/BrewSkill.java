@@ -76,16 +76,6 @@ public final class BrewSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
-        // V2 path: read potion type from ctx if constructor had default
-        if ("healing".equals(this.potionType) && ctx != null) {
-            String ctxPotion = ctx.args().has("potion") ? ctx.args().get("potion").getAsString() : null;
-            if (ctxPotion == null || ctxPotion.isBlank()) {
-                ctxPotion = ctx.itemId();
-            }
-            if (ctxPotion != null && !ctxPotion.isBlank() && !ctxPotion.equals("healing")) {
-                return new BrewSkill(ctxPotion).tick(companion);
-            }
-        }
         return tick(companion);
     }
 
@@ -208,6 +198,9 @@ public final class BrewSkill implements Skill {
     @Override
     public void cancel() {
         this.standPos = null;
+        this.state = State.FIND_STAND;
+        this.brewStartTick = 0;
+        this.ticksElapsed = 0;
     }
 
     private BlockPos findBrewingStand(CompanionEntity companion, ServerWorld world) {

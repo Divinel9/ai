@@ -134,6 +134,11 @@ public final class SortInventorySkill implements Skill {
         return result;
     }
 
+    @Override
+    public void cancel() {
+        this.done = false;
+    }
+
     private static int categoryOrder(ItemStack stack) {
         String id = Registries.ITEM.getId(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
         if (id.contains("pickaxe") || id.contains("axe") || id.contains("shovel") || id.contains("hoe"))

@@ -900,4 +900,10 @@ public final class CraftSkill implements Skill {
     }
 
     private record RecipeMatch(ItemStack output, List<Ingredient> ingredients) {}
+
+    @Override
+    public void cancel() {
+        this.craftedCount = 0;
+        this.attempted = false;
+    }
 }

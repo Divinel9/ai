@@ -82,16 +82,6 @@ public final class CookSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
-        // V2 path: read food type from ctx if constructor had none
-        if (this.targetFood.isEmpty() && ctx != null) {
-            String ctxFood = ctx.itemId();
-            if (ctxFood == null || ctxFood.isBlank()) {
-                ctxFood = ctx.args().has("food") ? ctx.args().get("food").getAsString() : null;
-            }
-            if (ctxFood != null && !ctxFood.isBlank()) {
-                return new CookSkill(ctxFood).tick(companion);
-            }
-        }
         return tick(companion);
     }
 
@@ -182,6 +172,9 @@ public final class CookSkill implements Skill {
     public void cancel() {
         this.campfirePos = null;
         this.cookingItem = null;
+        this.state = State.FIND_CAMPFIRE;
+        this.cookStartTick = 0;
+        this.ticksElapsed = 0;
     }
 
     private Item findCookableItem(InventoryController inv) {

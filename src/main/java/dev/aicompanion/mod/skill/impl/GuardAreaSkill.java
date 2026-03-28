@@ -173,6 +173,7 @@ public final class GuardAreaSkill implements Skill {
 
     @Override
     public void cancel() {
+        this.anchor = null;
         this.engageTarget = null;
         this.attackCooldown = 0;
         this.securityScanCooldown = 0;

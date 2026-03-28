@@ -147,7 +147,9 @@ public final class BuildBridgeSkill implements Skill {
 
     @Override
     public void cancel() {
-        // Nothing to clean up
+        this.blocksPlaced = 0;
+        this.ticksSincePlace = 0;
+        this.facing = null;
     }
 
     private ItemStack findBridgeMaterial(CompanionEntity companion) {

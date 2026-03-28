@@ -109,6 +109,15 @@ public final class CompanionBrainV2 {
     private static volatile boolean selfCheckDone = false;
     private static volatile boolean dataSystemsInitialized = false;
 
+    /**
+     * Resets static initialization flags so they run again on world reload.
+     * Call from ServerLifecycleEvents.SERVER_STOPPING.
+     */
+    public static void resetStaticState() {
+        selfCheckDone = false;
+        dataSystemsInitialized = false;
+    }
+
     private static final Gson RECORDER_GSON = new Gson();
 
     // ── HUD cadence ─────────────────────────────────────────────────────────

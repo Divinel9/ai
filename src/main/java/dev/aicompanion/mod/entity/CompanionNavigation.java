@@ -10,6 +10,8 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import dev.aicompanion.mod.AiCompanionMod;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Custom navigation that uses {@link CompanionPathNodeMaker} so the companion
@@ -25,7 +27,7 @@ public final class CompanionNavigation extends MobNavigation {
 
     private static final int DOOR_CLOSE_DELAY = 30;
 
-    private BlockPos openedDoorPos;
+    private final List<BlockPos> openedDoors = new ArrayList<>();
     private int doorCloseCountdown;
 
     public CompanionNavigation(MobEntity entity, World world) {
@@ -79,7 +81,7 @@ public final class CompanionNavigation extends MobNavigation {
                             boolean open = state.get(FenceGateBlock.OPEN);
                             if (!open) {
                                 world.setBlockState(check, state.with(FenceGateBlock.OPEN, true));
-                                this.openedDoorPos = check;
+                                this.openedDoors.add(check);
                                 this.doorCloseCountdown = DOOR_CLOSE_DELAY;
                             }
                         } catch (Exception ignored) {
@@ -111,7 +113,7 @@ public final class CompanionNavigation extends MobNavigation {
             if (otherState.getBlock() instanceof DoorBlock) {
                 world.setBlockState(other, otherState.with(DoorBlock.OPEN, true));
             }
-            this.openedDoorPos = pos;
+            this.openedDoors.add(pos);
             this.doorCloseCountdown = DOOR_CLOSE_DELAY;
         } catch (Exception ignored) {
             AiCompanionMod.LOGGER.debug("[CompanionNavigation] Swallowed exception", ignored);
@@ -119,13 +121,15 @@ public final class CompanionNavigation extends MobNavigation {
     }
 
     private void tickDoorClose() {
-        if (this.openedDoorPos == null) {
+        if (this.openedDoors.isEmpty()) {
             return;
         }
         this.doorCloseCountdown--;
         if (this.doorCloseCountdown <= 0) {
-            closeDoor(this.entity.getWorld(), this.openedDoorPos);
-            this.openedDoorPos = null;
+            for (BlockPos doorPos : openedDoors) {
+                closeDoor(this.entity.getWorld(), doorPos);
+            }
+            this.openedDoors.clear();
         }
     }
 

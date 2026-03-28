@@ -127,6 +127,14 @@ public final class HarvestCropsSkill implements Skill {
      * Block.getDroppedStacks로 드롭을 계산 -> 인벤토리 직접 추가.
      * 씨앗이 드롭에 포함되면 재파종.
      */
+    @Override
+    public void cancel() {
+        this.harvested = 0;
+        this.replanted = 0;
+        this.currentTarget = null;
+        this.cropFilter = null;
+    }
+
     private void harvestCropBlock(CompanionEntity companion, ServerWorld world, BlockPos pos, BlockState state) {
         // 드롭 계산
         List<ItemStack> drops = Block.getDroppedStacks(state, world, pos, null, companion, ItemStack.EMPTY);

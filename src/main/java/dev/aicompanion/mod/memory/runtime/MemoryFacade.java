@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Thin runtime facade over {@link MemorySystem}.
@@ -28,43 +29,43 @@ public final class MemoryFacade {
     private final MemorySystem backend;
 
     // === Promise Ledger (in-memory, persisted via NBT) ===
-    private final List<PromiseEntry> promises = new ArrayList<>();
+    private final List<PromiseEntry> promises = new CopyOnWriteArrayList<>();
 
     // === Item Ledger (in-memory, persisted via NBT) ===
-    private final Map<String, Integer> borrowedItems = new HashMap<>();
-    private final Map<String, Integer> deliveredItems = new HashMap<>();
-    private final List<StoredItemEntry> storedItems = new ArrayList<>();
+    private final Map<String, Integer> borrowedItems = new ConcurrentHashMap<>();
+    private final Map<String, Integer> deliveredItems = new ConcurrentHashMap<>();
+    private final List<StoredItemEntry> storedItems = new CopyOnWriteArrayList<>();
 
     // === Skill Stats (in-memory, persisted via NBT) ===
     private final Map<String, SkillStatsEntry> skillStats = new ConcurrentHashMap<>();
 
     // === Failure Atlas (in-memory, persisted via NBT) ===
-    private final List<FailureEntry> failureAtlas = new ArrayList<>();
+    private final List<FailureEntry> failureAtlas = new CopyOnWriteArrayList<>();
     private static final int MAX_FAILURE_ENTRIES = 200;
 
     // === Preference Store (in-memory, persisted via NBT) ===
-    private final Map<String, String> preferences = new HashMap<>();
+    private final Map<String, String> preferences = new ConcurrentHashMap<>();
 
     // === Route Heatmap (in-memory, persisted via NBT) ===
-    private final List<RouteRecord> routeRecords = new ArrayList<>();
+    private final List<RouteRecord> routeRecords = new CopyOnWriteArrayList<>();
     private static final int MAX_ROUTE_RECORDS = 300;
 
     // === Preference Confidence (in-memory, persisted via NBT) ===
-    private final Map<String, PreferenceConfidence> preferenceConfidence = new HashMap<>();
+    private final Map<String, PreferenceConfidence> preferenceConfidence = new ConcurrentHashMap<>();
 
     // === Reflection Summaries (in-memory, persisted via NBT) ===
-    private final List<ReflectionEntry> reflections = new ArrayList<>();
+    private final List<ReflectionEntry> reflections = new CopyOnWriteArrayList<>();
     private static final int MAX_REFLECTIONS = 20;
 
     // === POI Confidence (in-memory, persisted via NBT) ===
-    private final Map<String, MemoryConfidence> poiConfidence = new HashMap<>();
+    private final Map<String, MemoryConfidence> poiConfidence = new ConcurrentHashMap<>();
     private static final long POI_DECAY_INTERVAL_TICKS = 6000L;
 
     // === Failure Confidence (in-memory, persisted via NBT) ===
-    private final Map<String, FailureConfidence> failureConfidenceMap = new HashMap<>();
+    private final Map<String, FailureConfidence> failureConfidenceMap = new ConcurrentHashMap<>();
 
     // === Unfinished Tasks (in-memory, persisted via NBT) ===
-    private final List<UnfinishedTask> unfinishedTasks = new ArrayList<>();
+    private final List<UnfinishedTask> unfinishedTasks = new CopyOnWriteArrayList<>();
     private static final int MAX_UNFINISHED_TASKS = 10;
 
     // ── Records ─────────────────────────────────────────────────────────────
@@ -219,8 +220,8 @@ public final class MemoryFacade {
     public void recordStored(String item, int count, String chestPos, long tick) {
         if (item == null || item.isBlank() || count <= 0) return;
         storedItems.add(new StoredItemEntry(item, count, chestPos, tick));
-        if (storedItems.size() > 500) {
-            storedItems.subList(0, storedItems.size() - 500).clear();
+        while (storedItems.size() > 500) {
+            storedItems.remove(0);
         }
     }
 
@@ -286,8 +287,8 @@ public final class MemoryFacade {
     public void recordFailure(String skill, String reason, BlockPos location, long tick) {
         if (skill == null) return;
         failureAtlas.add(new FailureEntry(skill, reason, location, tick));
-        if (failureAtlas.size() > MAX_FAILURE_ENTRIES) {
-            failureAtlas.subList(0, failureAtlas.size() - MAX_FAILURE_ENTRIES).clear();
+        while (failureAtlas.size() > MAX_FAILURE_ENTRIES) {
+            failureAtlas.remove(0);
         }
         // Also record in backend for long-term persistence
         if (location != null) {
@@ -328,11 +329,11 @@ public final class MemoryFacade {
     // Route Heatmap Learning
     // ═════════════════════════════════════════════════════════════════════════
 
-    public void recordRouteSuccess(BlockPos from, BlockPos to) {
+    public void recordRouteSuccess(BlockPos from, BlockPos to, long tick) {
         if (from == null || to == null) return;
-        routeRecords.add(new RouteRecord(from.toImmutable(), to.toImmutable(), true, null, 0L));
-        if (routeRecords.size() > MAX_ROUTE_RECORDS) {
-            routeRecords.subList(0, routeRecords.size() - MAX_ROUTE_RECORDS).clear();
+        routeRecords.add(new RouteRecord(from.toImmutable(), to.toImmutable(), true, null, tick));
+        while (routeRecords.size() > MAX_ROUTE_RECORDS) {
+            routeRecords.remove(0);
         }
     }
 
@@ -340,8 +341,8 @@ public final class MemoryFacade {
         if (stuckAt == null) return;
         routeRecords.add(new RouteRecord(stuckAt.toImmutable(), stuckAt.toImmutable(), false,
             reason != null ? reason : "stuck", 0L));
-        if (routeRecords.size() > MAX_ROUTE_RECORDS) {
-            routeRecords.subList(0, routeRecords.size() - MAX_ROUTE_RECORDS).clear();
+        while (routeRecords.size() > MAX_ROUTE_RECORDS) {
+            routeRecords.remove(0);
         }
     }
 
@@ -517,8 +518,8 @@ public final class MemoryFacade {
     public void recordReflection(String summary, long tick) {
         if (summary == null || summary.isBlank()) return;
         reflections.add(new ReflectionEntry(summary, tick));
-        if (reflections.size() > MAX_REFLECTIONS) {
-            reflections.subList(0, reflections.size() - MAX_REFLECTIONS).clear();
+        while (reflections.size() > MAX_REFLECTIONS) {
+            reflections.remove(0);
         }
         // Also record in backend for event log retrieval
         backend.record(MemoryEventType.REFLECTION, summary, 3, tick, null);

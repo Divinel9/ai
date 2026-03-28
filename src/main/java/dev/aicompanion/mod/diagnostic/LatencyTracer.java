@@ -20,28 +20,28 @@ public final class LatencyTracer {
 
     // ── Trace 시작/종료 ──────────────────────────────────────────────────
 
-    public void beginTrace(String inputText, long tick) {
+    public synchronized void beginTrace(String inputText, long tick) {
         current = new TraceRecord();
         current.inputText = inputText;
         current.tick = tick;
         current.inputReceivedNanos = System.nanoTime();
     }
 
-    public void recordRouteResult(String routeType, long nanos) {
+    public synchronized void recordRouteResult(String routeType, long nanos) {
         if (current != null) {
             current.routeType = routeType;
             current.routeEndNanos = nanos;
         }
     }
 
-    public void recordLlmStart() {
+    public synchronized void recordLlmStart() {
         if (current != null) {
             current.llmCallCount++;
             current.llmStartNanos = System.nanoTime();
         }
     }
 
-    public void recordLlmEnd(String model, int tokenCount) {
+    public synchronized void recordLlmEnd(String model, int tokenCount) {
         if (current != null) {
             current.llmEndNanos = System.nanoTime();
             current.llmModel = model;
@@ -49,33 +49,33 @@ public final class LatencyTracer {
         }
     }
 
-    public void recordPlanParsed(int stepCount) {
+    public synchronized void recordPlanParsed(int stepCount) {
         if (current != null) {
             current.planStepCount = stepCount;
             current.planParseEndNanos = System.nanoTime();
         }
     }
 
-    public void recordExecuteSubmit() {
+    public synchronized void recordExecuteSubmit() {
         if (current != null) {
             current.executeSubmitNanos = System.nanoTime();
         }
     }
 
-    public void recordFirstActionStart() {
+    public synchronized void recordFirstActionStart() {
         if (current != null && current.firstActionStartNanos == 0) {
             current.firstActionStartNanos = System.nanoTime();
         }
     }
 
-    public void recordFirstSpeechVisible(String speechSource) {
+    public synchronized void recordFirstSpeechVisible(String speechSource) {
         if (current != null && current.firstSpeechVisibleNanos == 0) {
             current.firstSpeechVisibleNanos = System.nanoTime();
             current.speechSource = speechSource;
         }
     }
 
-    public void recordCompletion(boolean success, String failureCode) {
+    public synchronized void recordCompletion(boolean success, String failureCode) {
         if (current != null) {
             current.completionNanos = System.nanoTime();
             current.success = success;
@@ -83,21 +83,21 @@ public final class LatencyTracer {
         }
     }
 
-    public void recordTruthMismatch(String detail) {
+    public synchronized void recordTruthMismatch(String detail) {
         if (current != null) {
             current.truthMismatch = true;
             current.truthMismatchDetail = detail;
         }
     }
 
-    public void recordReplanReason(String reason) {
+    public synchronized void recordReplanReason(String reason) {
         if (current != null) {
             current.replanReason = reason;
             current.replanCount++;
         }
     }
 
-    public void recordIntentInfo(String intentSource, int candidateCount,
+    public synchronized void recordIntentInfo(String intentSource, int candidateCount,
                                   String selectedIntent, String selectionReason) {
         if (current != null) {
             current.intentSource = intentSource;
@@ -107,7 +107,7 @@ public final class LatencyTracer {
         }
     }
 
-    public void recordMemoryUsed(String memoryType, String memoryImpact) {
+    public synchronized void recordMemoryUsed(String memoryType, String memoryImpact) {
         if (current != null) {
             current.memoryUsed = true;
             current.memoryType = memoryType;
@@ -115,7 +115,7 @@ public final class LatencyTracer {
         }
     }
 
-    public void endTrace() {
+    public synchronized void endTrace() {
         if (current != null) {
             traces.addLast(current);
             while (traces.size() > MAX_TRACES) {
@@ -128,22 +128,22 @@ public final class LatencyTracer {
 
     // ── 조회 ─────────────────────────────────────────────────────────────
 
-    public TraceRecord lastTrace() {
+    public synchronized TraceRecord lastTrace() {
         return traces.peekLast();
     }
 
-    public Deque<TraceRecord> recentTraces() {
-        return traces;
+    public synchronized java.util.List<TraceRecord> recentTraces() {
+        return java.util.List.copyOf(traces);
     }
 
     /** Quick Gate용: 마지막 trace의 LLM 호출 수 */
-    public int lastLlmCallCount() {
+    public synchronized int lastLlmCallCount() {
         TraceRecord last = traces.peekLast();
         return last != null ? last.llmCallCount : -1;
     }
 
     /** Quick Gate용: 마지막 fast-path action start 지연 (ms) */
-    public double lastActionStartLatencyMs() {
+    public synchronized double lastActionStartLatencyMs() {
         TraceRecord last = traces.peekLast();
         if (last == null || last.firstActionStartNanos == 0) return -1;
         return (last.firstActionStartNanos - last.inputReceivedNanos) / 1_000_000.0;

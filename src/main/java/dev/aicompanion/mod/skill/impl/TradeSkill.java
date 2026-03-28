@@ -71,7 +71,7 @@ public final class TradeSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // Resolve item/count from ctx.args if present
@@ -196,6 +196,9 @@ public final class TradeSkill implements Skill {
     @Override
     public void cancel() {
         this.merchant = null;
+        this.state = State.FIND_MERCHANT;
+        this.ticksElapsed = 0;
+        this.tradedCount = 0;
     }
 
     private MerchantEntity findNearbyMerchant(CompanionEntity companion, ServerWorld world) {

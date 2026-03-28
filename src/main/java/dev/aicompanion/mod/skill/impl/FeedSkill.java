@@ -132,6 +132,14 @@ public final class FeedSkill implements Skill {
         return SkillResult.running("fed animal (total: " + this.fed + ")", 0.7f);
     }
 
+    @Override
+    public void cancel() {
+        this.fed = 0;
+        this.currentTarget = null;
+        this.targetAnimalType = null;
+        this.searchTicks = 0;
+    }
+
     private AnimalEntity findFeedableAnimal(CompanionEntity companion) {
         return companion.getWorld()
             .getEntitiesByClass(

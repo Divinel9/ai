@@ -3,7 +3,7 @@ package dev.aicompanion.mod.diagnostic;
 import dev.aicompanion.mod.AiCompanionMod;
 
 import java.util.ArrayList;
-import java.util.Deque;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -37,7 +37,7 @@ public final class SmokeGate {
      * 최근 trace 이력을 분석하여 Smoke Gate를 판정한다.
      * 각 시나리오는 trace의 skill/route 기록으로 판단.
      */
-    public static SmokeResult evaluate(Deque<LatencyTracer.TraceRecord> traces) {
+    public static SmokeResult evaluate(Collection<LatencyTracer.TraceRecord> traces) {
         List<String> passed = new ArrayList<>();
         List<String> failed = new ArrayList<>();
 
@@ -79,7 +79,7 @@ public final class SmokeGate {
         return result;
     }
 
-    private static void checkScenario(Deque<LatencyTracer.TraceRecord> traces,
+    private static void checkScenario(Collection<LatencyTracer.TraceRecord> traces,
                                        String scenarioName, String skillName,
                                        List<String> passed, List<String> failed) {
         boolean found = false;

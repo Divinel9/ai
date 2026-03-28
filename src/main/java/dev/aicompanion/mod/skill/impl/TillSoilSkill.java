@@ -52,7 +52,7 @@ public final class TillSoilSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         if (this.currentTarget == null) {
@@ -85,6 +85,12 @@ public final class TillSoilSkill implements Skill {
         this.currentTarget = null;
 
         return SkillResult.running("tilling " + this.tilled, Math.max(0.01f, Math.min(0.99f, (float) this.tilled * 0.1f)));
+    }
+
+    @Override
+    public void cancel() {
+        this.tilled = 0;
+        this.currentTarget = null;
     }
 
     private BlockPos findTillableBlock(CompanionEntity companion, ServerWorld world) {

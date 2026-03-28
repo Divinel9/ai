@@ -85,7 +85,7 @@ public final class PatrolSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // Check if too far from patrol area — return to anchor
@@ -157,6 +157,10 @@ public final class PatrolSkill implements Skill {
 
     @Override
     public void cancel() {
+        this.anchor = null;
+        this.radius = 0;
+        this.waypointIndex = 0;
+        this.totalPatrols = 0;
         this.holdTicks = 0;
         this.movingTicks = 0;
         this.lastPos = null;

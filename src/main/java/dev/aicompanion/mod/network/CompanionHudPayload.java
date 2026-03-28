@@ -160,21 +160,14 @@ public record CompanionHudPayload(
         if (json == null || json.length() <= 2) {
             return result;
         }
-        // Simple key-value parser for {"key":"value",...} format
-        String inner = json.substring(1, json.length() - 1);
-        if (inner.isBlank()) {
-            return result;
-        }
-        String[] pairs = inner.split(",");
-        for (String pair : pairs) {
-            String[] kv = pair.split(":", 2);
-            if (kv.length == 2) {
-                String key = kv[0].replace("\"", "").trim();
-                String value = kv[1].replace("\"", "").trim();
-                if (!key.isEmpty()) {
-                    result.put(key, value);
-                }
+        try {
+            com.google.gson.JsonObject obj =
+                com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+            for (Map.Entry<String, com.google.gson.JsonElement> entry : obj.entrySet()) {
+                result.put(entry.getKey(), entry.getValue().getAsString());
             }
+        } catch (Exception e) {
+            AiCompanionMod.LOGGER.debug("[CompanionHudPayload] Failed to parse laneJson: {}", json, e);
         }
         return result;
     }

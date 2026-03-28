@@ -79,7 +79,13 @@ public final class WeaponSelector {
     private int scoreItemName(String itemName, String targetName) {
         String name = itemName == null ? "" : itemName.toLowerCase();
         String target = targetName == null ? "" : targetName.toLowerCase();
-        if (target.contains("zombie") || target.contains("skeleton") || target.contains("undead")) {
+        // Skeleton prefers bow (ranged) over axe
+        if (target.contains("skeleton")) {
+            if (name.contains(RANGED_WEAPON_PREFERENCE)) {
+                return 100;
+            }
+        }
+        if (target.contains("zombie") || target.contains("undead")) {
             if (name.contains(UNDEAD_WEAPON_PREFERENCE)) {
                 return 100;
             }
@@ -92,7 +98,7 @@ public final class WeaponSelector {
                 return 100;
             }
         }
-        if (target.contains("skeleton") || target.contains("witch") || target.contains("blaze") || target.contains("phantom")) {
+        if (target.contains("witch") || target.contains("blaze") || target.contains("phantom")) {
             if (name.contains(RANGED_WEAPON_PREFERENCE)) {
                 return 100;
             }

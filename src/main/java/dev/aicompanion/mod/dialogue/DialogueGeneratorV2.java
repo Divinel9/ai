@@ -195,6 +195,10 @@ public final class DialogueGeneratorV2 {
      */
     public void enqueueAck(String speechKey, CompanionEntity companion) {
         String text = chooseAckText(speechKey, companion);
+        if (recentSpeechSet.contains(text)) {
+            AiCompanionMod.LOGGER.debug("[DialogueGeneratorV2] Suppressed duplicate enqueueAck: {}", speechKey);
+            return;
+        }
         pending.addLast(new SpeechEnvelope(text, text, "neutral", true, true, "TEMPLATE", speechKey));
     }
 

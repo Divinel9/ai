@@ -158,7 +158,7 @@ public final class FleeSkill implements Skill {
 
     private static final double EVAC_HP_THRESHOLD = 0.15;
     private static final int EVAC_MOB_COUNT_THRESHOLD = 5;
-    private static BlockPos homeBase;
+    private BlockPos homeBase;
 
     /** Check if evacuation is warranted based on HP ratio and mob count. */
     public static boolean shouldEvacuate(double hpRatio, int mobCount) {
@@ -166,12 +166,12 @@ public final class FleeSkill implements Skill {
     }
 
     /** Set the home base position for evacuation. */
-    public static void setHomeBase(BlockPos home) {
-        homeBase = home == null ? null : home.toImmutable();
+    public void setHomeBase(BlockPos home) {
+        this.homeBase = home == null ? null : home.toImmutable();
     }
 
     /** Get the evacuation target (home base if set). */
-    public static java.util.Optional<BlockPos> getEvacuationTarget() {
-        return homeBase == null ? java.util.Optional.empty() : java.util.Optional.of(homeBase.toImmutable());
+    public java.util.Optional<BlockPos> getEvacuationTarget() {
+        return this.homeBase == null ? java.util.Optional.empty() : java.util.Optional.of(this.homeBase.toImmutable());
     }
 }

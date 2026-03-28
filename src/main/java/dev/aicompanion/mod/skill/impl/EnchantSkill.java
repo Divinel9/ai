@@ -149,6 +149,8 @@ public final class EnchantSkill implements Skill {
     @Override
     public void cancel() {
         this.tablePos = null;
+        this.state = State.FIND_TABLE;
+        this.ticksElapsed = 0;
     }
 
     private BlockPos findEnchantingTable(CompanionEntity companion, ServerWorld world) {

@@ -124,7 +124,11 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         }
 
         try {
-            return execute((PreparedRequest) prepared.get());
+            PreparedDialogueRequest raw = prepared.get();
+            if (raw instanceof CachedPreparedRequest cachedRequest) {
+                return Optional.of(cachedRequest.cachedIntent());
+            }
+            return execute((PreparedRequest) raw);
         } catch (IOException | InterruptedException | RuntimeException exception) {
             if (exception instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -338,7 +342,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         List<String> teachings = buildTeachingContext(context.companion());
         payload.addProperty("model", config.model().orElse(DEFAULT_MODEL));
         payload.addProperty("temperature", 0.2D);
-        payload.addProperty("max_completion_tokens", 48);
+        payload.addProperty("max_completion_tokens", 200);
 
         JsonObject responseFormat = new JsonObject();
         responseFormat.addProperty("type", "json_object");
@@ -358,7 +362,7 @@ public final class OpenAiDialogueModelClient implements DialogueModelClient {
         List<String> teachings = buildTeachingContext(context.companion());
         payload.addProperty("model", config.model().orElse(DEFAULT_MODEL));
         payload.addProperty("temperature", 0.2D);
-        payload.addProperty("max_completion_tokens", 48);
+        payload.addProperty("max_completion_tokens", 200);
         payload.addProperty("stream", true);
 
         JsonObject responseFormat = new JsonObject();

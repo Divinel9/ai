@@ -63,7 +63,7 @@ public final class RepairSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         this.ticksElapsed++;
@@ -134,6 +134,8 @@ public final class RepairSkill implements Skill {
     @Override
     public void cancel() {
         this.anvilPos = null;
+        this.state = State.FIND_ANVIL;
+        this.ticksElapsed = 0;
     }
 
     private BlockPos findAnvil(CompanionEntity companion, ServerWorld world) {

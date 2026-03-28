@@ -134,7 +134,7 @@ final class MemoryFacadePersistenceTest {
     void routeRecords_surviveRoundtrip() {
         BlockPos from = new BlockPos(0, 64, 0);
         BlockPos to = new BlockPos(100, 64, 100);
-        writer.recordRouteSuccess(from, to);
+        writer.recordRouteSuccess(from, to, 1L);
         writer.recordRouteFailure(new BlockPos(50, 64, 50), "obstacle");
 
         roundtrip();
@@ -245,7 +245,7 @@ final class MemoryFacadePersistenceTest {
         writer.recordPreference("verbosity", "verbose");
 
         // Routes
-        writer.recordRouteSuccess(new BlockPos(0, 64, 0), new BlockPos(50, 64, 50));
+        writer.recordRouteSuccess(new BlockPos(0, 64, 0), new BlockPos(50, 64, 50), 1L);
 
         // POI confidence
         writer.updatePoiConfidence("village_well", 500L);

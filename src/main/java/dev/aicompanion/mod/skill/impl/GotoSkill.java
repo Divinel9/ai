@@ -247,6 +247,10 @@ public final class GotoSkill implements Skill {
         if (this.openedDoorPos != null) {
             tickDoorClose(companion.getWorld());
         }
+        this.totalTicks = 0;
+        this.stationaryTicks = 0;
+        this.repathCount = 0;
+        this.initialDistanceSq = -1.0;
     }
 
     /**
@@ -259,7 +263,8 @@ public final class GotoSkill implements Skill {
             var facade = brain.memoryFacade();
             if (success) {
                 facade.recordRouteSuccess(companion.getBlockPos(),
-                    this.resolvedTarget != null ? this.resolvedTarget : this.requestedTarget);
+                    this.resolvedTarget != null ? this.resolvedTarget : this.requestedTarget,
+                    System.currentTimeMillis());
             } else {
                 facade.recordRouteFailure(companion.getBlockPos(), failReason);
             }

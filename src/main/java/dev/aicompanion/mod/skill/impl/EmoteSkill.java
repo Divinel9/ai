@@ -75,7 +75,9 @@ public final class EmoteSkill implements Skill {
     }
 
     @Override
-    public void cancel() {}
+    public void cancel() {
+        this.ticksElapsed = 0;
+    }
 
     private ServerPlayerEntity resolveTargetPlayer(CompanionEntity companion, SkillContext ctx) {
         if (ctx.hasInitiator() && companion.getWorld() instanceof ServerWorld sw) {

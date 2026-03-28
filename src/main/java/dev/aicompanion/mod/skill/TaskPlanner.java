@@ -53,7 +53,7 @@ public final class TaskPlanner {
     private static final String ANTHROPIC_VERSION = "2023-06-01";
 
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
-    private static final int MAX_TOKENS = 150;
+    private static final int MAX_TOKENS = 400;
 
     // ── Records ─────────────────────────────────────────────────────────────
 
@@ -92,13 +92,13 @@ public final class TaskPlanner {
     private volatile CompanionEntity lastCompanion;
     private volatile String lastPlayerMessage;
 
-    private CompletableFuture<Plan> pendingPlan;
-    private PlanToken pendingToken;
-    private long plannerStartTimeMs;
+    private volatile CompletableFuture<Plan> pendingPlan;
+    private volatile PlanToken pendingToken;
+    private volatile long plannerStartTimeMs;
 
     // ── Ollama circuit breaker ───────────────────────────────────────────────
-    private int ollamaConsecutiveFailures = 0;
-    private long ollamaCircuitOpenUntil = 0;
+    private volatile int ollamaConsecutiveFailures = 0;
+    private volatile long ollamaCircuitOpenUntil = 0;
     private static final int OLLAMA_CIRCUIT_THRESHOLD = 3;
     private static final long OLLAMA_CIRCUIT_COOLDOWN_MS = 60_000;
 
@@ -148,38 +148,18 @@ public final class TaskPlanner {
      * Currently always true; future heuristic could skip cold for simple fast-path commands.
      */
     public IntentType interpretIntent(String message) {
-        // Fast classification: if message is very short and matches known action patterns,
-        // it is an ACTION. If it ends with question marks or contains conversational Korean
-        // particles, it is likely SPEECH_ONLY.
+        // Fast classification: only classify as SPEECH_ONLY for the most obvious
+        // single-word greetings. Everything else goes to LLM (MIXED) to avoid
+        // dropping valid action plans due to hardcoded Korean suffix matching.
         if (message == null || message.isBlank()) return IntentType.SPEECH_ONLY;
 
         String trimmed = message.trim();
 
-        // ── Phase 1: Explicit action verbs (Korean imperative endings) ──
-        if (trimmed.endsWith("해줘") || trimmed.endsWith("해") || trimmed.endsWith("하자")
-            || trimmed.endsWith("캐줘") || trimmed.endsWith("만들어") || trimmed.endsWith("만들어줘")
-            || trimmed.endsWith("따라와") || trimmed.endsWith("가자") || trimmed.endsWith("먹어")
-            || trimmed.endsWith("해봐") || trimmed.endsWith("가봐") || trimmed.endsWith("와봐")) {
-            return IntentType.ACTION;
-        }
-
-        // ── Phase 2: "~줘" ending — ACTION unless it is an info-request verb ──
-        // "알려줘", "보여줘", "말해줘" are information requests → SPEECH_ONLY.
-        // All other "~줘" endings (갈아줘, 주워줘, 캐줘, 지어줘, 잡아줘, 부숴줘 …) → ACTION.
-        if (trimmed.endsWith("줘")) {
-            if (trimmed.endsWith("알려줘") || trimmed.endsWith("보여줘") || trimmed.endsWith("말해줘")) {
-                return IntentType.SPEECH_ONLY;
-            }
-            return IntentType.ACTION;
-        }
-
-        // ── Phase 3: Conversational patterns (questions, greetings, status inquiries) ──
-        if (trimmed.endsWith("?") || trimmed.endsWith("어?") || trimmed.endsWith("니?")
-            || trimmed.endsWith("어때") || trimmed.endsWith("뭐야") || trimmed.endsWith("있어?")
-            || trimmed.endsWith("있어") || trimmed.endsWith("뭐 있어")
-            || trimmed.contains("뭐 있") || trimmed.contains("뭐하고 있")
-            || trimmed.contains("어디에 있") || trimmed.contains("얼마나")
-            || trimmed.startsWith("뭐")) {
+        // ── Only the most obvious single-word conversational greetings → SPEECH_ONLY ──
+        // Anything else: let the LLM decide.
+        if (trimmed.equals("안녕") || trimmed.equals("하이") || trimmed.equals("hi")
+                || trimmed.equals("hello") || trimmed.equals("안녕하세요")
+                || trimmed.equals("ㅎㅇ") || trimmed.equals("ㅂㅂ") || trimmed.equals("잘있어")) {
             return IntentType.SPEECH_ONLY;
         }
 

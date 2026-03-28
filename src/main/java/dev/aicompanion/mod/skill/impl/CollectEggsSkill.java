@@ -90,6 +90,13 @@ public final class CollectEggsSkill implements Skill {
         return SkillResult.running("collected egg (total: " + this.collected + ")", 0.6f);
     }
 
+    @Override
+    public void cancel() {
+        this.collected = 0;
+        this.currentTarget = null;
+        this.searchTicks = 0;
+    }
+
     private ItemEntity findEggEntity(CompanionEntity companion) {
         return companion.getWorld()
             .getEntitiesByClass(

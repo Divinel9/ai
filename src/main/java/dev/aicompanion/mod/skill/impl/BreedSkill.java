@@ -181,6 +181,17 @@ public final class BreedSkill implements Skill {
         return SkillResult.running("fed " + this.animalType, 0.7f);
     }
 
+    @Override
+    public void cancel() {
+        this.phase = Phase.FIND;
+        this.first = null;
+        this.second = null;
+        this.animalType = null;
+        this.targetAnimalType = null;
+        this.bred = 0;
+        this.searchTicks = 0;
+    }
+
     private boolean matchesTargetType(AnimalEntity animal) {
         if (this.targetAnimalType == null || this.targetAnimalType.isEmpty()) return true;
         String type = getAnimalType(animal);

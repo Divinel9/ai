@@ -67,11 +67,14 @@ public final class PickupItemsSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         // 인벤토리 풀 체크
         InventoryController inv = companion.getInventoryController();
+        if (inv == null) {
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
+        }
         if (inv.estimatedFreeCapacity() <= 0) {
             return this.pickedUp > 0
                 ? SkillResult.success("picked up " + this.pickedUp + " items (inventory full)")
@@ -157,6 +160,13 @@ public final class PickupItemsSkill implements Skill {
         this.staleTicks = 0;
 
         return SkillResult.running("picked up " + count + "x " + itemName + " (total " + this.pickedUp + ")", Math.max(0.01f, Math.min(0.99f, (float) this.pickedUp * 0.15f)));
+    }
+
+    @Override
+    public void cancel() {
+        this.pickedUp = 0;
+        this.currentTarget = null;
+        this.staleTicks = 0;
     }
 
     private boolean matchesFilter(ItemEntity item) {

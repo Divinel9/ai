@@ -226,5 +226,12 @@ public final class LightAreaSkill implements Skill {
         return false;
     }
 
+    @Override
+    public void cancel() {
+        this.placed = 0;
+        this.currentTarget = null;
+        this.torchState = null;
+    }
+
     private record PlacementResult(BlockPos pos, BlockState state) {}
 }

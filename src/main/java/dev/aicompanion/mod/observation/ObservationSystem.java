@@ -39,6 +39,9 @@ public final class ObservationSystem {
     private static final int SPAWNER_SCAN_RADIUS = 8;
     private static final double SURROUNDINGS_RANGE = 16.0D;
     private final Set<Long> reportedSpawners = new HashSet<>();
+    private final java.util.LinkedList<Long> reportedSpawnersOrder = new java.util.LinkedList<>();
+    private static final int MAX_REPORTED_SPAWNERS = 256;
+    private long tickCount = 0;
     private final ObservationSubsystemIntegrator obsSubIntegrator = new ObservationSubsystemIntegrator();
 
     public String tick(CompanionEntity companion) {
@@ -46,10 +49,14 @@ public final class ObservationSystem {
             return "";
         }
         long currentTick = serverWorld.getTime();
+        tickCount++;
         try {
             this.obsSubIntegrator.tick(companion, currentTick);
         } catch (Exception ignored) {
             AiCompanionMod.LOGGER.debug("[ObservationSystem] Swallowed exception", ignored);
+        }
+        if (tickCount % 40 != 0) {
+            return "";
         }
         BlockPos center = companion.getBlockPos();
         for (int dx = -SPAWNER_SCAN_RADIUS; dx <= SPAWNER_SCAN_RADIUS; dx++) {
@@ -61,6 +68,11 @@ public final class ObservationSystem {
                     }
                     long packed = pos.asLong();
                     if (this.reportedSpawners.add(packed)) {
+                        reportedSpawnersOrder.addLast(packed);
+                        if (reportedSpawners.size() > MAX_REPORTED_SPAWNERS) {
+                            Long oldest = reportedSpawnersOrder.pollFirst();
+                            if (oldest != null) reportedSpawners.remove(oldest);
+                        }
                         companion.getMemorySystem().rememberPointOfInterest("spawner", "spawner", pos, serverWorld.getTime());
                         companion.getBehaviorSettings().setLastWorkCycleSummary("observation:spawner:pos=" + pos.getX() + "," + pos.getY() + "," + pos.getZ());
                         return ResponseTemplateLoader.get("observation.spawner_found", "dialogue:observation:spawner_found");

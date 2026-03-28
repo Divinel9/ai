@@ -57,7 +57,7 @@ public final class PlantSeedSkill implements Skill {
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         var inv = companion.getInventoryController();
@@ -133,6 +133,13 @@ public final class PlantSeedSkill implements Skill {
      * Uses exact Item reference comparison via getCount(Item) to avoid
      * fuzzy string matching (which could match "wheat" crop instead of "wheat_seeds").
      */
+    @Override
+    public void cancel() {
+        this.planted = 0;
+        this.currentTarget = null;
+        this.preferredSeed = null;
+    }
+
     private boolean hasSeedInInventory(CompanionEntity companion) {
         var inv = companion.getInventoryController();
         if (inv == null) return false;

@@ -278,10 +278,13 @@ public class QuickGateTest {
     void intentInterpretationWorks() {
         TaskPlanner tp = new TaskPlanner(stubRegistry(), new RuntimeBlackboard(), new ReplanPolicy());
 
-        assertEquals(TaskPlanner.IntentType.ACTION, tp.interpretIntent("나무 캐줘"));
-        assertEquals(TaskPlanner.IntentType.SPEECH_ONLY, tp.interpretIntent("오늘 어때"));
-        assertEquals(TaskPlanner.IntentType.SPEECH_ONLY, tp.interpretIntent("뭐하고 있어?"));
+        // After removing hardcoded suffix matching, most inputs are MIXED (deferred to LLM)
+        assertEquals(TaskPlanner.IntentType.MIXED, tp.interpretIntent("나무 캐줘"));
+        assertEquals(TaskPlanner.IntentType.MIXED, tp.interpretIntent("오늘 어때"));
+        assertEquals(TaskPlanner.IntentType.MIXED, tp.interpretIntent("뭐하고 있어?"));
         assertEquals(TaskPlanner.IntentType.MIXED, tp.interpretIntent("나무가 많네"));
+        // Only explicit greetings and null/empty are SPEECH_ONLY
+        assertEquals(TaskPlanner.IntentType.SPEECH_ONLY, tp.interpretIntent("안녕"));
         assertEquals(TaskPlanner.IntentType.SPEECH_ONLY, tp.interpretIntent(null));
         assertEquals(TaskPlanner.IntentType.SPEECH_ONLY, tp.interpretIntent(""));
     }

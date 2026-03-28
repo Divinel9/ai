@@ -149,23 +149,22 @@ public final class SmeltSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion, SkillContext ctx) {
-        // V2 path: read item/count from ctx if constructor had none
-        if ((this.itemId == null || this.itemId.isBlank()) && ctx != null) {
-            String ctxItem = ctx.itemId();
-            if (ctxItem == null || ctxItem.isBlank()) {
-                ctxItem = ctx.args().has("item") ? ctx.args().get("item").getAsString() : null;
-            }
-            if (ctxItem != null && !ctxItem.isBlank()) {
-                return new SmeltSkill(ctxItem, ctx.itemCount() > 0 ? ctx.itemCount() : this.targetCount).tick(companion);
-            }
-        }
         return tick(companion);
+    }
+
+    @Override
+    public void cancel() {
+        this.smeltedCount = 0;
+        this.furnacePos = null;
+        this.state = State.FIND_FURNACE;
+        this.insertTick = 0;
+        this.pendingCount = 0;
     }
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
         if (!(companion.getWorld() instanceof ServerWorld serverWorld)) {
-            return SkillResult.failed(FailureCode.EXCEPTION, "not_server_world", false);
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
         }
 
         return switch (this.state) {

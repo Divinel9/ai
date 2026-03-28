@@ -96,5 +96,7 @@ public final class DropItemSkill implements Skill {
     }
 
     @Override
-    public void cancel() {}
+    public void cancel() {
+        // item and count are final constructor args; no mutable state to reset
+    }
 }

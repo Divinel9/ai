@@ -84,6 +84,9 @@ public final class EquipBestWeaponSkill implements Skill {
 
     @Override
     public SkillResult tick(CompanionEntity companion) {
+        if (!(companion.getWorld() instanceof net.minecraft.server.world.ServerWorld)) {
+            return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "not_server_world", false);
+        }
         if (companion.getInventoryController() == null) {
             return SkillResult.failed(FailureCode.PRECONDITION_FAILED, "no_inventory", false);
         }

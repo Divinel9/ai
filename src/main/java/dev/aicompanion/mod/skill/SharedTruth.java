@@ -189,7 +189,12 @@ public record SharedTruth(
                         String lower = entity.toLowerCase(java.util.Locale.ROOT);
                         if (lower.contains("zombie") || lower.contains("skeleton") || lower.contains("creeper")
                             || lower.contains("spider") || lower.contains("enderman") || lower.contains("witch")
-                            || lower.contains("blaze") || lower.contains("warden")) {
+                            || lower.contains("blaze") || lower.contains("warden")
+                            || lower.contains("pillager") || lower.contains("phantom") || lower.contains("drowned")
+                            || lower.contains("husk") || lower.contains("stray") || lower.contains("vindicator")
+                            || lower.contains("evoker") || lower.contains("ravager") || lower.contains("vex")
+                            || lower.contains("hoglin") || lower.contains("piglin_brute") || lower.contains("shulker")
+                            || lower.contains("guardian") || lower.contains("elder_guardian")) {
                             threat = entity;
                             break;
                         }

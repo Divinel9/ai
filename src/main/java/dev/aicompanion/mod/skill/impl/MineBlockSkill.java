@@ -423,9 +423,12 @@ public final class MineBlockSkill implements Skill {
     public void cancel() {
         // Clean up crack animation if active
         // Note: we cannot access world here, but the entity renderer will clean up
+        this.minedCount = 0;
         this.currentTarget = null;
         this.progressiveMiningPos = null;
         this.miningProgress = 0.0;
+        this.navFailTicks = 0;
+        this.skippedTargets = 0;
         this.veinQueue.clear();
     }
 

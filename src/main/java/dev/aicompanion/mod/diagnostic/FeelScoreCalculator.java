@@ -2,7 +2,7 @@ package dev.aicompanion.mod.diagnostic;
 
 import dev.aicompanion.mod.AiCompanionMod;
 
-import java.util.Deque;
+import java.util.List;
 
 /**
  * Calculates 5 quality scores from accumulated RuntimeStats.
@@ -98,7 +98,7 @@ public final class FeelScoreCalculator {
      * @return a FeelScoreBreakdown with all sub-scores and a weighted overall
      */
     public FeelScoreBreakdown calculateDetailed(LatencyTracer tracer, RuntimeStats stats) {
-        Deque<LatencyTracer.TraceRecord> recent = tracer.recentTraces();
+        java.util.List<LatencyTracer.TraceRecord> recent = tracer.recentTraces();
         int total = recent.size();
 
         if (total == 0) {

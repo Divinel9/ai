@@ -1,5 +1,6 @@
 package dev.aicompanion.mod;
 
+import dev.aicompanion.mod.ai.CompanionBrainV2;
 import dev.aicompanion.mod.command.CompanionDebugCommands;
 import dev.aicompanion.mod.config.CompanionConfig;
 import dev.aicompanion.mod.config.CompanionConfigValidator;
@@ -32,6 +33,7 @@ import dev.aicompanion.mod.voice.RoutedVoiceSystem;
 import dev.aicompanion.mod.voice.ServerVoicePlaybackAdapter;
 import dev.aicompanion.mod.voice.VoiceSystem;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,6 +73,9 @@ public final class AiCompanionMod implements ModInitializer {
         CompanionStatusData.registerCommonNetworking();
         VoiceNetworking.registerCommon();
         dev.aicompanion.mod.network.CompanionHudNetworking.registerCommon();
+
+        // ── World reload: reset static flags on server stop ──────────────────
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> CompanionBrainV2.resetStaticState());
 
         // ── Event bus orphan ──────────────────────────────
         try { CompanionEventBus.getInstance(); } catch (Exception e) { LOGGER.debug("EventBus init failed", e); }
