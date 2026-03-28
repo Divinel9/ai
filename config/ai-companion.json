@@ -8,7 +8,7 @@
   "ollamaHost": "172.28.32.1",
   "ollamaPort": 11434,
   "ollamaModel": "qwen3.5:9b",
-  "voiceEnabled": true,
+  "voiceEnabled": false,
   "voiceLanguage": "ko",
   "ttsVoice": "alloy",
   "ttsModel": "gpt-4o-mini-tts",

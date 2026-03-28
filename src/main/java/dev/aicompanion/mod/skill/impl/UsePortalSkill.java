@@ -43,7 +43,7 @@ public final class UsePortalSkill implements Skill {
     @Override
     public SkillManifest manifest() {
         return SkillManifest.builder("use_portal")
-            .controls(ControlLane.MOVE)
+            .controls(ControlLane.MOVE, ControlLane.HAND)
             .timeoutTicks(600)
             .interruptPolicy(InterruptPolicy.NO_INTERRUPT)
             .preconditions(Precondition.lifecycleReady())

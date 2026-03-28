@@ -67,7 +67,8 @@ public final class DialogueGeneratorV2 {
         Map.entry("emote.shake", List.of("아니야.", "안 돼.", "음...")),
         Map.entry("morning.greet", List.of("좋은 아침!", "잘 잤어?", "오늘도 화이팅!")),
         Map.entry("celebrate.success", List.of("해냈다!", "성공!", "야호~!")),
-        Map.entry("stop.requires_cancel", List.of("알겠어, 멈출게.", "그만두고 기다릴게.", "멈췄어!")),
+        Map.entry("stop.requires_cancel", List.of("알겠어, 멈출게.", "그만두고 기다릴게.", "멈출게!")),
+        Map.entry("dismiss.companion", List.of("알겠어, 갈게...", "잘 있어...!", "또 만나자!")),
         Map.entry("idle.comment", List.of("심심하다...", "뭐 할까?", "...")),
         // Inventory & utility skills
         Map.entry("sort.ack", List.of("정리할게!", "인벤토리 정리 중~", "깔끔하게 해줄게!")),

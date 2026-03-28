@@ -696,6 +696,7 @@ public final class TaskPlanner {
         payload.addProperty("model", model);
         payload.addProperty("stream", false);
         payload.addProperty("format", "json");
+        payload.addProperty("num_predict", MAX_TOKENS);
 
         JsonArray messages = new JsonArray();
         JsonObject systemMsg = new JsonObject();

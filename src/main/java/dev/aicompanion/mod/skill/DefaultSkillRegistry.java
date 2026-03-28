@@ -157,7 +157,7 @@ public final class DefaultSkillRegistry implements SkillRegistry {
         registerRoute("explore", List.of("explore", "go explore"), false);
 
         register(
-            new SkillDescriptor("retreat", true, true, false,
+            new SkillDescriptor("retreat", true, false, false,
                 List.of("run away", "back off"),
                 List.of()),
             args -> new FleeSkill()
